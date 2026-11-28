@@ -18,8 +18,8 @@
       ["#F5C48E", "#C87A32", "#5E2B08", "#FFE8CC", "#3B1803"], // 1. Đồng
       ["#FFFFFF", "#BCCAD8", "#52657A", "#FFFFFF", "#2B3847"], // 2. Bạc (không cánh)
       ["#FFF7B2", "#F7B801", "#8F5B00", "#FFFBE0", "#593700"], // 3. Vàng - 1 cặp cánh + Kiếm
-      ["#E6FCFF", "#18D2F8", "#005E8A", "#FFFFFF", "#003554"], // 4. Kim Cương - 2 cặp cánh + Sư Tử
-      ["#F3C6FF", "#9D2EC5", "#2B064D", "#FFD23F", "#1A0330"], // 5. Cao Thủ - 3 cặp cánh + Rồng
+      ["#E6FCFF", "#18D2F8", "#005E8A", "#FFFFFF", "#003554"], // 4. Kim Cương - Sư Tử Băng
+      ["#FFD6DA", "#E6192E", "#6B000D", "#FFF0F2", "#3D0007"], // 5. Cao Thủ - Rồng Đỏ
       ["#FFF3B0", "#FF7B00", "#C9182B", "#FFFFFF", "#6A040F"]  // 6. Thần Thoại - Phượng Hoàng
     ];
     const SH = "M22 5L35.5 10V23.5C35.5 33 29.8 40 22 44.5C14.2 40 8.5 33 8.5 23.5V10Z";
@@ -46,12 +46,12 @@
       }
       // Cao Thủ: 3 cặp cánh
       return `<path d="M9 9.5L0.5 2.5L2.5 14L8.5 16ZM8.5 16L0.5 15L3.5 23L8.5 24ZM8.5 24L2 25L5.5 33L9.5 32ZM35 9.5L43.5 2.5L41.5 14L35.5 16ZM35.5 16L43.5 15L40.5 23L35.5 24ZM35.5 24L42 25L38.5 33L34.5 32Z" fill="url(#g5)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
-             `<path d="M11 8L13.5 1L18 5.2L22 0.5L26 5.2L30.5 1L33 8Z" fill="url(#g5)" stroke="#FFD23F" stroke-width="1" stroke-linejoin="round"/>` +
-             `<path d="M17 40.5L22 48L27 40.5L22 43Z" fill="url(#g5)" stroke="#FFD23F" stroke-width="1" stroke-linejoin="round"/>`;
+             `<path d="M11 8L13.5 1L18 5.2L22 0.5L26 5.2L30.5 1L33 8Z" fill="url(#g5)" stroke="#FF8A96" stroke-width="1" stroke-linejoin="round"/>` +
+             `<path d="M17 40.5L22 48L27 40.5L22 43Z" fill="url(#g5)" stroke="#FF8A96" stroke-width="1" stroke-linejoin="round"/>`;
     }
 
     function emblem(i, dark, mid) {
-      // Đồng & Bạc: Giữ vạch giáp gọn gàng
+      // Đồng & Bạc: Vạch giáp
       if (i <= 2) {
         let s = "";
         for (let k = 0; k < i; k++) {
@@ -62,7 +62,7 @@
         }
         return s;
       }
-      // Vàng: Thanh Kiếm chiến binh sắc cạnh
+      // Vàng: Thanh Kiếm
       if (i === 3) {
         const blade = "M22 11.2L24.6 15.2V27.2H19.4V15.2Z";
         const guard = "M14.2 26L19.4 27.2H24.6L29.8 26L28.2 29.2H15.8Z";
@@ -86,8 +86,8 @@
       const dragon = "M14.5 11.5L18.5 16.5L22 14.5L25.5 16.5L29.5 11.5L28 18.5L30.8 21.5L27.5 25.8L25.5 33L22 30.2L18.5 33L16.5 25.8L13.2 21.5L16 18.5Z";
       return `<path d="${dragon}" transform="translate(0 1.3)" fill="${dark}" opacity=".65"/>` +
              `<path d="${dragon}" fill="#fff"/>` +
-             `<polygon points="17.2,20.2 20.8,22.2 17.8,23.2" fill="#FFD23F"/>` +
-             `<polygon points="26.8,20.2 23.2,22.2 26.2,23.2" fill="#FFD23F"/>` +
+             `<polygon points="17.2,20.2 20.8,22.2 17.8,23.2" fill="#FF8A96"/>` +
+             `<polygon points="26.8,20.2 23.2,22.2 26.2,23.2" fill="#FF8A96"/>` +
              `<path d="M19.5 26.5L22 24.5L24.5 26.5L22 28.2Z" fill="${mid}"/>`;
     }
 
@@ -114,7 +114,7 @@
           `${armorWings(i, e)}` +
           `<path d="${SH}" fill="url(#g${i})"/>` +
           `<path d="${SH_R}" fill="rgba(0,0,0,.18)"/>` +
-          `<path d="${SH}" fill="none" stroke="${i === 5 ? "#FFD23F" : e}" stroke-width="1.3"/>` +
+          `<path d="${SH}" fill="none" stroke="${i === 5 ? "#FF8A96" : e}" stroke-width="1.3"/>` +
           `<path d="${SH_IN}" fill="url(#ig${i})"/>` +
           `<path d="${SH_IN}" fill="none" stroke="${d}" stroke-width=".9" stroke-opacity=".85"/>` +
           `${emblem(i, e, b)}` +
@@ -457,6 +457,7 @@
     $("syncBtn").onclick = async () => {
       const button = $("syncBtn");
       if (!firebaseAuthSdk || !firebaseAuth) return;
+      if (firebaseUser && !window.confirm("Bạn có chắc muốn đăng xuất không?")) return;
       button.disabled = true;
       try {
         if (firebaseUser) {
@@ -828,6 +829,7 @@
       $("list").hidden = tab !== "today";
       $("stats").hidden = tab !== "stats";
       $("addwrap").hidden = tab !== "today";
+      $("addbtn").hidden = tab !== "today";
 
       document.querySelectorAll(".tab").forEach(b => {
         const on = b.dataset.tab === tab;
@@ -1100,10 +1102,12 @@
       const pc = calc(h).cur;
       let k = tk;
       let ok = null;
+      let wasDone = false;
 
       // Chọn rank từ popup
       if (t.dataset.r) {
         k = tk;
+        wasDone = isDone(h, k);
         ok = setLog(h, k, +t.dataset.r);
         t.closest("details").removeAttribute("open");
       }
@@ -1111,6 +1115,7 @@
       else if (t.dataset.wkrank) {
         const [wkK, rStr] = t.dataset.wkrank.split(":");
         k = wkK;
+        wasDone = isDone(h, k);
         ok = setLog(h, k, +rStr);
       }
       else if (t.dataset.wkclose) {
@@ -1130,11 +1135,13 @@
       // Tick cho simple habit
       else if (t.dataset.big) {
         k = tk;
+        wasDone = isDone(h, k);
         ok = setLog(h, k, 1);
       }
       // Chọn ngày trên week row
       else if (t.dataset.k) {
         k = t.dataset.k;
+        wasDone = isDone(h, k);
         if (!rk) {
           ok = setLog(h, k);
         } else {
@@ -1163,6 +1170,12 @@
       if (ok !== null) last = h.id + k;
       if (ok) celebrate(h, k, rect, pb, pc);
       render();
+      if (ok && k === tk && !wasDone && isDone(h, tk)) {
+        requestAnimationFrame(() => window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "smooth"
+        }));
+      }
     });
 
     // ---- Sự Kiện Trên Tab Thống Kê (Heatmap) ----
@@ -1252,7 +1265,11 @@
 
     $("addbtn").onclick = () => {
       $("addform").hidden = !$("addform").hidden;
-      if (!$("addform").hidden) $("nm").focus();
+      $("addbtn").setAttribute("aria-expanded", String(!$("addform").hidden));
+      if (!$("addform").hidden) {
+        $("addform").scrollIntoView({ behavior: "smooth", block: "center" });
+        $("nm").focus({ preventScroll: true });
+      }
     };
 
     $("addform").addEventListener("click", e => {
@@ -1287,6 +1304,7 @@
       $("nm").value = "";
       $("addCritGrid").querySelectorAll("input").forEach(inp => inp.value = "");
       $("addform").hidden = true;
+      $("addbtn").setAttribute("aria-expanded", "false");
       render();
       toast("Đã thêm thói quen mới");
     }

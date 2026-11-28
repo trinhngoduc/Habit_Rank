@@ -19,7 +19,7 @@
       --r2: #8FA3B8;
       --r3: #F2B705;
       --r4: #00B4D8;
-      --r5: #9D2EC5;
+      --r5: #E6192E;
       --r6: #FF6B00;
     }
 
@@ -591,11 +591,12 @@
     }
 
     .g4 {
-      filter: drop-shadow(0 0 4px #18D2F8aa);
+      filter: drop-shadow(0 0 6px #18D2F8cc);
+      animation: diamondGlow 2s ease-in-out infinite;
     }
 
     .g5 {
-      filter: drop-shadow(0 0 6px #C77DFFdd);
+      filter: drop-shadow(0 0 6px #E6192Edd);
       animation: rankPulse 2.2s ease-in-out infinite;
     }
 
@@ -610,9 +611,15 @@
       }
     }
 
+    @keyframes diamondGlow {
+      50% {
+        filter: drop-shadow(0 0 9px #18D2F8) drop-shadow(0 0 3px #E0F7FF);
+      }
+    }
+
     @keyframes rankPulse {
       50% {
-        filter: drop-shadow(0 0 9px #E0AAFF) drop-shadow(0 0 3px #FFD23F);
+        filter: drop-shadow(0 0 9px #FF5264) drop-shadow(0 0 3px #FFF0F2);
       }
     }
 
@@ -1020,20 +1027,9 @@
 
     /* Buttons & Forms */
     .addbtn {
-      all: unset;
-      cursor: pointer;
-      display: block;
-      text-align: center;
-      padding: 10px;
-      border: 1.5px dashed var(--line);
-      border-radius: 14px;
-      color: var(--mut);
+      font-size: 21px;
       font-weight: 700;
-      font-size: 13.5px;
-      width: 100%;
-      box-sizing: border-box;
-      margin-top: 4px;
-      transition: border-color 0.2s, color 0.2s;
+      line-height: 1;
     }
 
     .addbtn:hover {

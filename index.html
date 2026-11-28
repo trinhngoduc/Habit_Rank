@@ -19,6 +19,7 @@
         <button class="tbtn" id="globalFreezeBtn" title="Đóng băng toàn bộ chuỗi hôm nay">❄️ <span id="globalFreezeTxt">Nghỉ hôm nay</span></button>
         <button class="tbtn sq" id="themeBtn" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối">🌓</button>
         <button class="tbtn" id="syncBtn" type="button" disabled>☁️ Đang tải…</button>
+        <button class="tbtn sq addbtn" id="addbtn" type="button" aria-label="Thêm thói quen mới" title="Thêm thói quen mới" aria-controls="addform" aria-expanded="false">+</button>
       </div>
     </header>
     <div class="sync-status" id="syncStatus" role="status" aria-live="polite"></div>
@@ -44,7 +45,6 @@
 
     <!-- Khu vực thêm mới -->
     <div id="addwrap">
-      <button class="addbtn" id="addbtn">+ Thêm thói quen mới</button>
       <div class="card" id="addform" hidden style="margin-top:8px">
         <input class="inp" id="nm" maxlength="45" placeholder="Tên thói quen, vd: Đọc sách, Thiền, Code..." aria-label="Tên thói quen">
         <div class="opts" id="icons"></div>
