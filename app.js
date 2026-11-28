@@ -997,6 +997,31 @@
       }));
     });
 
+    function renderRankGallery() {
+      const container = $("rankGalleryList");
+      if (!container) return;
+
+      container.innerHTML = MILITARY_TITLES.map((titleData, titleIdx) => {
+        const tier = titleIdx < 3 ? 0 : titleIdx < 5 ? 1 : titleIdx < 8 ? 2 :
+          titleIdx < 12 ? 3 : titleIdx < 14 ? 4 : titleIdx < 16 ? 5 : 6;
+        const tierStyle = TIER_STYLES[tier];
+        const itemsHtml = titleData.xps.map((xp, subIdx) => `
+          <div class="gallery-item">
+            <div class="gallery-crest">${tierCrestSvg(tier, titleIdx, subIdx + 1)}</div>
+            <div class="gallery-title">Bậc ${subIdx + 1}/3</div>
+            <div class="gallery-xp">${xp.toLocaleString("vi-VN")} XP</div>
+          </div>
+        `).join("");
+
+        return `
+          <div class="gallery-group" style="--tier-c:${tierStyle.color}">
+            <h3>${titleData.name} <span style="font-size:11px;background:${tierStyle.color}33;color:${tierStyle.color};padding:2px 6px;border-radius:4px;">${tierStyle.group}</span></h3>
+            <div class="gallery-row">${itemsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
     const RANK_XP = [10, 16, 25, 38, 55, 80];
 
     function habitStartKey(h) {
@@ -1444,7 +1469,10 @@
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
               <div class="career-level">Cấp ${info.lv} · ${info.group}</div>
             </div>
-            <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
+            <div class="career-actions">
+              <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
+              <button class="merit-pill rank-gallery-btn" type="button" data-open-gallery aria-haspopup="dialog" aria-controls="rankGalleryModal" title="Xem 51 cấp quân hàm">🎖️ Quân hàm</button>
+            </div>
           </div>
           <div class="career-progress">
             <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${promoLocked ? "🔒 100%" : `${pct}%`}</b></div>
@@ -1557,6 +1585,7 @@
         $("settingsBtn").focus();
       }
       if (!$("helpModal").hidden) closeHelpModal();
+      if (!$("rankGalleryModal").hidden) closeRankGalleryModal();
       if (!$("promoModal").hidden) closePromotion();
       if (!$("resetModal").hidden) closeResetModal();
     });
@@ -1969,7 +1998,7 @@
     }
 
     function updateModalScrollLock() {
-      const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden || !$("helpModal").hidden || !$("resetModal").hidden;
+      const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden || !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden;
       document.body.classList.toggle("modal-open", anyOpen);
     }
 
@@ -2111,8 +2140,33 @@
     $("helpModal").addEventListener("click", e => {
       if (e.target === $("helpModal")) closeHelpModal();
     });
+
+    let rankGalleryReturnFocus = null;
+
+    function openRankGalleryModal() {
+      renderRankGallery();
+      rankGalleryReturnFocus = document.activeElement;
+      $("rankGalleryModal").hidden = false;
+      updateModalScrollLock();
+      requestAnimationFrame(() => $("closeRankGallery").focus());
+    }
+
+    function closeRankGalleryModal() {
+      $("rankGalleryModal").hidden = true;
+      updateModalScrollLock();
+      const target = rankGalleryReturnFocus;
+      rankGalleryReturnFocus = null;
+      if (target instanceof HTMLElement && target.isConnected) target.focus();
+    }
+
+    $("closeRankGallery").onclick = closeRankGalleryModal;
+    $("rankGalleryModal").addEventListener("click", e => {
+      if (e.target === $("rankGalleryModal")) closeRankGalleryModal();
+    });
+
     $("hero").addEventListener("click", e => {
       if (e.target.closest("[data-open-help]")) openHelpModal();
+      if (e.target.closest("[data-open-gallery]")) openRankGalleryModal();
     });
     $("settingsMenu").addEventListener("click", e => {
       if (!e.target.closest("button")) return;
