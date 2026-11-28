@@ -1697,6 +1697,7 @@
     let armed = null;
     let tab = "today";
     const hmSel = Object.create(null);
+    const wkSel = Object.create(null);
     let nt = "simple";
     let ni = "✨";
     let editingId = null;
@@ -1779,6 +1780,22 @@
         </button>`;
       }).join("");
 
+      let weekEditor = "";
+      const wkK = wkSel[h.id];
+      if (rk && wkK) {
+        const wkDone = isDone(h, wkK);
+        const wkLabel = `${wkK.slice(8, 10)}/${wkK.slice(5, 7)}/${wkK.slice(0, 4)}`;
+        weekEditor = `<div class="hm-editor" style="margin-top:8px;margin-bottom:0">
+          <div><b>Ngày ${wkLabel}:</b> <span class="lbl">${wkDone ? `Đạt Rank ${RANKS[h.logs[wkK].rank - 1]}` : "Chưa hoàn thành"}</span></div>
+          <button class="mbtn" data-h="${h.id}" data-wkclose="1">✕</button>
+          <div class="hm-ranks">${RANKS.map((r, i) => {
+            const on = wkDone && h.logs[wkK].rank === i + 1;
+            return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-wkrank="${wkK}:${i + 1}">${r}</button>`;
+          }).join("")}</div>
+          ${wkDone ? `<button class="mbtn" data-h="${h.id}" data-wkclear="1" style="width:100%;justify-content:center;margin-top:4px">Bỏ đánh dấu</button>` : ""}
+        </div>`;
+      }
+
       const todayLog = h.logs[tk];
       const activeRank = (todayLog && !todayLog.frozen) ? todayLog.rank : 0;
       const activeCrit = activeRank && crit[activeRank - 1] ? crit[activeRank - 1] : "";
@@ -1838,6 +1855,7 @@
         ${tdFrz && !tdDone ? `<div class="info-frz">❄️ Hôm nay được đóng băng. Chuỗi ${s.cur} ngày của bạn được bảo lưu nguyên vẹn.</div>` : ""}
         ${s.missed ? `<div class="warn" role="status">Hôm qua bạn bỏ lỡ. Không bao giờ bỏ lỡ 2 lần — làm lại hôm nay để giữ đà!</div>` : ""}
         <div class="week">${cells}</div>
+        ${weekEditor}
       </section>`;
     }
 
@@ -2225,6 +2243,24 @@
         ok = setLog(h, k, +t.dataset.r);
         t.closest("details").removeAttribute("open");
       }
+      // Chọn rank cho một ngày trước trên hàng 7 ngày
+      else if (t.dataset.wkrank) {
+        const [wkK, rStr] = t.dataset.wkrank.split(":");
+        k = wkK;
+        ok = setLog(h, k, +rStr);
+      }
+      else if (t.dataset.wkclose) {
+        wkSel[h.id] = null;
+        render();
+        return;
+      }
+      else if (t.dataset.wkclear) {
+        const wkK = wkSel[h.id];
+        if (wkK) delete h.logs[wkK];
+        wkSel[h.id] = null;
+        render();
+        return;
+      }
       // Tick cho simple habit
       else if (t.dataset.big) {
         k = tk;
@@ -2236,7 +2272,11 @@
         if (!rk) {
           ok = setLog(h, k);
         } else {
-          if (!isDone(h, k)) {
+          if (k < tk) {
+            wkSel[h.id] = wkSel[h.id] === k ? null : k;
+            render();
+            return;
+          } else if (!isDone(h, k)) {
             ok = setLog(h, k, 1);
           } else {
             ok = setLog(h, k, h.logs[k].rank);
