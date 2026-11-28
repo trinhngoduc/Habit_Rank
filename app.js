@@ -1439,7 +1439,8 @@
 
       const gFrz = !!globalRest[tk];
       $("globalFreezeBtn").classList.toggle("on", gFrz);
-      $("globalFreezeTxt").textContent = gFrz ? "Đang nghỉ" : "Nghỉ hôm nay";
+      $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : "Đóng băng toàn bộ chuỗi hôm nay";
+      $("globalFreezeBtn").setAttribute("aria-label", gFrz ? "Đang nghỉ" : "Nghỉ hôm nay");
 
       const C = 2 * Math.PI * 22;
       const activeTotal = Math.max(0, scheduledToday.length - frzCount);

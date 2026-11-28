@@ -130,6 +130,7 @@
 
     .settings-trigger {
       list-style: none;
+      border-radius: 50%;
     }
 
     .settings-trigger::-webkit-details-marker {
@@ -146,23 +147,47 @@
       top: calc(100% + 6px);
       right: 0;
       z-index: 25;
-      display: grid;
-      width: 180px;
+      display: flex;
+      width: max-content;
       max-width: calc(100vw - 24px);
-      gap: 6px;
-      padding: 8px;
+      gap: 8px;
+      padding: 10px;
       border: 1px solid var(--line);
       border-radius: 12px;
       background: var(--card);
       box-shadow: 0 8px 24px #0002;
     }
 
-    .settings-popover .tbtn {
-      width: 100%;
-      min-height: 36px;
-      justify-content: flex-start;
-      padding: 0 10px;
-      text-align: left;
+    .settings-action {
+      all: unset;
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1.5px solid var(--line);
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .settings-action:hover {
+      background: var(--empty);
+      transform: scale(1.05);
+    }
+
+    .settings-action.on {
+      border-color: var(--freeze);
+      background: var(--freezebg);
+      color: var(--freeze);
+    }
+
+    .settings-action:active {
+      transform: scale(0.94);
     }
 
     .settings-popover #globalFreezeTxt {
