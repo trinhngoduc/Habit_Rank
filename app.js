@@ -1,4 +1,4 @@
-    const RANKS = ["Đồng", "Bạc", "Vàng", "Kim Cương", "Cao Thủ", "Thần Thoại"];
+    const RANKS = ["Quân Dịch", "Tiểu Công", "Lập Công", "Đại Công", "Kỳ Công", "Thần Công"];
     const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
     const ICON_LIST = ["✨", "📚", "💧", "💪", "🧘", "🏃", "🛌", "✍️", "🍎", "💻", "🎯", "🧠"];
     const $ = id => document.getElementById(id);
@@ -539,10 +539,199 @@
     let editIcon = "✨";
     let editType = "simple";
 
-    const xpOf = () => H.reduce((a, h) => a + Object.values(h.logs).reduce((b, l) => {
-      if (l.frozen) return b;
-      return b + 10 + (l.rank ? (l.rank - 1) * 5 : 0);
-    }, 0), 0);
+    // ---- Hệ thống 17 Danh Hiệu × 3 Bậc (51 Cấp) & Binh Lực ----
+    const TIER_STYLES = [
+      { color: "#C77B32", dark: "#6E3514", mark: "chevron" },
+      { color: "#BCCAD8", dark: "#52657A", mark: "double" },
+      { color: "#F7B801", dark: "#8F5B00", mark: "star" },
+      { color: "#00B4D8", dark: "#004E7C", mark: "sword" },
+      { color: "#E6192E", dark: "#6B000D", mark: "tiger" },
+      { color: "#8B5CF6", dark: "#4C1D95", mark: "wings" },
+      { color: "#FFD700", dark: "#8A5A00", mark: "crown" }
+    ];
+
+    let crestSequence = 0;
+    function tierCrestSvg(tier) {
+      const tierIdx = Math.max(0, Math.min(TIER_STYLES.length - 1, Number(tier) || 0));
+      const style = TIER_STYLES[tierIdx];
+      const uid = `career_crest_${tierIdx}_${++crestSequence}`;
+      const core = {
+        chevron: '<path d="M12 19L22 27L32 19L29 25L22 31L15 25Z"/>',
+        double: '<path d="M12 17L22 24L32 17L29 23L22 28L15 23Z"/><path d="M14 26L22 32L30 26L27 31L22 35L17 31Z"/>',
+        star: '<path d="M22 12L25 19L33 20L27 25L29 33L22 29L15 33L17 25L11 20L19 19Z"/>',
+        sword: '<path d="M22 11L27 18L25 27H19L17 18Z"/><path d="M14 27L19 26H25L30 27L28 30H16Z"/><path d="M20 30H24V36L22 39L20 36Z"/>',
+        tiger: '<path d="M13 16L18 19L22 16L26 19L31 16L29 23L31 27L27 29L25 35L22 32L19 35L17 29L13 27L15 23Z"/><path d="M17 23L21 25L18 26Z"/><path d="M27 23L23 25L26 26Z"/>',
+        wings: '<path d="M12 16L19 20L22 17L25 20L32 16L29 25L24 28L22 25L20 28L15 25Z"/><path d="M22 11L24 15L22 18L20 15Z"/>',
+        crown: '<path d="M12 18L18 23L22 14L26 23L32 18L29 29H15Z"/><path d="M16 31H28V35H16Z"/><circle cx="22" cy="21" r="2"/>'
+      }[style.mark];
+      const wings = tierIdx >= 2
+        ? `<path d="M12 18L4 13L7 22L3 25L13 27M32 18L40 13L37 22L41 25L31 27" fill="none" stroke="${style.dark}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+        : "";
+      const crown = tierIdx >= 4
+        ? '<path d="M16 12L18 7L22 11L26 7L28 12Z" fill="#FFF2A6" stroke="#8A5A00" stroke-width=".8"/>'
+        : "";
+      return `<svg viewBox="0 0 44 48" aria-hidden="true" style="filter:drop-shadow(0 3px 4px ${style.dark}66)">
+        <defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="${style.color}"/><stop offset="1" stop-color="${style.dark}"/></linearGradient></defs>
+        ${wings}
+        <path d="M22 3L38 10V23C38 33 31 40 22 45C13 40 6 33 6 23V10Z" fill="url(#${uid})" stroke="${style.dark}" stroke-width="1.5"/>
+        <path d="M22 6L35 12V23C35 31 29 37 22 41C15 37 9 31 9 23V12Z" fill="none" stroke="#fff" stroke-opacity=".72" stroke-width="1"/>
+        ${crown}
+        <g fill="#fff" stroke="${style.dark}" stroke-width=".45" stroke-linejoin="round">${core}</g>
+      </svg>`;
+    }
+
+    const MILITARY_TITLES = [
+      { name: "Tân Binh", xps: [0, 100, 230] },
+      { name: "Binh Nhì", xps: [390, 590, 830] },
+      { name: "Binh Nhất", xps: [1110, 1440, 1820] },
+      { name: "Hạ Sĩ", xps: [2250, 2750, 3320] },
+      { name: "Thượng Sĩ", xps: [3960, 4680, 5480] },
+      { name: "Thiếu Úy", xps: [6360, 7360, 8480] },
+      { name: "Trung Úy", xps: [9720, 11120, 12680] },
+      { name: "Thượng Úy", xps: [14400, 16300, 18400] },
+      { name: "Thiếu Tướng", xps: [20700, 23300, 26200] },
+      { name: "Trung Tướng", xps: [29400, 33000, 37000] },
+      { name: "Thượng Tướng", xps: [41400, 46300, 51700] },
+      { name: "Đại Tướng", xps: [57600, 64100, 71200] },
+      { name: "Đô Đốc", xps: [78900, 87400, 96700] },
+      { name: "Đại Nguyên Soái", xps: [106800, 118000, 130400] },
+      { name: "Quốc Công", xps: [144000, 159000, 175500] },
+      { name: "Thân Vương", xps: [193500, 213500, 235500] },
+      { name: "Chí Tôn", xps: [259500, 286500, 316500] }
+    ];
+
+    const LEVELS = MILITARY_TITLES.flatMap((t, titleIdx) => {
+      const tier = titleIdx < 3 ? 0 : titleIdx < 5 ? 1 : titleIdx < 8 ? 2 :
+        titleIdx < 12 ? 3 : titleIdx < 14 ? 4 : titleIdx < 16 ? 5 : 6;
+      return t.xps.map((xp, i) => ({
+        xp,
+        title: t.name,
+        tier,
+        sub: i + 1,
+        color: TIER_STYLES[tier].color,
+        full: `${t.name} · Bậc ${i + 1}/3`
+      }));
+    });
+
+    const RANK_XP = [10, 16, 25, 38, 55, 80];
+
+    function getMilitaryCareer(xp) {
+      let idx = 0;
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (xp >= LEVELS[i].xp) idx = i;
+        else break;
+      }
+
+      if (idx === LEVELS.length - 1 && xp >= LEVELS[idx].xp + 35000) {
+        const extra = Math.floor((xp - LEVELS[idx].xp) / 35000);
+        const minXp = LEVELS[idx].xp + extra * 35000;
+        return {
+          lv: idx + 1 + extra,
+          title: LEVELS[idx].title,
+          tier: LEVELS[idx].tier,
+          sub: 3,
+          color: LEVELS[idx].color,
+          full: `${LEVELS[idx].title} (+${extra})`,
+          minXp,
+          nextXp: minXp + 35000,
+          nextLabel: `Cấp ${idx + 2 + extra}`
+        };
+      }
+
+      const cur = LEVELS[idx];
+      const next = LEVELS[idx + 1] || { xp: cur.xp + 35000, title: cur.title, tier: cur.tier, sub: 3 };
+      const isPromotion = next.title !== cur.title;
+      return {
+        lv: idx + 1,
+        title: cur.title,
+        tier: cur.tier,
+        sub: cur.sub,
+        color: cur.color,
+        full: cur.full,
+        minXp: cur.xp,
+        nextXp: next.xp,
+        nextLabel: isPromotion ? `Thăng chức ${next.title}` : `Cấp ${idx + 2} (Bậc ${next.sub}/3)`
+      };
+    }
+
+    function habitStartKey(h) {
+      const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+      const firstLog = Object.keys(h.logs || {}).sort()[0];
+      return (validDate(h.startDate) && h.startDate) ||
+        (validDate(h.createdAt) && h.createdAt) ||
+        firstLog ||
+        tk;
+    }
+
+    function calcCareer() {
+      if (!H.length) return { xp: 0, hp: 100, wounded: false, info: getMilitaryCareer(0) };
+
+      let minKey = tk;
+      const habitStarts = new Map();
+      H.forEach(h => {
+        const startKey = habitStartKey(h);
+        habitStarts.set(h.id, startKey);
+        if (startKey < minKey) minKey = startKey;
+      });
+      Object.keys(globalRest).forEach(k => { if (k < minKey) minKey = k; });
+
+      let xp = 0;
+      let hp = 100;
+      let zeroDays = 0;
+      const streaks = Object.fromEntries(H.map(h => [h.id, 0]));
+
+      let d = new Date(minKey + "T00:00:00");
+      while (d <= today) {
+        const k = key(d);
+        const isPast = k < tk;
+        let active = 0, doneCount = 0, gain = 0, loss = 0, hpDelta = 0;
+
+        H.forEach(h => {
+          if (k < habitStarts.get(h.id)) return;
+          const done = isDone(h, k);
+          if (isFrozen(h, k) && !done) return;
+          active++;
+
+          if (done) {
+            doneCount++;
+            streaks[h.id]++;
+            const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
+            gain += h.type === "ranked" ? (RANK_XP[r - 1] || 10) : 10;
+          } else if (isPast) {
+            hpDelta -= 20;
+            loss += 15 + (streaks[h.id] >= 7 ? 30 : 0);
+            streaks[h.id] = 0;
+          }
+        });
+
+        if (active > 0 && doneCount === active) {
+          gain += 15;
+          hpDelta += 10;
+        }
+
+        if (hp === 0) gain = Math.floor(gain * 0.5);
+
+        xp = Math.max(0, xp + gain - loss);
+        hp = Math.max(0, Math.min(100, hp + hpDelta));
+
+        if (isPast && active > 0) {
+          if (hp === 0 && doneCount === 0) {
+            if (++zeroDays >= 2) {
+              const cur = getMilitaryCareer(xp);
+              if (cur.lv > 1) {
+                xp = cur.lv - 2 < LEVELS.length ? LEVELS[cur.lv - 2].xp : cur.minXp - 35000;
+              }
+              zeroDays = 0;
+            }
+          } else if (doneCount > 0) {
+            zeroDays = 0;
+          }
+        }
+        d = add(d, 1);
+      }
+
+      return { xp, hp, wounded: hp === 0, info: getMilitaryCareer(xp) };
+    }
 
     const bestRank = h => Math.max(0, ...Object.values(h.logs).map(l => (!l.frozen && l.rank) ? l.rank : 0));
 
@@ -780,12 +969,12 @@
       const n = H.length;
       const d = H.filter(h => isDone(h, tk)).length;
       const frzCount = H.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
-      const x = xpOf();
+      const { xp: x, hp, wounded, info } = calcCareer();
       const hr = new Date().getHours();
 
       $("date").textContent = today.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
       $("hi").textContent = hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-      $("xpSummary").textContent = `Cấp ${Math.floor(x / 100) + 1} · ${x} XP`;
+      $("xpSummary").textContent = `Cấp ${info.lv} · ${info.title}`;
 
       const gFrz = !!globalRest[tk];
       $("globalFreezeBtn").classList.toggle("on", gFrz);
@@ -794,6 +983,8 @@
       const C = 2 * Math.PI * 22;
       const activeTotal = Math.max(0, n - frzCount);
       const ratio = activeTotal ? Math.min(1, d / activeTotal) : (n ? 1 : 0);
+      const pct = Math.min(100, Math.round(((x - info.minXp) / (info.nextXp - info.minXp)) * 100));
+      const hpCol = hp > 50 ? "var(--ok)" : hp > 20 ? "var(--r3)" : "var(--r5)";
 
       let heroTitle = "Thêm thói quen đầu tiên";
       if (n) {
@@ -803,17 +994,35 @@
       }
 
       $("hero").innerHTML = `
-        <div class="ring">
-          <svg viewBox="0 0 52 52">
-            <circle class="t" cx="26" cy="26" r="22"/>
-            <circle class="p" cx="26" cy="26" r="22" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ratio)}"/>
-          </svg>
-          <b>${d}/${activeTotal}</b>
-        </div>
-        <div style="flex:1;min-width:0">
-          <div class="hl">${heroTitle}</div>
-          <div class="bar"><i style="width:${x % 100}%"></i></div>
-          <div class="lbl">Cấp ${Math.floor(x / 100) + 1} · ${x % 100}/100 XP${frzCount ? ` · ❄️ ${frzCount} tạm nghỉ` : ""}</div>
+        <div class="career-box" style="--tier-c:${info.color}">
+          <div class="career-head">
+            <div class="career-crest">${tierCrestSvg(info.tier)}</div>
+            <div class="career-ident">
+              <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
+              <div class="career-level">CẤP ${info.lv} · QUÂN CÔNG</div>
+            </div>
+            <span class="hp-pill" style="--hpc:${hpCol}">❤️ ${hp}/100${wounded ? " · Trọng thương" : ""}</span>
+          </div>
+          <div class="career-progress">
+            <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${pct}%</b></div>
+            <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:var(--tier-c)"></i></div>
+            <div class="career-bar-labels"><span>Binh lực</span><b>${hp}/100</b></div>
+            <div class="bar"><i style="width:${hp}%;background:${hpCol}"></i></div>
+            <div class="career-next">${x}/${info.nextXp} XP · ${info.nextLabel}</div>
+          </div>
+          <div class="career-today">
+            <div class="ring">
+              <svg viewBox="0 0 52 52">
+                <circle class="t" cx="26" cy="26" r="22"/>
+                <circle class="p" cx="26" cy="26" r="22" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ratio)}"/>
+              </svg>
+              <b>${d}/${activeTotal}</b>
+            </div>
+            <div class="career-today-copy">
+              <div class="hl">${heroTitle}</div>
+              <div class="lbl">${frzCount ? `❄️ ${frzCount} thói quen đang nghỉ` : "Quân vụ hôm nay"}</div>
+            </div>
+          </div>
         </div>`;
 
       const todoBtn = $("todoFilterBtn");
@@ -828,8 +1037,7 @@
         : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
       $("list").hidden = tab !== "today";
       $("stats").hidden = tab !== "stats";
-      $("addwrap").hidden = tab !== "today";
-      $("addbtn").hidden = tab !== "today";
+      $("listHint").hidden = tab !== "today" || n === 0;
 
       document.querySelectorAll(".tab").forEach(b => {
         const on = b.dataset.tab === tab;
@@ -839,7 +1047,7 @@
 
       if (tab === "stats") renderStats();
       last = null;
-      save();
+      saveLocalState();
     }
 
     // ---- Logic Ghi Log & Hiệu Ứng ----
@@ -847,25 +1055,57 @@
       const l = h.logs[k];
       if (l && !l.frozen && (h.type === "simple" || l.rank === rank)) {
         delete h.logs[k];
+        scheduleCloudSave();
         return false;
       }
       h.logs[k] = { rank: h.type === "ranked" ? rank : null, frozen: false };
+      scheduleCloudSave();
       return true;
     }
 
-    function celebrate(h, k, rect, pb, pc) {
+    function celebrate(h, k, rect, pb, pc, prevInfo) {
       const l = h.logs[k];
       const s = calc(h);
       const rk = h.type === "ranked";
+      const career = calcCareer();
+      const curInfo = career.info;
       burst(rect, rk ? `var(--r${l.rank})` : "#12A37F");
-      if (rk && l.rank > pb && pb > 0) {
-        toast(`Thăng hạng ${RANKS[l.rank - 1]}!`);
+      if (prevInfo && curInfo.lv > prevInfo.lv) {
+        const promoted = curInfo.title !== prevInfo.title;
+        showPromotion(curInfo, promoted, career.xp);
+      } else if (rk && l.rank > pb && pb > 0) {
+        toast(`Lập chiến công: ${RANKS[l.rank - 1]}!`);
       } else if ([7, 30, 100].includes(s.cur) && s.cur > pc) {
         toast(`${s.cur} ngày liên tiếp! Mở khóa mốc ${s.cur} ngày 🔥`);
       } else if (k === tk && H.length && H.every(x => isDone(x, tk) || isFrozen(x, tk))) {
-        toast("Hoàn thành tất cả mục tiêu hôm nay 🎉");
+        toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
       }
     }
+
+    function showPromotion(info, promoted, xp) {
+      $("promoTag").textContent = promoted ? "PHONG CHỨC" : "THĂNG CẤP";
+      $("promoModal").style.setProperty("--tier-c", info.color);
+      $("promoEmblem").innerHTML = tierCrestSvg(info.tier);
+      $("promoTitle").textContent = info.full;
+      $("promoSub").textContent = `Cấp ${info.lv} · ${xp.toLocaleString("vi-VN")} / ${info.nextXp.toLocaleString("vi-VN")} XP`;
+      $("promoModal").hidden = false;
+      updateModalScrollLock();
+      if (navigator.vibrate) navigator.vibrate([120, 50, 180]);
+      requestAnimationFrame(() => $("closePromo").focus());
+    }
+
+    function closePromotion() {
+      $("promoModal").hidden = true;
+      updateModalScrollLock();
+    }
+
+    $("closePromo").onclick = closePromotion;
+    $("promoModal").addEventListener("click", e => {
+      if (e.target === $("promoModal")) closePromotion();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !$("promoModal").hidden) closePromotion();
+    });
 
     // ---- Kéo thả thói quen (Drag & Drop) ----
     let dragState = null;
@@ -1003,6 +1243,7 @@
       H.sort((a, b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
 
       render();
+      scheduleCloudSave();
       toast("Đã di chuyển thói quen");
     }
 
@@ -1057,9 +1298,11 @@
         if (armed === h.id) {
           const removed = H.splice(idx, 1)[0];
           armed = null;
+          scheduleCloudSave();
           toast("Đã xóa thói quen", "Hoàn tác", () => {
             H.splice(Math.min(idx, H.length), 0, removed);
             render();
+            scheduleCloudSave();
             toast("Đã khôi phục thói quen");
           }, 5000);
         } else {
@@ -1086,6 +1329,7 @@
           h.logs[tk] = { rank: null, frozen: true };
           toast("❄️ Đã đóng băng chuỗi hôm nay");
         }
+        scheduleCloudSave();
         render();
         return;
       }
@@ -1093,6 +1337,7 @@
       // Bỏ đánh dấu (từ popup)
       if (t.dataset.clear) {
         delete h.logs[tk];
+        scheduleCloudSave();
         t.closest("details").removeAttribute("open");
         render();
         return;
@@ -1100,14 +1345,13 @@
 
       const pb = bestRank(h);
       const pc = calc(h).cur;
+      const prevInfo = calcCareer().info;
       let k = tk;
       let ok = null;
-      let wasDone = false;
 
       // Chọn rank từ popup
       if (t.dataset.r) {
         k = tk;
-        wasDone = isDone(h, k);
         ok = setLog(h, k, +t.dataset.r);
         t.closest("details").removeAttribute("open");
       }
@@ -1115,7 +1359,6 @@
       else if (t.dataset.wkrank) {
         const [wkK, rStr] = t.dataset.wkrank.split(":");
         k = wkK;
-        wasDone = isDone(h, k);
         ok = setLog(h, k, +rStr);
       }
       else if (t.dataset.wkclose) {
@@ -1127,6 +1370,7 @@
       else if (t.dataset.wkclear) {
         const wkK = wkSel[h.id];
         if (wkK) delete h.logs[wkK];
+        if (wkK) scheduleCloudSave();
         wkSel[h.id] = null;
         wkPos[h.id] = null;
         render();
@@ -1135,13 +1379,11 @@
       // Tick cho simple habit
       else if (t.dataset.big) {
         k = tk;
-        wasDone = isDone(h, k);
         ok = setLog(h, k, 1);
       }
       // Chọn ngày trên week row
       else if (t.dataset.k) {
         k = t.dataset.k;
-        wasDone = isDone(h, k);
         if (!rk) {
           ok = setLog(h, k);
         } else {
@@ -1168,14 +1410,8 @@
       }
 
       if (ok !== null) last = h.id + k;
-      if (ok) celebrate(h, k, rect, pb, pc);
+      if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
       render();
-      if (ok && k === tk && !wasDone && isDone(h, tk)) {
-        requestAnimationFrame(() => window.scrollTo({
-          top: document.documentElement.scrollHeight,
-          behavior: "smooth"
-        }));
-      }
     });
 
     // ---- Sự Kiện Trên Tab Thống Kê (Heatmap) ----
@@ -1201,8 +1437,9 @@
       if (t.dataset.hmtoggle) {
         const k = t.dataset.hmtoggle;
         const pb = bestRank(h), pc = calc(h).cur;
+        const prevInfo = calcCareer().info;
         const ok = setLog(h, k, 1);
-        if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc);
+        if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
         render();
         return;
       }
@@ -1211,6 +1448,7 @@
         const k = t.dataset.hmfrz;
         if (h.logs[k]?.frozen) delete h.logs[k];
         else h.logs[k] = { rank: null, frozen: true };
+        scheduleCloudSave();
         render();
         return;
       }
@@ -1218,8 +1456,9 @@
       if (t.dataset.hmrank) {
         const [k, rStr] = t.dataset.hmrank.split(":");
         const pb = bestRank(h), pc = calc(h).cur;
+        const prevInfo = calcCareer().info;
         const ok = setLog(h, k, +rStr);
-        if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc);
+        if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
         render();
       }
     });
@@ -1234,6 +1473,7 @@
         toast("❄️ Đã bật ngày nghỉ cho toàn bộ thói quen");
       }
       render();
+      scheduleCloudSave();
     };
 
     // ---- Lọc Chưa Xong ----
@@ -1260,19 +1500,40 @@
         </div>`).join("");
     }
 
-    $("icons").innerHTML = ICON_LIST.map(i => `<button class="opt${i === ni ? " on" : ""}" data-i="${i}">${i}</button>`).join("");
-    buildCritInputs($("addCritGrid"));
+    function updateModalScrollLock() {
+      const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden;
+      document.body.classList.toggle("modal-open", anyOpen);
+    }
 
-    $("addbtn").onclick = () => {
-      $("addform").hidden = !$("addform").hidden;
-      $("addbtn").setAttribute("aria-expanded", String(!$("addform").hidden));
-      if (!$("addform").hidden) {
-        $("addform").scrollIntoView({ behavior: "smooth", block: "center" });
-        $("nm").focus({ preventScroll: true });
+    function openAddModal() {
+      $("nm").value = "";
+      $("startDate").max = tk;
+      $("startDate").value = tk;
+      nt = "simple";
+      ni = "✨";
+      $("icons").innerHTML = ICON_LIST.map(i => `<button type="button" class="opt${i === ni ? " on" : ""}" data-i="${i}">${i}</button>`).join("");
+      $("types").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === nt));
+      $("addCritWrap").hidden = true;
+      buildCritInputs($("addCritGrid"));
+      $("addModal").hidden = false;
+      updateModalScrollLock();
+      requestAnimationFrame(() => $("nm").focus());
+    }
+
+    function closeAddModal() {
+      $("addModal").hidden = true;
+      updateModalScrollLock();
+      $("addbtn").focus();
+    }
+
+    $("addbtn").onclick = openAddModal;
+    $("closeAdd").onclick = closeAddModal;
+
+    $("addModal").addEventListener("click", e => {
+      if (e.target === $("addModal")) {
+        closeAddModal();
+        return;
       }
-    };
-
-    $("addform").addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.t) {
@@ -1292,33 +1553,36 @@
     function addHabit() {
       const v = $("nm").value.trim();
       if (!v) return $("nm").focus();
+      const startDate = $("startDate").value || tk;
+      if (startDate > tk) {
+        toast("Ngày bắt đầu không thể ở tương lai");
+        return $("startDate").focus();
+      }
       const criteria = Array.from($("addCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
       H.push({
         id: "h" + Date.now(),
+        createdAt: tk,
+        startDate,
         icon: ni,
         name: v,
         type: nt,
         criteria,
         logs: {}
       });
-      $("nm").value = "";
-      $("addCritGrid").querySelectorAll("input").forEach(inp => inp.value = "");
-      $("addform").hidden = true;
-      $("addbtn").setAttribute("aria-expanded", "false");
+      closeAddModal();
       render();
+      scheduleCloudSave();
       toast("Đã thêm thói quen mới");
     }
 
     // ---- Modal Chỉnh Sửa Thói Quen ----
-    function updateModalScrollLock() {
-      document.body.classList.toggle("modal-open", !$("editModal").hidden);
-    }
-
     function openEditModal(h) {
       editingId = h.id;
       editIcon = h.icon || "✨";
       editType = h.type || "simple";
       $("editNm").value = h.name;
+      $("editStartDate").max = tk;
+      $("editStartDate").value = habitStartKey(h);
       $("editIcons").innerHTML = ICON_LIST.map(i => `<button class="opt${i === editIcon ? " on" : ""}" data-ei="${i}">${i}</button>`).join("");
       $("editTypes").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === editType));
       $("editCritWrap").hidden = editType !== "ranked";
@@ -1348,9 +1612,19 @@
       if (!h) return;
       const v = $("editNm").value.trim();
       if (!v) return $("editNm").focus();
+      const startDate = $("editStartDate").value;
+      if (!startDate) {
+        toast("Vui lòng chọn ngày bắt đầu");
+        return $("editStartDate").focus();
+      }
+      if (startDate > tk) {
+        toast("Ngày bắt đầu không thể ở tương lai");
+        return $("editStartDate").focus();
+      }
       h.name = v;
       h.icon = editIcon;
       h.type = editType;
+      h.startDate = startDate;
       h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
       if (editType === "ranked") {
         Object.values(h.logs).forEach(l => { if (!l.frozen && !l.rank) l.rank = 1; });
@@ -1358,6 +1632,7 @@
       $("editModal").hidden = true;
       updateModalScrollLock();
       render();
+      scheduleCloudSave();
       toast("Đã lưu thay đổi");
     };
 

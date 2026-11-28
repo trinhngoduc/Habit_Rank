@@ -190,7 +190,16 @@
     }
 
     .habit-card {
+      position: relative;
       touch-action: pan-y;
+    }
+
+    .habit-card:has(details[open]) {
+      z-index: 25;
+    }
+
+    .habit-card.done .top {
+      opacity: 1;
     }
 
     .habit-card.is-dragging {
@@ -206,8 +215,9 @@
       border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
     }
 
-    .habit-card.done .top {
-      opacity: 0.72;
+    .habit-card.done .ico,
+    .habit-card.done .meta {
+      opacity: 0.68;
     }
 
     .habit-card.done .name {
@@ -221,11 +231,94 @@
 
     /* Hero Progress Card (Thu gọn) */
     .hero {
+      display: block;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+
+    .career-box {
+      display: grid;
+      gap: 10px;
+    }
+
+    .career-head {
       display: flex;
       align-items: center;
-      gap: 11px;
-      padding: 9px 12px;
-      margin-bottom: 8px;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .career-crest {
+      flex: none;
+      width: 48px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+    }
+
+    .career-crest svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .career-ident {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .career-title {
+      color: var(--tier-c);
+      font-size: 15px;
+      font-weight: 850;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .career-level {
+      color: var(--mut);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      margin-top: 3px;
+    }
+
+    .career-progress {
+      display: grid;
+      gap: 3px;
+    }
+
+    .career-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--mut);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .career-bar-labels b {
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .career-next {
+      color: var(--mut);
+      font-size: 10px;
+      text-align: right;
+      margin-top: 1px;
+    }
+
+    .career-today {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+    }
+
+    .career-today-copy {
+      min-width: 0;
     }
 
     .ring {
@@ -291,6 +384,14 @@
       background: var(--fire);
       border-radius: 99px;
       transition: width 0.45s ease;
+    }
+
+    .hp-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--hpc);
+      white-space: nowrap;
+      flex: none;
     }
 
     /* Tabs */
@@ -732,12 +833,13 @@
       all: unset;
       box-sizing: border-box;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      height: 24px;
-      padding: 0 2px;
-      border-radius: 8px;
+      gap: 3px;
+      height: 40px;
+      padding: 2px;
+      border-radius: 10px;
       background: var(--bg);
       cursor: default;
       opacity: 0.42;
@@ -806,7 +908,7 @@
     }
 
     .dn {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       color: var(--mut);
       line-height: 1;
@@ -1026,15 +1128,30 @@
     }
 
     /* Buttons & Forms */
-    .addbtn {
-      font-size: 21px;
+    .fab {
+      all: unset;
+      box-sizing: border-box;
+      position: fixed;
+      right: max(16px, calc((100vw - 560px) / 2 + 14px));
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--bg);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
       font-weight: 700;
       line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+      z-index: 15;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .addbtn:hover {
-      border-color: var(--ink);
-      color: var(--ink);
+    .fab:active {
+      transform: scale(0.92);
     }
 
     .btn-primary {
@@ -1170,6 +1287,116 @@
       font-weight: 800;
     }
 
+    @media (max-width: 560px) {
+      .modal-bg {
+        align-items: end;
+        padding: 0;
+      }
+
+      .modal {
+        max-width: 100%;
+        border-radius: 22px 22px 0 0;
+        border-bottom: 0;
+        padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        max-height: 88dvh;
+      }
+    }
+
+    .promo-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(8, 12, 18, .78);
+      backdrop-filter: blur(7px);
+    }
+
+    .promo-card {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: min(420px, 100%);
+      padding: 25px 22px 22px;
+      border: 1px solid color-mix(in srgb, var(--tier-c) 60%, var(--line));
+      border-radius: 26px;
+      background: radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--tier-c) 24%, transparent), transparent 58%), var(--card);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .45), 0 0 30px color-mix(in srgb, var(--tier-c) 32%, transparent);
+      text-align: center;
+      animation: promoPop .42s cubic-bezier(.2, .8, .2, 1) both;
+    }
+
+    .promo-rays {
+      position: absolute;
+      z-index: -1;
+      inset: -55%;
+      pointer-events: none;
+      opacity: .14;
+      background: repeating-conic-gradient(from 0deg, var(--tier-c) 0deg 7deg, transparent 7deg 22deg);
+      animation: promoSpin 28s linear infinite;
+    }
+
+    .promo-tag,
+    .promo-emblem,
+    .promo-title,
+    .promo-sub,
+    .promo-btn {
+      position: relative;
+    }
+
+    .promo-tag {
+      color: var(--tier-c);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .2em;
+    }
+
+    .promo-emblem {
+      width: 92px;
+      height: 100px;
+      margin: 12px auto 8px;
+      filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tier-c) 55%, transparent));
+      animation: promoEmblemGlow 1.8s ease-in-out infinite alternate;
+    }
+
+    .promo-emblem svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .promo-title {
+      margin: 5px 0;
+      font-size: 22px;
+      line-height: 1.2;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .promo-sub {
+      margin: 0 0 18px;
+      color: var(--mut);
+      font-size: 13px;
+    }
+
+    .promo-btn {
+      border: 1px solid color-mix(in srgb, var(--tier-c) 55%, transparent);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--tier-c) 24%, transparent);
+    }
+
+    @keyframes promoPop {
+      from { opacity: 0; transform: translateY(14px) scale(.92); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes promoSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes promoEmblemGlow {
+      to { transform: scale(1.05); filter: drop-shadow(0 0 22px color-mix(in srgb, var(--tier-c) 75%, transparent)); }
+    }
+
     #toast {
       position: fixed;
       left: 50%;
@@ -1216,7 +1443,7 @@
       outline-offset: 2px;
     }
 
-    :is(.tab, .filter-pill, .addbtn, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .habit-menu summary, .rank-menu summary):focus-visible {
+    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .habit-menu summary, .rank-menu summary):focus-visible {
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
