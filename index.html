@@ -80,11 +80,16 @@
         <h1 id="hi">Atomic Rank</h1>
       </div>
       <div class="tools">
-        <button class="tbtn sq" id="resetBtn" type="button" aria-label="Reset quân hàm và xem lịch sử" title="Reset quân hàm / Lịch sử">↻</button>
-        <button class="tbtn" id="globalFreezeBtn" title="Đóng băng toàn bộ chuỗi hôm nay">❄️ <span id="globalFreezeTxt">Nghỉ hôm nay</span></button>
-        <button class="tbtn sq" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">?</button>
-        <button class="tbtn sq" id="themeBtn" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối">🌓</button>
         <button class="tbtn" id="syncBtn" type="button" disabled>☁️ Đang tải…</button>
+        <details class="settings-menu" id="settingsMenu">
+          <summary class="tbtn sq settings-trigger" id="settingsBtn" aria-label="Cài đặt" title="Cài đặt">⚙️</summary>
+          <div class="settings-popover" role="group" aria-label="Cài đặt ứng dụng">
+            <button class="tbtn" id="resetBtn" type="button" title="Reset quân hàm / Lịch sử">↻ Reset quân hàm</button>
+            <button class="tbtn" id="globalFreezeBtn" type="button" title="Đóng băng toàn bộ chuỗi hôm nay">❄️ <span id="globalFreezeTxt">Nghỉ hôm nay</span></button>
+            <button class="tbtn" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">? Luật tính điểm</button>
+            <button class="tbtn" id="themeBtn" type="button" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối"><span id="themeIcon">🌓</span> Giao diện Sáng/Tối</button>
+          </div>
+        </details>
       </div>
     </header>
     <div class="sync-status" id="syncStatus" role="status" aria-live="polite"></div>

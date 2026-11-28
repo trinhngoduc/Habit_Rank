@@ -491,10 +491,10 @@
     function applyTheme(t) {
       if (t === "light" || t === "dark") {
         document.documentElement.setAttribute("data-theme", t);
-        $("themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
+        $("themeIcon").textContent = t === "dark" ? "☀️" : "🌙";
       } else {
         document.documentElement.removeAttribute("data-theme");
-        $("themeBtn").textContent = "🌓";
+        $("themeIcon").textContent = "🌓";
       }
     }
 
@@ -1552,6 +1552,10 @@
     });
     document.addEventListener("keydown", e => {
       if (e.key !== "Escape") return;
+      if ($("settingsMenu").open) {
+        $("settingsMenu").open = false;
+        $("settingsBtn").focus();
+      }
       if (!$("helpModal").hidden) closeHelpModal();
       if (!$("promoModal").hidden) closePromotion();
       if (!$("resetModal").hidden) closeResetModal();
@@ -1718,8 +1722,8 @@
     });
 
     document.addEventListener("click", e => {
-      if (e.target.closest(".habit-menu") || e.target.closest(".rank-menu")) return;
-      document.querySelectorAll(".habit-menu[open], .rank-menu[open]").forEach(menu => menu.removeAttribute("open"));
+      if (e.target.closest(".habit-menu") || e.target.closest(".rank-menu") || e.target.closest(".settings-menu")) return;
+      document.querySelectorAll(".habit-menu[open], .rank-menu[open], .settings-menu[open]").forEach(menu => menu.removeAttribute("open"));
       if (!e.target.closest(".week-rank-popup") && !e.target.closest("[data-k]")) {
         let changed = false;
         Object.keys(wkSel).forEach(id => {
@@ -2015,7 +2019,7 @@
     function closeResetModal() {
       $("resetModal").hidden = true;
       updateModalScrollLock();
-      $("resetBtn").focus();
+      $("settingsBtn").focus();
     }
 
     function resetCareerProgress() {
@@ -2085,7 +2089,9 @@
       $("helpTiers").querySelectorAll(".help-row").forEach(row => {
         row.classList.toggle("active", row.dataset.tier === curTier);
       });
-      helpReturnFocus = document.activeElement;
+      helpReturnFocus = $("settingsMenu").contains(document.activeElement)
+        ? $("settingsBtn")
+        : document.activeElement;
       $("helpModal").hidden = false;
       updateModalScrollLock();
       requestAnimationFrame(() => $("closeHelp").focus());
@@ -2107,6 +2113,11 @@
     });
     $("hero").addEventListener("click", e => {
       if (e.target.closest("[data-open-help]")) openHelpModal();
+    });
+    $("settingsMenu").addEventListener("click", e => {
+      if (!e.target.closest("button")) return;
+      $("settingsMenu").open = false;
+      $("settingsBtn").focus();
     });
 
     function renderDaySelector(containerId, selectedDays) {
