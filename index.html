@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#0A0F16">
   <link rel="apple-touch-icon" id="appleTouchIcon" href="">
   <link rel="manifest" id="pwaManifest" href="">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='0.5' cy='0.3' r='0.8'%3E%3Cstop offset='0%25' stop-color='%23233146'/%3E%3Cstop offset='65%25' stop-color='%230F1724'/%3E%3Cstop offset='100%25' stop-color='%23070B12'/%3E%3C/radialGradient%3E%3ClinearGradient id='gold' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FFF8C9'/%3E%3Cstop offset='45%25' stop-color='%23F7B801'/%3E%3Cstop offset='100%25' stop-color='%23B45309'/%3E%3C/linearGradient%3E%3ClinearGradient id='wing' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FDE047'/%3E%3Cstop offset='100%25' stop-color='%23D97706'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23bg)'/%3E%3Crect x='2.5' y='2.5' width='59' height='59' rx='13' fill='none' stroke='url(%23gold)' stroke-width='1.5' stroke-opacity='0.65'/%3E%3Cpath d='M16 21L6 15L9 27L16 30ZM16 31L7 31L11 40L16 40ZM48 21L58 15L55 27L48 30ZM48 31L57 31L53 40L48 40Z' fill='url(%23wing)'/%3E%3Cpath d='M23 13.5L26 9L29 12L32 7.5L35 12L38 9L41 13.5Z' fill='url(%23gold)'/%3E%3Cpath d='M32 13L48 19.2V34.5C48 45.8 41.2 53.5 32 57.5C22.8 53.5 16 45.8 16 34.5V19.2Z' fill='url(%23gold)'/%3E%3Cpath d='M32 13L48 19.2V34.5C48 45.8 41.2 53.5 32 57.5Z' fill='rgba(0,0,0,0.18)'/%3E%3Cpath d='M32 16.5L44.5 21.5V34.2C44.5 43.5 39 49.8 32 53.2C25 49.8 19.5 43.5 19.5 34.2V21.5Z' fill='%23111927'/%3E%3Cpath d='M23.5 33.5L32 25L40.5 33.5L38 36L32 30L26 36ZM23.5 40.5L32 32L40.5 40.5L38 43L32 37L26 43Z' fill='url(%23gold)'/%3E%3Cpolygon points='32,19.5 34.2,22.2 32,24.9 29.8,22.2' fill='%23EF4444'/%3E%3C/svg%3E">
+  <link rel="icon" id="appFavicon" type="image/svg+xml" href="">
   <script>
     (function setupHabitRankApp() {
       const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
@@ -35,7 +35,6 @@
             <feComposite in="SourceGraphic" in2="blur" operator="over"/>
           </filter>
         </defs>
-        <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bgGradient)"/>
         <g stroke="url(#barGradient)" stroke-width="3" stroke-linejoin="round" fill="url(#barGradient)">
           <path d="M48 186L48 143Q48 138 52 136L76 124Q81 122 81 127L81 170Q81 175 76 177L52 189Q48 191 48 186Z"/>
           <path d="M90 194L90 123Q90 118 94 116L118 104Q123 102 123 107L123 178Q123 183 118 185L94 197Q90 199 90 194Z"/>
@@ -43,6 +42,8 @@
         </g>
         <path d="M195 30Q195 65 230 65Q195 65 195 100Q195 65 160 65Q195 65 195 30Z" fill="url(#starGradient)" filter="url(#glow)"/>
       </svg>`;
+      const favicon = document.getElementById("appFavicon");
+      if (favicon) favicon.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
       const img = new Image();
       img.onload = function () {
         const canvas = document.createElement("canvas");
@@ -50,8 +51,11 @@
         canvas.height = 512;
         canvas.getContext("2d").drawImage(img, 0, 0, 512, 512);
         const pngUrl = canvas.toDataURL("image/png");
-        const favicon = document.querySelector('link[rel="icon"]');
-        if (favicon) favicon.href = pngUrl;
+        const favicon = document.getElementById("appFavicon");
+        if (favicon) {
+          favicon.type = "image/png";
+          favicon.href = pngUrl;
+        }
         const appleIcon = document.getElementById("appleTouchIcon");
         if (appleIcon) appleIcon.href = pngUrl;
         const manifest = {
