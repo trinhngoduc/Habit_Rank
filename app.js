@@ -184,6 +184,8 @@
       };
     }
 
+    let localDataExists = false;
+
     function isDateKey(value) {
       return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
     }
@@ -217,9 +219,38 @@
       }));
     }
 
-    // Habit data is never loaded from browser storage. Firebase is the only persistent source.
     function loadState() {
-      return defaultData();
+      try {
+        const currentRaw = localStorage.getItem(SK);
+        const legacyRaw = currentRaw ? null : localStorage.getItem(LEGACY_SK);
+        const raw = currentRaw || legacyRaw;
+        if (!raw) return defaultData();
+        const parsed = JSON.parse(raw);
+        localDataExists = true;
+        const loaded = Array.isArray(parsed) ? { habits: parsed, globalRest: {} } : {
+          habits: Array.isArray(parsed.habits) ? parsed.habits : [],
+          globalRest: parsed.globalRest || {}
+        };
+        loaded.careerStartKey = isDateKey(parsed?.careerStartKey) ? parsed.careerStartKey : null;
+        loaded.careerResetHistory = normalizeCareerResetHistory(parsed?.careerResetHistory);
+        if (legacyRaw) {
+          migrateSixRankData(loaded.habits);
+          needsStateMigration = true;
+        }
+        return loaded;
+      } catch (e) {
+        return defaultData();
+      }
+    }
+
+    let needsStateMigration = false;
+
+    function migrateSixRankData(habits) {
+      habits.forEach(h => {
+        if (Array.isArray(h.criteria) && h.criteria.length < 6) {
+          h.criteria = [...h.criteria, ...Array(6 - h.criteria.length).fill("")];
+        }
+      });
     }
 
     let state = loadState();
@@ -345,7 +376,17 @@
       cloudSaveTimer = setTimeout(() => { void flushCloudSave(uid); }, 600);
     }
 
+    function saveLocalState() {
+      try {
+        localStorage.setItem(SK, JSON.stringify(syncState()));
+        localDataExists = true;
+      } catch (error) {
+        showSyncError("Không thể lưu dữ liệu trên thiết bị", error);
+      }
+    }
+
     function save() {
+      saveLocalState();
       scheduleCloudSave();
     }
 
@@ -382,6 +423,7 @@
             globalRest = remoteState.globalRest;
             careerStartKey = remoteState.careerStartKey;
             careerResetHistory = remoteState.careerResetHistory;
+            saveLocalState();
             render();
           } finally {
             applyingCloudState = false;
@@ -458,6 +500,8 @@
         setSyncStatus("");
       }
     }
+    if (needsStateMigration) save();
+
     // ---- Theme Sáng / Tối ----
     function applyTheme(t) {
       if (t === "light" || t === "dark") {
@@ -1456,6 +1500,37 @@
       return p.length ? `<svg class="hero-div-mark" viewBox="0 0 70 14" aria-hidden="true">${p.join("")}</svg>` : "";
     }
 
+    function laurelSvg(f) {
+      const n = f >= 6 ? 8 : f >= 4 ? 7 : 6;
+      const leaves = [];
+      const pt = a => [32 + Math.cos(a) * 27, 37 + Math.sin(a) * 29];
+      for (let i = 0; i < n; i++) {
+        const deg = 112 + i * (128 / (n - 1));
+        const a = deg * Math.PI / 180;
+        const [x, y] = pt(a);
+        const rot = deg + 90;
+        const cls = i % 2 ? "f1" : "f2";
+        leaves.push(`<ellipse class="${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="2.3" ry="5.4" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`);
+        leaves.push(`<ellipse class="${cls}" cx="${(64 - x).toFixed(1)}" cy="${y.toFixed(1)}" rx="2.3" ry="5.4" transform="rotate(${(-rot).toFixed(1)} ${(64 - x).toFixed(1)} ${y.toFixed(1)})"/>`);
+      }
+      const [x1, y1] = pt(112 * Math.PI / 180), [x2, y2] = pt(240 * Math.PI / 180);
+      return `<svg class="crest-laurel" viewBox="0 0 64 74" aria-hidden="true"><path class="o1" stroke-width="1" opacity=".7" d="M${x1.toFixed(1)} ${y1.toFixed(1)}A27 29 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}M${(64 - x1).toFixed(1)} ${y1.toFixed(1)}A27 29 0 0 0 ${(64 - x2).toFixed(1)} ${y2.toFixed(1)}"/>${leaves.join("")}</svg>`;
+    }
+
+    function wingsSvg() {
+      const w = `<path class="f2" opacity=".55" d="M58 25C46 9 22 8 3 14C15 17 24 20 30 24C22 24 12 27 6 33C20 31 30 30 36 32C30 34 22 38 18 44C32 40 46 38 58 37Z"/><path class="o1" stroke-width=".9" d="M58 25C46 9 22 8 3 14M30 24C36 22 46 22 56 27M36 32C42 31 50 31 57 33"/>`;
+      return `<svg class="crest-wings" viewBox="0 0 120 52" aria-hidden="true">${w}<g transform="translate(120 0) scale(-1 1)">${w}</g></svg>`;
+    }
+
+    function crownMini() {
+      return `<svg class="crest-crown" viewBox="0 0 36 20" aria-hidden="true"><path class="f2 o1" stroke-width="1" d="M3 17L5 6L12 11L18 3L24 11L31 6L33 17Z"/><path class="o1" stroke-width="1.4" d="M3 18.5H33"/><circle class="f1" cx="5" cy="5" r="1.7"/><circle class="f1" cx="18" cy="2.4" r="2"/><circle class="f1" cx="31" cy="5" r="1.7"/></svg>`;
+    }
+
+    function crestDeco(f) {
+      if (f < 3) return "";
+      return `${f >= 4 ? wingsSvg() : ""}${laurelSvg(f)}${f >= 5 ? crownMini() : ""}`;
+    }
+
     function heroDivider(f) {
       if (f < 1) return "";
       return `<div class="hero-div" aria-hidden="true"><i></i>${dividerSvg(f)}<i></i></div>`;
@@ -1464,11 +1539,10 @@
     function heroOrnaments(f, titleIdx) {
       const beast = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))][0];
       return `<div class="hero-ornaments" aria-hidden="true">
-        ${f >= 1 ? '<i class="hf hf1"></i>' : ""}${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
+        <i class="hf hf1"></i>${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
-        ${crownSvg(f)}
         <span class="hero-beast">${beast}</span>
       </div>`;
     }
@@ -1477,7 +1551,6 @@
       const b = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))];
       return `<div class="gal-preview" aria-hidden="true">
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
-        ${crownSvg(f)}
         <span class="gal-beast">${b[0]}</span><span class="gal-beast-name">${b[1]}</span>
       </div>`;
     }
@@ -1578,7 +1651,7 @@
         ${heroOrnaments(info.tier, titleIndexOf(info))}
         <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:var(--tc)">
           <div class="career-head">
-            <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
+            <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${rusted ? "" : crestDeco(info.tier)}${crestSvg}</div>
             <div class="career-ident">
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
               <div class="career-level">Cấp ${info.lv} · ${info.group} · ${BEASTS[titleIndexOf(info)][0]} ${BEASTS[titleIndexOf(info)][1]}</div>
@@ -1643,6 +1716,7 @@
 
       if (tab === "stats") renderStats();
       last = null;
+      saveLocalState();
     }
 
     // ---- Xem thử giao diện theo danh hiệu (không lưu, không ảnh hưởng dữ liệu) ----

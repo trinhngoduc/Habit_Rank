@@ -2773,3 +2773,179 @@
       .pv-btn { min-width: 30px; padding: 0 6px; }
       .pv-select { font-size: 12px; }
     }
+
+
+    /* =====================================================================
+       V3 — LỆNH BÀI: phẳng/vải (cấp thấp) → kim loại (giữa) → mạ vàng (cao)
+       ===================================================================== */
+
+    /* Mỗi danh hiệu một độ bo góc & góc nghiêng họa tiết riêng */
+    [data-title="0"]  { --hr: 14px; --pa: 135deg; } [data-title="1"]  { --hr: 8px;  --pa: 120deg; }
+    [data-title="2"]  { --hr: 18px; --pa: 150deg; } [data-title="3"]  { --hr: 6px;  --pa: 135deg; }
+    [data-title="4"]  { --hr: 22px; --pa: 110deg; } [data-title="5"]  { --hr: 10px; --pa: 45deg; }
+    [data-title="6"]  { --hr: 16px; --pa: 40deg; }  [data-title="7"]  { --hr: 4px;  --pa: 50deg; }
+    [data-title="8"]  { --hr: 20px; --pa: 35deg; }  [data-title="9"]  { --hr: 12px; --pa: 55deg; }
+    [data-title="10"] { --hr: 8px;  --pa: 45deg; }  [data-title="11"] { --hr: 24px; --pa: 30deg; }
+    [data-title="12"] { --hr: 6px;  --pa: 60deg; }  [data-title="13"] { --hr: 18px; --pa: 42deg; }
+    [data-title="14"] { --hr: 10px; --pa: 48deg; }  [data-title="15"] { --hr: 26px; --pa: 38deg; }
+    [data-title="16"] { --hr: 14px; --pa: 45deg; }
+
+    [data-form="1"] { --pat-bg: repeating-linear-gradient(var(--pa), var(--pc) 0 1px, transparent 1px 10px); }
+    [data-form="3"] { --pat-bg: repeating-linear-gradient(var(--pa), var(--pc) 0 1px, transparent 1px 11px), repeating-linear-gradient(calc(var(--pa) * -1), var(--pc) 0 1px, transparent 1px 11px); }
+    [data-form="4"] { --pat-bg: repeating-linear-gradient(var(--pa), var(--pc) 0 1px, transparent 1px 8px), repeating-linear-gradient(calc(var(--pa) * -1), var(--pc) 0 1px, transparent 1px 8px); }
+    [data-form="5"] { --pat-bg: repeating-linear-gradient(var(--pa), var(--pc) 0 1px, transparent 1px 8px), repeating-linear-gradient(calc(var(--pa) * -1), var(--pc) 0 1px, transparent 1px 8px), radial-gradient(circle, var(--pc) 1.4px, transparent 2px); }
+    [data-form="6"] { --pat-bg: repeating-linear-gradient(var(--pa), var(--pc) 0 1px, transparent 1px 7px), repeating-linear-gradient(calc(var(--pa) * -1), var(--pc) 0 1px, transparent 1px 7px), radial-gradient(circle, var(--pc) 1.6px, transparent 2.2px); }
+
+    :root, [data-title] {
+      --plate1: color-mix(in srgb, var(--tcd) 80%, #05080c);
+      --plate2: color-mix(in srgb, var(--tcd) 36%, #05080c);
+      --foil: linear-gradient(135deg, var(--tc2), var(--tc) 35%, var(--tcd) 65%, var(--tc) 85%, var(--tc2));
+    }
+
+    .hero { border-radius: var(--hr, 16px); }
+    .hf1 { border-radius: max(2px, calc(var(--hr, 16px) - 5px)); }
+
+    /* ---- Form 0: vải bố, đường khâu ---- */
+    [data-form="0"] .hf1 { inset: 6px; border: 1.5px dashed var(--tc); opacity: 0.55; }
+
+    /* ---- Form 1: tấm thép đinh tán ---- */
+    [data-form="1"] .hf1 { inset: 5px; }
+    [data-form="1"] .hero-ornaments {
+      background:
+        radial-gradient(circle at 11px 11px, var(--tc) 2.2px, transparent 2.8px),
+        radial-gradient(circle at calc(100% - 11px) 11px, var(--tc) 2.2px, transparent 2.8px),
+        radial-gradient(circle at 11px calc(100% - 11px), var(--tc) 2.2px, transparent 2.8px),
+        radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), var(--tc) 2.2px, transparent 2.8px);
+    }
+    [data-form="1"] .hc { display: none; }
+
+    /* ---- Form 2–6: tấm nền tối, chữ sáng ---- */
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier {
+      --ink: #F7F2E6;
+      --mut: rgba(247, 242, 230, 0.66);
+      --line: rgba(255, 255, 255, 0.16);
+      --empty: rgba(255, 255, 255, 0.15);
+      --card: var(--plate2);
+      --ok: var(--tc);
+      --tc-ink: var(--tc2);
+      --tc-line: color-mix(in srgb, var(--tc2) 42%, transparent);
+      color: var(--ink);
+      border: 1px solid var(--tc);
+      background:
+        radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tc) 40%, transparent), transparent 62%),
+        linear-gradient(150deg, var(--plate1), var(--plate2));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc2) 18%, transparent);
+    }
+
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .merit-pill { filter: brightness(1.25); }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hero-beast { filter: grayscale(1) brightness(1.6); opacity: 0.16; }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hf1 { border-color: var(--tc2); opacity: 0.45; }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .bar i { background: var(--grad-bar); }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .ring .p { stroke: var(--tc2); }
+
+    /* ---- Form 4–6: viền lá vàng + vệt sáng chéo ---- */
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier {
+      border: 2px solid transparent;
+      background:
+        radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tc) 40%, transparent), transparent 62%) padding-box,
+        linear-gradient(150deg, var(--plate1), var(--plate2)) padding-box,
+        var(--foil) border-box;
+      box-shadow: 0 6px 20px color-mix(in srgb, var(--tc) 24%, transparent);
+    }
+
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier::before {
+      display: block;
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      height: auto;
+      opacity: 1;
+      pointer-events: none;
+      background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.09) 45%, transparent 52%);
+    }
+
+    :is([data-form="5"], [data-form="6"]) .hero.has-tier::before {
+      background:
+        linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.1) 45%, transparent 52%),
+        linear-gradient(115deg, transparent 58%, rgba(255, 255, 255, 0.05) 62%, transparent 68%);
+    }
+
+    [data-form="6"] .hero.has-tier {
+      background:
+        radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--tc2) 28%, transparent), transparent 66%) padding-box,
+        radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tc) 40%, transparent), transparent 62%) padding-box,
+        linear-gradient(150deg, var(--plate1), var(--plate2)) padding-box,
+        var(--foil) border-box;
+    }
+
+    /* ---- Quanh huy hiệu ---- */
+    .career-crest { position: relative; overflow: visible; }
+    .career-crest > svg:not(.crest-laurel):not(.crest-wings):not(.crest-crown) { position: relative; z-index: 1; }
+
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .career-crest::before {
+      content: "";
+      position: absolute;
+      inset: -7px -9px;
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--tc) 38%, transparent) 0, transparent 68%);
+    }
+
+    .crest-laurel, .crest-wings, .crest-crown { position: absolute; display: block; pointer-events: none; overflow: visible; }
+    .career-crest svg.crest-laurel { left: 50%; top: 50%; width: 158%; height: auto; transform: translate(-50%, -50%); }
+    .career-crest svg.crest-wings { left: 50%; top: 38%; width: 290%; height: auto; transform: translate(-50%, -50%); z-index: -1; }
+    .career-crest svg.crest-crown { left: 50%; top: -12px; width: 62%; height: auto; transform: translateX(-50%); z-index: 2; }
+    .career-crest .o1 { stroke: var(--tc); fill: none; stroke-linecap: round; }
+    .career-crest .f1 { fill: var(--tc); stroke: none; }
+    .career-crest .f2 { fill: var(--tc2); }
+    .career-crest .f2.o1 { stroke: var(--tc); }
+
+    /* ---- Dải họa tiết ở đầu trang (cấp tướng trở lên) ---- */
+    main { position: relative; }
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) main::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 280px;
+      z-index: -1;
+      pointer-events: none;
+      background-image: var(--pat-bg);
+      background-size: var(--pat-sz);
+      -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+      mask-image: linear-gradient(180deg, #000, transparent);
+    }
+
+    /* ---- Thẻ thói quen: cấp cao có viền lá vàng ---- */
+    :is([data-form="5"], [data-form="6"]) .habit-card:not(.done):not(.frozen):not(.is-dragging) {
+      border-color: transparent;
+      background:
+        linear-gradient(260deg, color-mix(in srgb, var(--tc2) 11%, var(--card)) 0%, transparent 32%) padding-box,
+        linear-gradient(100deg, color-mix(in srgb, var(--tc) calc(9% * var(--ti)), var(--card)) 0%, var(--card) 42%) padding-box,
+        var(--foil) border-box;
+    }
+
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .habit-card::before {
+      width: 5px;
+      background:
+        repeating-linear-gradient(180deg, transparent 0 7px, rgba(0, 0, 0, 0.28) 7px 9px),
+        linear-gradient(180deg, var(--tc), var(--tcd));
+    }
+
+    /* ---- Xem trước trong bảng Quân hàm ---- */
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .gal-preview {
+      border-color: var(--tc);
+      background:
+        radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tc) 40%, transparent), transparent 62%),
+        linear-gradient(150deg, var(--plate1), var(--plate2));
+    }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .gal-beast-name { color: var(--tc2); }
+    .gal-preview { border-radius: min(var(--hr, 12px), 16px); }
+
+    /* Chừa chỗ cho nguyệt quế/cánh quanh huy hiệu, giảm độ rối của họa tiết trên nền tối */
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .career-crest { margin-left: 12px; margin-right: 4px; }
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .career-crest { margin-left: 16px; }
+    :is([data-form="5"], [data-form="6"]) .career-head { padding-top: 6px; }
+    .career-crest svg.crest-wings { width: 235%; }
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier { --pc: color-mix(in srgb, var(--tc) 17%, transparent); }
