@@ -1,4 +1,4 @@
-    const RANKS = ["Đồng", "Bạc", "Vàng", "Kim Cương", "Cao Thủ"];
+    const RANKS = ["Đồng", "Bạc", "Vàng", "Kim Cương", "Cao Thủ", "Thần Thoại"];
     const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
     const ICON_LIST = ["✨", "📚", "💧", "💪", "🧘", "🏃", "🛌", "✍️", "🍎", "💻", "🎯", "🧠"];
     const $ = id => document.getElementById(id);
@@ -13,64 +13,116 @@
     const yk = key(add(today, -1));
     const week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
 
-    // ---- SVG 5 Bậc Khiên Rank ----
+    // ---- SVG 6 Bậc Rank ----
     const RC = [
-      ["#FFE0B8", "#E39A4E", "#7A3E10", "#FFF3E0", "#4E2606"], // Đồng
-      ["#FFFFFF", "#D5DEE8", "#6E8296", "#FFFFFF", "#3E4E60"], // Bạc
-      ["#FFFBCC", "#FFD23F", "#A87400", "#FFFDE8", "#7A5200"], // Vàng
-      ["#F2E8FF", "#B59AFF", "#4319B0", "#FFFFFF", "#2A0A78"], // Kim Cương
-      ["#FFE0E1", "#FF555E", "#7A0511", "#FFECEC", "#4E0008"]  // Cao Thủ
+      ["#F5C48E", "#C87A32", "#5E2B08", "#FFE8CC", "#3B1803"], // 1. Đồng
+      ["#FFFFFF", "#BCCAD8", "#52657A", "#FFFFFF", "#2B3847"], // 2. Bạc (không cánh)
+      ["#FFF7B2", "#F7B801", "#8F5B00", "#FFFBE0", "#593700"], // 3. Vàng - 1 cặp cánh + Kiếm
+      ["#E6FCFF", "#18D2F8", "#005E8A", "#FFFFFF", "#003554"], // 4. Kim Cương - 2 cặp cánh + Sư Tử
+      ["#F3C6FF", "#9D2EC5", "#2B064D", "#FFD23F", "#1A0330"], // 5. Cao Thủ - 3 cặp cánh + Rồng
+      ["#FFF3B0", "#FF7B00", "#C9182B", "#FFFFFF", "#6A040F"]  // 6. Thần Thoại - Phượng Hoàng
     ];
-    const SH = "M20 1L37 7V23.5C37 34 30 42.5 20 47C10 42.5 3 34 3 23.5V7Z";
-    const SH_IN = "M20 4.5L33.5 9.5V23.5C33.5 31.5 27.5 38.7 20 42.7C12.5 38.7 6.5 31.5 6.5 23.5V9.5Z";
+    const SH = "M22 5L35.5 10V23.5C35.5 33 29.8 40 22 44.5C14.2 40 8.5 33 8.5 23.5V10Z";
+    const SH_IN = "M22 8.2L32.4 12.2V23.5C32.4 31 27.8 36.8 22 40.5C16.2 36.8 11.6 31 11.6 23.5V12.2Z";
+    const SH_R = "M22 5L35.5 10V23.5C35.5 33 29.8 40 22 44.5Z";
+
+    function armorWings(i, dark) {
+      // Đồng & Bạc: Không có cánh hai bên
+      if (i <= 2) {
+        return `<path d="M14 7L22 3L30 7L28 9.5H16Z" fill="url(#g${i})" stroke="${dark}" stroke-width="1.1"/>` +
+               `<path d="M18.5 41.5L22 46.8L25.5 41.5Z" fill="url(#g${i})" stroke="${dark}" stroke-width="1.1"/>`;
+      }
+      // Vàng: 1 cặp cánh
+      if (i === 3) {
+        return `<path d="M8.5 13L1.5 9L4.5 20.5L8.5 22.5ZM35.5 13L42.5 9L39.5 20.5L35.5 22.5Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M13 7L16 1.5L22 4.5L28 1.5L31 7Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M17.5 41L22 47.5L26.5 41Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1"/>`;
+      }
+      // Kim Cương: 2 cặp cánh
+      if (i === 4) {
+        return `<path d="M8.5 11L1 6.5L3.2 16.5L8.5 18.5ZM8.5 19.5L2 18.5L5.2 27L8.5 27ZM35.5 11L43 6.5L40.8 16.5L35.5 18.5ZM35.5 19.5L42 18.5L38.8 27L35.5 27Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M12 7.5L15 1.5L19 4.8L22 0.8L25 4.8L29 1.5L32 7.5Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M17.5 41L22 47.8L26.5 41Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1"/>`;
+      }
+      // Cao Thủ: 3 cặp cánh
+      return `<path d="M9 9.5L0.5 2.5L2.5 14L8.5 16ZM8.5 16L0.5 15L3.5 23L8.5 24ZM8.5 24L2 25L5.5 33L9.5 32ZM35 9.5L43.5 2.5L41.5 14L35.5 16ZM35.5 16L43.5 15L40.5 23L35.5 24ZM35.5 24L42 25L38.5 33L34.5 32Z" fill="url(#g5)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+             `<path d="M11 8L13.5 1L18 5.2L22 0.5L26 5.2L30.5 1L33 8Z" fill="url(#g5)" stroke="#FFD23F" stroke-width="1" stroke-linejoin="round"/>` +
+             `<path d="M17 40.5L22 48L27 40.5L22 43Z" fill="url(#g5)" stroke="#FFD23F" stroke-width="1" stroke-linejoin="round"/>`;
+    }
 
     function emblem(i, dark, mid) {
-      if (i <= 3) {
+      // Đồng & Bạc: Giữ vạch giáp gọn gàng
+      if (i <= 2) {
         let s = "";
         for (let k = 0; k < i; k++) {
-          const y = 24 + i * 3.5 - k * 7;
-          const p = `M12 ${y}L20 ${y - 7.5}L28 ${y}`;
-          s += `<path d="${p}" transform="translate(0 1)" fill="none" stroke="${dark}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" opacity=".4"/>`;
-          s += `<path d="${p}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+          const y = 24.5 + i * 3.2 - k * 6.5;
+          const p = `M15 ${y}L22 ${y - 6.5}L29 ${y}`;
+          s += `<path d="${p}" transform="translate(0 1.2)" fill="none" stroke="${dark}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`;
+          s += `<path d="${p}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
         return s;
       }
-      if (i === 4) {
-        const gem = "M20 11L29 20L20 36L11 20Z";
-        return `<path d="${gem}" transform="translate(0 1)" fill="${dark}" opacity=".4"/>` +
-               `<path d="${gem}" fill="#fff"/>` +
-               `<path d="M20 11L29 20L20 20Z" fill="rgba(0,0,0,.08)"/>` +
-               `<path d="M11 20L20 20L20 36Z" fill="rgba(0,0,0,.22)"/>` +
-               `<path d="M29 20L20 20L20 36Z" fill="rgba(0,0,0,.1)"/>` +
-               `<path d="M20 11V36M11 20H29" stroke="rgba(0,0,0,.12)" stroke-width=".6"/>`;
+      // Vàng: Thanh Kiếm chiến binh sắc cạnh
+      if (i === 3) {
+        const blade = "M22 11.2L24.6 15.2V27.2H19.4V15.2Z";
+        const guard = "M14.2 26L19.4 27.2H24.6L29.8 26L28.2 29.2H15.8Z";
+        const hilt = "M20.6 29.2H23.4V33L22 35.6L20.6 33Z";
+        return `<path d="${blade} ${guard} ${hilt}" transform="translate(0 1.3)" fill="${dark}" opacity=".55"/>` +
+               `<path d="${blade}" fill="#fff"/>` +
+               `<path d="M22 11.2L24.6 15.2V27.2H22Z" fill="rgba(0,0,0,.16)"/>` +
+               `<path d="${guard}" fill="#fff"/>` +
+               `<path d="${hilt}" fill="#fff"/>` +
+               `<line x1="22" y1="14" x2="22" y2="26.5" stroke="${mid}" stroke-width=".9"/>`;
       }
-      const crown = "M9.5 31L11.5 16L16.5 22.5L20 12L23.5 22.5L28.5 16L30.5 31Z";
-      const base = "M9.5 31H30.5L29.5 34.5H10.5Z";
-      return `<path d="${crown}" transform="translate(0 1)" fill="${dark}" opacity=".4"/>` +
-             `<path d="${base}" transform="translate(0 1)" fill="${dark}" opacity=".4"/>` +
-             `<path d="${crown}" fill="#fff"/>` +
-             `<path d="${base}" fill="#fff"/>` +
-             `<circle cx="20" cy="12" r="1.6" fill="${mid}"/>` +
-             `<circle cx="11.5" cy="16" r="1.3" fill="${mid}"/>` +
-             `<circle cx="28.5" cy="16" r="1.3" fill="${mid}"/>`;
+      // Kim Cương: Đầu Sư Tử Băng hình học
+      if (i === 4) {
+        const lion = "M15 15.5L17.5 12.5L22 14.5L26.5 12.5L29 15.5L30.5 21.5L27 28.5L22 33L17 28.5L13.5 21.5Z";
+        return `<path d="${lion}" transform="translate(0 1.3)" fill="${dark}" opacity=".55"/>` +
+               `<path d="${lion}" fill="#fff"/>` +
+               `<path d="M17 20L20.5 21.5L17.8 22.6ZM27 20L23.5 21.5L26.2 22.6Z" fill="${dark}"/>` +
+               `<path d="M20.2 25.2L22 23.8L23.8 25.2L22 27.6Z" fill="${mid}"/>`;
+      }
+      // Cao Thủ: Đầu Rồng Thần mắt vàng rực
+      const dragon = "M14.5 11.5L18.5 16.5L22 14.5L25.5 16.5L29.5 11.5L28 18.5L30.8 21.5L27.5 25.8L25.5 33L22 30.2L18.5 33L16.5 25.8L13.2 21.5L16 18.5Z";
+      return `<path d="${dragon}" transform="translate(0 1.3)" fill="${dark}" opacity=".65"/>` +
+             `<path d="${dragon}" fill="#fff"/>` +
+             `<polygon points="17.2,20.2 20.8,22.2 17.8,23.2" fill="#FFD23F"/>` +
+             `<polygon points="26.8,20.2 23.2,22.2 26.2,23.2" fill="#FFD23F"/>` +
+             `<path d="M19.5 26.5L22 24.5L24.5 26.5L22 28.2Z" fill="${mid}"/>`;
+    }
+
+    function phoenixSymbol(a, b, c, d, e) {
+      // Rank 6: Chỉ có Phượng Hoàng Lửa sải cánh, không khung khiên
+      const wings = "M22 13.5L18.5 17L10 9.5L1.5 6.5L5.5 15L1.5 16.5L7.5 22.5L4 25L12.5 28L17.5 25.5L18.5 33.5L13 40L18.5 38.5L22 46.5L25.5 38.5L31 40L25.5 33.5L26.5 25.5L31.5 28L40 25L36.5 22.5L42.5 16.5L38.5 15L42.5 6.5L34 9.5L25.5 17Z";
+      const crest = "M22 2.5L24.5 8.5L23.2 13.5H20.8L19.5 8.5Z";
+      const inner = "M22 16L16.5 19.5L9.5 14.5L13.5 21.5L18.5 22.5L22 37L25.5 22.5L30.5 21.5L34.5 14.5L27.5 19.5Z";
+      return `<symbol id="s6" viewBox="0 0 44 48">` +
+               `<path d="${crest}" fill="url(#g6)" stroke="${e}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="${wings}" fill="url(#g6)" stroke="${e}" stroke-width="1.2" stroke-linejoin="round"/>` +
+               `<path d="${inner}" fill="${d}" opacity=".92"/>` +
+               `<polygon points="22,19 24.4,22.5 22,27.5 19.6,22.5" fill="${c}"/>` +
+               `<polygon points="22,9.5 23.3,12.5 22,14.5 20.7,12.5" fill="#fff"/>` +
+             `</symbol>`;
     }
 
     document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${RC.map(([a, b, c, d, e], j) => {
       const i = j + 1;
-      return `<linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>` +
-        `<radialGradient id="ig${i}" cx=".5" cy=".32" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>` +
-        `<symbol id="s${i}" viewBox="0 0 40 48">` +
+      const grad = `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>` +
+        `<radialGradient id="ig${i}" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>`;
+      if (i === 6) return grad + phoenixSymbol(a, b, c, d, e);
+      return grad + `<symbol id="s${i}" viewBox="0 0 44 48">` +
+          `${armorWings(i, e)}` +
           `<path d="${SH}" fill="url(#g${i})"/>` +
-          `<path d="${SH}" fill="none" stroke="${e}" stroke-width="1.2"/>` +
+          `<path d="${SH_R}" fill="rgba(0,0,0,.18)"/>` +
+          `<path d="${SH}" fill="none" stroke="${i === 5 ? "#FFD23F" : e}" stroke-width="1.3"/>` +
           `<path d="${SH_IN}" fill="url(#ig${i})"/>` +
           `<path d="${SH_IN}" fill="none" stroke="${d}" stroke-width=".9" stroke-opacity=".85"/>` +
-          `<ellipse cx="20" cy="12" rx="10" ry="2.5" fill="#fff" opacity=".16"/>` +
           `${emblem(i, e, b)}` +
         `</symbol>`;
     }).join("")}</defs></svg>`);
 
-    const sh = r => `<svg class="sh${r >= 5 ? " g" + r : ""}" viewBox="0 0 40 48" aria-hidden="true"><use href="#s${r}"/></svg>`;
-    const EMPTY = `<svg class="sh" viewBox="0 0 40 48" aria-hidden="true"><path d="${SH}" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
+    const sh = r => `<svg class="sh${r >= 3 ? " g" + r : ""}" viewBox="0 0 44 48" aria-hidden="true"><use href="#s${r}"/></svg>`;
+    const EMPTY = `<svg class="sh" viewBox="0 0 44 48" aria-hidden="true"><path d="${SH}" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
 
     // ---- Quản lý Dữ liệu & Trạng thái ----
     const SK = "atomic-rank-v5";
@@ -95,7 +147,7 @@
             icon: "📚",
             name: "Đọc sách chuyên sâu",
             type: "ranked",
-            criteria: ["10 trang", "20 trang", "30 trang", "60 trang", "90+ trang"],
+            criteria: ["10 trang", "20 trang", "30 trang", "60 trang", "90 trang", "120+ trang"],
             logs: seed([-1, -2, -3, -4, -5, -6], [3, 2, 4, 1, 3, 5])
           },
           {
@@ -103,7 +155,7 @@
             icon: "💧",
             name: "Uống đủ 2 lít nước",
             type: "simple",
-            criteria: ["", "", "", "", ""],
+            criteria: ["", "", "", "", "", ""],
             logs: seed([-2, -3, -4, -5, -9, -10, -11, -12])
           },
           {
@@ -111,7 +163,7 @@
             icon: "💪",
             name: "Tập thể dục",
             type: "simple",
-            criteria: ["", "", "", "", ""],
+            criteria: ["", "", "", "", "", ""],
             logs: seed([0, -1, -2])
           }
         ],
@@ -147,10 +199,9 @@
 
     function migrateSixRankData(habits) {
       habits.forEach(h => {
-        if (Array.isArray(h.criteria)) h.criteria.splice(3, 1);
-        Object.values(h.logs || {}).forEach(log => {
-          if (Number.isInteger(log.rank) && log.rank >= 4 && log.rank <= 6) log.rank--;
-        });
+        if (Array.isArray(h.criteria) && h.criteria.length < 6) {
+          h.criteria = [...h.criteria, ...Array(6 - h.criteria.length).fill("")];
+        }
       });
     }
 
@@ -540,7 +591,7 @@
       const rk = h.type === "ranked";
       const tdDone = isDone(h, tk);
       const tdFrz = isFrozen(h, tk);
-      const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", ""];
+      const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
 
       const cells = week.map((d, i) => {
         const k = key(d);

@@ -18,8 +18,9 @@
       --r1: #B87333;
       --r2: #8FA3B8;
       --r3: #F2B705;
-      --r4: #7C5CF0;
-      --r5: #E5383B;
+      --r4: #00B4D8;
+      --r5: #9D2EC5;
+      --r6: #FF6B00;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -585,8 +586,34 @@
       display: block;
     }
 
+    .g3 {
+      filter: drop-shadow(0 0 3px #F7B80188);
+    }
+
+    .g4 {
+      filter: drop-shadow(0 0 4px #18D2F8aa);
+    }
+
     .g5 {
-      filter: drop-shadow(0 0 5px #E5383Bbb);
+      filter: drop-shadow(0 0 6px #C77DFFdd);
+      animation: rankPulse 2.2s ease-in-out infinite;
+    }
+
+    .g6 {
+      filter: drop-shadow(0 0 7px #FF7B00ee);
+      animation: phoenixGlow 2s ease-in-out infinite;
+    }
+
+    @keyframes phoenixGlow {
+      50% {
+        filter: drop-shadow(0 0 11px #FF2A3C) drop-shadow(0 0 4px #FFF3B0);
+      }
+    }
+
+    @keyframes rankPulse {
+      50% {
+        filter: drop-shadow(0 0 9px #E0AAFF) drop-shadow(0 0 3px #FFD23F);
+      }
     }
 
     /* Rank Popup Bubble */
@@ -641,7 +668,13 @@
 
     .rank-popup .rk {
       flex: 1;
-      padding: 6px 2px;
+      min-width: 0;
+      padding: 5px 1px;
+    }
+
+    .rank-popup .rk span,
+    .week-rank-popup .rk span {
+      font-size: 9.5px;
     }
 
     .rank-popup .rk .sh {
