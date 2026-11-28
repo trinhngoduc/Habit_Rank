@@ -651,7 +651,7 @@
 
     let last = null;
     let tab = "today";
-    let onlyTodo = false;
+    let onlyDone = false;
     const hmSel = Object.create(null);
     const wkSel = Object.create(null);
     const wkPos = Object.create(null);
@@ -1500,24 +1500,20 @@
       return `<div class="hero-div" aria-hidden="true"><i></i>${dividerSvg(f)}<i></i></div>`;
     }
 
-    function heroOrnaments(f) {
+    function heroOrnaments(f, titleIdx) {
       return `<div class="hero-ornaments" aria-hidden="true">
         ${f >= 1 ? '<i class="hf hf1"></i>' : ""}${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
-        ${f >= 2 ? '<span class="hero-sigil">✦</span>' : ""}
       </div>`;
     }
 
     function galleryPreview(f, titleIdx) {
-      const emblem = tierCrestSvg(f, titleIdx, 3);
-      return `<div class="gal-preview" data-form="${f}" aria-hidden="true">
+      return `<div class="gal-preview" aria-hidden="true">
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
-        <div class="gal-emblem">${emblem}</div>
-        <span class="gal-index">${String(titleIdx + 1).padStart(2, "0")}</span>
       </div>`;
     }
 
@@ -1614,7 +1610,7 @@
       const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
 
       heroEl.innerHTML = `
-        ${heroOrnaments(info.tier)}
+        ${heroOrnaments(info.tier, titleIndexOf(info))}
         <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:var(--tc)">
           <div class="career-head">
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
@@ -1627,6 +1623,7 @@
               <button class="merit-pill rank-gallery-btn" type="button" data-open-gallery aria-haspopup="dialog" aria-controls="rankGalleryModal" title="Xem 51 cấp quân hàm">🎖️ Quân hàm</button>
             </div>
           </div>
+          <div class="hero-watermark" aria-hidden="true">${crestSvg}</div>
           ${medalsHtml}
           ${heroDivider(info.tier)}
           <div class="career-progress">
@@ -1652,12 +1649,12 @@
 
       const todoBtn = $("todoFilterBtn");
       todoBtn.hidden = tab !== "today" || scheduledToday.length === 0;
-      todoBtn.classList.toggle("on", onlyTodo);
-      const remainCount = scheduledToday.filter(h => !isDone(h, tk) && !isFrozen(h, tk)).length;
-      todoBtn.textContent = onlyTodo ? `Chưa xong (${remainCount})` : "Chưa xong";
+      todoBtn.classList.toggle("on", onlyDone);
+      const doneCount = scheduledToday.filter(h => isDone(h, tk)).length;
+      todoBtn.textContent = `Hoàn thành${onlyDone ? ` (${doneCount})` : ""}`;
 
-      const visibleHabits = onlyTodo
-        ? todayVisible.filter(h => isScheduled(h, today) && !isDone(h, tk) && !isFrozen(h, tk))
+      const visibleHabits = onlyDone
+        ? todayVisible.filter(h => isScheduled(h, today) && isDone(h, tk))
         : todayVisible;
       $("list").innerHTML = n
         ? (visibleHabits.length
@@ -1795,7 +1792,7 @@
     let dragState = null;
 
     $("list").addEventListener("pointerdown", e => {
-      if (onlyTodo) return;
+      if (onlyDone) return;
       const handle = e.target.closest("[data-drag-handle]");
       const card = handle?.closest(".habit-card");
       if (!card || e.target.closest("button") || e.target.closest("details")) return;
@@ -2201,9 +2198,9 @@
       scheduleCloudSave();
     };
 
-    // ---- Lọc Chưa Xong ----
+    // ---- Lọc thói quen đã hoàn thành ----
     $("todoFilterBtn").onclick = () => {
-      onlyTodo = !onlyTodo;
+      onlyDone = !onlyDone;
       render();
     };
 
