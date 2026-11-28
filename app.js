@@ -136,6 +136,8 @@
     const EMPTY = `<svg class="sh" viewBox="0 0 44 48" aria-hidden="true"><path d="${SH}" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
 
     // ---- Quản lý Dữ liệu & Trạng thái ----
+    const SK = "atomic-rank-v5";
+    const LEGACY_SK = "atomic-rank-v4";
     const TK = "atomic-rank-theme";
     const firebaseConfig = {
       apiKey: "AIzaSyBFntSvtaBMoy-XH60ZoL6NSpMMnv8wrro",
@@ -194,25 +196,37 @@
         Number.isFinite(entry.at) &&
         isDateKey(entry.startKey) &&
         (entry.previousStartKey === null || isDateKey(entry.previousStartKey)) &&
-        Number.isInteger(entry.fromLevel) && entry.fromLevel > 0 &&
+        Number.isInteger(entry.fromLevel) &&
+        entry.fromLevel > 0 &&
         typeof entry.fromTitle === "string" &&
-        Number.isFinite(entry.fromXp) && entry.fromXp >= 0 &&
-        Number.isFinite(entry.fromMerit) && entry.fromMerit >= 0 && entry.fromMerit <= 100
+        Number.isFinite(entry.fromXp) &&
+        entry.fromXp >= 0 &&
+        Number.isFinite(entry.fromMerit) &&
+        entry.fromMerit >= 0 &&
+        entry.fromMerit <= 100
       ).slice(-5).map(entry => ({
-        id: entry.id, at: entry.at, startKey: entry.startKey,
-        previousStartKey: entry.previousStartKey, fromLevel: entry.fromLevel,
-        fromTitle: entry.fromTitle, fromXp: entry.fromXp,
+        id: entry.id,
+        at: entry.at,
+        startKey: entry.startKey,
+        previousStartKey: entry.previousStartKey,
+        fromLevel: entry.fromLevel,
+        fromTitle: entry.fromTitle,
+        fromXp: entry.fromXp,
         fromMerit: entry.fromMerit,
         undoneAt: Number.isFinite(entry.undoneAt) ? entry.undoneAt : null
       }));
     }
 
-    // Firebase là nguồn dữ liệu duy nhất. Trạng thái tạm này chỉ tồn tại
-    // trong bộ nhớ cho tới khi tài khoản tải xong tài liệu Firestore.
-    let H = [];
-    let globalRest = {};
-    let careerStartKey = null;
-    let careerResetHistory = [];
+    // Habit data is never loaded from browser storage. Firebase is the only persistent source.
+    function loadState() {
+      return defaultData();
+    }
+
+    let state = loadState();
+    let H = state.habits;
+    let globalRest = state.globalRest;
+    let careerStartKey = state.careerStartKey;
+    let careerResetHistory = state.careerResetHistory;
     let firebaseAuthSdk = null;
     let firebaseFirestoreSdk = null;
     let firebaseAuth = null;
@@ -226,8 +240,6 @@
     let cloudSaveTimer = null;
     let cloudWriteChain = Promise.resolve();
     let lastSyncedState = null;
-    let lastCloudRevision = 0;
-    let cloudConflict = false;
     const syncClientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
     function stableSerialize(value) {
@@ -270,20 +282,6 @@
       if (isError && message) toast(message);
     }
 
-    function setAuthGate(loading, message, forceVisible = false) {
-      const gate = $("authGate");
-      const note = $("authGateNote");
-      const button = $("authGateLogin");
-      if (!gate) return;
-      gate.hidden = !forceVisible && !!(firebaseUser && cloudSyncReady);
-      if (note && message) note.textContent = message;
-      if (button) {
-        button.disabled = loading || !firebaseAuthSdk || !firebaseAuth || !authOriginAllowed;
-        button.textContent = cloudConflict ? "Tải lại dữ liệu mới nhất" : loading ? "Đang kết nối…" : "Đăng nhập bằng Google";
-      }
-      document.body.classList.toggle("auth-locked", !gate.hidden);
-    }
-
     function firebaseErrorMessage(error) {
       if (error?.code === "auth/unauthorized-domain") return "Thêm domain hiện tại vào Authentication > Settings > Authorized domains.";
       if (error?.code === "auth/operation-not-allowed" || error?.code === "auth/configuration-not-found") return "Bật Google trong Firebase Console > Authentication > Sign-in method.";
@@ -308,53 +306,38 @@
     }
 
     async function flushCloudSave(uid = firebaseUser?.uid) {
-      if (cloudSaveTimer) { clearTimeout(cloudSaveTimer); cloudSaveTimer = null; }
-      if (!uid || !firebaseUser || firebaseUser.uid !== uid || !cloudSyncReady || !firebaseFirestoreSdk || cloudConflict) return false;
+      if (cloudSaveTimer) {
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = null;
+      }
+      if (!uid || !firebaseUser || firebaseUser.uid !== uid || !cloudSyncReady || !firebaseFirestoreSdk) return false;
 
       const stateToSave = syncState();
       const signature = stableSerialize(stateToSave);
       if (signature === lastSyncedState) return true;
 
       const ref = firebaseFirestoreSdk.doc(firestoreDb, "users", uid);
-      const write = cloudWriteChain.catch(() => {}).then(() => firebaseFirestoreSdk.runTransaction(firestoreDb, async transaction => {
-        const snap = await transaction.get(ref);
-        const remoteRevision = snap.exists() && Number.isInteger(snap.data().revision) ? snap.data().revision : 0;
-        if (remoteRevision !== lastCloudRevision) {
-          const error = new Error("Dữ liệu trên thiết bị khác vừa thay đổi. Hãy tải lại app để nhận bản mới nhất trước khi tiếp tục.");
-          error.code = "app/cloud-conflict";
-          throw error;
-        }
-        const nextRevision = remoteRevision + 1;
-        transaction.set(ref, {
-          ...stateToSave,
-          writerId: syncClientId,
-          revision: nextRevision,
-          updatedAt: firebaseFirestoreSdk.serverTimestamp()
-        });
-        return nextRevision;
-      }));
+      const payload = {
+        ...stateToSave,
+        writerId: syncClientId,
+        updatedAt: firebaseFirestoreSdk.serverTimestamp()
+      };
+      const write = cloudWriteChain.catch(() => {}).then(() => firebaseFirestoreSdk.setDoc(ref, payload));
       cloudWriteChain = write;
 
       try {
-        const revision = await write;
-        lastCloudRevision = revision;
+        await write;
         lastSyncedState = signature;
         if (firebaseUser?.uid === uid) setSyncStatus("");
         return true;
       } catch (error) {
-        if (error?.code === "app/cloud-conflict") {
-          cloudConflict = true;
-          showSyncError("Phát hiện xung đột đồng bộ", error);
-          setAuthGate(false, "Một thiết bị khác vừa cập nhật hồ sơ. Để tránh ghi đè dữ liệu mới, thao tác chưa lưu trên thiết bị này đang bị khóa. Tải lại để nhận dữ liệu mới nhất.", true);
-        } else {
-          showSyncError("Không thể lưu lên Firestore", error);
-        }
+        showSyncError("Không thể lưu lên Firestore", error);
         return false;
       }
     }
 
     function scheduleCloudSave() {
-      if (!firebaseUser || !cloudSyncReady || applyingCloudState || !firebaseFirestoreSdk || cloudConflict) return;
+      if (!firebaseUser || !cloudSyncReady || applyingCloudState || !firebaseFirestoreSdk) return;
       if (stableSerialize(syncState()) === lastSyncedState) return;
       if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
       setSyncStatus("Đang đồng bộ…");
@@ -370,19 +353,10 @@
       if (firebaseUser?.uid !== user.uid) return;
       try {
         if (!snapshot.exists()) {
-          // Tài khoản mới: tạo dữ liệu khởi tạo trực tiếp trên Firebase.
-          const initial = defaultData();
-          H = initial.habits;
-          globalRest = initial.globalRest;
-          careerStartKey = initial.careerStartKey;
-          careerResetHistory = initial.careerResetHistory;
           cloudSyncReady = true;
-          lastCloudRevision = 0;
           lastSyncedState = null;
-          render();
-          setSyncStatus("Đang tạo hồ sơ trên Firebase…");
-          const created = await flushCloudSave(user.uid);
-          if (created) setAuthGate(false, "");
+          setSyncStatus("Đang tải dữ liệu lên Firebase…");
+          scheduleCloudSave();
           return;
         }
 
@@ -395,22 +369,13 @@
           careerResetHistory: normalizeCareerResetHistory(data.careerResetHistory)
         };
         const remoteSignature = stableSerialize(remoteState);
+        const localSignature = stableSerialize(syncState());
         const firstSnapshot = !cloudSyncReady;
-        const isOwnWrite = data.writerId === syncClientId;
-        const hasUnsavedLocalChanges = cloudSyncReady && stableSerialize(syncState()) !== lastSyncedState;
-
-        if (!firstSnapshot && !isOwnWrite && hasUnsavedLocalChanges && remoteSignature !== lastSyncedState) {
-          cloudConflict = true;
-          showSyncError("Phát hiện xung đột đồng bộ", new Error("Thiết bị khác vừa cập nhật dữ liệu trong lúc thiết bị này có thay đổi chưa lưu. Tạm dừng ghi để tránh ghi đè dữ liệu."));
-          setAuthGate(false, "Một thiết bị khác vừa cập nhật hồ sơ. Để tránh ghi đè dữ liệu mới, thao tác chưa lưu trên thiết bị này đang bị khóa. Tải lại để nhận dữ liệu mới nhất.", true);
-          return;
-        }
-
+        
         cloudSyncReady = true;
-        lastCloudRevision = Number.isInteger(data.revision) ? data.revision : 0;
         lastSyncedState = remoteSignature;
 
-        if (firstSnapshot || (!isOwnWrite && remoteSignature !== stableSerialize(syncState()))) {
+        if ((firstSnapshot || data.writerId !== syncClientId) && remoteSignature !== localSignature) {
           applyingCloudState = true;
           try {
             H = remoteState.habits;
@@ -421,11 +386,9 @@
           } finally {
             applyingCloudState = false;
           }
-          if (firstSnapshot) toast("Đã tải dữ liệu từ Firebase");
-          else toast("Đã cập nhật dữ liệu từ thiết bị khác");
+          toast(firstSnapshot ? "Đã tải dữ liệu từ Firebase" : "Đã cập nhật từ thiết bị khác");
         }
         setSyncStatus("");
-        setAuthGate(false, "");
       } catch (error) {
         cloudSyncReady = false;
         showSyncError("Không thể đọc dữ liệu Firestore", error);
@@ -444,9 +407,6 @@
       firebaseUser = user;
       cloudSyncReady = false;
       lastSyncedState = null;
-      lastCloudRevision = 0;
-      cloudConflict = false;
-      setAuthGate(!!user, user ? "Đang tải dữ liệu từ Firebase…" : "Đăng nhập Google để mở hồ sơ và đồng bộ dữ liệu.");
       if (!authOriginAllowed) {
         updateSyncButton(null);
         setSyncStatus("");
@@ -455,8 +415,6 @@
       updateSyncButton(user);
 
       if (!user) {
-        H = []; globalRest = {}; careerStartKey = null; careerResetHistory = [];
-        setAuthGate(false, "Đăng nhập Google để mở hồ sơ và đồng bộ dữ liệu.");
         setSyncStatus("");
         return;
       }
@@ -497,11 +455,9 @@
       } catch (error) {
         button.disabled = true;
         updateSyncButton(null);
-        setAuthGate(false, "Không thể kết nối Firebase. Kiểm tra mạng hoặc cấu hình Firebase rồi tải lại trang.");
         setSyncStatus("");
       }
     }
-
     // ---- Theme Sáng / Tối ----
     function applyTheme(t) {
       if (t === "light" || t === "dark") {
@@ -541,8 +497,6 @@
         button.disabled = false;
       }
     };
-
-    $("authGateLogin").onclick = () => cloudConflict ? location.reload() : $("syncBtn").click();
 
     // ---- Tính Streak hỗ trợ Freeze / Rest Mode ----
     function isFrozen(h, k) {
@@ -651,7 +605,7 @@
 
     let last = null;
     let tab = "today";
-    let onlyDone = false;
+    let onlyTodo = false;
     const hmSel = Object.create(null);
     const wkSel = Object.create(null);
     const wkPos = Object.create(null);
@@ -1461,6 +1415,13 @@
     }
 
     // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
+    const BEASTS = [
+      ["🐜", "Kiến"], ["🐕", "Chó chiến"], ["🐎", "Chiến mã"], ["🦌", "Nai"], ["🐗", "Lợn rừng"],
+      ["🐺", "Sói"], ["🦅", "Đại bàng"], ["🦂", "Bọ cạp"], ["🐻", "Gấu"], ["🐘", "Voi chiến"],
+      ["🐅", "Hổ"], ["🦁", "Sư tử"], ["🦈", "Cá mập"], ["🦏", "Tê giác"], ["🦄", "Kỳ lân"],
+      ["🦚", "Công"], ["🐉", "Rồng"]
+    ];
+
     function cornerSvg(f) {
       const p = [`<path class="o1" stroke-width="2" d="M3 17V8Q3 3 8 3H17"/>`];
       if (f >= 1) p.push(`<path class="o1" stroke-width="1" opacity=".65" d="M8 21V13Q8 8 13 8H21"/>`);
@@ -1501,19 +1462,23 @@
     }
 
     function heroOrnaments(f, titleIdx) {
+      const beast = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))][0];
       return `<div class="hero-ornaments" aria-hidden="true">
         ${f >= 1 ? '<i class="hf hf1"></i>' : ""}${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
+        <span class="hero-beast">${beast}</span>
       </div>`;
     }
 
     function galleryPreview(f, titleIdx) {
+      const b = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))];
       return `<div class="gal-preview" aria-hidden="true">
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
+        <span class="gal-beast">${b[0]}</span><span class="gal-beast-name">${b[1]}</span>
       </div>`;
     }
 
@@ -1616,14 +1581,13 @@
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
             <div class="career-ident">
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
-              <div class="career-level">Cấp ${info.lv} · ${info.group}</div>
+              <div class="career-level">Cấp ${info.lv} · ${info.group} · ${BEASTS[titleIndexOf(info)][0]} ${BEASTS[titleIndexOf(info)][1]}</div>
             </div>
             <div class="career-actions">
               <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
               <button class="merit-pill rank-gallery-btn" type="button" data-open-gallery aria-haspopup="dialog" aria-controls="rankGalleryModal" title="Xem 51 cấp quân hàm">🎖️ Quân hàm</button>
             </div>
           </div>
-          <div class="hero-watermark" aria-hidden="true">${crestSvg}</div>
           ${medalsHtml}
           ${heroDivider(info.tier)}
           <div class="career-progress">
@@ -1649,12 +1613,12 @@
 
       const todoBtn = $("todoFilterBtn");
       todoBtn.hidden = tab !== "today" || scheduledToday.length === 0;
-      todoBtn.classList.toggle("on", onlyDone);
-      const doneCount = scheduledToday.filter(h => isDone(h, tk)).length;
-      todoBtn.textContent = `Hoàn thành${onlyDone ? ` (${doneCount})` : ""}`;
+      todoBtn.classList.toggle("on", onlyTodo);
+      const remainCount = scheduledToday.filter(h => !isDone(h, tk) && !isFrozen(h, tk)).length;
+      todoBtn.textContent = onlyTodo ? `Chưa xong (${remainCount})` : "Chưa xong";
 
-      const visibleHabits = onlyDone
-        ? todayVisible.filter(h => isScheduled(h, today) && isDone(h, tk))
+      const visibleHabits = onlyTodo
+        ? todayVisible.filter(h => isScheduled(h, today) && !isDone(h, tk) && !isFrozen(h, tk))
         : todayVisible;
       $("list").innerHTML = n
         ? (visibleHabits.length
@@ -1686,7 +1650,7 @@
       const bar = $("previewBar");
       const sel = $("pvTitle");
       if (!bar || !sel) return;
-      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name}</option>`).join("");
+      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name} · ${BEASTS[i][0]} ${BEASTS[i][1]}</option>`).join("");
 
       const maxLv = LEVELS.length - 1;
       function sync() {
@@ -1792,7 +1756,7 @@
     let dragState = null;
 
     $("list").addEventListener("pointerdown", e => {
-      if (onlyDone) return;
+      if (onlyTodo) return;
       const handle = e.target.closest("[data-drag-handle]");
       const card = handle?.closest(".habit-card");
       if (!card || e.target.closest("button") || e.target.closest("details")) return;
@@ -2198,9 +2162,9 @@
       scheduleCloudSave();
     };
 
-    // ---- Lọc thói quen đã hoàn thành ----
+    // ---- Lọc Chưa Xong ----
     $("todoFilterBtn").onclick = () => {
-      onlyDone = !onlyDone;
+      onlyTodo = !onlyTodo;
       render();
     };
 
@@ -2284,12 +2248,12 @@
       if (!firstConfirm) return;
 
       const secondConfirm = window.confirm(
-        "Xác nhận lần thứ hai: Quân công và Điểm kỷ luật sẽ bắt đầu tính lại ngay từ hôm nay. Những thói quen đã hoàn thành hôm nay sẽ được tính vào chu kỳ mới. Bạn có chắc chắn muốn tiếp tục?"
+        "Xác nhận lần thứ hai: Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ ngày mai. Bạn có chắc chắn muốn tiếp tục?"
       );
       if (!secondConfirm) return;
 
       const at = Date.now();
-      const startKey = tk;
+      const startKey = key(add(today, 1));
       careerResetHistory = normalizeCareerResetHistory([...careerResetHistory, {
         id: `${at}-${Math.random().toString(36).slice(2, 8)}`,
         at,
@@ -2568,7 +2532,7 @@
       toast("Đã lưu thay đổi");
     };
 
-    // Chỉ hiển thị dữ liệu sau khi Firebase xác thực và tải xong hồ sơ.
-    setAuthGate(false, "Đang kết nối Firebase…");
+    // Khởi chạy lần đầu
+    render();
     void initializeFirebase();
   
