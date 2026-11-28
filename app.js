@@ -1,5 +1,6 @@
     const RANKS = ["Quân Dịch", "Tiểu Công", "Lập Công", "Đại Công", "Kỳ Công", "Thần Công"];
     const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const MAX_FREEZES_PER_WEEK = 2;
     const ALL_DAYS = DAYS.map((_, i) => i);
     const $ = id => document.getElementById(id);
     const pad = n => String(n).padStart(2, "0");
@@ -530,6 +531,32 @@
     // ---- Tính Streak hỗ trợ Freeze / Rest Mode ----
     function isFrozen(h, k) {
       return !!(h.logs[k]?.frozen || globalRest[k]);
+    }
+
+    function getFreezeCountThisWeek(h, date = today) {
+      const monday = add(date, -((date.getDay() + 6) % 7));
+      let count = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = add(monday, i);
+        if (isFrozen(h, key(d)) && isScheduled(h, d)) count++;
+      }
+      return count;
+    }
+
+    function canFreeze(h, dateStr) {
+      const d = new Date(`${dateStr}T00:00:00`);
+      if (!Number.isFinite(d.getTime())) return { ok: false, msg: "Ngày không hợp lệ." };
+      if (!isScheduled(h, d)) return { ok: false, msg: "Ngày này không nằm trong lịch hoạt động." };
+      if (getFreezeCountThisWeek(h, d) >= MAX_FREEZES_PER_WEEK) {
+        return { ok: false, msg: `Đã hết vé nghỉ tuần này (tối đa ${MAX_FREEZES_PER_WEEK} ngày).` };
+      }
+
+      const prevD = add(d, -1);
+      if (isScheduled(h, prevD) && isFrozen(h, key(prevD))) {
+        return { ok: false, msg: "Không thể nghỉ 2 ngày liên tiếp! Hãy hoàn thành hôm nay để giữ chuỗi." };
+      }
+
+      return { ok: true };
     }
 
     function isDone(h, k) {
@@ -1177,6 +1204,10 @@
       const rk = h.type === "ranked";
       const tdDone = isDone(h, tk);
       const tdFrz = isFrozen(h, tk);
+      const isFrzToday = !!h.logs[tk]?.frozen;
+      const frzCheck = canFreeze(h, tk);
+      const canToggleFreeze = isFrzToday || frzCheck.ok;
+      const frzTitle = isFrzToday ? "Bỏ tạm nghỉ" : (canToggleFreeze ? "Tạm nghỉ" : frzCheck.msg);
       const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
       const safeIcon = escapeHtml(h.icon || "✨");
 
@@ -1276,9 +1307,9 @@
             <details class="habit-menu">
               <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
               <div class="habit-menu-items">
-                <button class="mbtn${h.logs[tk]?.frozen ? " on" : ""}" data-h="${h.id}" data-frz="1" title="Đóng băng chuỗi hôm nay">❄️ ${h.logs[tk]?.frozen ? "Bỏ nghỉ" : "Tạm nghỉ"}</button>
-                <button class="mbtn" data-h="${h.id}" data-edit="1" title="Chỉnh sửa thói quen">✏️ Sửa</button>
-                <button class="mbtn" data-h="${h.id}" data-del="1">Xóa</button>
+                <button class="action-icon-btn${isFrzToday ? " on" : ""}" data-h="${h.id}" data-frz="1" title="${frzTitle}" aria-label="${frzTitle}" ${canToggleFreeze ? "" : "disabled"}>❄️</button>
+                <button class="action-icon-btn" data-h="${h.id}" data-edit="1" title="Chỉnh sửa thói quen" aria-label="Chỉnh sửa thói quen">✏️</button>
+                <button class="action-icon-btn" data-h="${h.id}" data-del="1" title="Xóa thói quen" aria-label="Xóa thói quen">🗑️</button>
               </div>
             </details>
           </div>
@@ -1380,7 +1411,6 @@
 
       $("date").textContent = today.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
       $("hi").textContent = hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-      $("xpSummary").textContent = `Cấp ${info.lv} · ${info.title}`;
 
       const gFrz = !!globalRest[tk];
       $("globalFreezeBtn").classList.toggle("on", gFrz);
@@ -1744,10 +1774,16 @@
       if (t.dataset.frz) {
         if (h.logs[tk]?.frozen) {
           delete h.logs[tk];
-          toast("Đã tắt chế độ tạm nghỉ");
+          toast("Đã hủy nghỉ, chuỗi tiếp tục!");
         } else {
+          const check = canFreeze(h, tk);
+          if (!check.ok) {
+            toast(check.msg);
+            return;
+          }
           h.logs[tk] = { rank: null, frozen: true };
-          toast("❄️ Đã đóng băng chuỗi hôm nay");
+          const left = MAX_FREEZES_PER_WEEK - getFreezeCountThisWeek(h);
+          toast(`❄️ Đã đóng băng chuỗi (Còn ${left} vé tuần này)`);
         }
         scheduleCloudSave();
         render();
@@ -1866,8 +1902,16 @@
 
       if (t.dataset.hmfrz) {
         const k = t.dataset.hmfrz;
-        if (h.logs[k]?.frozen) delete h.logs[k];
-        else h.logs[k] = { rank: null, frozen: true };
+        if (h.logs[k]?.frozen) {
+          delete h.logs[k];
+        } else {
+          const check = canFreeze(h, k);
+          if (!check.ok) {
+            toast(check.msg);
+            return;
+          }
+          h.logs[k] = { rank: null, frozen: true };
+        }
         scheduleCloudSave();
         render();
         return;

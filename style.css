@@ -635,6 +635,15 @@
       box-shadow: 0 8px 24px #0002;
     }
 
+    .habit-menu-items:not(.rank-popup) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 10px;
+    }
+
     .habit-menu-items .mbtn {
       box-sizing: border-box;
       justify-content: center;
@@ -650,6 +659,42 @@
 
     .habit-menu-items .mbtn:hover {
       border-color: var(--mut);
+    }
+
+    .action-icon-btn {
+      all: unset;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 42px;
+      height: 42px;
+      border: 1.5px solid var(--line);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink);
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .action-icon-btn:hover:not(:disabled) {
+      background: rgba(128, 128, 128, 0.15);
+      transform: scale(1.05);
+    }
+
+    .action-icon-btn.on {
+      border-color: var(--r4);
+      background: color-mix(in srgb, var(--r4) 15%, transparent);
+      color: var(--r4);
+    }
+
+    .action-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(100%);
+      background: transparent;
     }
 
     .mbtn:disabled {
@@ -1569,7 +1614,7 @@
       outline-offset: 2px;
     }
 
-    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .habit-menu summary, .rank-menu summary, .merit-pill):focus-visible {
+    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .action-icon-btn, .habit-menu summary, .rank-menu summary, .merit-pill):focus-visible {
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
