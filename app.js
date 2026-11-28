@@ -1461,13 +1461,6 @@
     }
 
     // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
-    const BEASTS = [
-      ["🐜", "Kiến"], ["🐕", "Chó chiến"], ["🐎", "Chiến mã"], ["🦌", "Nai"], ["🐗", "Lợn rừng"],
-      ["🐺", "Sói"], ["🦅", "Đại bàng"], ["🦂", "Bọ cạp"], ["🐻", "Gấu"], ["🐘", "Voi chiến"],
-      ["🐅", "Hổ"], ["🦁", "Sư tử"], ["🦈", "Cá mập"], ["🦏", "Tê giác"], ["🦄", "Kỳ lân"],
-      ["🦚", "Công"], ["🐉", "Rồng"]
-    ];
-
     function cornerSvg(f) {
       const p = [`<path class="o1" stroke-width="2" d="M3 17V8Q3 3 8 3H17"/>`];
       if (f >= 1) p.push(`<path class="o1" stroke-width="1" opacity=".65" d="M8 21V13Q8 8 13 8H21"/>`);
@@ -1507,24 +1500,24 @@
       return `<div class="hero-div" aria-hidden="true"><i></i>${dividerSvg(f)}<i></i></div>`;
     }
 
-    function heroOrnaments(f, titleIdx) {
-      const beast = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))][0];
+    function heroOrnaments(f) {
       return `<div class="hero-ornaments" aria-hidden="true">
         ${f >= 1 ? '<i class="hf hf1"></i>' : ""}${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
-        <span class="hero-beast">${beast}</span>
+        ${f >= 2 ? '<span class="hero-sigil">✦</span>' : ""}
       </div>`;
     }
 
     function galleryPreview(f, titleIdx) {
-      const b = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))];
-      return `<div class="gal-preview" aria-hidden="true">
+      const emblem = tierCrestSvg(f, titleIdx, 3);
+      return `<div class="gal-preview" data-form="${f}" aria-hidden="true">
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
         ${crownSvg(f)}
-        <span class="gal-beast">${b[0]}</span><span class="gal-beast-name">${b[1]}</span>
+        <div class="gal-emblem">${emblem}</div>
+        <span class="gal-index">${String(titleIdx + 1).padStart(2, "0")}</span>
       </div>`;
     }
 
@@ -1621,7 +1614,7 @@
       const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
 
       heroEl.innerHTML = `
-        ${heroOrnaments(info.tier, titleIndexOf(info))}
+        ${heroOrnaments(info.tier)}
         <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:var(--tc)">
           <div class="career-head">
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
@@ -1633,17 +1626,6 @@
               <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
               <button class="merit-pill rank-gallery-btn" type="button" data-open-gallery aria-haspopup="dialog" aria-controls="rankGalleryModal" title="Xem 51 cấp quân hàm">🎖️ Quân hàm</button>
             </div>
-          </div>
-          <div class="rank-guardian" data-tier="${info.tier}" aria-label="Linh thú đại diện cho quân hàm ${escapeHtml(info.title)}">
-            <div class="guardian-aura"></div>
-            <div class="guardian-creature" aria-hidden="true">${BEASTS[titleIndexOf(info)][0]}</div>
-            <div class="guardian-copy">
-              <span class="guardian-kicker">LINH THÚ HỘ MỆNH · HỆ ${info.group}</span>
-              <strong>${BEASTS[titleIndexOf(info)][1]}</strong>
-              <span>${info.title} · Bậc ${info.sub}/3</span>
-            </div>
-            <div class="guardian-seal">${crestSvg}</div>
-            <div class="guardian-runes" aria-hidden="true">✦　✧　✦</div>
           </div>
           ${medalsHtml}
           ${heroDivider(info.tier)}
@@ -1707,7 +1689,7 @@
       const bar = $("previewBar");
       const sel = $("pvTitle");
       if (!bar || !sel) return;
-      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name} · ${BEASTS[i][0]} ${BEASTS[i][1]}</option>`).join("");
+      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name}</option>`).join("");
 
       const maxLv = LEVELS.length - 1;
       function sync() {
