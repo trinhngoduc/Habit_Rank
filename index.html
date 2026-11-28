@@ -56,8 +56,19 @@
           favicon.type = "image/png";
           favicon.href = pngUrl;
         }
+        const appCanvas = document.createElement("canvas");
+        appCanvas.width = 512;
+        appCanvas.height = 512;
+        const appContext = appCanvas.getContext("2d");
+        const background = appContext.createLinearGradient(0, 0, 512, 512);
+        background.addColorStop(0, "#2a2a35");
+        background.addColorStop(1, "#1a1a24");
+        appContext.fillStyle = background;
+        appContext.fillRect(0, 0, 512, 512);
+        appContext.drawImage(img, 77, 77, 358, 358);
+        const appIconUrl = appCanvas.toDataURL("image/png");
         const appleIcon = document.getElementById("appleTouchIcon");
-        if (appleIcon) appleIcon.href = pngUrl;
+        if (appleIcon) appleIcon.href = appIconUrl;
         const manifest = {
           name: "Habit Rank",
           short_name: "Habit Rank",
@@ -65,7 +76,7 @@
           display: "standalone",
           background_color: "#0A0F16",
           theme_color: "#0A0F16",
-          icons: [{ src: pngUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }]
+          icons: [{ src: appIconUrl, sizes: "512x512", type: "image/png", purpose: "any" }]
         };
         const manifestEl = document.getElementById("pwaManifest");
         if (manifestEl) {
