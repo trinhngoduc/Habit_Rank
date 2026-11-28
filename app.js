@@ -413,18 +413,7 @@
         const remoteSignature = stableSerialize(remoteState);
         const localSignature = stableSerialize(syncState());
         const firstSnapshot = !cloudSyncReady;
-        if (firstSnapshot && localDataExists && remoteSignature !== localSignature) {
-          const useCloudData = window.confirm(
-            "Tài khoản Firebase đã có dữ liệu khác với thiết bị này.\n\nOK: dùng dữ liệu Firebase, thay dữ liệu trên thiết bị.\nHủy: giữ dữ liệu trên thiết bị và tải lên Firebase, thay dữ liệu trên tài khoản."
-          );
-          if (!useCloudData) {
-            cloudSyncReady = true;
-            lastSyncedState = remoteSignature;
-            setSyncStatus("Đang giữ dữ liệu trên thiết bị và tải lên Firebase…");
-            scheduleCloudSave();
-            return;
-          }
-        }
+        
         cloudSyncReady = true;
         lastSyncedState = remoteSignature;
 
