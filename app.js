@@ -1253,7 +1253,7 @@
     }
 
     // ---- Render Thẻ Thói Quen Hôm Nay (Compact) ----
-    function card(h) {
+    function card(h, canMoveUp, canMoveDown) {
       const s = calc(h);
       const rk = h.type === "ranked";
       const tdDone = isDone(h, tk);
@@ -1326,8 +1326,8 @@
              <summary class="big sq" aria-label="Chọn Rank hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</summary>
              <div class="habit-menu-items rank-popup">
                <div class="tray-hdr">
-                 <span>Rank hôm nay${activeRank ? `: <b>${RANKS[activeRank - 1]}</b>` : ""}</span>
-                 <span class="tray-crit">${activeCrit}</span>
+                 <span class="tray-title">Rank hôm nay${activeRank ? `: <b>${RANKS[activeRank - 1]}</b>` : ""}</span>
+                 ${tdDone ? `<button class="action-icon-btn rank-clear" type="button" data-h="${h.id}" data-clear="1" title="Bỏ đánh dấu hôm nay" aria-label="Bỏ đánh dấu hôm nay">🗑️</button>` : ""}
                </div>
                <div class="rank-list">
                  ${RANKS.map((r, i) => `
@@ -1337,7 +1337,6 @@
                    </button>
                  `).join("")}
                </div>
-               ${tdDone ? `<button class="mbtn" data-h="${h.id}" data-clear="1" style="justify-content:center;margin-top:8px;border:1px solid var(--line)">Bỏ đánh dấu</button>` : ""}
              </div>
            </details>`
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
@@ -1363,12 +1362,15 @@
               <div class="habit-menu-items">
                 <button class="action-icon-btn${isFrzToday ? " on" : ""}" data-h="${h.id}" data-frz="1" title="${frzTitle}" aria-label="${frzTitle}" ${canToggleFreeze ? "" : "disabled"}>❄️</button>
                 <button class="action-icon-btn" data-h="${h.id}" data-edit="1" title="Chỉnh sửa thói quen" aria-label="Chỉnh sửa thói quen">✏️</button>
+                <button class="action-icon-btn" data-h="${h.id}" data-move="up" title="${canMoveUp ? "Di chuyển lên" : "Đã ở đầu nhóm"}" aria-label="Di chuyển lên" ${canMoveUp ? "" : "disabled"}>↑</button>
+                <button class="action-icon-btn" data-h="${h.id}" data-move="down" title="${canMoveDown ? "Di chuyển xuống" : "Đã ở cuối nhóm"}" aria-label="Di chuyển xuống" ${canMoveDown ? "" : "disabled"}>↓</button>
                 <button class="action-icon-btn" data-h="${h.id}" data-del="1" title="Xóa thói quen" aria-label="Xóa thói quen">🗑️</button>
               </div>
             </details>
           </div>
         </div>
         <div class="week">${cells}</div>
+        ${activeCrit ? `<div class="today-criterion"><span>Hôm nay</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
         ${weekEditor}
       </section>`;
     }
@@ -1455,6 +1457,7 @@
 
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
+      H.sort((a, b) => Number(isDone(a, tk)) - Number(isDone(b, tk)));
       const n = H.length;
       const scheduledToday = H.filter(h => isScheduled(h, today));
       const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
@@ -1535,7 +1538,11 @@
         : todayVisible;
       $("list").innerHTML = n
         ? (visibleHabits.length
-          ? visibleHabits.map(h => card(h)).join("")
+          ? visibleHabits.map((h, i) => card(
+            h,
+            i > 0 && isDone(visibleHabits[i - 1], tk) === isDone(h, tk),
+            i < visibleHabits.length - 1 && isDone(visibleHabits[i + 1], tk) === isDone(h, tk)
+          )).join("")
           : scheduledToday.length === 0
             ? '<p class="hint">Hôm nay không có thói quen theo lịch.</p>'
             : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')
@@ -1753,7 +1760,14 @@
       document.body.classList.remove("is-dragging-active");
 
       const newOrder = Array.from($("list").querySelectorAll(".habit-card")).map(c => c.dataset.habitId);
-      H.sort((a, b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
+      const visibleIds = new Set(newOrder);
+      const orderedVisible = H
+        .filter(h => visibleIds.has(h.id))
+        .sort((a, b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
+      let nextVisible = 0;
+      H.forEach((h, i) => {
+        if (visibleIds.has(h.id)) H[i] = orderedVisible[nextVisible++];
+      });
 
       render();
       scheduleCloudSave();
@@ -1805,6 +1819,24 @@
       const h = H[idx];
       const rk = h.type === "ranked";
       const rect = t.getBoundingClientRect();
+
+      if (t.dataset.move) {
+        const cards = Array.from($("list").querySelectorAll(".habit-card"));
+        const currentCard = t.closest(".habit-card");
+        const currentIndex = cards.indexOf(currentCard);
+        const direction = t.dataset.move === "up" ? -1 : 1;
+        const neighbor = cards[currentIndex + direction];
+        const neighborId = neighbor?.dataset.habitId;
+        const neighborHabit = H.find(item => item.id === neighborId);
+        if (!neighborHabit || isDone(h, tk) !== isDone(neighborHabit, tk)) return;
+
+        const neighborIndex = H.findIndex(item => item.id === neighborId);
+        [H[idx], H[neighborIndex]] = [H[neighborIndex], H[idx]];
+        render();
+        scheduleCloudSave();
+        toast(`Đã di chuyển thói quen ${direction < 0 ? "lên" : "xuống"}`);
+        return;
+      }
 
       // Xóa thói quen
       if (t.dataset.del) {
@@ -2025,7 +2057,7 @@
       container.innerHTML = RANKS.map((r, i) => `
         <div class="crit-item">
           <span>${r}</span>
-          <input type="text" maxlength="20" data-ci="${i}" value="${values[i] || ""}" placeholder="vd: ${(i + 1) * 10}p">
+          <input type="text" data-ci="${i}" value="${values[i] || ""}" placeholder="vd: ${(i + 1) * 10}p">
         </div>`).join("");
     }
 
