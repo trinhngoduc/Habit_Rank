@@ -104,6 +104,7 @@
           <div class="settings-popover" role="group" aria-label="Cài đặt ứng dụng">
             <button class="settings-action" id="resetBtn" type="button" aria-label="Reset quân hàm" title="Reset quân hàm / Lịch sử">↻</button>
             <button class="settings-action" id="globalFreezeBtn" type="button" aria-label="Nghỉ hôm nay" title="Đóng băng toàn bộ chuỗi hôm nay">❄️</button>
+            <button class="settings-action" id="previewBtn" type="button" aria-label="Xem thử giao diện" title="Xem thử giao diện các danh hiệu">🎨</button>
             <button class="settings-action" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">?</button>
             <button class="settings-action" id="themeBtn" type="button" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối"><span id="themeIcon">🌓</span></button>
           </div>
@@ -261,6 +262,20 @@
       <button class="btn-primary reset-action" id="doCareerReset" type="button">Reset về cấp thấp nhất</button>
       <h3 class="reset-history-title">5 lần reset gần nhất</h3>
       <div class="reset-history" id="resetHistory" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="preview-bar" id="previewBar" hidden role="group" aria-label="Xem thử giao diện">
+      <button class="pv-btn" type="button" data-pvstep="-1" aria-label="Danh hiệu trước">‹</button>
+      <select class="pv-select" id="pvTitle" aria-label="Chọn danh hiệu"></select>
+      <button class="pv-btn" type="button" data-pvstep="1" aria-label="Danh hiệu sau">›</button>
+      <span class="pv-subs">
+        <button class="pv-btn" type="button" data-pvsub="1" aria-label="Bậc 1">1</button>
+        <button class="pv-btn" type="button" data-pvsub="2" aria-label="Bậc 2">2</button>
+        <button class="pv-btn" type="button" data-pvsub="3" aria-label="Bậc 3">3</button>
+      </span>
+      <button class="pv-btn pv-exit" type="button" data-pvexit aria-label="Thoát xem thử">Thoát</button>
     </div>
   </div>
 

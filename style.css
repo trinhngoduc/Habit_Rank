@@ -1349,7 +1349,7 @@
       all: unset;
       box-sizing: border-box;
       position: fixed;
-      right: max(16px, calc((100vw - 560px) / 2 + 14px));
+      right: max(16px, calc((100vw - var(--main-max)) / 2 + var(--main-pad)));
       bottom: calc(18px + env(safe-area-inset-bottom, 0px));
       width: 52px;
       height: 52px;
@@ -2324,23 +2324,24 @@
     [data-sub="2"] { --ti: 1.2; --sn: 2; }
     [data-sub="3"] { --ti: 1.4; --sn: 3; }
 
-    [data-title="0"]  { --tc: #A88B5F; --tcd: #5E4A2C; --tc2: #D9C29A; } /* Tân Binh · Kaki */
-    [data-title="1"]  { --tc: #7E9140; --tcd: #3F4D17; --tc2: #BFD07F; } /* Binh Nhì · Rêu */
-    [data-title="2"]  { --tc: #C77B32; --tcd: #7A400F; --tc2: #F2B877; } /* Binh Nhất · Đồng */
-    [data-title="3"]  { --tc: #8396AB; --tcd: #3F5169; --tc2: #C9D5E2; } /* Hạ Sĩ · Bạc thép */
-    [data-title="4"]  { --tc: #19A3A3; --tcd: #0A5A5A; --tc2: #7DE0D6; } /* Thượng Sĩ · Ngọc lam */
-    [data-title="5"]  { --tc: #3B8EDD; --tcd: #194F91; --tc2: #9CCBF5; } /* Thiếu Úy · Lam trời */
-    [data-title="6"]  { --tc: #5A5FD6; --tcd: #2B2E8A; --tc2: #A9ACF5; } /* Trung Úy · Chàm */
-    [data-title="7"]  { --tc: #9B7BE0; --tcd: #53379A; --tc2: #D3C2F7; } /* Thượng Úy · Oải hương */
-    [data-title="8"]  { --tc: #1FA463; --tcd: #0C5E33; --tc2: #8EE0B1; } /* Thiếu Tướng · Lục */
-    [data-title="9"]  { --tc: #00B4D8; --tcd: #005F7A; --tc2: #8FEAF8; } /* Trung Tướng · Cyan băng */
-    [data-title="10"] { --tc: #F26B21; --tcd: #933200; --tc2: #FFC08F; } /* Thượng Tướng · Cam lửa */
-    [data-title="11"] { --tc: #E23B3B; --tcd: #7F111C; --tc2: #FF9C8F; } /* Đại Tướng · Đỏ cờ */
-    [data-title="12"] { --tc: #2F5BB5; --tcd: #16306B; --tc2: #E0B84A; } /* Đô Đốc · Hải quân + vàng */
-    [data-title="13"] { --tc: #D81B73; --tcd: #6E0A3A; --tc2: #FF8FBF; } /* Đại Nguyên Soái · Ruby */
-    [data-title="14"] { --tc: #8B4FE0; --tcd: #431A85; --tc2: #E0B84A; } /* Quốc Công · Tím hoàng gia + vàng */
-    [data-title="15"] { --tc: #E3809B; --tcd: #8A2F4D; --tc2: #F5D08A; } /* Thân Vương · Vàng hồng */
-    [data-title="16"] { --tc: #FFC800; --tcd: #6B4A00; --tc2: #FFF0A8; } /* Chí Tôn · Hoàng kim */
+    /* Màu bám theo huy hiệu: mỗi nhóm cùng họ màu, danh hiệu cao hơn sáng/rực hơn */
+    [data-title="0"]  { --tc: #A9713A; --tcd: #5E3512; --tc2: #E3B47C; } /* Tân Binh */
+    [data-title="1"]  { --tc: #C77B32; --tcd: #6E3514; --tc2: #F0C08C; } /* Binh Nhì */
+    [data-title="2"]  { --tc: #E09A4F; --tcd: #7A400F; --tc2: #FFD9A8; } /* Binh Nhất */
+    [data-title="3"]  { --tc: #98A9BB; --tcd: #46596E; --tc2: #E4EBF2; } /* Hạ Sĩ */
+    [data-title="4"]  { --tc: #BCCAD8; --tcd: #52657A; --tc2: #FFFFFF; } /* Thượng Sĩ */
+    [data-title="5"]  { --tc: #D9A200; --tcd: #7A4C00; --tc2: #FFE27A; } /* Thiếu Úy */
+    [data-title="6"]  { --tc: #F7B801; --tcd: #8F5B00; --tc2: #FFF0A8; } /* Trung Úy */
+    [data-title="7"]  { --tc: #FFCF33; --tcd: #8F5B00; --tc2: #FFF6C9; } /* Thượng Úy */
+    [data-title="8"]  { --tc: #0A9DBF; --tcd: #00506E; --tc2: #A8EEFA; } /* Thiếu Tướng */
+    [data-title="9"]  { --tc: #00B4D8; --tcd: #004E7C; --tc2: #CCF7FF; } /* Trung Tướng */
+    [data-title="10"] { --tc: #29C7E8; --tcd: #004E7C; --tc2: #E0FAFF; } /* Thượng Tướng */
+    [data-title="11"] { --tc: #5AD8F0; --tcd: #00507A; --tc2: #FFFFFF; } /* Đại Tướng */
+    [data-title="12"] { --tc: #C8182B; --tcd: #6B000D; --tc2: #FFC24D; } /* Đô Đốc */
+    [data-title="13"] { --tc: #E6192E; --tcd: #6B000D; --tc2: #FFD166; } /* Đại Nguyên Soái */
+    [data-title="14"] { --tc: #7C4BE0; --tcd: #3E1480; --tc2: #FFD166; } /* Quốc Công */
+    [data-title="15"] { --tc: #9B6BFF; --tcd: #3E1480; --tc2: #FFE08A; } /* Thân Vương */
+    [data-title="16"] { --tc: #FFD700; --tcd: #7A4A00; --tc2: #FFF6C9; } /* Chí Tôn */
 
     /* Huy hiệu bị xỉn (Điểm kỷ luật < 50): cả giao diện chuyển sang xám thép */
     [data-rusted] { --tc: #8391A1; --tcd: #47525F; --tc2: #B5BFCB; }
@@ -2357,27 +2358,14 @@
       --ok: color-mix(in srgb, var(--tc) 40%, var(--tcd));
     }
 
-    /* Họa tiết chìm: 5 kiểu, chỉ là gradient tĩnh */
-    [data-title="0"], [data-title="3"], [data-title="10"] {
-      --pat-bg: repeating-linear-gradient(135deg, var(--pc) 0 1px, transparent 1px 9px);
-      --pat-sz: auto;
-    }
-    [data-title="1"], [data-title="7"], [data-title="13"], [data-title="15"] {
-      --pat-bg: radial-gradient(circle, var(--pc) 1.2px, transparent 1.7px);
-      --pat-sz: 10px 10px;
-    }
-    [data-title="2"], [data-title="5"], [data-title="9"], [data-title="14"] {
-      --pat-bg: linear-gradient(var(--pc) 1px, transparent 1px), linear-gradient(90deg, var(--pc) 1px, transparent 1px);
-      --pat-sz: 12px 12px, 12px 12px;
-    }
-    [data-title="4"], [data-title="8"] {
-      --pat-bg: repeating-linear-gradient(0deg, var(--pc) 0 1px, transparent 1px 6px);
-      --pat-sz: auto;
-    }
-    [data-title="6"], [data-title="11"], [data-title="12"], [data-title="16"] {
-      --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 10px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 10px);
-      --pat-sz: auto, auto;
-    }
+    /* Họa tiết chìm dày dần theo cấp (form 0–6) */
+    [data-form="0"] { --pat-bg: radial-gradient(circle, var(--pc) 1.2px, transparent 1.7px); --pat-sz: 14px 14px; }
+    [data-form="1"] { --pat-bg: repeating-linear-gradient(135deg, var(--pc) 0 1px, transparent 1px 10px); --pat-sz: auto; }
+    [data-form="2"] { --pat-bg: linear-gradient(var(--pc) 1px, transparent 1px), linear-gradient(90deg, var(--pc) 1px, transparent 1px); --pat-sz: 14px 14px, 14px 14px; }
+    [data-form="3"] { --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 11px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 11px); --pat-sz: auto, auto; }
+    [data-form="4"] { --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 8px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 8px); --pat-sz: auto, auto; }
+    [data-form="5"] { --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 8px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 8px), radial-gradient(circle, var(--pc) 1.4px, transparent 2px); --pat-sz: auto, auto, 16px 16px; }
+    [data-form="6"] { --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 7px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 7px), radial-gradient(circle, var(--pc) 1.6px, transparent 2.2px); --pat-sz: auto, auto, 14px 14px; }
 
     /* ---- Nền trang & chữ nhấn ---- */
     body {
@@ -2515,42 +2503,6 @@
       color: var(--tc-ink);
     }
 
-    .gal-preview {
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      height: 30px;
-      padding: 0 10px;
-      margin: -6px 0 14px;
-      border: 1px solid var(--tc-line);
-      border-radius: 10px;
-      background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 22%, var(--card)), var(--card) 60%, color-mix(in srgb, var(--tc2) 14%, var(--card)));
-    }
-
-    .gal-preview::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background-image: var(--pat-bg);
-      background-size: var(--pat-sz);
-    }
-
-    .gal-preview i {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.5);
-    }
-
-    .gal-preview i:nth-child(1) { background: var(--tc); }
-    .gal-preview i:nth-child(2) { background: var(--tcd); }
-    .gal-preview i:nth-child(3) { background: var(--tc2); }
-
     .gallery-item { border-color: var(--tc-line); }
 
     /* ---- Giảm hiệu ứng động vô hạn để nhẹ máy ---- */
@@ -2608,4 +2560,216 @@
     :is(.medal-chip, .victory-stamp):focus-visible {
       outline: 2px solid var(--ink);
       outline-offset: 2px;
+    }
+
+
+    /* =====================================================================
+       HỌA TIẾT TĂNG DẦN THEO CẤP — form 0 (Binh sĩ) → form 6 (Chí Tôn)
+       ===================================================================== */
+    :root { --fn: 0; }
+    [data-form="1"] { --fn: 1; } [data-form="2"] { --fn: 2; } [data-form="3"] { --fn: 3; }
+    [data-form="4"] { --fn: 4; } [data-form="5"] { --fn: 5; } [data-form="6"] { --fn: 6; }
+
+    .orn-svg, .hero-crown, .hero-div-mark { display: block; overflow: visible; }
+    .orn-svg .o1, .hero-crown .o1, .hero-div-mark .o1 { stroke: var(--tc); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .orn-svg .o2, .hero-crown .o2, .hero-div-mark .o2 { stroke: var(--tc2); fill: none; stroke-linecap: round; }
+    .orn-svg .f1, .hero-crown .f1, .hero-div-mark .f1 { fill: var(--tc); stroke: none; }
+    .orn-svg .f2, .hero-crown .f2, .hero-div-mark .f2 { fill: var(--tc2); }
+    .hero-crown .f2.o1 { stroke: var(--tc); }
+
+    .hero-ornaments {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .hf { position: absolute; border-radius: 12px; border: 1px solid var(--tc-line); }
+    .hf1 { inset: 5px; }
+    .hf2 { inset: 9px; border-style: dashed; opacity: 0.55; }
+    .hf3 { inset: 12px; border-color: var(--tc2); opacity: 0.4; }
+
+    .hrail {
+      position: absolute;
+      top: 24%;
+      bottom: 24%;
+      width: 3px;
+      background: repeating-linear-gradient(180deg, var(--tc) 0 6px, transparent 6px 10px);
+      opacity: 0.5;
+    }
+    .hrail.l { left: 1px; }
+    .hrail.r { right: 1px; }
+
+    .hc { position: absolute; width: calc(26px + var(--fn) * 3px); height: calc(26px + var(--fn) * 3px); }
+    .hc .orn-svg { width: 100%; height: 100%; }
+    .hc.tl { top: 4px; left: 4px; }
+    .hc.tr { top: 4px; right: 4px; transform: scaleX(-1); }
+    .hc.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+    .hc.br { bottom: 4px; right: 4px; transform: scale(-1, -1); }
+
+    .hero-crown {
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      width: calc(70px + var(--fn) * 6px);
+      transform: translateX(-50%);
+    }
+
+    .hero-beast {
+      position: absolute;
+      right: 14px;
+      bottom: -2px;
+      font-size: calc(62px + var(--fn) * 4px);
+      line-height: 1;
+      opacity: 0.12;
+      filter: grayscale(1);
+    }
+
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero-beast { opacity: 0.17; }
+
+    .hero-div {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: -2px 0;
+    }
+    .hero-div i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--tc-line) 30%, var(--tc-line) 70%, transparent); }
+    .hero-div-mark { width: 70px; height: 14px; flex: none; }
+
+    /* Cấp cao: viền sáng + chữ có quầng */
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 22%, transparent), 0 0 0 1px var(--tc-line), 0 6px 18px color-mix(in srgb, var(--tc) 20%, transparent);
+    }
+    :is([data-form="5"], [data-form="6"]) .career-title { text-shadow: 0 0 12px color-mix(in srgb, var(--tc) 45%, transparent); }
+
+    /* Thẻ thói quen cũng đầu tư dần theo cấp */
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .habit-card::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 9px;
+      height: 9px;
+      border: solid var(--tc);
+      border-width: 2px 2px 0 0;
+      border-top-right-radius: 4px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .habit-card:not(.is-dragging) {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 14%, transparent);
+    }
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .habit-card::before { box-shadow: 6px 0 0 -1px var(--tc2); }
+    :is([data-form="5"], [data-form="6"]) .habit-card:not(.done):not(.frozen) {
+      background:
+        linear-gradient(260deg, color-mix(in srgb, var(--tc2) 11%, var(--card)) 0%, transparent 32%),
+        linear-gradient(100deg, color-mix(in srgb, var(--tc) calc(9% * var(--ti)), var(--card)) 0%, var(--card) 42%);
+    }
+
+    /* Xem trước trong bảng Quân hàm */
+    .gal-preview {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 74px;
+      margin: -6px 0 14px;
+      border: 1px solid var(--tc-line);
+      border-radius: 12px;
+      background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 22%, var(--card)), var(--card) 60%, color-mix(in srgb, var(--tc2) 14%, var(--card)));
+    }
+    .gal-preview::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: var(--pat-bg);
+      background-size: var(--pat-sz);
+    }
+    .gal-preview .hc { width: 30px; height: 30px; }
+    .gal-preview .hero-crown { width: 76px; }
+    .gal-beast { font-size: 34px; line-height: 1; filter: grayscale(0.15); }
+    .gal-beast-name { font-size: 12px; font-weight: 800; color: var(--tc-ink); }
+
+    .hero-corner, .hero-watermark { display: none; }
+
+
+    /* Bỏ vạch kẻ trên cùng thẻ hero */
+    .hero::before, .hero.has-tier::before { display: none; }
+
+    /* Thanh xem thử giao diện */
+    .preview-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .preview-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px;
+      border: 1px solid var(--tc-line);
+      border-radius: 16px;
+      background: var(--card);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      width: min(calc(var(--main-max) - 2 * var(--main-pad) - 68px), calc(100vw - 24px - 68px));
+      margin-left: max(12px, calc((100vw - var(--main-max)) / 2 + var(--main-pad)));
+    }
+
+    .pv-select {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      padding: 0 6px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .pv-subs { display: inline-flex; gap: 3px; }
+
+    .pv-btn {
+      all: unset;
+      box-sizing: border-box;
+      cursor: pointer;
+      display: inline-grid;
+      place-items: center;
+      min-width: 32px;
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .pv-btn.on {
+      border-color: var(--tc);
+      background: var(--grad-deep);
+      color: #fff;
+    }
+
+    .pv-exit { color: var(--warnt); }
+
+    .pv-btn:focus-visible, .pv-select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    body.is-previewing main { padding-bottom: 150px; }
+
+    @media (max-width: 560px) {
+      .preview-bar { margin-left: 12px; width: calc(100vw - 24px - 68px); padding: 6px; gap: 4px; }
+      .pv-btn { min-width: 30px; padding: 0 6px; }
+      .pv-select { font-size: 12px; }
     }

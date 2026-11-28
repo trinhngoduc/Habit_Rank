@@ -658,6 +658,7 @@
     let editingId = null;
     let editDays = [...ALL_DAYS];
     let editType = "simple";
+    let previewLv = null; // chỉ số cấp đang xem thử (null = dùng cấp thật)
 
     // ---- Hệ thống 17 Danh Hiệu × 3 Bậc (51 Cấp) & Binh Lực ----
     const TIER_STYLES = [
@@ -1044,9 +1045,9 @@
         `).join("");
 
         return `
-          <div class="gallery-group" data-title="${titleIdx}">
+          <div class="gallery-group" data-title="${titleIdx}" data-form="${tier}">
             <h3>${titleData.name} <span class="gal-chip">${tierStyle.group}</span></h3>
-            <div class="gal-preview" aria-hidden="true"><i></i><i></i><i></i></div>
+            ${galleryPreview(tier, titleIdx)}
             <div class="gallery-row">${itemsHtml}</div>
           </div>
         `;
@@ -1457,6 +1458,74 @@
       }).join("") : '<p class="hint">Chưa có dữ liệu thống kê.</p>';
     }
 
+    // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
+    const BEASTS = [
+      ["🐜", "Kiến"], ["🐕", "Chó chiến"], ["🐎", "Chiến mã"], ["🦌", "Nai"], ["🐗", "Lợn rừng"],
+      ["🐺", "Sói"], ["🦅", "Đại bàng"], ["🦂", "Bọ cạp"], ["🐻", "Gấu"], ["🐘", "Voi chiến"],
+      ["🐅", "Hổ"], ["🦁", "Sư tử"], ["🦈", "Cá mập"], ["🦏", "Tê giác"], ["🦄", "Kỳ lân"],
+      ["🦚", "Công"], ["🐉", "Rồng"]
+    ];
+
+    function cornerSvg(f) {
+      const p = [`<path class="o1" stroke-width="2" d="M3 17V8Q3 3 8 3H17"/>`];
+      if (f >= 1) p.push(`<path class="o1" stroke-width="1" opacity=".65" d="M8 21V13Q8 8 13 8H21"/>`);
+      if (f >= 2) p.push(`<path class="f2" d="M3 0.8L5.2 3L3 5.2L0.8 3Z"/><circle class="f2" cx="21" cy="3" r="1.4"/><circle class="f2" cx="3" cy="21" r="1.4"/>`);
+      if (f >= 3) p.push(`<path class="o2" stroke-width="1.2" d="M24 3Q30 3 32 8M3 24Q3 30 8 32"/><path class="f1" opacity=".8" d="M13 10.5L15.5 13L13 15.5L10.5 13Z"/>`);
+      if (f >= 4) p.push(`<path class="o1" stroke-width="2" d="M3 30V37M30 3H37"/><path class="o2" stroke-width="1.2" d="M17 3L19 7M3 17L7 19"/>`);
+      if (f >= 5) p.push(`<circle class="f2" cx="37" cy="3" r="1.8"/><circle class="f2" cx="3" cy="37" r="1.8"/><path class="o1" stroke-width="1" opacity=".5" d="M16 16L27 27"/>`);
+      if (f >= 6) p.push(`<path class="f2" d="M13 6.5L14.7 11.3L19.5 13L14.7 14.7L13 19.5L11.3 14.7L6.5 13L11.3 11.3Z"/>`);
+      return `<svg class="orn-svg" viewBox="0 0 40 40" aria-hidden="true">${p.join("")}</svg>`;
+    }
+
+    function crownSvg(f) {
+      if (f < 3) return "";
+      const p = [];
+      p.push(`<path class="o1" stroke-width="1" opacity=".7" d="M8 9H38M52 9H82"/>`);
+      if (f === 3) p.push(`<path class="f1" d="M45 3L50 9L45 15L40 9Z"/>`);
+      if (f >= 4) p.push(`<path class="o2" stroke-width="1.2" d="M38 9Q28 3 12 7M52 9Q62 3 78 7"/><circle class="f2" cx="10" cy="7.5" r="1.5"/><circle class="f2" cx="80" cy="7.5" r="1.5"/>`);
+      if (f === 4) p.push(`<path class="f1" d="M45 2L51 9L45 16L39 9Z"/><path class="f2" d="M45 6L48 9L45 12L42 9Z"/>`);
+      if (f >= 5) p.push(`<path class="f2 o1" stroke-width="1" d="M35 15L37 6L41 10L45 3L49 10L53 6L55 15Z"/><circle class="f1" cx="45" cy="2.5" r="1.4"/>`);
+      if (f >= 6) p.push(`<path class="f2" d="M20 9L22 6.5L24 9L22 11.5Z"/><path class="f2" d="M66 9L68 6.5L70 9L68 11.5Z"/><circle class="f1" cx="37" cy="5" r="1.2"/><circle class="f1" cx="53" cy="5" r="1.2"/>`);
+      return `<svg class="hero-crown" viewBox="0 0 90 18" aria-hidden="true">${p.join("")}</svg>`;
+    }
+
+    function dividerSvg(f) {
+      const p = [];
+      if (f === 1) p.push(`<path class="o1" stroke-width="1.2" d="M35 2.5L39.5 7L35 11.5L30.5 7Z"/>`);
+      if (f === 2) p.push(`<path class="f1" d="M35 2L40 7L35 12L30 7Z"/><circle class="f2" cx="23" cy="7" r="1.5"/><circle class="f2" cx="47" cy="7" r="1.5"/>`);
+      if (f === 3) p.push(`<path class="f1" d="M35 2L40 7L35 12L30 7Z"/><path class="o2" stroke-width="1.4" d="M17 3.5L21.5 7L17 10.5M53 3.5L48.5 7L53 10.5"/><circle class="f2" cx="26" cy="7" r="1.3"/><circle class="f2" cx="44" cy="7" r="1.3"/>`);
+      if (f === 4) p.push(`<path class="f1" d="M35 1.5L41 7L35 12.5L29 7Z"/><path class="f2" d="M35 4.5L38 7L35 9.5L32 7Z"/><path class="o2" stroke-width="1.3" d="M27 7Q20 2 10 5M43 7Q50 2 60 5"/><circle class="f2" cx="9" cy="5" r="1.4"/><circle class="f2" cx="61" cy="5" r="1.4"/>`);
+      if (f === 5) p.push(`<path class="f1" d="M35 1.5L41 7L35 12.5L29 7Z"/><path class="f2" d="M21 3.5L25 7L21 10.5L17 7Z"/><path class="f2" d="M49 3.5L53 7L49 10.5L45 7Z"/><path class="o2" stroke-width="1.2" d="M15 7Q10 3 4 5M55 7Q60 3 66 5"/>`);
+      if (f >= 6) p.push(`<path class="f2" d="M35 0.5L37.2 4.8L41.5 7L37.2 9.2L35 13.5L32.8 9.2L28.5 7L32.8 4.8Z"/><path class="f1" d="M22 3.5L26 7L22 10.5L18 7Z"/><path class="f1" d="M48 3.5L52 7L48 10.5L44 7Z"/><circle class="f2" cx="12" cy="7" r="1.6"/><circle class="f2" cx="58" cy="7" r="1.6"/><path class="o2" stroke-width="1.2" d="M10 7Q6 3 1 5M60 7Q64 3 69 5"/>`);
+      return p.length ? `<svg class="hero-div-mark" viewBox="0 0 70 14" aria-hidden="true">${p.join("")}</svg>` : "";
+    }
+
+    function heroDivider(f) {
+      if (f < 1) return "";
+      return `<div class="hero-div" aria-hidden="true"><i></i>${dividerSvg(f)}<i></i></div>`;
+    }
+
+    function heroOrnaments(f, titleIdx) {
+      const beast = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))][0];
+      return `<div class="hero-ornaments" aria-hidden="true">
+        ${f >= 1 ? '<i class="hf hf1"></i>' : ""}${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
+        ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
+        <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
+        <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
+        ${crownSvg(f)}
+        <span class="hero-beast">${beast}</span>
+      </div>`;
+    }
+
+    function galleryPreview(f, titleIdx) {
+      const b = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))];
+      return `<div class="gal-preview" aria-hidden="true">
+        <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
+        ${crownSvg(f)}
+        <span class="gal-beast">${b[0]}</span><span class="gal-beast-name">${b[1]}</span>
+      </div>`;
+    }
+
     // ---- Chủ đề màu theo danh hiệu (chỉ đổi data-attribute, màu nằm trong CSS) ----
     function titleIndexOf(info) {
       return Math.max(0, Math.min(MILITARY_TITLES.length - 1, Math.floor((info.lv - 1) / 3)));
@@ -1466,6 +1535,8 @@
       const root = document.documentElement;
       const idx = String(titleIndexOf(info));
       if (root.dataset.title !== idx) root.dataset.title = idx;
+      const form = String(info.tier);
+      if (root.dataset.form !== form) root.dataset.form = form;
       const sub = String(info.sub || 1);
       if (root.dataset.sub !== sub) root.dataset.sub = sub;
       if (rusted) root.dataset.rusted = "1";
@@ -1480,7 +1551,15 @@
       const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
       const d = scheduledToday.filter(h => isDone(h, tk)).length;
       const frzCount = scheduledToday.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
-      const { xp: x, merit, accused, rusted, promoLocked, multiplier, info } = calcCareer();
+      const career0 = calcCareer();
+      let { xp: x, merit, accused, rusted, promoLocked, multiplier, info } = career0;
+      if (previewLv !== null) {
+        // Chế độ xem thử: chỉ đổi cách hiển thị, không ghi vào dữ liệu thật
+        info = getLevelAt(previewLv);
+        x = Math.round((info.minXp + info.nextXp) / 2);
+        rusted = false;
+        promoLocked = false;
+      }
       const hr = new Date().getHours();
 
       $("date").textContent = today.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
@@ -1540,17 +1619,13 @@
       const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
 
       heroEl.innerHTML = `
-        <div class="hero-watermark" aria-hidden="true">${crestSvg}</div>
-        <span class="hero-corner tl" aria-hidden="true"></span>
-        <span class="hero-corner tr" aria-hidden="true"></span>
-        <span class="hero-corner bl" aria-hidden="true"></span>
-        <span class="hero-corner br" aria-hidden="true"></span>
+        ${heroOrnaments(info.tier, titleIndexOf(info))}
         <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:var(--tc)">
           <div class="career-head">
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
             <div class="career-ident">
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
-              <div class="career-level">Cấp ${info.lv} · ${info.group}</div>
+              <div class="career-level">Cấp ${info.lv} · ${info.group} · ${BEASTS[titleIndexOf(info)][0]} ${BEASTS[titleIndexOf(info)][1]}</div>
             </div>
             <div class="career-actions">
               <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
@@ -1558,6 +1633,7 @@
             </div>
           </div>
           ${medalsHtml}
+          ${heroDivider(info.tier)}
           <div class="career-progress">
             <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${promoLocked ? "🔒 100%" : `${pct}%`}</b></div>
             <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:${promoLocked ? "var(--mut)" : "var(--grad-bar)"}"></i></div>
@@ -1613,6 +1689,47 @@
       last = null;
       saveLocalState();
     }
+
+    // ---- Xem thử giao diện theo danh hiệu (không lưu, không ảnh hưởng dữ liệu) ----
+    (function setupPreview() {
+      const bar = $("previewBar");
+      const sel = $("pvTitle");
+      if (!bar || !sel) return;
+      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name} · ${BEASTS[i][0]} ${BEASTS[i][1]}</option>`).join("");
+
+      const maxLv = LEVELS.length - 1;
+      function sync() {
+        const active = previewLv !== null;
+        bar.hidden = !active;
+        document.body.classList.toggle("is-previewing", active);
+        if (!active) return;
+        sel.value = String(Math.floor(previewLv / 3));
+        bar.querySelectorAll("[data-pvsub]").forEach(b => b.classList.toggle("on", Number(b.dataset.pvsub) === (previewLv % 3) + 1));
+      }
+      function setPreview(lv) {
+        previewLv = Math.max(0, Math.min(maxLv, lv));
+        sync();
+        render();
+      }
+
+      $("previewBtn").onclick = () => {
+        $("settingsMenu").open = false;
+        setPreview(calcCareer().info.lv - 1);
+        toast("Đang xem thử giao diện. Dữ liệu thật không bị đổi.");
+      };
+      sel.onchange = () => setPreview(Number(sel.value) * 3 + (previewLv % 3));
+      bar.addEventListener("click", e => {
+        const sub = e.target.closest("[data-pvsub]");
+        if (sub) return setPreview(Math.floor(previewLv / 3) * 3 + Number(sub.dataset.pvsub) - 1);
+        const step = e.target.closest("[data-pvstep]");
+        if (step) return setPreview(previewLv + Number(step.dataset.pvstep) * 3);
+        if (e.target.closest("[data-pvexit]")) {
+          previewLv = null;
+          sync();
+          render();
+        }
+      });
+    })();
 
     // ---- Logic Ghi Log & Hiệu Ứng ----
     function setLog(h, k, rank) {
