@@ -1919,3 +1919,244 @@
       }
     }
 
+    @media (min-width: 900px) {
+      main {
+        max-width: 860px;
+        padding: 20px 20px 96px;
+      }
+
+      .hero {
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+
+      .career-box {
+        gap: 14px;
+      }
+
+      .habit-card {
+        padding: 12px 14px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      main {
+        width: 100%;
+        padding: 10px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .hdr {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .hdr > div:first-child {
+        flex: 1;
+      }
+
+      h1 {
+        font-size: clamp(18px, 5.2vw, 21px);
+      }
+
+      .tools {
+        width: auto;
+        flex: none;
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+
+      #syncBtn {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        gap: 0;
+        border-radius: 50%;
+        font-size: 0;
+      }
+
+      #syncBtn::before {
+        content: "☁️";
+        font-size: 18px;
+      }
+
+      .settings-trigger {
+        width: 40px;
+        height: 40px;
+      }
+
+      .settings-popover {
+        top: calc(100% + 8px);
+        gap: 7px;
+        padding: 8px;
+      }
+
+      .settings-action {
+        width: 40px;
+        height: 40px;
+      }
+
+      .hero {
+        padding: 11px;
+        margin-bottom: 10px;
+      }
+
+      .career-box {
+        gap: 10px;
+      }
+
+      .career-head {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 7px 9px;
+      }
+
+      .career-crest {
+        width: 42px;
+        height: 48px;
+      }
+
+      .career-title {
+        font-size: 16px;
+      }
+
+      .career-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        max-width: 100%;
+        margin-left: 0;
+        padding-top: 7px;
+        border-top: 1px solid var(--line);
+      }
+
+      .career-actions .merit-pill {
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .career-progress {
+        gap: 5px;
+      }
+
+      .career-today {
+        gap: 9px;
+      }
+
+      .tabs {
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .tab-grp {
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+
+      .tab {
+        padding: 6px 10px;
+      }
+
+      .card.habit-card {
+        padding: 10px;
+        margin-bottom: 8px;
+      }
+
+      .top {
+        gap: 7px;
+      }
+
+      .ico {
+        width: 38px;
+        height: 38px;
+      }
+
+      .card-controls {
+        gap: 2px;
+      }
+
+      .week {
+        gap: 3px;
+        margin-top: 8px;
+        padding-top: 7px;
+      }
+
+      .day {
+        height: 44px;
+        border-radius: 10px;
+      }
+
+      .habit-card:has(details[open]),
+      .habit-card:has(.week-rank-popup) {
+        z-index: 1000;
+      }
+
+      .habit-menu-items.rank-popup {
+        position: fixed;
+        top: auto;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        left: 12px;
+        z-index: 1001;
+        width: auto;
+        min-width: 0;
+      }
+
+      .week-rank-popup {
+        top: auto !important;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        left: 12px !important;
+        z-index: 1001;
+        width: auto;
+      }
+
+      .rank-popup .rank-list,
+      .week-rank-popup .rank-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .rank-popup .rk,
+      .week-rank-popup .rk {
+        min-height: 68px;
+        justify-content: center;
+        gap: 4px;
+        padding: 6px 2px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+
+      .rank-popup .rk span,
+      .week-rank-popup .rk span {
+        white-space: normal;
+        font-size: 10px;
+      }
+
+      .fab {
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        width: 56px;
+        height: 56px;
+      }
+
+      .rank-gallery-modal {
+        align-items: end;
+        padding: 0;
+      }
+
+      .rank-gallery-content {
+        max-height: 88dvh;
+        border-radius: 22px 22px 0 0;
+        border-bottom: 0;
+      }
+
+      .rank-gallery-list {
+        padding: 16px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+      }
+    }
+
