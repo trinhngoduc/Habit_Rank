@@ -285,18 +285,31 @@
       return { habits: H, globalRest, careerStartKey, careerResetHistory };
     }
 
+    const SYNC_SPINNER_HTML = '<span class="sync-spinner" aria-hidden="true"></span>';
+
     function setSyncStatus(message, isError = false) {
-      const status = $("syncStatus");
-      status.textContent = isError ? message : "";
-      status.classList.toggle("error", isError);
       const button = $("syncBtn");
       const syncing = !!message && !isError;
       button.classList.toggle("syncing", syncing);
-      const title = syncing ? "Đang đồng bộ dữ liệu" : button.dataset.idleTitle;
-      if (title) {
-        button.title = title;
-        button.setAttribute("aria-label", title);
+      button.setAttribute("aria-busy", String(syncing));
+
+      if (syncing) {
+        if (!button.dataset.idleText) {
+          button.dataset.idleText = button.textContent || (firebaseUser ? "☁️ Đăng xuất" : "☁️ Đồng bộ");
+        }
+        button.innerHTML = SYNC_SPINNER_HTML;
+        button.title = "Đang đồng bộ dữ liệu";
+        button.setAttribute("aria-label", "Đang đồng bộ dữ liệu");
+      } else {
+        button.textContent = button.dataset.idleText || (firebaseUser ? "☁️ Đăng xuất" : "☁️ Đồng bộ");
+        const title = button.dataset.idleTitle || "";
+        if (title) {
+          button.title = title;
+          button.setAttribute("aria-label", title);
+        }
       }
+
+      if (isError && message) toast(message);
     }
 
     function firebaseErrorMessage(error) {
@@ -313,14 +326,15 @@
 
     function updateSyncButton(user) {
       const button = $("syncBtn");
-      button.textContent = user ? "☁️ Đăng xuất" : "☁️ Đồng bộ";
+      const text = user ? "☁️ Đăng xuất" : "☁️ Đồng bộ";
+      button.dataset.idleText = text;
       button.dataset.idleTitle = user
         ? `Đã đồng bộ: ${user.email || user.displayName || "Google"} (Bấm để đăng xuất)`
         : "Đăng nhập Google để đồng bộ";
-      if (!button.classList.contains("syncing")) {
-        button.title = button.dataset.idleTitle;
-        button.setAttribute("aria-label", button.title);
-      }
+      if (button.classList.contains("syncing")) return;
+      button.textContent = text;
+      button.title = button.dataset.idleTitle;
+      button.setAttribute("aria-label", button.title);
     }
 
     async function flushCloudSave(uid = firebaseUser?.uid) {
@@ -535,7 +549,6 @@
         }
       } catch (error) {
         showSyncError(firebaseUser ? "Không thể đăng xuất" : "Đăng nhập Google thất bại", error);
-        toast("Không thể kết nối Firebase");
       } finally {
         button.disabled = false;
       }
