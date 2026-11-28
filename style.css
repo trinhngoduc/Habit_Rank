@@ -1,4 +1,4 @@
-    :root {
+:root {
       box-sizing: border-box;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -21,6 +21,8 @@
       --r4: #00B4D8;
       --r5: #E6192E;
       --r6: #FF6B00;
+      --main-max: 560px;
+      --main-pad: 12px;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -74,9 +76,9 @@
     }
 
     main {
-      max-width: 560px;
+      max-width: var(--main-max);
       margin: 0 auto;
-      padding: 12px 12px 84px;
+      padding: 12px var(--main-pad) 84px;
     }
 
     [hidden] {
@@ -247,33 +249,28 @@
       font-size: 14px;
     }
 
-    .sync-trigger {
+    /* Nút Đồng bộ dùng SVG, căn giữa tuyệt đối */
+    #syncBtn {
       width: 40px;
       height: 40px;
       padding: 0;
       border-radius: 50%;
       font-size: 0;
-      /* Thêm flex để căn giữa tuyệt đối */
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
-    .sync-trigger::before {
-      content: "☁️";
-      font-size: 18px;
-      /* Khắc phục lỗi lệch baseline của emoji */
-      line-height: 1; 
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .sync-icon,
+    .sync-spinner {
+      display: block;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
     }
 
     .sync-spinner {
-      display: block;
-      width: 22px;
-      height: 22px;
-      margin: auto; /* Đảm bảo icon xoay nằm chính giữa */
       animation: atomicSyncSpin 0.7s linear infinite;
     }
 
@@ -1359,13 +1356,22 @@
       border-radius: 50%;
       background: var(--ink);
       color: var(--bg);
-      display: grid;
-      place-items: center;
+      display: flex; /* Đổi sang flex để căn giữa tuyệt đối */
+      align-items: center;
+      justify-content: center;
       font-size: 0;
       cursor: pointer;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
       z-index: 15;
       transition: transform 0.16s ease, box-shadow 0.16s ease;
+      padding: 0;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    /* Ẩn mọi phần tử con bên trong nút (nếu lỡ HTML có thẻ svg hay text +) */
+    .fab > * {
+      display: none !important;
     }
 
     .fab::before,
@@ -1375,10 +1381,11 @@
       top: 50%;
       left: 50%;
       width: 18px;
-      height: 3px;
+      height: 2.5px; /* Độ dày nét cộng */
       border-radius: 2px;
       background: var(--bg);
       transform: translate(-50%, -50%);
+      pointer-events: none;
     }
 
     .fab::after {
@@ -1875,7 +1882,7 @@
       outline-offset: 2px;
     }
 
-    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .action-icon-btn, .settings-trigger, .habit-menu summary, .rank-menu summary, .merit-pill):focus-visible {
+    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .action-icon-btn, .settings-trigger, .habit-menu summary, .rank-menu summary, .merit-pill, #syncBtn):focus-visible {
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
@@ -1998,9 +2005,12 @@
     }
 
     @media (min-width: 900px) {
+      :root {
+        --main-max: 860px; /* Nới rộng khung */
+        --main-pad: 20px;  /* Nới rộng lề */
+      }
       main {
-        max-width: 860px;
-        padding: 20px 20px 96px;
+        padding: 20px var(--main-pad) 96px;
       }
 
       .hero {
@@ -2043,21 +2053,6 @@
         flex: none;
         flex-wrap: nowrap;
         gap: 6px;
-      }
-
-      #syncBtn {
-        width: 40px;
-        height: 40px;
-        padding: 0;
-        gap: 0;
-        border-radius: 50%;
-        font-size: 0;
-      }
-
-      .sync-trigger::before {
-        content: "☁️";
-        font-size: 18px;
-        line-height: 1;
       }
 
       .settings-trigger {
@@ -2245,3 +2240,69 @@
       }
     }
 
+    /* Gói 1 Nâng Cấp: Lệnh bài quân hàm, Họa tiết chìm & Nẹp góc chiến giáp (0 lag) */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .hero.has-tier {
+      border-color: color-mix(in srgb, var(--tier-c) 52%, var(--line));
+      background:
+        radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--tier-c) 16%, transparent) 0%, transparent 52%),
+        linear-gradient(155deg, color-mix(in srgb, var(--tier-c) 10%, var(--card)) 0%, var(--card) 62%);
+      box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tier-c) 45%, transparent);
+    }
+
+    .hero.has-tier::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18%;
+      right: 18%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--tier-c), transparent);
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .hero-watermark {
+      position: absolute;
+      right: -14px;
+      bottom: -22px;
+      width: 148px;
+      height: 160px;
+      opacity: 0.065;
+      transform: rotate(-10deg);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .hero.has-tier .hero-watermark {
+      opacity: 0.085;
+    }
+
+    .hero-watermark svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .hero-corner {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: color-mix(in srgb, var(--tier-c) 75%, var(--line));
+      border-style: solid;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    .hero-corner.tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; border-top-left-radius: 5px; }
+    .hero-corner.tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; border-top-right-radius: 5px; }
+    .hero-corner.bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; border-bottom-left-radius: 5px; }
+    .hero-corner.br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; border-bottom-right-radius: 5px; }
+
+    .hero:not(.has-tier) .hero-corner {
+      opacity: 0.3;
+    }

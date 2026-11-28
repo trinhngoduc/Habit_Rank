@@ -284,8 +284,8 @@
     function syncState() {
       return { habits: H, globalRest, careerStartKey, careerResetHistory };
     }
-
-    const SYNC_SPINNER_HTML = '<svg class="sync-spinner" viewBox="0 0 24 24" aria-hidden="true"><path fill="#66BB6A" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>';  
+    const SYNC_SPINNER_HTML = '<svg class="sync-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>';
+    const CLOUD_ICON_HTML = '<svg class="sync-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>';
     function setSyncStatus(message, isError = false) {
       const button = $("syncBtn");
       const syncing = !!message && !isError;
@@ -293,14 +293,16 @@
       button.setAttribute("aria-busy", String(syncing));
 
       if (syncing) {
-        if (!button.dataset.idleText) {
-          button.dataset.idleText = button.textContent || (firebaseUser ? "☁️ Đăng xuất" : "☁️ Đồng bộ");
+        if (!button.dataset.idleTitle) {
+          button.dataset.idleTitle = firebaseUser
+            ? "Đang đăng nhập — bấm để đăng xuất"
+            : "Đăng nhập Google để đồng bộ";
         }
         button.innerHTML = SYNC_SPINNER_HTML;
         button.title = "Đang đồng bộ dữ liệu";
         button.setAttribute("aria-label", "Đang đồng bộ dữ liệu");
       } else {
-        button.textContent = button.dataset.idleText || (firebaseUser ? "☁️ Đăng xuất" : "☁️ Đồng bộ");
+        button.innerHTML = CLOUD_ICON_HTML;
         const title = button.dataset.idleTitle || "";
         if (title) {
           button.title = title;
@@ -325,13 +327,11 @@
 
     function updateSyncButton(user) {
       const button = $("syncBtn");
-      const text = user ? "☁️ Đăng xuất" : "☁️ Đồng bộ";
-      button.dataset.idleText = text;
       button.dataset.idleTitle = user
         ? `Đã đồng bộ: ${user.email || user.displayName || "Google"} (Bấm để đăng xuất)`
         : "Đăng nhập Google để đồng bộ";
       if (button.classList.contains("syncing")) return;
-      button.textContent = text;
+      button.innerHTML = CLOUD_ICON_HTML;
       button.title = button.dataset.idleTitle;
       button.setAttribute("aria-label", button.title);
     }
@@ -1495,10 +1495,42 @@
         else heroTitle = `Còn ${activeTotal - d} việc nhỏ hôm nay`;
       }
 
-      $("hero").innerHTML = `
+      const isVictory = scheduledToday.length > 0 && activeTotal > 0 && d >= activeTotal && !gFrz;
+      const medals = [];
+      if (merit >= 85) medals.push({ icon: "🛡️", label: "Kỷ Luật Thép", tone: "ok" });
+      const bestStreak = H.reduce((max, h) => Math.max(max, calc(h).best), 0);
+      if (bestStreak >= 7) {
+        const streakLabel = bestStreak >= 30 ? "Bất Bại · 30N" : bestStreak >= 14 ? "Bất Bại · 14N" : "Bất Bại · 7N";
+        medals.push({ icon: "🔥", label: streakLabel, tone: "fire" });
+      }
+      const topRank = H.reduce((max, h) => h.type === "ranked" ? Math.max(max, bestRank(h)) : max, 0);
+      if (topRank >= 5) {
+        medals.push({ icon: topRank === 6 ? "👑" : "⚔️", label: topRank === 6 ? "Thần Công" : "Kỳ Công", tone: "gold" });
+      }
+      if (isVictory) medals.push({ icon: "🚩", label: "Toàn Thắng", tone: "crimson" });
+
+      const medalsHtml = medals.length
+        ? `<div class="medal-strip" aria-label="Huân chương chiến tích">${medals.map(m =>
+            `<span class="medal-chip tone-${m.tone}">${m.icon} ${m.label}</span>`
+          ).join("")}</div>`
+        : "";
+
+      const heroEl = $("hero");
+      heroEl.style.setProperty("--tier-c", rusted ? "var(--mut)" : info.color);
+      heroEl.classList.toggle("has-tier", !rusted);
+      heroEl.classList.toggle("is-victory", isVictory);
+
+      const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
+
+      heroEl.innerHTML = `
+        <div class="hero-watermark" aria-hidden="true">${crestSvg}</div>
+        <span class="hero-corner tl" aria-hidden="true"></span>
+        <span class="hero-corner tr" aria-hidden="true"></span>
+        <span class="hero-corner bl" aria-hidden="true"></span>
+        <span class="hero-corner br" aria-hidden="true"></span>
         <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:${info.color}">
           <div class="career-head">
-            <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub)}</div>
+            <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
             <div class="career-ident">
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
               <div class="career-level">Cấp ${info.lv} · ${info.group}</div>
@@ -1508,6 +1540,7 @@
               <button class="merit-pill rank-gallery-btn" type="button" data-open-gallery aria-haspopup="dialog" aria-controls="rankGalleryModal" title="Xem 51 cấp quân hàm">🎖️ Quân hàm</button>
             </div>
           </div>
+          ${medalsHtml}
           <div class="career-progress">
             <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${promoLocked ? "🔒 100%" : `${pct}%`}</b></div>
             <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:${promoLocked ? "var(--mut)" : "var(--tier-c)"}"></i></div>
@@ -1525,6 +1558,7 @@
               <div class="hl">${heroTitle}</div>
               <div class="lbl">${scheduledToday.length === 0 && n ? "Không có quân vụ theo lịch" : frzCount ? `❄️ ${frzCount} thói quen đang nghỉ` : "Quân vụ hôm nay"}</div>
             </div>
+            ${isVictory ? `<span class="victory-stamp" aria-label="Hoàn thành toàn bộ quân vụ hôm nay">ĐẠI THẮNG</span>` : ""}
           </div>
         </div>`;
 
