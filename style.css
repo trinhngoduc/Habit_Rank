@@ -2972,7 +2972,7 @@
     /* ---- Kiểu trang trí: Đầy đủ / Cổ điển / Gọn ---- */
     [data-deco="classic"] :is(.hero-emblem, .gal-emblem) { display: none; }
 
-    [data-deco="lite"] :is(.hero-emblem, .gal-emblem, .hf, .hrail, .hero-crown, .hero-div, .hc, .crest-laurel, .crest-wings, .crest-crown) { display: none; }
+    [data-deco="lite"] :is(.hero-emblem, .gal-emblem, .hf, .hrail, .hero-crown, .hc, .crest-laurel, .crest-wings, .crest-crown) { display: none; }
     [data-deco="lite"] .hero::after { display: none; }
     [data-deco="lite"] .habit-card::after { display: none; }
     [data-deco="lite"] .habit-card:not(.is-dragging) { box-shadow: none; }
@@ -2991,3 +2991,56 @@
     .pv-deco .pv-btn { flex: 1; font-size: 12px; }
 
     body.is-previewing main { padding-bottom: 190px; }
+
+
+    /* ---- Bậc sao ở giữa thẻ hero ---- */
+    .hero-div { gap: 10px; margin: 0; }
+    .hero-stars { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+    .hero-star { width: 20px; height: 20px; display: block; }
+    .hero-star path { fill: var(--tc2); stroke: var(--tc); stroke-width: 1.2; stroke-linejoin: round; }
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) .hero-star { width: 22px; height: 22px; }
+
+    /* ---- Nút lọc Hoàn thành: căn phải, đứng riêng ---- */
+    .filter-pill { margin-left: auto; flex: none; }
+    .filter-pill.on {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 12%, var(--card));
+    }
+
+    /* ---- Huy hiệu to hơn (giữ phần nguyệt quế/cánh không tràn khỏi thẻ) ---- */
+    .career-crest { width: 66px; height: 74px; }
+    .career-crest svg.crest-crown { top: -14px; }
+    .career-crest svg.crest-laurel { width: 119%; }
+    .career-crest svg.crest-wings { width: 184%; }
+    @media (max-width: 560px) {
+      .career-head { grid-template-columns: 56px minmax(0, 1fr); }
+      .career-crest { width: 56px; height: 64px; }
+      .career-crest svg.crest-laurel { width: 120%; }
+      .career-crest svg.crest-wings { width: 182%; }
+      .hero-star { width: 18px; height: 18px; }
+    }
+
+
+    /* ---- Bỏ vòng nguyệt quế; sửa lệch/đè chữ khi huy hiệu có lề (đặc biệt trên điện thoại) ---- */
+    .crest-laurel { display: none !important; }
+
+    :root { --crest-mx: 0px; }
+    [data-form="3"] { --crest-mx: 32px; }
+    :is([data-form="4"], [data-form="5"], [data-form="6"]) { --crest-mx: 34px; }
+
+    .career-crest svg.crest-wings { width: 176%; }
+
+    @media (max-width: 560px) {
+      /* Cột huy hiệu = bề rộng huy hiệu + lề, nên chữ không bị đè */
+      .career-head { grid-template-columns: calc(56px + var(--crest-mx)) minmax(0, 1fr); }
+      .career-crest svg.crest-wings { width: 170%; }
+      .career-crest svg.crest-crown { width: 60%; top: -12px; }
+
+      /* Trang trí thu nhỏ để không lấn vào chữ trên màn hình hẹp */
+      .hero-emblem { width: calc(92px + var(--fn) * 4px); right: 6px; opacity: 0.2; }
+      :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hero-emblem { opacity: 0.26; }
+      .hc { width: calc(20px + var(--fn) * 2px); height: calc(20px + var(--fn) * 2px); }
+      .hero-crown { width: calc(52px + var(--fn) * 3px); }
+      .hrail { top: 30%; bottom: 30%; }
+    }

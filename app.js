@@ -649,7 +649,7 @@
 
     let last = null;
     let tab = "today";
-    let onlyTodo = false;
+    let onlyDone = false;
     const hmSel = Object.create(null);
     const wkSel = Object.create(null);
     const wkPos = Object.create(null);
@@ -1658,13 +1658,17 @@
     }
 
     function crestDeco(f) {
-      if (f < 3) return "";
-      return `${f >= 4 ? wingsSvg() : ""}${laurelSvg(f)}${f >= 5 ? crownMini() : ""}`;
+      if (f < 4) return "";
+      return `${f >= 4 ? wingsSvg() : ""}${f >= 5 ? crownMini() : ""}`;
     }
 
-    function heroDivider(f) {
-      if (f < 1) return "";
-      return `<div class="hero-div" aria-hidden="true"><i></i>${dividerSvg(f)}<i></i></div>`;
+    function starSvg() {
+      return `<svg class="hero-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.4 7 .7-5.3 4.7 1.6 6.9L12 17.2 5.8 20.9l1.6-6.9L2.1 9.3l7-.7z"/></svg>`;
+    }
+
+    function heroDivider(f, sub) {
+      const n = Math.max(1, Math.min(3, Number(sub) || 1));
+      return `<div class="hero-div" role="img" aria-label="Bậc ${n} trên 3"><i></i><span class="hero-stars">${starSvg().repeat(n)}</span><i></i></div>`;
     }
 
     function heroOrnaments(f, titleIdx) {
@@ -1793,7 +1797,7 @@
             </div>
           </div>
           ${medalsHtml}
-          ${heroDivider(info.tier)}
+          ${heroDivider(info.tier, info.sub)}
           <div class="career-progress">
             <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${promoLocked ? "🔒 100%" : `${pct}%`}</b></div>
             <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:${promoLocked ? "var(--mut)" : "var(--grad-bar)"}"></i></div>
@@ -1817,12 +1821,12 @@
 
       const todoBtn = $("todoFilterBtn");
       todoBtn.hidden = tab !== "today" || scheduledToday.length === 0;
-      todoBtn.classList.toggle("on", onlyTodo);
-      const remainCount = scheduledToday.filter(h => !isDone(h, tk) && !isFrozen(h, tk)).length;
-      todoBtn.textContent = onlyTodo ? `Chưa xong (${remainCount})` : "Chưa xong";
+      todoBtn.classList.toggle("on", onlyDone);
+      const doneCount = scheduledToday.filter(h => isDone(h, tk)).length;
+      todoBtn.textContent = onlyDone ? `Hoàn thành (${doneCount})` : "Hoàn thành";
 
-      const visibleHabits = onlyTodo
-        ? todayVisible.filter(h => isScheduled(h, today) && !isDone(h, tk) && !isFrozen(h, tk))
+      const visibleHabits = onlyDone
+        ? todayVisible.filter(h => isScheduled(h, today) && isDone(h, tk))
         : todayVisible;
       $("list").innerHTML = n
         ? (visibleHabits.length
@@ -1833,7 +1837,7 @@
           )).join("")
           : scheduledToday.length === 0
             ? '<p class="hint">Hôm nay không có thói quen theo lịch.</p>'
-            : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')
+            : (onlyDone ? '<p class="hint">Chưa có thói quen nào hoàn thành hôm nay. Cố lên!</p>' : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>'))
         : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
       $("list").hidden = tab !== "today";
       $("stats").hidden = tab !== "stats";
@@ -1974,7 +1978,7 @@
     let dragState = null;
 
     $("list").addEventListener("pointerdown", e => {
-      if (onlyTodo) return;
+      if (onlyDone) return;
       const handle = e.target.closest("[data-drag-handle]");
       const card = handle?.closest(".habit-card");
       if (!card || e.target.closest("button") || e.target.closest("details")) return;
@@ -2380,9 +2384,9 @@
       scheduleCloudSave();
     };
 
-    // ---- Lọc Chưa Xong ----
+    // ---- Lọc Hoàn thành ----
     $("todoFilterBtn").onclick = () => {
-      onlyTodo = !onlyTodo;
+      onlyDone = !onlyDone;
       render();
     };
 
