@@ -285,7 +285,7 @@
       return { habits: H, globalRest, careerStartKey, careerResetHistory };
     }
 
-    const SYNC_SPINNER_HTML = '<span class="sync-spinner" aria-hidden="true"></span>';
+    const SYNC_SPINNER_HTML = '<svg class="sync-spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.93 9A8 8 0 0 1 18.36 5.64L20 7M4 17v-5h5m10.07 3A8 8 0 0 1 5.64 18.36L4 17" fill="none" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     function setSyncStatus(message, isError = false) {
       const button = $("syncBtn");

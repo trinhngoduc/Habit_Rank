@@ -261,14 +261,10 @@
     }
 
     .sync-spinner {
-      display: inline-block;
-      width: 16px;
-      height: 16px;
-      border: 2px solid #3b82f6;
-      border-top-color: transparent;
-      border-radius: 50%;
+      display: block;
+      width: 22px;
+      height: 22px;
       animation: atomicSyncSpin 0.7s linear infinite;
-      vertical-align: -3px;
     }
 
     #syncBtn.syncing {
