@@ -253,17 +253,27 @@
       padding: 0;
       border-radius: 50%;
       font-size: 0;
+      /* Thêm flex để căn giữa tuyệt đối */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .sync-trigger::before {
       content: "☁️";
       font-size: 18px;
+      /* Khắc phục lỗi lệch baseline của emoji */
+      line-height: 1; 
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .sync-spinner {
       display: block;
       width: 22px;
       height: 22px;
+      margin: auto; /* Đảm bảo icon xoay nằm chính giữa */
       animation: atomicSyncSpin 0.7s linear infinite;
     }
 
@@ -2047,6 +2057,7 @@
       .sync-trigger::before {
         content: "☁️";
         font-size: 18px;
+        line-height: 1;
       }
 
       .settings-trigger {
