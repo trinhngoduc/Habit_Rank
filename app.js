@@ -1305,6 +1305,7 @@
         weekEditor = `<div class="week-rank-popup" style="${posStyle}">
           <div class="tray-hdr">
             <span>Rank ngày ${wkLabel}${wkDone ? `: <b>${RANKS[h.logs[wkK].rank - 1]}</b>` : ""}</span>
+            ${wkDone ? `<button class="action-icon-btn wk-clear" type="button" data-h="${h.id}" data-wkclear="1" title="Bỏ đánh dấu ngày này" aria-label="Bỏ đánh dấu ngày này">🗑️</button>` : ""}
           </div>
           <div class="rank-list">${RANKS.map((r, i) => {
             const on = wkDone && h.logs[wkK].rank === i + 1;
@@ -1313,7 +1314,6 @@
               <span>${r}</span>
             </button>`;
           }).join("")}</div>
-          ${wkDone ? `<button class="mbtn" data-h="${h.id}" data-wkclear="1" style="justify-content:center;width:100%;margin-top:8px;border:1px solid var(--line)">Bỏ đánh dấu</button>` : ""}
         </div>`;
       }
 
@@ -1879,6 +1879,8 @@
         const [wkK, rStr] = t.dataset.wkrank.split(":");
         k = wkK;
         ok = setLog(h, k, +rStr);
+        wkSel[h.id] = null;
+        wkPos[h.id] = null;
       }
       else if (t.dataset.wkclose) {
         wkSel[h.id] = null;

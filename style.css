@@ -958,6 +958,12 @@
       font-size: 12px;
     }
 
+    .week-rank-popup .wk-clear {
+      width: 36px;
+      height: 36px;
+      font-size: 17px;
+    }
+
     .week-rank-popup .rk {
       flex: 1;
       min-width: 0;
