@@ -90,6 +90,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <section class="auth-gate" id="authGate" aria-labelledby="authGateTitle">
+    <div class="auth-gate-card">
+      <div class="auth-gate-mark">⚔</div>
+      <p class="auth-gate-kicker">ATOMIC RANK · CLOUD PROFILE</p>
+      <h1 id="authGateTitle">Hành trình của bạn<br>được lưu trên Firebase</h1>
+      <p id="authGateNote">Đăng nhập Google để mở hồ sơ và đồng bộ dữ liệu.</p>
+      <button id="authGateLogin" type="button" disabled>Đang kết nối…</button>
+      <small>Dữ liệu thói quen chỉ được đọc và lưu trong tài khoản Firebase của bạn.</small>
+    </div>
+  </section>
   <main>
     <!-- Header -->
     <header class="hdr">
@@ -258,7 +268,7 @@
         <h2 id="resetTitle">Reset quân hàm</h2>
         <button class="tbtn sq" id="closeReset" type="button" aria-label="Đóng">✕</button>
       </div>
-      <p class="reset-description" id="resetDescription">Reset sẽ đưa quân hàm về cấp thấp nhất và bắt đầu tính Quân công, Điểm kỷ luật từ ngày mai. Thói quen và nhật ký được giữ nguyên. Hệ thống sẽ hỏi xác nhận hai lần.</p>
+      <p class="reset-description" id="resetDescription">Reset sẽ đưa quân hàm về cấp thấp nhất và bắt đầu tính Quân công, Điểm kỷ luật ngay từ hôm nay. Thói quen và nhật ký được giữ nguyên. Hệ thống sẽ hỏi xác nhận hai lần.</p>
       <button class="btn-primary reset-action" id="doCareerReset" type="button">Reset về cấp thấp nhất</button>
       <h3 class="reset-history-title">5 lần reset gần nhất</h3>
       <div class="reset-history" id="resetHistory" aria-live="polite"></div>
