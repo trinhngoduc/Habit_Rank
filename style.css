@@ -865,35 +865,14 @@
 
     .g4 {
       filter: drop-shadow(0 0 6px #18D2F8cc);
-      animation: diamondGlow 2s ease-in-out infinite;
     }
 
     .g5 {
       filter: drop-shadow(0 0 6px #E6192Edd);
-      animation: rankPulse 2.2s ease-in-out infinite;
     }
 
     .g6 {
       filter: drop-shadow(0 0 7px #FF7B00ee);
-      animation: phoenixGlow 2s ease-in-out infinite;
-    }
-
-    @keyframes phoenixGlow {
-      50% {
-        filter: drop-shadow(0 0 11px #FF2A3C) drop-shadow(0 0 4px #FFF3B0);
-      }
-    }
-
-    @keyframes diamondGlow {
-      50% {
-        filter: drop-shadow(0 0 9px #18D2F8) drop-shadow(0 0 3px #E0F7FF);
-      }
-    }
-
-    @keyframes rankPulse {
-      50% {
-        filter: drop-shadow(0 0 9px #FF5264) drop-shadow(0 0 3px #FFF0F2);
-      }
     }
 
     /* Rank Popup Bubble */
@@ -1735,7 +1714,6 @@
       height: 100px;
       margin: 12px auto 8px;
       filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tier-c) 55%, transparent));
-      animation: promoEmblemGlow 1.8s ease-in-out infinite alternate;
     }
 
     .promo-emblem svg {
@@ -1769,10 +1747,6 @@
 
     @keyframes promoSpin {
       to { transform: rotate(360deg); }
-    }
-
-    @keyframes promoEmblemGlow {
-      to { transform: scale(1.05); filter: drop-shadow(0 0 22px color-mix(in srgb, var(--tier-c) 75%, transparent)); }
     }
 
     #toast {
