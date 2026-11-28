@@ -638,6 +638,22 @@
       height: 40px;
     }
 
+    .week-rank-popup {
+      position: fixed;
+      z-index: 30;
+      width: min(360px, calc(100vw - 24px));
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+      box-shadow: 0 10px 30px #0003;
+    }
+
+    .week-rank-popup .tray-hdr {
+      margin: 0 0 8px;
+      font-size: 12px;
+    }
+
     /* Warning / Info Banner */
     .warn {
       background: var(--warn);
@@ -1698,6 +1714,7 @@
     let tab = "today";
     const hmSel = Object.create(null);
     const wkSel = Object.create(null);
+    const wkPos = Object.create(null);
     let nt = "simple";
     let ni = "✨";
     let editingId = null;
@@ -1785,14 +1802,21 @@
       if (rk && wkK) {
         const wkDone = isDone(h, wkK);
         const wkLabel = `${wkK.slice(8, 10)}/${wkK.slice(5, 7)}/${wkK.slice(0, 4)}`;
-        weekEditor = `<div class="hm-editor" style="margin-top:8px;margin-bottom:0">
-          <div><b>Ngày ${wkLabel}:</b> <span class="lbl">${wkDone ? `Đạt Rank ${RANKS[h.logs[wkK].rank - 1]}` : "Chưa hoàn thành"}</span></div>
-          <button class="mbtn" data-h="${h.id}" data-wkclose="1">✕</button>
-          <div class="hm-ranks">${RANKS.map((r, i) => {
+        const pos = wkPos[h.id];
+        const posStyle = pos ? `left:${pos.left}px;top:${pos.top}px` : "";
+        weekEditor = `<div class="week-rank-popup" style="${posStyle}">
+          <div class="tray-hdr">
+            <span>Rank ngày ${wkLabel}${wkDone ? `: <b>${RANKS[h.logs[wkK].rank - 1]}</b>` : ""}</span>
+            <button class="mbtn sq" data-h="${h.id}" data-wkclose="1" aria-label="Đóng">✕</button>
+          </div>
+          <div class="rank-list">${RANKS.map((r, i) => {
             const on = wkDone && h.logs[wkK].rank === i + 1;
-            return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-wkrank="${wkK}:${i + 1}">${r}</button>`;
+            return `<button class="rk${on ? " on" : ""}" data-h="${h.id}" data-wkrank="${wkK}:${i + 1}">
+              ${sh(i + 1)}
+              <span>${r}</span>
+            </button>`;
           }).join("")}</div>
-          ${wkDone ? `<button class="mbtn" data-h="${h.id}" data-wkclear="1" style="width:100%;justify-content:center;margin-top:4px">Bỏ đánh dấu</button>` : ""}
+          ${wkDone ? `<button class="mbtn" data-h="${h.id}" data-wkclear="1" style="justify-content:center;width:100%;margin-top:8px;border:1px solid var(--line)">Bỏ đánh dấu</button>` : ""}
         </div>`;
       }
 
@@ -2251,6 +2275,7 @@
       }
       else if (t.dataset.wkclose) {
         wkSel[h.id] = null;
+        wkPos[h.id] = null;
         render();
         return;
       }
@@ -2258,6 +2283,7 @@
         const wkK = wkSel[h.id];
         if (wkK) delete h.logs[wkK];
         wkSel[h.id] = null;
+        wkPos[h.id] = null;
         render();
         return;
       }
@@ -2274,6 +2300,15 @@
         } else {
           if (k < tk) {
             wkSel[h.id] = wkSel[h.id] === k ? null : k;
+            if (wkSel[h.id]) {
+              const r = rect;
+              const width = Math.min(360, window.innerWidth - 24);
+              const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12));
+              const top = Math.max(12, Math.min(r.bottom + 6, window.innerHeight - 130));
+              wkPos[h.id] = { left, top };
+            } else {
+              wkPos[h.id] = null;
+            }
             render();
             return;
           } else if (!isDone(h, k)) {
