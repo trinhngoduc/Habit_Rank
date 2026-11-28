@@ -1351,13 +1351,28 @@
       color: var(--bg);
       display: grid;
       place-items: center;
-      font-size: 26px;
-      font-weight: 700;
-      line-height: 1;
+      font-size: 0;
       cursor: pointer;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
       z-index: 15;
       transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .fab::before,
+    .fab::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--bg);
+      transform: translate(-50%, -50%);
+    }
+
+    .fab::after {
+      transform: translate(-50%, -50%) rotate(90deg);
     }
 
     .fab:active {
