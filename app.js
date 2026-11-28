@@ -287,8 +287,16 @@
 
     function setSyncStatus(message, isError = false) {
       const status = $("syncStatus");
-      status.textContent = message;
+      status.textContent = isError ? message : "";
       status.classList.toggle("error", isError);
+      const button = $("syncBtn");
+      const syncing = !!message && !isError;
+      button.classList.toggle("syncing", syncing);
+      const title = syncing ? "Đang đồng bộ dữ liệu" : button.dataset.idleTitle;
+      if (title) {
+        button.title = title;
+        button.setAttribute("aria-label", title);
+      }
     }
 
     function firebaseErrorMessage(error) {
@@ -306,8 +314,13 @@
     function updateSyncButton(user) {
       const button = $("syncBtn");
       button.textContent = user ? "☁️ Đăng xuất" : "☁️ Đồng bộ";
-      button.title = user ? `Đã đồng bộ: ${user.email || user.displayName || "Google"} (Bấm để đăng xuất)` : "Đăng nhập Google để đồng bộ";
-      button.setAttribute("aria-label", button.title);
+      button.dataset.idleTitle = user
+        ? `Đã đồng bộ: ${user.email || user.displayName || "Google"} (Bấm để đăng xuất)`
+        : "Đăng nhập Google để đồng bộ";
+      if (!button.classList.contains("syncing")) {
+        button.title = button.dataset.idleTitle;
+        button.setAttribute("aria-label", button.title);
+      }
     }
 
     async function flushCloudSave(uid = firebaseUser?.uid) {

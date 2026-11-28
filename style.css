@@ -243,6 +243,30 @@
       font-size: 14px;
     }
 
+    .sync-trigger {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0;
+    }
+
+    .sync-trigger::before {
+      content: "☁️";
+      font-size: 18px;
+    }
+
+    .sync-trigger.syncing::before {
+      content: "↻";
+      animation: syncSpin 0.8s linear infinite;
+    }
+
+    @keyframes syncSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
     .tbtn.on {
       background: var(--freezebg);
       border-color: var(--freeze);
@@ -1976,7 +2000,7 @@
         font-size: 0;
       }
 
-      #syncBtn::before {
+      .sync-trigger::before {
         content: "☁️";
         font-size: 18px;
       }
