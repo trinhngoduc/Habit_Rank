@@ -668,9 +668,13 @@
           if (k > tk) {
             cells += '<button class="f" disabled></button>';
           } else {
-            const col = done ? (rk ? `var(--r${h.logs[k].rank})` : "var(--ok)") : "";
-            const cls = [done && "on", frz && "frz", isSel && "sel-hm"].filter(Boolean).join(" ");
-            cells += `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}">${d.getDate()}</button>`;
+            const rVal = done && rk ? h.logs[k].rank : 0;
+            const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
+            const cls = [done && "on", rVal && "rk-cell", frz && "frz", isSel && "sel-hm"].filter(Boolean).join(" ");
+            const inner = rVal
+              ? `<span class="hm-d">${d.getDate()}</span>${sh(rVal)}`
+              : d.getDate();
+            cells += `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}">${inner}</button>`;
           }
         }
 

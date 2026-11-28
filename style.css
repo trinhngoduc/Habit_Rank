@@ -852,7 +852,7 @@
     /* Heatmap & Stats */
     .heat {
       display: grid;
-      grid-template-columns: repeat(7, 30px);
+      grid-template-columns: repeat(7, 34px);
       justify-content: center;
       gap: 4px;
       margin: 10px 0;
@@ -861,13 +861,14 @@
     .heat button {
       all: unset;
       box-sizing: border-box;
+      position: relative;
       aspect-ratio: 1;
-      border-radius: 7px;
+      border-radius: 8px;
       background: var(--empty);
       cursor: pointer;
       display: grid;
       place-items: center;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--mut);
       transition: transform 0.12s, outline 0.12s;
@@ -882,6 +883,28 @@
     .heat button.on {
       background: var(--c);
       color: #fff;
+    }
+
+    .heat button.on.rk-cell {
+      background: color-mix(in srgb, var(--c) 15%, var(--bg));
+      border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    }
+
+    .heat button.rk-cell .hm-d {
+      position: absolute;
+      top: 2px;
+      left: 3.5px;
+      font-size: 8.5px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--ink);
+      opacity: 0.72;
+    }
+
+    .heat button.rk-cell .sh {
+      width: 20px;
+      height: 24px;
+      margin-top: 3px;
     }
 
     .heat button.frz {
