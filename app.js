@@ -606,17 +606,33 @@
       if (allKeys.length) {
         let d = new Date(allKeys[0] + "T00:00:00");
         let run = 0;
-        while (d <= today) {
-          const k = key(d);
-          if (isScheduled(h, d)) {
-            if (isDone(h, k)) {
-              run++;
-              if (run > best) best = run;
-            } else if (!isFrozen(h, k)) {
-              run = 0;
+        let previousDate = null;
+        if (d <= today) {
+          for (const k of allKeys) {
+            d = new Date(`${k}T00:00:00`);
+            if (d > today) break;
+            if (!Number.isFinite(d.getTime())) continue;
+
+            if (previousDate) {
+              let gapDate = add(previousDate, 1);
+              for (let i = 0; i < 7 && gapDate < d; i++, gapDate = add(gapDate, 1)) {
+                if (isScheduled(h, gapDate)) {
+                  run = 0;
+                  break;
+                }
+              }
             }
+
+            if (isScheduled(h, d)) {
+              if (isDone(h, k)) {
+                run++;
+                if (run > best) best = run;
+              } else if (!isFrozen(h, k)) {
+                run = 0;
+              }
+            }
+            previousDate = d;
           }
-          d = add(d, 1);
         }
       }
 

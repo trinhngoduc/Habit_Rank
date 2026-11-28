@@ -2182,5 +2182,11 @@
       .rank-gallery-list {
         padding: 16px 12px calc(18px + env(safe-area-inset-bottom, 0px));
       }
+
+      .day .sh,
+      .heat .sh {
+        filter: none;
+        animation: none;
+      }
     }
 
