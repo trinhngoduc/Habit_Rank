@@ -1459,12 +1459,143 @@
     }
 
     // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
-    const BEASTS = [
-      ["🐜", "Kiến"], ["🐕", "Chó chiến"], ["🐎", "Chiến mã"], ["🦌", "Nai"], ["🐗", "Lợn rừng"],
-      ["🐺", "Sói"], ["🦅", "Đại bàng"], ["🦂", "Bọ cạp"], ["🐻", "Gấu"], ["🐘", "Voi chiến"],
-      ["🐅", "Hổ"], ["🦁", "Sư tử"], ["🦈", "Cá mập"], ["🦏", "Tê giác"], ["🦄", "Kỳ lân"],
-      ["🦚", "Công"], ["🐉", "Rồng"]
-    ];
+    // ---- Linh vật vẽ tay dạng huy hiệu hình học (SVG tĩnh, đối xứng). Mỗi nhóm cấp một linh vật ----
+    const EMBLEM_NAMES = ["", "Sói", "Đại bàng", "Sư tử", "Sư tử nguyệt quế", "Sư tử có cánh", "Thánh thú Chí Tôn"];
+
+    function embSym(inner) {
+      return `<g>${inner}</g><g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
+    }
+
+    function embPoly(cls, pts, extra) {
+      return `<polygon class="${cls}" points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"${extra || ""}/>`;
+    }
+
+    function embBlade(sx, sy, a, L, w, cls) {
+      const r = a * Math.PI / 180;
+      const dx = -Math.cos(r), dy = -Math.sin(r);
+      const px = -dy, py = dx;
+      const m1 = [sx + dx * L * 0.55 + px * w, sy + dy * L * 0.55 + py * w];
+      const m2 = [sx + dx * L * 0.55 - px * w, sy + dy * L * 0.55 - py * w];
+      return embPoly(cls, [[sx, sy], m1, [sx + dx * L, sy + dy * L], m2]);
+    }
+
+    function embWing(sx, sy, scale) {
+      const k = scale || 1;
+      const big = [[4, 84], [18, 88], [32, 84], [46, 76], [60, 66], [74, 54]];
+      let out = "";
+      big.forEach(([a, L]) => { out += embBlade(sx, sy, a, L * k, 8 * k, "b1"); });
+      big.forEach(([a, L]) => { out += embBlade(sx, sy, a + 7, L * 0.58 * k, 6 * k, "b2"); });
+      return out;
+    }
+
+    function embSpikes(n, r0, r1, phase, cls) {
+      let out = "";
+      for (let i = 0; i < n; i++) {
+        const c = (i + phase) / n * Math.PI * 2;
+        const h = Math.PI / n * 0.92;
+        const P = (r, a) => [100 + r * Math.sin(a), 100 - r * Math.cos(a)];
+        out += embPoly(cls, [P(r0, c - h), P(r1, c), P(r0, c + h)]);
+      }
+      return out;
+    }
+
+    function embWolf() {
+      const half =
+        embPoly("b1", [[100, 48], [88, 52], [56, 26], [62, 70], [40, 88], [52, 92], [36, 112], [54, 112], [44, 134], [66, 128], [60, 152], [82, 146], [100, 174]]) +
+        embPoly("b2", [[62, 70], [56, 26], [74, 40], [76, 58]]) +
+        embPoly("b3", [[66, 62], [62, 38], [72, 46]]) +
+        embPoly("b2", [[100, 48], [88, 52], [80, 80], [100, 88]]) +
+        embPoly("b2", [[62, 70], [76, 58], [80, 80], [70, 90]]) +
+        embPoly("b3", [[100, 100], [86, 106], [78, 130], [92, 152], [100, 156]]) +
+        embPoly("b2", [[70, 92], [88, 98], [85, 105], [68, 99]]) +
+        embPoly("b3", [[72, 94], [86, 98], [84, 101], [71, 97]]) +
+        embPoly("b2", [[100, 114], [88, 112], [100, 130]]) +
+        `<path class="bl" d="M100 130V146M100 146L88 152"/>`;
+      return embSym(half);
+    }
+
+    function embEagle() {
+      const wing = [[2, 92], [14, 94], [26, 92], [38, 86], [50, 78], [62, 68], [74, 56]];
+      let w = "";
+      wing.forEach(([a, L]) => { w += embBlade(92, 98, a, L, 9, "b1"); });
+      wing.forEach(([a, L]) => { w += embBlade(92, 98, a + 6, L * 0.56, 7, "b2"); });
+      const tail = embPoly("b2", [[100, 142], [92, 178], [100, 198], [108, 178]]) +
+        embSym(embPoly("b1", [[96, 142], [80, 172], [82, 190], [94, 172]]));
+      const body = embPoly("b1", [[100, 62], [122, 96], [114, 144], [100, 162], [86, 144], [78, 96]]) +
+        embPoly("b2", [[100, 78], [112, 98], [107, 138], [100, 148], [93, 138], [88, 98]]) +
+        embPoly("b3", [[100, 98], [105, 112], [100, 124], [95, 112]]);
+      const head = embPoly("b1", [[100, 34], [115, 46], [113, 68], [100, 80], [87, 68], [85, 46]]) +
+        embPoly("b3", [[92, 58], [108, 58], [100, 86]]) +
+        embPoly("b2", [[96, 61], [104, 61], [100, 74]]) +
+        embPoly("b2", [[87, 48], [98, 53], [90, 58]]) + embPoly("b2", [[113, 48], [102, 53], [110, 58]]);
+      return embSym(w) + tail + body + head;
+    }
+
+    function embLion(withEars) {
+      const mane = embSpikes(20, 62, 98, 0, "b2") + embSpikes(20, 54, 80, 0.5, "b1");
+      const half =
+        embPoly("b3", [[100, 54], [76, 62], [58, 84], [56, 110], [70, 134], [88, 148], [100, 152]]) +
+        embPoly("b1", [[100, 54], [76, 62], [70, 80], [100, 86]]) +
+        embPoly("b1", [[100, 100], [84, 114], [82, 138], [100, 148]]) +
+        embPoly("b2", [[74, 92], [90, 97], [88, 103], [72, 99]]) +
+        embPoly("b2", [[100, 112], [88, 112], [100, 128]]) +
+        `<path class="bl" d="M100 128V140M100 140L90 146"/>`;
+      const ears = withEars ? embSym(embPoly("b3", [[60, 66], [50, 44], [74, 58]])) : "";
+      return mane + ears + embSym(half);
+    }
+
+    function embLaurel() {
+      let out = "";
+      const leaf = (phi, off, cls) => {
+        const R = 88, r = phi * Math.PI / 180;
+        const x = 100 + R * Math.sin(r), y = 100 - R * Math.cos(r);
+        return `<path class="${cls}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${phi + off})" d="M0 0Q9 -6 20 0Q9 6 0 0Z"/>`;
+      };
+      for (let phi = -165; phi <= -35; phi += 13) {
+        out += leaf(phi, -28, "b1") + leaf(phi, 28, "b2");
+      }
+      return embSym(out);
+    }
+
+    function embCrown() {
+      return embPoly("b3", [[76, 40], [80, 14], [91, 28], [100, 6], [109, 28], [120, 14], [124, 40]]) +
+        embPoly("b1", [[76, 40], [124, 40], [122, 48], [78, 48]]) +
+        `<circle class="b2" cx="100" cy="43.5" r="2.4"/>`;
+    }
+
+    function embRays() {
+      let out = "";
+      for (let i = 0; i < 32; i++) {
+        const a = i / 32 * Math.PI * 2, h = 0.05;
+        const P = (r, t) => [100 + r * Math.sin(t), 100 - r * Math.cos(t)];
+        out += embPoly("b3", [P(80, a - h), P(99, a), P(80, a + h)], ' opacity=".7"');
+      }
+      return out;
+    }
+
+    function embMedal(rings) {
+      let out = `<circle class="ml" cx="100" cy="100" r="97" fill="none" stroke-width="1.6"/>`;
+      if (rings >= 2) out += `<circle class="ml" cx="100" cy="100" r="91" fill="none" stroke-width="3" stroke-dasharray="1 6.1" stroke-linecap="round"/>`;
+      if (rings >= 3) out += `<circle class="ml" cx="100" cy="100" r="86" fill="none" stroke-width="1"/>`;
+      return out;
+    }
+
+    function emblemSvg(f) {
+      if (f < 1) return "";
+      const lionAt = (s, cy) => `<g transform="translate(100 ${cy}) scale(${s}) translate(-100 -100)">${embLion(f >= 5)}</g>`;
+      let body = "";
+      if (f === 1) body = embMedal(1) + `<g transform="translate(100 100) scale(.9) translate(-100 -100)">${embWolf()}</g>`;
+      else if (f === 2) body = embMedal(2) + `<g transform="translate(100 102) scale(.92) translate(-100 -100)">${embEagle()}</g>`;
+      else if (f === 3) body = embMedal(2) + lionAt(0.86, 100);
+      else if (f === 4) body = embMedal(3) + embLaurel() + lionAt(0.62, 100);
+      else if (f === 5) body = embMedal(2) + `<g transform="translate(100 118) scale(.98) translate(-100 -100)">${embSym(embWing(86, 96, 1.08))}</g>` + lionAt(0.6, 112) + `<g transform="translate(100 0) scale(.8) translate(-100 0)">${embCrown()}</g>`;
+      else body = embRays() + embMedal(3) + `<g transform="translate(100 118) scale(.98) translate(-100 -100)">${embSym(embWing(86, 96, 1.08))}</g>` + lionAt(0.6, 112) + `<g transform="translate(100 -2) scale(.86) translate(-100 0)">${embCrown()}</g>`;
+      return `<svg class="emb-svg" viewBox="0 0 200 200" aria-hidden="true">${body}</svg>`;
+    }
+
+    function formOfTitle(i) {
+      return i < 3 ? 0 : i < 5 ? 1 : i < 8 ? 2 : i < 12 ? 3 : i < 14 ? 4 : i < 16 ? 5 : 6;
+    }
 
     function cornerSvg(f) {
       const p = [`<path class="o1" stroke-width="2" d="M3 17V8Q3 3 8 3H17"/>`];
@@ -1537,21 +1668,21 @@
     }
 
     function heroOrnaments(f, titleIdx) {
-      const beast = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))][0];
       return `<div class="hero-ornaments" aria-hidden="true">
         <i class="hf hf1"></i>${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
-        <span class="hero-beast">${beast}</span>
+        <span class="hero-emblem">${emblemSvg(f)}</span>
       </div>`;
     }
 
     function galleryPreview(f, titleIdx) {
-      const b = BEASTS[Math.max(0, Math.min(BEASTS.length - 1, titleIdx))];
       return `<div class="gal-preview" aria-hidden="true">
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
-        <span class="gal-beast">${b[0]}</span><span class="gal-beast-name">${b[1]}</span>
+        ${crownSvg(f)}
+        ${f >= 1 ? `<span class="gal-emblem">${emblemSvg(f)}</span>` : ""}
+        <span class="gal-beast-name">${EMBLEM_NAMES[f] || "Binh sĩ · chưa có linh vật"}</span>
       </div>`;
     }
 
@@ -1654,7 +1785,7 @@
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${rusted ? "" : crestDeco(info.tier)}${crestSvg}</div>
             <div class="career-ident">
               <div class="career-title">${info.title} · Bậc ${info.sub}/3</div>
-              <div class="career-level">Cấp ${info.lv} · ${info.group} · ${BEASTS[titleIndexOf(info)][0]} ${BEASTS[titleIndexOf(info)][1]}</div>
+              <div class="career-level">Cấp ${info.lv} · ${info.group}${EMBLEM_NAMES[info.tier] ? " · " + EMBLEM_NAMES[info.tier] : ""}</div>
             </div>
             <div class="career-actions">
               <button class="merit-pill" type="button" data-open-help aria-haspopup="dialog" aria-controls="helpModal" title="Xem giải thích Điểm kỷ luật" style="--mc:${meritCol}">📜 Điểm kỷ luật: ${merit}/100 (${multTxt})${statusTag}</button>
@@ -1724,9 +1855,20 @@
       const bar = $("previewBar");
       const sel = $("pvTitle");
       if (!bar || !sel) return;
-      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name} · ${BEASTS[i][0]} ${BEASTS[i][1]}</option>`).join("");
+      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name}${EMBLEM_NAMES[formOfTitle(i)] ? " · " + EMBLEM_NAMES[formOfTitle(i)] : ""}</option>`).join("");
 
       const maxLv = LEVELS.length - 1;
+      const DECO_KEY = "habitrank_deco";
+      function readDeco() {
+        try { const v = localStorage.getItem(DECO_KEY); if (v === "full" || v === "classic" || v === "lite") return v; } catch (e) {}
+        return "full";
+      }
+      function setDeco(v) {
+        document.documentElement.dataset.deco = v;
+        try { localStorage.setItem(DECO_KEY, v); } catch (e) {}
+        bar.querySelectorAll("[data-pvdeco]").forEach(b => b.classList.toggle("on", b.dataset.pvdeco === v));
+      }
+      setDeco(readDeco());
       function sync() {
         const active = previewLv !== null;
         bar.hidden = !active;
@@ -1748,6 +1890,8 @@
       };
       sel.onchange = () => setPreview(Number(sel.value) * 3 + (previewLv % 3));
       bar.addEventListener("click", e => {
+        const deco = e.target.closest("[data-pvdeco]");
+        if (deco) return setDeco(deco.dataset.pvdeco);
         const sub = e.target.closest("[data-pvsub]");
         if (sub) return setPreview(Math.floor(previewLv / 3) * 3 + Number(sub.dataset.pvsub) - 1);
         const step = e.target.closest("[data-pvstep]");

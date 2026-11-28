@@ -2615,18 +2615,6 @@
       transform: translateX(-50%);
     }
 
-    .hero-beast {
-      position: absolute;
-      right: 14px;
-      bottom: -2px;
-      font-size: calc(62px + var(--fn) * 4px);
-      line-height: 1;
-      opacity: 0.12;
-      filter: grayscale(1);
-    }
-
-    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero-beast { opacity: 0.17; }
-
     .hero-div {
       display: flex;
       align-items: center;
@@ -2691,7 +2679,6 @@
     }
     .gal-preview .hc { width: 30px; height: 30px; }
     .gal-preview .hero-crown { width: 76px; }
-    .gal-beast { font-size: 34px; line-height: 1; filter: grayscale(0.15); }
     .gal-beast-name { font-size: 12px; font-weight: 800; color: var(--tc-ink); }
 
     .hero-corner, .hero-watermark { display: none; }
@@ -2838,7 +2825,6 @@
     }
 
     :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .merit-pill { filter: brightness(1.25); }
-    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hero-beast { filter: grayscale(1) brightness(1.6); opacity: 0.16; }
     :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hf1 { border-color: var(--tc2); opacity: 0.45; }
     :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .bar i { background: var(--grad-bar); }
     :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .ring .p { stroke: var(--tc2); }
@@ -2949,3 +2935,59 @@
     :is([data-form="5"], [data-form="6"]) .career-head { padding-top: 6px; }
     .career-crest svg.crest-wings { width: 235%; }
     :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier { --pc: color-mix(in srgb, var(--tc) 17%, transparent); }
+
+    /* Không để nguyệt quế đè lên tên danh hiệu */
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .career-crest { margin-left: 14px; margin-right: 18px; }
+    .career-crest svg.crest-laurel { width: 138%; }
+    .career-crest svg.crest-wings { width: 210%; }
+
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .career-title,
+    :is([data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .career-level { padding-left: 10px; }
+    .career-crest svg.crest-laurel { width: 126%; }
+
+
+    /* ---- Linh vật huy hiệu (SVG vẽ tay) ---- */
+    .emb-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .emb-svg .b1 { fill: var(--tc); }
+    .emb-svg .b2 { fill: var(--tcd); }
+    .emb-svg .b3 { fill: var(--tc2); }
+    .emb-svg .bl { fill: none; stroke: var(--tcd); stroke-width: 3; stroke-linecap: round; }
+    .emb-svg .ml { stroke: var(--tc); }
+
+    .hero-emblem {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      width: calc(132px + var(--fn) * 8px);
+      aspect-ratio: 1;
+      transform: translateY(-50%);
+      opacity: 0.26;
+    }
+
+    /* Nền tối (cấp 2 trở lên): mặt linh vật sáng hơn một chút để không bị chìm */
+    :is([data-form="2"], [data-form="3"], [data-form="4"], [data-form="5"], [data-form="6"]) .hero.has-tier .hero-emblem { opacity: 0.34; }
+
+    .gal-emblem { flex: none; width: 66px; height: 66px; }
+
+    /* ---- Kiểu trang trí: Đầy đủ / Cổ điển / Gọn ---- */
+    [data-deco="classic"] :is(.hero-emblem, .gal-emblem) { display: none; }
+
+    [data-deco="lite"] :is(.hero-emblem, .gal-emblem, .hf, .hrail, .hero-crown, .hero-div, .hc, .crest-laurel, .crest-wings, .crest-crown) { display: none; }
+    [data-deco="lite"] .hero::after { display: none; }
+    [data-deco="lite"] .habit-card::after { display: none; }
+    [data-deco="lite"] .habit-card:not(.is-dragging) { box-shadow: none; }
+    [data-deco="lite"] .habit-card::before { box-shadow: none; }
+
+    .preview-bar { flex-wrap: wrap; }
+    .pv-deco {
+      flex-basis: 100%;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--line);
+    }
+    .pv-deco b { font-size: 11px; color: var(--mut); margin-right: 2px; }
+    .pv-deco .pv-btn { flex: 1; font-size: 12px; }
+
+    body.is-previewing main { padding-bottom: 190px; }
