@@ -1,10 +1,20 @@
     const RANKS = ["Quân Dịch", "Tiểu Công", "Lập Công", "Đại Công", "Kỳ Công", "Thần Công"];
     const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-    const ICON_LIST = ["✨", "📚", "💧", "💪", "🧘", "🏃", "🛌", "✍️", "🍎", "💻", "🎯", "🧠"];
+    const ALL_DAYS = DAYS.map((_, i) => i);
     const $ = id => document.getElementById(id);
     const pad = n => String(n).padStart(2, "0");
     const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+    })[char]);
+
+    function isScheduled(h, dateObj) {
+      if (!Array.isArray(h.days) || h.days.length === 0) return true;
+      const days = h.days.filter(day => Number.isInteger(day) && day >= 0 && day < DAYS.length);
+      if (!days.length) return true;
+      return days.includes((dateObj.getDay() + 6) % 7);
+    }
 
     const nowTime = new Date();
     const today = new Date(nowTime);
@@ -530,8 +540,10 @@
       let cur = 0;
       let c = new Date(today);
 
+      while (!isScheduled(h, c)) c = add(c, -1);
       if (!isDone(h, tk) && !isFrozen(h, tk)) {
         c = add(c, -1);
+        while (!isScheduled(h, c)) c = add(c, -1);
       }
 
       let guard = 0;
@@ -540,8 +552,10 @@
         if (isDone(h, k)) {
           cur++;
           c = add(c, -1);
+          while (!isScheduled(h, c)) c = add(c, -1);
         } else if (isFrozen(h, k)) {
           c = add(c, -1);
+          while (!isScheduled(h, c)) c = add(c, -1);
         } else {
           break;
         }
@@ -554,32 +568,38 @@
         let run = 0;
         while (d <= today) {
           const k = key(d);
-          if (isDone(h, k)) {
-            run++;
-            if (run > best) best = run;
-          } else if (!isFrozen(h, k)) {
-            run = 0;
+          if (isScheduled(h, d)) {
+            if (isDone(h, k)) {
+              run++;
+              if (run > best) best = run;
+            } else if (!isFrozen(h, k)) {
+              run = 0;
+            }
           }
           d = add(d, 1);
         }
       }
 
-      const hasHistory = Object.keys(h.logs).some(k => k < yk && isDone(h, k));
-      const missed = !isDone(h, yk) && !isFrozen(h, yk) && !isDone(h, tk) && !isFrozen(h, tk) && hasHistory;
+      const yesterday = add(today, -1);
+      const hasHistory = Object.keys(h.logs).some(k =>
+        k < yk && isDone(h, k) && isScheduled(h, new Date(`${k}T00:00:00`))
+      );
+      const missed = isScheduled(h, yesterday) && isScheduled(h, today) &&
+        !isDone(h, yk) && !isFrozen(h, yk) &&
+        !isDone(h, tk) && !isFrozen(h, tk) && hasHistory;
       return { cur, best, missed };
     }
 
     let last = null;
-    let armed = null;
     let tab = "today";
     let onlyTodo = false;
     const hmSel = Object.create(null);
     const wkSel = Object.create(null);
     const wkPos = Object.create(null);
     let nt = "simple";
-    let ni = "✨";
+    let newDays = [...ALL_DAYS];
     let editingId = null;
-    let editIcon = "✨";
+    let editDays = [...ALL_DAYS];
     let editType = "simple";
 
     // ---- Hệ thống 17 Danh Hiệu × 3 Bậc (51 Cấp) & Binh Lực ----
@@ -1054,6 +1074,7 @@
 
         H.forEach(h => {
           if (k < habitStarts.get(h.id)) return;
+          if (!isScheduled(h, d)) return;
           const done = isDone(h, k);
           if (isFrozen(h, k) && !done) return;
           active++;
@@ -1157,25 +1178,33 @@
       const tdDone = isDone(h, tk);
       const tdFrz = isFrozen(h, tk);
       const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
+      const safeIcon = escapeHtml(h.icon || "✨");
 
       const cells = week.map((d, i) => {
         const k = key(d);
         const done = isDone(h, k);
         const frz = isFrozen(h, k) && !done;
-        const ed = k <= tk;
-        const missedYest = k === yk && s.missed;
+        const sched = isScheduled(h, d);
+        const ed = k <= tk && sched;
+        const missedYest = k === yk && sched && s.missed;
         const cls = [
           "day",
           done && "on",
           frz && "frz",
           ed && "ed",
+          !sched && "off-sched",
           k === tk && "now",
           missedYest && "missed-yest",
           last === h.id + k && "pop"
         ].filter(Boolean).join(" ");
 
         const dotInner = done ? (rk ? sh(h.logs[k].rank) : "✓") : (frz ? "❄️" : "");
-        return `<button class="${cls}" data-h="${h.id}" data-k="${k}" ${ed ? "" : "disabled"} aria-label="${DAYS[i]} ngày ${d.getDate()}${missedYest ? " (hôm qua bỏ lỡ)" : ""}" title="${missedYest ? "Hôm qua bạn bỏ lỡ — làm lại hôm nay để giữ đà!" : `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1})`}">
+        const dayTitle = !sched
+          ? `${DAYS[i]} · Ngày nghỉ theo lịch`
+          : missedYest
+            ? "Hôm qua bỏ lỡ — làm lại hôm nay để giữ đà!"
+            : `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1})`;
+        return `<button class="${cls}" data-h="${h.id}" data-k="${k}" ${ed ? "" : "disabled"} aria-label="${DAYS[i]} ngày ${d.getDate()}${!sched ? " (ngày nghỉ theo lịch)" : missedYest ? " (hôm qua bỏ lỡ)" : ""}" title="${dayTitle}">
           <span class="dot${rk && done ? " s" : ""}">${dotInner}</span>
           <span class="dn">${DAYS[i]}</span>
         </button>`;
@@ -1234,7 +1263,7 @@
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
-          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${h.icon || "✨"}</div>
+          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}</div>
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
@@ -1244,12 +1273,12 @@
           </div>
           <div class="card-controls">
             ${act}
-            <details class="habit-menu"${armed === h.id ? " open" : ""}>
+            <details class="habit-menu">
               <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
               <div class="habit-menu-items">
                 <button class="mbtn${h.logs[tk]?.frozen ? " on" : ""}" data-h="${h.id}" data-frz="1" title="Đóng băng chuỗi hôm nay">❄️ ${h.logs[tk]?.frozen ? "Bỏ nghỉ" : "Tạm nghỉ"}</button>
                 <button class="mbtn" data-h="${h.id}" data-edit="1" title="Chỉnh sửa thói quen">✏️ Sửa</button>
-                <button class="mbtn${armed === h.id ? " arm" : ""}" data-h="${h.id}" data-del="1">${armed === h.id ? "Xóa?" : "Xóa"}</button>
+                <button class="mbtn" data-h="${h.id}" data-del="1">Xóa</button>
               </div>
             </details>
           </div>
@@ -1319,7 +1348,7 @@
 
         return `<section class="card" style="padding:12px 13px;margin-bottom:10px">
           <div class="top" style="margin-bottom:4px">
-            <div class="ico" style="width:38px;height:38px">${h.icon || "✨"}</div>
+            <div class="ico" style="width:38px;height:38px">${escapeHtml(h.icon || "✨")}</div>
             <div class="meta">
               <div class="name">${h.name}</div>
               <div class="lbl">Chạm ô ngày bên dưới để xem hoặc tick bù</div>
@@ -1342,8 +1371,10 @@
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
       const n = H.length;
-      const d = H.filter(h => isDone(h, tk)).length;
-      const frzCount = H.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
+      const scheduledToday = H.filter(h => isScheduled(h, today));
+      const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
+      const d = scheduledToday.filter(h => isDone(h, tk)).length;
+      const frzCount = scheduledToday.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
       const { xp: x, merit, accused, rusted, promoLocked, multiplier, info } = calcCareer();
       const hr = new Date().getHours();
 
@@ -1356,8 +1387,8 @@
       $("globalFreezeTxt").textContent = gFrz ? "Đang nghỉ" : "Nghỉ hôm nay";
 
       const C = 2 * Math.PI * 22;
-      const activeTotal = Math.max(0, n - frzCount);
-      const ratio = activeTotal ? Math.min(1, d / activeTotal) : (n ? 1 : 0);
+      const activeTotal = Math.max(0, scheduledToday.length - frzCount);
+      const ratio = activeTotal ? Math.min(1, d / activeTotal) : (scheduledToday.length ? 1 : 0);
       const pct = Math.min(100, Math.round(((x - info.minXp) / (info.nextXp - info.minXp)) * 100));
       const meritCol = merit >= 85 ? "var(--ok)" : merit >= 60 ? "var(--r4)" : merit >= 35 ? "var(--r3)" : "var(--r5)";
       const multTxt = `×${multiplier.toFixed(2).replace(/\.00$/, "")}`;
@@ -1367,7 +1398,10 @@
         : `${x}/${info.nextXp} Quân công · ${info.nextLabel}`;
       let heroTitle = "Thêm thói quen đầu tiên";
       if (n) {
-        if (gFrz || (frzCount === n && d === 0)) heroTitle = "Ngày nghỉ ngơi. Chuỗi được bảo lưu!";
+        if (gFrz || (scheduledToday.length > 0 && frzCount === scheduledToday.length && d === 0)) {
+          heroTitle = "Ngày nghỉ ngơi. Chuỗi được bảo lưu!";
+        }
+        else if (scheduledToday.length === 0) heroTitle = "Hôm nay không có thói quen theo lịch";
         else if (d >= activeTotal) heroTitle = "Xong hết hôm nay. Giữ vững chuỗi nhé!";
         else heroTitle = `Còn ${activeTotal - d} việc nhỏ hôm nay`;
       }
@@ -1397,24 +1431,30 @@
             </div>
             <div class="career-today-copy">
               <div class="hl">${heroTitle}</div>
-              <div class="lbl">${frzCount ? `❄️ ${frzCount} thói quen đang nghỉ` : "Quân vụ hôm nay"}</div>
+              <div class="lbl">${scheduledToday.length === 0 && n ? "Không có quân vụ theo lịch" : frzCount ? `❄️ ${frzCount} thói quen đang nghỉ` : "Quân vụ hôm nay"}</div>
             </div>
           </div>
         </div>`;
 
       const todoBtn = $("todoFilterBtn");
-      todoBtn.hidden = tab !== "today" || n === 0;
+      todoBtn.hidden = tab !== "today" || scheduledToday.length === 0;
       todoBtn.classList.toggle("on", onlyTodo);
-      const remainCount = H.filter(h => !isDone(h, tk) && !isFrozen(h, tk)).length;
+      const remainCount = scheduledToday.filter(h => !isDone(h, tk) && !isFrozen(h, tk)).length;
       todoBtn.textContent = onlyTodo ? `Chưa xong (${remainCount})` : "Chưa xong";
 
-      const visibleHabits = onlyTodo ? H.filter(h => !isDone(h, tk) && !isFrozen(h, tk)) : H;
+      const visibleHabits = onlyTodo
+        ? todayVisible.filter(h => isScheduled(h, today) && !isDone(h, tk) && !isFrozen(h, tk))
+        : todayVisible;
       $("list").innerHTML = n
-        ? (visibleHabits.length ? visibleHabits.map(h => card(h)).join("") : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')
+        ? (visibleHabits.length
+          ? visibleHabits.map(h => card(h)).join("")
+          : scheduledToday.length === 0
+            ? '<p class="hint">Hôm nay không có thói quen theo lịch.</p>'
+            : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')
         : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
       $("list").hidden = tab !== "today";
       $("stats").hidden = tab !== "stats";
-      $("listHint").hidden = tab !== "today" || n === 0;
+      $("listHint").hidden = tab !== "today" || scheduledToday.length === 0;
 
       document.querySelectorAll(".tab").forEach(b => {
         const on = b.dataset.tab === tab;
@@ -1675,27 +1715,27 @@
 
       // Xóa thói quen
       if (t.dataset.del) {
-        if (armed === h.id) {
-          const removed = H.splice(idx, 1)[0];
-          armed = null;
+        t.closest(".habit-menu")?.removeAttribute("open");
+        toast(`Xóa thói quen "${h.name}"?`, "🗑️ Xóa", () => {
+          const curIdx = H.findIndex(x => x.id === h.id);
+          if (curIdx === -1) return;
+          const removed = H.splice(curIdx, 1)[0];
+          render();
           scheduleCloudSave();
-          toast("Đã xóa thói quen", "Hoàn tác", () => {
-            H.splice(Math.min(idx, H.length), 0, removed);
+          toast(`Đã xóa "${removed.name}"`, "Hoàn tác", () => {
+            H.splice(Math.min(curIdx, H.length), 0, removed);
             render();
             scheduleCloudSave();
-            toast("Đã khôi phục thói quen");
+            toast(`Đã khôi phục "${removed.name}"`);
           }, 5000);
-        } else {
-          armed = h.id;
-          setTimeout(() => { if (armed === h.id) { armed = null; render(); } }, 3000);
-        }
-        render();
+        }, 8000);
         return;
       }
 
       // Mở Modal Sửa
       if (t.dataset.edit) {
         t.closest(".habit-menu")?.removeAttribute("open");
+        toast(`Đang mở chỉnh sửa "${h.name}"`);
         openEditModal(h);
         return;
       }
@@ -2025,13 +2065,48 @@
       if (e.target.closest("[data-open-help]")) openHelpModal();
     });
 
+    function renderDaySelector(containerId, selectedDays) {
+      $(containerId).innerHTML = DAYS.map((label, day) => `
+        <button type="button" class="day-btn${selectedDays.includes(day) ? " on" : ""}" data-day="${day}" aria-pressed="${selectedDays.includes(day)}">
+          ${label}
+        </button>
+      `).join("");
+    }
+
+    document.body.addEventListener("click", e => {
+      if (!(e.target instanceof Element)) return;
+      const button = e.target.closest(".day-btn");
+      if (!button) return;
+      const day = Number(button.dataset.day);
+      if (!Number.isInteger(day) || day < 0 || day >= DAYS.length) return;
+
+      const isEdit = !!button.closest("#editModal");
+      const selectedDays = isEdit ? editDays : newDays;
+      if (selectedDays.includes(day) && selectedDays.length === 1) {
+        toast("Phải chọn ít nhất 1 ngày hoạt động");
+        return;
+      }
+
+      const updatedDays = selectedDays.includes(day)
+        ? selectedDays.filter(value => value !== day)
+        : [...selectedDays, day].sort((a, b) => a - b);
+      if (isEdit) {
+        editDays = updatedDays;
+        renderDaySelector("editDaysSelector", editDays);
+      } else {
+        newDays = updatedDays;
+        renderDaySelector("addDaysSelector", newDays);
+      }
+    });
+
     function openAddModal() {
       $("nm").value = "";
       $("startDate").max = tk;
       $("startDate").value = tk;
+      $("addIconInput").value = "";
       nt = "simple";
-      ni = "✨";
-      $("icons").innerHTML = ICON_LIST.map(i => `<button type="button" class="opt${i === ni ? " on" : ""}" data-i="${i}">${i}</button>`).join("");
+      newDays = [...ALL_DAYS];
+      renderDaySelector("addDaysSelector", newDays);
       $("types").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === nt));
       $("addCritWrap").hidden = true;
       buildCritInputs($("addCritGrid"));
@@ -2060,9 +2135,6 @@
         nt = b.dataset.t;
         $("types").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
         $("addCritWrap").hidden = nt !== "ranked";
-      } else if (b.dataset.i) {
-        ni = b.dataset.i;
-        $("icons").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
       } else if (b.id === "save") {
         addHabit();
       }
@@ -2083,7 +2155,8 @@
         id: "h" + Date.now(),
         createdAt: tk,
         startDate,
-        icon: ni,
+        icon: $("addIconInput").value.trim() || "✨",
+        days: newDays.length === ALL_DAYS.length ? [] : [...newDays],
         name: v,
         type: nt,
         criteria,
@@ -2098,12 +2171,17 @@
     // ---- Modal Chỉnh Sửa Thói Quen ----
     function openEditModal(h) {
       editingId = h.id;
-      editIcon = h.icon || "✨";
+      $("editIconInput").value = h.icon || "✨";
+      editDays = Array.isArray(h.days)
+        ? [...new Set(h.days.filter(day => Number.isInteger(day) && day >= 0 && day < DAYS.length))]
+        : [];
+      if (!editDays.length) editDays = [...ALL_DAYS];
+      editDays.sort((a, b) => a - b);
+      renderDaySelector("editDaysSelector", editDays);
       editType = h.type || "simple";
       $("editNm").value = h.name;
       $("editStartDate").max = tk;
       $("editStartDate").value = habitStartKey(h);
-      $("editIcons").innerHTML = ICON_LIST.map(i => `<button class="opt${i === editIcon ? " on" : ""}" data-ei="${i}">${i}</button>`).join("");
       $("editTypes").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === editType));
       $("editCritWrap").hidden = editType !== "ranked";
       buildCritInputs($("editCritGrid"), h.criteria || []);
@@ -2117,10 +2195,7 @@
       if (e.target === $("editModal")) { $("editModal").hidden = true; updateModalScrollLock(); }
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.dataset.ei) {
-        editIcon = b.dataset.ei;
-        $("editIcons").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
-      } else if (b.dataset.t) {
+      if (b.dataset.t) {
         editType = b.dataset.t;
         $("editTypes").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
         $("editCritWrap").hidden = editType !== "ranked";
@@ -2142,7 +2217,8 @@
         return $("editStartDate").focus();
       }
       h.name = v;
-      h.icon = editIcon;
+      h.icon = $("editIconInput").value.trim() || "✨";
+      h.days = editDays.length === ALL_DAYS.length ? [] : [...editDays];
       h.type = editType;
       h.startDate = startDate;
       h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());

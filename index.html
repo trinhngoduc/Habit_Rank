@@ -107,7 +107,7 @@
 
     <!-- Tab Thống kê Heatmap -->
     <div id="stats" hidden></div>
-    <p class="hint" id="listHint">Chạm ô ngày trên thanh tuần để tick bù hoặc đổi rank. Nhấn giữ icon để đổi thứ tự.</p>
+    <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Nhấn giữ icon để đổi thứ tự.</p>
   </main>
 
   <!-- Modal Sửa Thói Quen -->
@@ -121,8 +121,10 @@
       <input class="inp" id="editNm" maxlength="45">
       <label class="lbl" for="editStartDate" style="display:block;margin-bottom:4px">Ngày bắt đầu tính kỷ luật</label>
       <input class="inp" id="editStartDate" type="date">
-      <label class="lbl" style="display:block;margin-bottom:4px">Biểu tượng</label>
-      <div class="opts" id="editIcons"></div>
+      <label class="lbl" for="editIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
+      <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+      <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
+      <div class="days-selector" id="editDaysSelector"></div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="editTypes">
         <button class="opt" data-t="simple">Đơn giản · Tick</button>
@@ -148,8 +150,10 @@
       <input class="inp" id="nm" maxlength="45" placeholder="vd: Đọc sách, Thiền, Code...">
       <label class="lbl" for="startDate" style="display:block;margin-bottom:4px">Ngày bắt đầu tính kỷ luật</label>
       <input class="inp" id="startDate" type="date">
-      <label class="lbl" style="display:block;margin-bottom:4px">Biểu tượng</label>
-      <div class="opts" id="icons"></div>
+      <label class="lbl" for="addIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
+      <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+      <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
+      <div class="days-selector" id="addDaysSelector"></div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="types">
         <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
