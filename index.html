@@ -16,7 +16,9 @@
         <h1 id="hi">Atomic Rank</h1>
       </div>
       <div class="tools">
+        <button class="tbtn sq" id="resetBtn" type="button" aria-label="Reset quân hàm và xem lịch sử" title="Reset quân hàm / Lịch sử">↻</button>
         <button class="tbtn" id="globalFreezeBtn" title="Đóng băng toàn bộ chuỗi hôm nay">❄️ <span id="globalFreezeTxt">Nghỉ hôm nay</span></button>
+        <button class="tbtn sq" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">?</button>
         <button class="tbtn sq" id="themeBtn" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối">🌓</button>
         <button class="tbtn" id="syncBtn" type="button" disabled>☁️ Đang tải…</button>
       </div>
@@ -105,6 +107,51 @@
       <h2 class="promo-title" id="promoTitle">Binh Nhì · Bậc 1/3</h2>
       <p class="promo-sub" id="promoSub">Cấp 4 · Quân công đạt mốc 390</p>
       <button class="btn-primary promo-btn" id="closePromo" type="button">Nhận Lệnh</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="helpModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-hdr">
+        <h2 id="helpTitle">Luật Quân Công &amp; Kỷ Luật</h2>
+        <button class="tbtn sq" id="closeHelp" type="button" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="help-grid">
+        <div class="help-box">
+          <b>⚔️ Quân công</b>
+          <p>Tích lũy để thăng cấp, <b>không bị trừ lùi</b>. Hoàn thành việc nhận <b>+10 đến +80</b> theo Rank; hoàn thành 100% quân vụ trong ngày được thưởng thêm <b>+15</b>.</p>
+        </div>
+        <div class="help-box">
+          <b>📜 Điểm kỷ luật (0–100)</b>
+          <p>Đo mức độ đều đặn. Hoàn thành khoảng <b>2/3</b> quân vụ giữ điểm quanh <b>67</b>. Bỏ trắng hai ngày liên tiếp sẽ khiến điểm giảm nhanh hơn.</p>
+        </div>
+      </div>
+
+      <div class="help-table" id="helpTiers">
+        <div class="help-row" data-tier="flow"><span>🔥 <b>85–100</b> · Vào guồng</span><b>×1.25 Quân công</b></div>
+        <div class="help-row" data-tier="steady"><span>🛡️ <b>60–84</b> · Ổn định</span><b>×1.0 · Đủ điều kiện lên cấp</b></div>
+        <div class="help-row" data-tier="rusted"><span>⚠️ <b>35–59</b> · Lơi lỏng</span><b>×0.85 · Xỉn khiên dưới 50</b></div>
+        <div class="help-row" data-tier="accused"><span>🚨 <b>0–34</b> · Bị luận tội</span><b>×0.70 · Có thể bị khóa cấp</b></div>
+      </div>
+
+      <ul class="help-notes">
+        <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
+        <li><b>❄️ Ngày nghỉ toàn cục:</b> Bảo lưu chuỗi và Điểm kỷ luật; không cộng Quân công, không cập nhật kỷ luật.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="resetModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resetTitle" aria-describedby="resetDescription">
+      <div class="modal-hdr">
+        <h2 id="resetTitle">Reset quân hàm</h2>
+        <button class="tbtn sq" id="closeReset" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <p class="reset-description" id="resetDescription">Reset sẽ đưa quân hàm về cấp thấp nhất và bắt đầu tính Quân công, Điểm kỷ luật từ ngày mai. Thói quen và nhật ký được giữ nguyên. Hệ thống sẽ hỏi xác nhận hai lần.</p>
+      <button class="btn-primary reset-action" id="doCareerReset" type="button">Reset về cấp thấp nhất</button>
+      <h3 class="reset-history-title">5 lần reset gần nhất</h3>
+      <div class="reset-history" id="resetHistory" aria-live="polite"></div>
     </div>
   </div>
 

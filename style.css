@@ -300,6 +300,7 @@
     .career-bar-labels b {
       color: var(--ink);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .career-next {
@@ -386,12 +387,19 @@
       transition: width 0.45s ease;
     }
 
-    .hp-pill {
+    .merit-pill {
+      all: unset;
+      box-sizing: border-box;
+      display: block;
+      max-width: 46%;
       font-size: 11px;
       font-weight: 700;
-      color: var(--hpc);
-      white-space: nowrap;
+      color: var(--mc);
       flex: none;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+      text-align: right;
+      cursor: pointer;
     }
 
     /* Tabs */
@@ -1287,6 +1295,75 @@
       font-weight: 800;
     }
 
+    .reset-description {
+      margin: 0 0 12px;
+      color: var(--mut);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .reset-action {
+      width: 100%;
+      margin-bottom: 14px;
+    }
+
+    .reset-history-title {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .reset-history {
+      display: grid;
+      gap: 7px;
+    }
+
+    .reset-entry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+    }
+
+    .reset-entry-copy {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .reset-entry-copy strong {
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .reset-entry-copy span {
+      color: var(--mut);
+      font-size: 10px;
+    }
+
+    .reset-undo {
+      flex: none;
+    }
+
+    .reset-undo:disabled {
+      cursor: default;
+      opacity: 0.65;
+    }
+
+    .reset-empty {
+      margin: 0;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--mut);
+      font-size: 12px;
+      text-align: center;
+    }
+
     @media (max-width: 560px) {
       .modal-bg {
         align-items: end;
@@ -1443,7 +1520,7 @@
       outline-offset: 2px;
     }
 
-    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .habit-menu summary, .rank-menu summary):focus-visible {
+    :is(.tab, .filter-pill, .fab, .btn-primary, .mbtn, .tbtn, .big, .rk, .day.ed, .opt, .habit-menu summary, .rank-menu summary, .merit-pill):focus-visible {
       outline: 2px solid var(--ink);
       outline-offset: 2px;
     }
@@ -1454,4 +1531,114 @@
         transition: none !important;
       }
     }
-  
+
+    /* Trạng thái Huy hiệu xỉn màu & Phong ấn thăng cấp */
+    .career-box.is-rusted .career-crest {
+      filter: grayscale(1) brightness(0.76) contrast(0.92);
+      opacity: 0.72;
+      transition: filter 0.35s ease, opacity 0.35s ease;
+    }
+
+    .career-box.is-rusted .career-crest svg {
+      filter: none !important;
+    }
+
+    .career-box.is-rusted .career-title {
+      color: var(--mut);
+    }
+
+    .career-next.locked-note {
+      color: var(--warnt);
+      font-weight: 700;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .help-box {
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+      font-size: 12px;
+    }
+
+    .help-box > b {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12.5px;
+    }
+
+    .help-box p {
+      margin: 0;
+      color: var(--mut);
+      line-height: 1.4;
+    }
+
+    .help-box p b {
+      color: var(--ink);
+    }
+
+    .help-table {
+      display: grid;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .help-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--mut);
+      font-size: 12px;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+
+    .help-row > span {
+      min-width: 0;
+    }
+
+    .help-row > b {
+      flex: none;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .help-row.active {
+      border-color: var(--ink);
+      background: var(--empty);
+      color: var(--ink);
+    }
+
+    .help-notes {
+      display: grid;
+      gap: 5px;
+      margin: 0;
+      padding-left: 16px;
+      color: var(--mut);
+      font-size: 12px;
+    }
+
+    .help-notes b {
+      color: var(--ink);
+    }
+
+    @media (max-width: 400px) {
+      .help-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .help-row {
+        align-items: flex-start;
+      }
+    }
+
