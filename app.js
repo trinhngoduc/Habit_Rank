@@ -1044,8 +1044,9 @@
         `).join("");
 
         return `
-          <div class="gallery-group" style="--tier-c:${tierStyle.color}">
-            <h3>${titleData.name} <span style="font-size:11px;background:${tierStyle.color}33;color:${tierStyle.color};padding:2px 6px;border-radius:4px;">${tierStyle.group}</span></h3>
+          <div class="gallery-group" data-title="${titleIdx}">
+            <h3>${titleData.name} <span class="gal-chip">${tierStyle.group}</span></h3>
+            <div class="gal-preview" aria-hidden="true"><i></i><i></i><i></i></div>
             <div class="gallery-row">${itemsHtml}</div>
           </div>
         `;
@@ -1456,6 +1457,21 @@
       }).join("") : '<p class="hint">Chưa có dữ liệu thống kê.</p>';
     }
 
+    // ---- Chủ đề màu theo danh hiệu (chỉ đổi data-attribute, màu nằm trong CSS) ----
+    function titleIndexOf(info) {
+      return Math.max(0, Math.min(MILITARY_TITLES.length - 1, Math.floor((info.lv - 1) / 3)));
+    }
+
+    function applyTitleTheme(info, rusted) {
+      const root = document.documentElement;
+      const idx = String(titleIndexOf(info));
+      if (root.dataset.title !== idx) root.dataset.title = idx;
+      const sub = String(info.sub || 1);
+      if (root.dataset.sub !== sub) root.dataset.sub = sub;
+      if (rusted) root.dataset.rusted = "1";
+      else delete root.dataset.rusted;
+    }
+
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
       H.sort((a, b) => Number(isDone(a, tk)) - Number(isDone(b, tk)));
@@ -1497,26 +1513,27 @@
 
       const isVictory = scheduledToday.length > 0 && activeTotal > 0 && d >= activeTotal && !gFrz;
       const medals = [];
-      if (merit >= 85) medals.push({ icon: "🛡️", label: "Kỷ Luật Thép", tone: "ok" });
+      if (merit >= 85) medals.push({ icon: "🛡️", label: "Kỷ Luật Thép", tone: "ok", desc: "Điểm kỷ luật từ 85 trở lên (đang \"Vào guồng\", nhận ×1.25 Quân công)." });
       const bestStreak = H.reduce((max, h) => Math.max(max, calc(h).best), 0);
       if (bestStreak >= 7) {
         const streakLabel = bestStreak >= 30 ? "Bất Bại · 30N" : bestStreak >= 14 ? "Bất Bại · 14N" : "Bất Bại · 7N";
-        medals.push({ icon: "🔥", label: streakLabel, tone: "fire" });
+        medals.push({ icon: "🔥", label: streakLabel, tone: "fire", desc: `Có thói quen từng giữ chuỗi liên tiếp ${bestStreak} ngày (mốc 7 / 14 / 30 ngày).` });
       }
       const topRank = H.reduce((max, h) => h.type === "ranked" ? Math.max(max, bestRank(h)) : max, 0);
       if (topRank >= 5) {
-        medals.push({ icon: topRank === 6 ? "👑" : "⚔️", label: topRank === 6 ? "Thần Công" : "Kỳ Công", tone: "gold" });
+        medals.push({ icon: topRank === 6 ? "👑" : "⚔️", label: topRank === 6 ? "Thần Công" : "Kỳ Công", tone: "gold", desc: topRank === 6 ? "Đã từng đạt Rank cao nhất (Thần Công) ở một thói quen phân cấp." : "Đã từng đạt Rank 5 (Kỳ Công) ở một thói quen phân cấp." });
       }
-      if (isVictory) medals.push({ icon: "🚩", label: "Toàn Thắng", tone: "crimson" });
+      if (isVictory) medals.push({ icon: "🚩", label: "Toàn Thắng", tone: "crimson", desc: "Hôm nay bạn đã hoàn thành 100% thói quen theo lịch (+15 Quân công thưởng thêm)." });
 
       const medalsHtml = medals.length
-        ? `<div class="medal-strip" aria-label="Huân chương chiến tích">${medals.map(m =>
-            `<span class="medal-chip tone-${m.tone}">${m.icon} ${m.label}</span>`
+        ? `<div class="medal-strip" aria-label="Huân chương chiến tích. Chạm vào từng huân chương để xem ý nghĩa.">${medals.map(m =>
+            `<button type="button" class="medal-chip tone-${m.tone}" data-medal="${escapeHtml(m.desc)}" title="${escapeHtml(m.desc)}"><span aria-hidden="true">${m.icon}</span>${m.label}</button>`
           ).join("")}</div>`
         : "";
 
       const heroEl = $("hero");
-      heroEl.style.setProperty("--tier-c", rusted ? "var(--mut)" : info.color);
+      applyTitleTheme(info, rusted);
+      heroEl.style.setProperty("--tier-c", "var(--tc)");
       heroEl.classList.toggle("has-tier", !rusted);
       heroEl.classList.toggle("is-victory", isVictory);
 
@@ -1528,7 +1545,7 @@
         <span class="hero-corner tr" aria-hidden="true"></span>
         <span class="hero-corner bl" aria-hidden="true"></span>
         <span class="hero-corner br" aria-hidden="true"></span>
-        <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:${info.color}">
+        <div class="career-box${rusted ? " is-rusted" : ""}${promoLocked ? " is-locked" : ""}" style="--tier-c:var(--tc)">
           <div class="career-head">
             <div class="career-crest" title="${rusted ? "Huy hiệu bị xỉn màu do Điểm kỷ luật dưới 50" : info.full}">${crestSvg}</div>
             <div class="career-ident">
@@ -1543,7 +1560,7 @@
           ${medalsHtml}
           <div class="career-progress">
             <div class="career-bar-labels"><span>Tiến độ thăng cấp</span><b>${promoLocked ? "🔒 100%" : `${pct}%`}</b></div>
-            <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:${promoLocked ? "var(--mut)" : "var(--tier-c)"}"></i></div>
+            <div class="bar" title="Quân công thăng cấp"><i style="width:${pct}%;background:${promoLocked ? "var(--mut)" : "var(--grad-bar)"}"></i></div>
             <div class="career-next${promoLocked ? " locked-note" : ""}">${progressNote}</div>
           </div>
           <div class="career-today">
@@ -1558,7 +1575,7 @@
               <div class="hl">${heroTitle}</div>
               <div class="lbl">${scheduledToday.length === 0 && n ? "Không có quân vụ theo lịch" : frzCount ? `❄️ ${frzCount} thói quen đang nghỉ` : "Quân vụ hôm nay"}</div>
             </div>
-            ${isVictory ? `<span class="victory-stamp" aria-label="Hoàn thành toàn bộ quân vụ hôm nay">ĐẠI THẮNG</span>` : ""}
+            ${isVictory ? `<button type="button" class="victory-stamp" data-medal="Đại Thắng: bạn đã hoàn thành toàn bộ thói quen theo lịch hôm nay." title="Hoàn thành toàn bộ thói quen hôm nay">ĐẠI THẮNG</button>` : ""}
           </div>
         </div>`;
 
@@ -1631,7 +1648,8 @@
 
     function showPromotion(info, promoted, xp) {
       $("promoTag").textContent = promoted ? "PHONG CHỨC" : "THĂNG CẤP";
-      $("promoModal").style.setProperty("--tier-c", info.color);
+      applyTitleTheme(info, false);
+      $("promoModal").style.setProperty("--tier-c", "var(--tc)");
       $("promoEmblem").innerHTML = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
       $("promoTitle").textContent = info.full;
       $("promoSub").textContent = `Cấp ${info.lv} · ${xp.toLocaleString("vi-VN")} / ${info.nextXp.toLocaleString("vi-VN")} Quân công`;
@@ -2264,6 +2282,8 @@
     });
 
     $("hero").addEventListener("click", e => {
+      const medalBtn = e.target.closest("[data-medal]");
+      if (medalBtn) { toast(medalBtn.dataset.medal, undefined, undefined, 4200); return; }
       if (e.target.closest("[data-open-help]")) openHelpModal();
       if (e.target.closest("[data-open-gallery]")) openRankGalleryModal();
     });

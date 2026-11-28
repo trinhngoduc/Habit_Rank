@@ -2306,3 +2306,306 @@
     .hero:not(.has-tier) .hero-corner {
       opacity: 0.3;
     }
+
+    /* =====================================================================
+       CHỦ ĐỀ MÀU THEO DANH HIỆU (17 giao diện) — hoàn toàn tĩnh, không animation
+       JS chỉ đặt data-title / data-sub / data-rusted trên <html>.
+       --tc: màu chính · --tcd: màu đậm (chữ trắng đọc được) · --tc2: màu phụ
+       ===================================================================== */
+    :root {
+      --tc: #C77B32;
+      --tcd: #7A400F;
+      --tc2: #F2B877;
+      --ti: 1;
+      --sn: 1;
+    }
+
+    [data-sub="1"] { --ti: 1;   --sn: 1; }
+    [data-sub="2"] { --ti: 1.2; --sn: 2; }
+    [data-sub="3"] { --ti: 1.4; --sn: 3; }
+
+    [data-title="0"]  { --tc: #A88B5F; --tcd: #5E4A2C; --tc2: #D9C29A; } /* Tân Binh · Kaki */
+    [data-title="1"]  { --tc: #7E9140; --tcd: #3F4D17; --tc2: #BFD07F; } /* Binh Nhì · Rêu */
+    [data-title="2"]  { --tc: #C77B32; --tcd: #7A400F; --tc2: #F2B877; } /* Binh Nhất · Đồng */
+    [data-title="3"]  { --tc: #8396AB; --tcd: #3F5169; --tc2: #C9D5E2; } /* Hạ Sĩ · Bạc thép */
+    [data-title="4"]  { --tc: #19A3A3; --tcd: #0A5A5A; --tc2: #7DE0D6; } /* Thượng Sĩ · Ngọc lam */
+    [data-title="5"]  { --tc: #3B8EDD; --tcd: #194F91; --tc2: #9CCBF5; } /* Thiếu Úy · Lam trời */
+    [data-title="6"]  { --tc: #5A5FD6; --tcd: #2B2E8A; --tc2: #A9ACF5; } /* Trung Úy · Chàm */
+    [data-title="7"]  { --tc: #9B7BE0; --tcd: #53379A; --tc2: #D3C2F7; } /* Thượng Úy · Oải hương */
+    [data-title="8"]  { --tc: #1FA463; --tcd: #0C5E33; --tc2: #8EE0B1; } /* Thiếu Tướng · Lục */
+    [data-title="9"]  { --tc: #00B4D8; --tcd: #005F7A; --tc2: #8FEAF8; } /* Trung Tướng · Cyan băng */
+    [data-title="10"] { --tc: #F26B21; --tcd: #933200; --tc2: #FFC08F; } /* Thượng Tướng · Cam lửa */
+    [data-title="11"] { --tc: #E23B3B; --tcd: #7F111C; --tc2: #FF9C8F; } /* Đại Tướng · Đỏ cờ */
+    [data-title="12"] { --tc: #2F5BB5; --tcd: #16306B; --tc2: #E0B84A; } /* Đô Đốc · Hải quân + vàng */
+    [data-title="13"] { --tc: #D81B73; --tcd: #6E0A3A; --tc2: #FF8FBF; } /* Đại Nguyên Soái · Ruby */
+    [data-title="14"] { --tc: #8B4FE0; --tcd: #431A85; --tc2: #E0B84A; } /* Quốc Công · Tím hoàng gia + vàng */
+    [data-title="15"] { --tc: #E3809B; --tcd: #8A2F4D; --tc2: #F5D08A; } /* Thân Vương · Vàng hồng */
+    [data-title="16"] { --tc: #FFC800; --tcd: #6B4A00; --tc2: #FFF0A8; } /* Chí Tôn · Hoàng kim */
+
+    /* Huy hiệu bị xỉn (Điểm kỷ luật < 50): cả giao diện chuyển sang xám thép */
+    [data-rusted] { --tc: #8391A1; --tcd: #47525F; --tc2: #B5BFCB; }
+
+    /* Biến dẫn xuất: tính lại trên từng phần tử có data-title (kể cả thẻ trong Quân hàm) */
+    :root, [data-title] {
+      --pc: color-mix(in srgb, var(--tc) 28%, transparent);
+      --tc-ink: color-mix(in srgb, var(--tc) 55%, var(--ink));
+      --tc-line: color-mix(in srgb, var(--tc) 32%, var(--line));
+      --tc-soft: color-mix(in srgb, var(--tc) calc(12% * var(--ti)), var(--card));
+      --tc-wash: color-mix(in srgb, var(--tc) calc(11% * var(--ti)), var(--bg));
+      --grad-deep: linear-gradient(135deg, var(--tcd), color-mix(in srgb, var(--tcd) 55%, var(--tc)));
+      --grad-bar: linear-gradient(90deg, var(--tcd), var(--tc), var(--tc2));
+      --ok: color-mix(in srgb, var(--tc) 40%, var(--tcd));
+    }
+
+    /* Họa tiết chìm: 5 kiểu, chỉ là gradient tĩnh */
+    [data-title="0"], [data-title="3"], [data-title="10"] {
+      --pat-bg: repeating-linear-gradient(135deg, var(--pc) 0 1px, transparent 1px 9px);
+      --pat-sz: auto;
+    }
+    [data-title="1"], [data-title="7"], [data-title="13"], [data-title="15"] {
+      --pat-bg: radial-gradient(circle, var(--pc) 1.2px, transparent 1.7px);
+      --pat-sz: 10px 10px;
+    }
+    [data-title="2"], [data-title="5"], [data-title="9"], [data-title="14"] {
+      --pat-bg: linear-gradient(var(--pc) 1px, transparent 1px), linear-gradient(90deg, var(--pc) 1px, transparent 1px);
+      --pat-sz: 12px 12px, 12px 12px;
+    }
+    [data-title="4"], [data-title="8"] {
+      --pat-bg: repeating-linear-gradient(0deg, var(--pc) 0 1px, transparent 1px 6px);
+      --pat-sz: auto;
+    }
+    [data-title="6"], [data-title="11"], [data-title="12"], [data-title="16"] {
+      --pat-bg: repeating-linear-gradient(45deg, var(--pc) 0 1px, transparent 1px 10px), repeating-linear-gradient(-45deg, var(--pc) 0 1px, transparent 1px 10px);
+      --pat-sz: auto, auto;
+    }
+
+    /* ---- Nền trang & chữ nhấn ---- */
+    body {
+      background-color: var(--bg);
+      background-image: linear-gradient(180deg, var(--tc-wash) 0, var(--bg) 360px);
+      background-repeat: no-repeat;
+    }
+
+    .date { color: var(--tc-ink); }
+
+    /* ---- Hero: lệnh bài quân hàm ---- */
+    .hero.has-tier {
+      border-color: var(--tc-line);
+      background:
+        radial-gradient(circle at 10% 0%, color-mix(in srgb, var(--tc) calc(20% * var(--ti)), transparent), transparent 55%),
+        linear-gradient(150deg,
+          color-mix(in srgb, var(--tc) calc(12% * var(--ti)), var(--card)) 0%,
+          var(--card) 55%,
+          color-mix(in srgb, var(--tc2) calc(9% * var(--ti)), var(--card)) 100%);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 14%, transparent);
+    }
+
+    .hero.has-tier::before {
+      left: 0;
+      right: 0;
+      height: calc(2px + var(--sn) * 1px);
+      background: linear-gradient(90deg, var(--tcd), var(--tc), var(--tc2), var(--tc), var(--tcd));
+      opacity: 1;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: var(--pat-bg);
+      background-size: var(--pat-sz);
+      -webkit-mask-image: linear-gradient(115deg, transparent 35%, #000 100%);
+      mask-image: linear-gradient(115deg, transparent 35%, #000 100%);
+    }
+
+    .hero-corner {
+      width: calc(8px + var(--sn) * 4px);
+      height: calc(8px + var(--sn) * 4px);
+    }
+
+    .hero-corner.tr, .hero-corner.bl { border-color: var(--tc2); }
+
+    .career-crest {
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tc) 24%, transparent), transparent 72%);
+    }
+
+    .career-title { color: var(--tc-ink); }
+    .career-level { color: var(--tc-ink); opacity: 0.85; }
+
+    .bar i { background: var(--grad-bar); }
+    .ring .p { stroke: var(--tc); }
+
+    /* ---- Tab, nút, FAB ---- */
+    .tab.on {
+      background: var(--grad-deep);
+      color: #fff;
+      box-shadow: 0 0 0 1px var(--tc);
+    }
+
+    .filter-pill.on {
+      border-color: var(--tc);
+      color: var(--tc-ink);
+      background: var(--tc-soft);
+    }
+
+    .fab {
+      background: var(--grad-deep);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 60%, transparent), 0 8px 20px color-mix(in srgb, var(--tcd) 45%, transparent);
+    }
+
+    .fab::before, .fab::after { background: #fff; }
+
+    .btn-primary {
+      background: var(--grad-deep);
+      color: #fff;
+      box-shadow: 0 0 0 1px var(--tc);
+    }
+
+    .opt.on {
+      border-color: var(--tc);
+      background: var(--grad-deep);
+      color: #fff;
+    }
+
+    /* ---- Thẻ thói quen ---- */
+    .habit-card {
+      border-color: var(--tc-line);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--tc) calc(9% * var(--ti)), var(--card)) 0%, var(--card) 42%);
+    }
+
+    .habit-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      bottom: 9px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, var(--tc), var(--tcd));
+      pointer-events: none;
+    }
+
+    .habit-card.done::before { opacity: 0.4; }
+    .habit-card.frozen::before { background: var(--freeze); }
+
+    .ico {
+      background: color-mix(in srgb, var(--tc) 16%, var(--empty));
+      box-shadow: inset 0 0 0 1px var(--tc-line);
+    }
+
+    .week { border-top-color: var(--tc-line); }
+    .day.now { box-shadow: inset 0 0 0 1.5px var(--tc); }
+
+    /* ---- Modal ---- */
+    .modal, .rank-gallery-content { border-top: 3px solid var(--tc); }
+    .modal-hdr h2 { color: var(--tc-ink); }
+
+    /* ---- Bảng quân hàm: mỗi danh hiệu xem trước giao diện của nó ---- */
+    .gallery-group[data-title] { --ti: 1.2; --sn: 2; }
+    .gallery-group[data-title] h3 { color: var(--tc-ink); }
+
+    .gal-chip {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--tc) 22%, transparent);
+      color: var(--tc-ink);
+    }
+
+    .gal-preview {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      margin: -6px 0 14px;
+      border: 1px solid var(--tc-line);
+      border-radius: 10px;
+      background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 22%, var(--card)), var(--card) 60%, color-mix(in srgb, var(--tc2) 14%, var(--card)));
+    }
+
+    .gal-preview::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: var(--pat-bg);
+      background-size: var(--pat-sz);
+    }
+
+    .gal-preview i {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .gal-preview i:nth-child(1) { background: var(--tc); }
+    .gal-preview i:nth-child(2) { background: var(--tcd); }
+    .gal-preview i:nth-child(3) { background: var(--tc2); }
+
+    .gallery-item { border-color: var(--tc-line); }
+
+    /* ---- Giảm hiệu ứng động vô hạn để nhẹ máy ---- */
+    .fl.lit span { animation: none; }
+    .promo-rays { animation: none; }
+
+    /* ---- Huân chương & tem Đại Thắng (trước đây chưa có CSS nên bị dính chồng) ---- */
+    .medal-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .medal-chip {
+      all: unset;
+      box-sizing: border-box;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border: 1px solid var(--mc-b, var(--tc-line));
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--mc-b, var(--tc)) 14%, var(--card));
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .medal-chip.tone-ok { --mc-b: var(--ok); }
+    .medal-chip.tone-fire { --mc-b: var(--fire); }
+    .medal-chip.tone-gold { --mc-b: #E0B84A; }
+    .medal-chip.tone-crimson { --mc-b: #E23B3B; }
+
+    .victory-stamp {
+      all: unset;
+      box-sizing: border-box;
+      cursor: pointer;
+      flex: none;
+      margin-left: auto;
+      padding: 3px 9px;
+      border: 1.5px solid #E23B3B;
+      border-radius: 6px;
+      color: #E23B3B;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      transform: rotate(-4deg);
+    }
+
+    .career-today { flex-wrap: wrap; }
+
+    :is(.medal-chip, .victory-stamp):focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
