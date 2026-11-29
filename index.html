@@ -267,21 +267,35 @@
 
   <div class="preview-wrap">
     <div class="preview-bar" id="previewBar" hidden role="group" aria-label="Xem thử giao diện">
-      <button class="pv-btn" type="button" data-pvstep="-1" aria-label="Danh hiệu trước">‹</button>
-      <select class="pv-select" id="pvTitle" aria-label="Chọn danh hiệu"></select>
-      <button class="pv-btn" type="button" data-pvstep="1" aria-label="Danh hiệu sau">›</button>
-      <span class="pv-subs">
-        <button class="pv-btn" type="button" data-pvsub="1" aria-label="Bậc 1">1</button>
-        <button class="pv-btn" type="button" data-pvsub="2" aria-label="Bậc 2">2</button>
-        <button class="pv-btn" type="button" data-pvsub="3" aria-label="Bậc 3">3</button>
-      </span>
-      <button class="pv-btn pv-exit" type="button" data-pvexit aria-label="Thoát xem thử">Thoát</button>
-      <span class="pv-deco" role="group" aria-label="Kiểu trang trí">
-        <b>Kiểu</b>
-        <button class="pv-btn" type="button" data-pvdeco="full">Đầy đủ</button>
-        <button class="pv-btn" type="button" data-pvdeco="classic">Cổ điển</button>
-        <button class="pv-btn" type="button" data-pvdeco="lite">Gọn</button>
-      </span>
+      <div class="pv-head">
+        <button class="pv-arrow" type="button" data-pvstep="-1" aria-label="Danh hiệu trước">‹</button>
+        <div class="pv-title">
+          <b id="pvName"></b>
+          <small id="pvInfo"></small>
+        </div>
+        <button class="pv-arrow" type="button" data-pvstep="1" aria-label="Danh hiệu sau">›</button>
+      </div>
+      <div class="pv-chips" id="pvChips" role="group" aria-label="Chọn danh hiệu"></div>
+      <div class="pv-foot">
+        <span class="pv-subs" role="group" aria-label="Chọn bậc">
+          <button class="pv-sub" type="button" data-pvsub="1" aria-label="Bậc 1">★</button>
+          <button class="pv-sub" type="button" data-pvsub="2" aria-label="Bậc 2">★★</button>
+          <button class="pv-sub" type="button" data-pvsub="3" aria-label="Bậc 3">★★★</button>
+        </span>
+        <button class="pv-exit" type="button" data-pvexit aria-label="Thoát xem thử">Thoát</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dlg-bg" id="dlgModal" hidden>
+    <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgMsg">
+      <div class="dlg-icon" id="dlgIcon" aria-hidden="true">❔</div>
+      <h2 id="dlgTitle">Xác nhận</h2>
+      <p id="dlgMsg"></p>
+      <div class="dlg-actions">
+        <button class="dlg-btn" id="dlgCancel" type="button">Hủy</button>
+        <button class="dlg-btn primary" id="dlgOk" type="button">Đồng ý</button>
+      </div>
     </div>
   </div>
 

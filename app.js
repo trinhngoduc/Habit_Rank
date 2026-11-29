@@ -286,6 +286,13 @@
     }
     const SYNC_SPINNER_HTML = '<svg class="sync-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>';
     const CLOUD_ICON_HTML = '<svg class="sync-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>';
+    function syncIdleHtml(user) {
+      const signedIn = !!user;
+      return CLOUD_ICON_HTML +
+        `<i class="sync-badge ${signedIn ? "in" : "out"}" aria-hidden="true"></i>` +
+        `<span class="sync-label">${signedIn ? "Đã đăng nhập" : "Chưa đăng nhập"}</span>`;
+    }
+
     function setSyncStatus(message, isError = false) {
       const button = $("syncBtn");
       const syncing = !!message && !isError;
@@ -302,7 +309,9 @@
         button.title = "Đang đồng bộ dữ liệu";
         button.setAttribute("aria-label", "Đang đồng bộ dữ liệu");
       } else {
-        button.innerHTML = CLOUD_ICON_HTML;
+        button.innerHTML = syncIdleHtml(firebaseUser);
+        button.classList.toggle("is-in", !!firebaseUser);
+        button.classList.toggle("is-out", !firebaseUser);
         const title = button.dataset.idleTitle || "";
         if (title) {
           button.title = title;
@@ -330,8 +339,10 @@
       button.dataset.idleTitle = user
         ? `Đã đồng bộ: ${user.email || user.displayName || "Google"} (Bấm để đăng xuất)`
         : "Đăng nhập Google để đồng bộ";
+      button.classList.toggle("is-in", !!user);
+      button.classList.toggle("is-out", !user);
       if (button.classList.contains("syncing")) return;
-      button.innerHTML = CLOUD_ICON_HTML;
+      button.innerHTML = syncIdleHtml(user);
       button.title = button.dataset.idleTitle;
       button.setAttribute("aria-label", button.title);
     }
@@ -523,10 +534,42 @@
       toast(curTheme === "dark" ? "Giao diện Tối" : curTheme === "light" ? "Giao diện Sáng" : "Theo giao diện hệ thống");
     };
 
+    // ---- Hộp thoại xác nhận (thay cho confirm mặc định của trình duyệt) ----
+    function uiConfirm(message, opts = {}) {
+      return new Promise(resolve => {
+        const bg = $("dlgModal");
+        const ok = $("dlgOk");
+        const cancel = $("dlgCancel");
+        $("dlgIcon").textContent = opts.icon || "❔";
+        $("dlgTitle").textContent = opts.title || "Xác nhận";
+        $("dlgMsg").textContent = message;
+        ok.textContent = opts.okText || "Đồng ý";
+        cancel.textContent = opts.cancelText || "Hủy";
+        ok.classList.toggle("danger", !!opts.danger);
+        bg.hidden = false;
+        const prevFocus = document.activeElement;
+        function done(value) {
+          bg.hidden = true;
+          ok.onclick = cancel.onclick = bg.onclick = null;
+          document.removeEventListener("keydown", onKey, true);
+          if (prevFocus && prevFocus.focus) prevFocus.focus();
+          resolve(value);
+        }
+        function onKey(e) {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+        }
+        document.addEventListener("keydown", onKey, true);
+        ok.onclick = () => done(true);
+        cancel.onclick = () => done(false);
+        bg.onclick = e => { if (e.target === bg) done(false); };
+        requestAnimationFrame(() => cancel.focus());
+      });
+    }
+
     $("syncBtn").onclick = async () => {
       const button = $("syncBtn");
       if (!firebaseAuthSdk || !firebaseAuth) return;
-      if (firebaseUser && !window.confirm("Bạn có chắc muốn đăng xuất không?")) return;
+      if (firebaseUser && !(await uiConfirm("Dữ liệu của bạn vẫn được lưu trên đám mây. Bạn có chắc muốn đăng xuất không?", { title: "Đăng xuất", icon: "🚪", okText: "Đăng xuất", danger: true }))) return;
       button.disabled = true;
       try {
         if (firebaseUser) {
@@ -569,7 +612,18 @@
       if (isScheduled(h, prevD) && isFrozen(h, key(prevD))) {
         return { ok: false, msg: "Không thể nghỉ 2 ngày liên tiếp! Hãy hoàn thành hôm nay để giữ chuỗi." };
       }
+      const nextD = add(d, 1);
+      if (isScheduled(h, nextD) && isFrozen(h, key(nextD))) {
+        return { ok: false, msg: "Không thể nghỉ 2 ngày liên tiếp: ngày hôm sau đã được đánh dấu nghỉ." };
+      }
 
+      return { ok: true };
+    }
+
+    // Nghỉ toàn cục: tối đa 1 ngày, không được nghỉ 2 ngày liên tiếp
+    function canGlobalRest(date = today) {
+      if (globalRest[key(add(date, -1))]) return { ok: false, msg: "Hôm qua bạn đã nghỉ rồi. Không thể nghỉ 2 ngày liên tiếp, hãy quay lại hôm nay nhé!" };
+      if (globalRest[key(add(date, 1))]) return { ok: false, msg: "Ngày hôm sau đã là ngày nghỉ. Không thể nghỉ 2 ngày liên tiếp." };
       return { ok: true };
     }
 
@@ -1083,7 +1137,7 @@
           nextLabel: isPromotion
             ? `Thăng chức ${next.title}`
             : next
-              ? `Cấp ${lvIdx + 2} (Bậc ${next.sub}/3)`
+              ? `Lên Cấp ${lvIdx + 2} (Bậc ${next.sub}/3)`
               : `Cấp ${lvIdx + 2}`
         };
       }
@@ -1101,7 +1155,7 @@
         full: `${base.title} (+${extra})`,
         minXp,
         nextXp: minXp + 35000,
-        nextLabel: `Cấp ${lvIdx + 2}`
+        nextLabel: `Lên Cấp ${lvIdx + 2}`
       };
     }
 
@@ -1426,7 +1480,7 @@
             <div><b>Ngày ${labelDate}:</b> <span class="lbl">${statusTxt}</span></div>
             <div style="display:flex;gap:4px">
               ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : ""}
-              <button class="opt${h.logs[selK]?.frozen ? " on" : ""}" data-h="${h.id}" data-hmfrz="${selK}">❄️ Nghỉ</button>
+              <button class="opt${h.logs[selK]?.frozen ? " on" : ""}${(!h.logs[selK]?.frozen && !canFreeze(h, selK).ok) ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${(!h.logs[selK]?.frozen && !canFreeze(h, selK).ok) ? escapeHtml(canFreeze(h, selK).msg) : "Nghỉ ngày này"}">❄️ Nghỉ</button>
               <button class="mbtn" data-h="${h.id}" data-hmclose="1">✕</button>
             </div>
             ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
@@ -1460,7 +1514,7 @@
 
     // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
     // ---- Linh vật vẽ tay dạng huy hiệu hình học (SVG tĩnh, đối xứng). Mỗi nhóm cấp một linh vật ----
-    const EMBLEM_NAMES = ["", "Sói", "Đại bàng", "Sư tử", "Sư tử nguyệt quế", "Sư tử có cánh", "Thánh thú Chí Tôn"];
+    const EMBLEM_NAMES = ["", "Sói", "Đại bàng", "Hổ", "Sư tử", "Rồng", "Thiên Long"];
 
     function embSym(inner) {
       return `<g>${inner}</g><g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
@@ -1580,16 +1634,55 @@
       return out;
     }
 
+    function embTiger() {
+      const half =
+        `<circle class="b1" cx="62" cy="52" r="15"/><circle class="b3" cx="62" cy="52" r="8"/>` +
+        embPoly("b1", [[100, 50], [78, 54], [60, 68], [46, 90], [40, 114], [48, 134], [62, 148], [80, 160], [100, 168]]) +
+        embPoly("b1", [[46, 90], [28, 102], [44, 110]]) +
+        embPoly("b1", [[40, 114], [24, 130], [44, 130]]) +
+        embPoly("b1", [[48, 134], [36, 152], [58, 144]]) +
+        embPoly("b2", [[100, 56], [93, 62], [100, 78]]) +
+        embPoly("b2", [[84, 58], [92, 76], [78, 70]]) +
+        embPoly("b2", [[68, 66], [82, 82], [66, 80]]) +
+        embPoly("b2", [[46, 96], [64, 104], [46, 110]]) +
+        embPoly("b2", [[44, 118], [62, 122], [44, 130]]) +
+        embPoly("b3", [[100, 112], [86, 114], [78, 130], [86, 146], [100, 152]]) +
+        embPoly("b3", [[66, 92], [88, 96], [86, 105], [70, 103]]) +
+        embPoly("b2", [[75, 95], [82, 96.5], [80, 103], [76, 102]]) +
+        embPoly("b2", [[100, 110], [90, 112], [100, 124]]) +
+        `<path class="bl" d="M100 124V138M100 138L90 146"/>`;
+      return embSym(half);
+    }
+
+    function embDragon() {
+      const half =
+        embPoly("b2", [[80, 62], [58, 34], [44, 6], [66, 28], [86, 50]]) +
+        embPoly("b1", [[72, 52], [50, 34], [38, 16], [60, 36], [78, 50]]) +
+        embPoly("b3", [[66, 46], [46, 40], [30, 34], [52, 48]]) +
+        embPoly("b1", [[100, 48], [84, 54], [70, 74], [66, 96], [74, 120], [88, 142], [100, 172]]) +
+        embPoly("b1", [[66, 96], [46, 108], [60, 112], [48, 130], [70, 122]]) +
+        embPoly("b2", [[100, 56], [94, 66], [100, 74]]) +
+        embPoly("b2", [[100, 78], [92, 88], [100, 96]]) +
+        embPoly("b2", [[70, 84], [92, 90], [90, 97], [68, 92]]) +
+        embPoly("b3", [[72, 94], [88, 99], [86, 103], [71, 98]]) +
+        embPoly("b3", [[100, 116], [80, 120], [74, 134], [88, 148], [100, 152]]) +
+        embPoly("b2", [[92, 122], [86, 124], [92, 130]]) +
+        embPoly("b3", [[90, 146], [88, 160], [96, 148]]) +
+        `<path class="bl" d="M76 122Q50 122 22 140M72 112Q46 106 20 114"/>`;
+      return embSym(half);
+    }
+
     function emblemSvg(f) {
       if (f < 1) return "";
-      const lionAt = (s, cy) => `<g transform="translate(100 ${cy}) scale(${s}) translate(-100 -100)">${embLion(f >= 5)}</g>`;
+      const at = (inner, s, cy) => `<g transform="translate(100 ${cy}) scale(${s}) translate(-100 -100)">${inner}</g>`;
+      const wings = `<g transform="translate(100 118) scale(.98) translate(-100 -100)">${embSym(embWing(86, 96, 1.08))}</g>`;
       let body = "";
-      if (f === 1) body = embMedal(1) + `<g transform="translate(100 100) scale(.9) translate(-100 -100)">${embWolf()}</g>`;
-      else if (f === 2) body = embMedal(2) + `<g transform="translate(100 102) scale(.92) translate(-100 -100)">${embEagle()}</g>`;
-      else if (f === 3) body = embMedal(2) + lionAt(0.86, 100);
-      else if (f === 4) body = embMedal(3) + embLaurel() + lionAt(0.62, 100);
-      else if (f === 5) body = embMedal(2) + `<g transform="translate(100 118) scale(.98) translate(-100 -100)">${embSym(embWing(86, 96, 1.08))}</g>` + lionAt(0.6, 112) + `<g transform="translate(100 0) scale(.8) translate(-100 0)">${embCrown()}</g>`;
-      else body = embRays() + embMedal(3) + `<g transform="translate(100 118) scale(.98) translate(-100 -100)">${embSym(embWing(86, 96, 1.08))}</g>` + lionAt(0.6, 112) + `<g transform="translate(100 -2) scale(.86) translate(-100 0)">${embCrown()}</g>`;
+      if (f === 1) body = embMedal(1) + at(embWolf(), 0.9, 100);
+      else if (f === 2) body = embMedal(2) + at(embEagle(), 0.92, 102);
+      else if (f === 3) body = embMedal(2) + at(embTiger(), 0.92, 100);
+      else if (f === 4) body = embMedal(3) + at(embLion(false), 0.86, 100);
+      else if (f === 5) body = embMedal(2) + at(embDragon(), 0.98, 102);
+      else body = embRays() + embMedal(3) + wings + at(embDragon(), 0.66, 112) + `<g transform="translate(100 -2) scale(.86) translate(-100 0)">${embCrown()}</g>`;
       return `<svg class="emb-svg" viewBox="0 0 200 200" aria-hidden="true">${body}</svg>`;
     }
 
@@ -1673,7 +1766,6 @@
 
     function heroOrnaments(f, titleIdx) {
       return `<div class="hero-ornaments" aria-hidden="true">
-        <i class="hf hf1"></i>${f >= 3 ? '<i class="hf hf2"></i>' : ""}${f >= 5 ? '<i class="hf hf3"></i>' : ""}
         ${f >= 2 ? '<i class="hrail l"></i><i class="hrail r"></i>' : ""}
         <span class="hc tl">${cornerSvg(f)}</span><span class="hc tr">${cornerSvg(f)}</span>
         <span class="hc bl">${cornerSvg(f)}</span><span class="hc br">${cornerSvg(f)}</span>
@@ -1730,8 +1822,12 @@
       $("hi").textContent = hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
 
       const gFrz = !!globalRest[tk];
+      const gChk = canGlobalRest();
+      const gBlocked = !gFrz && !gChk.ok;
       $("globalFreezeBtn").classList.toggle("on", gFrz);
-      $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : "Đóng băng toàn bộ chuỗi hôm nay";
+      $("globalFreezeBtn").classList.toggle("blocked", gBlocked);
+      $("globalFreezeBtn").setAttribute("aria-disabled", String(gBlocked));
+      $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : gBlocked ? gChk.msg : "Đóng băng toàn bộ chuỗi hôm nay";
       $("globalFreezeBtn").setAttribute("aria-label", gFrz ? "Đang nghỉ" : "Nghỉ hôm nay");
 
       const C = 2 * Math.PI * 22;
@@ -1857,28 +1953,26 @@
     // ---- Xem thử giao diện theo danh hiệu (không lưu, không ảnh hưởng dữ liệu) ----
     (function setupPreview() {
       const bar = $("previewBar");
-      const sel = $("pvTitle");
-      if (!bar || !sel) return;
-      sel.innerHTML = MILITARY_TITLES.map((t, i) => `<option value="${i}">${i + 1}. ${t.name}${EMBLEM_NAMES[formOfTitle(i)] ? " · " + EMBLEM_NAMES[formOfTitle(i)] : ""}</option>`).join("");
+      const chips = $("pvChips");
+      if (!bar || !chips) return;
+      document.documentElement.removeAttribute("data-deco");
+
+      chips.innerHTML = MILITARY_TITLES.map((t, i) =>
+        `<button type="button" class="pv-chip" data-title="${i}" data-pvtitle="${i}" aria-label="${t.name}">${i + 1}</button>`).join("");
 
       const maxLv = LEVELS.length - 1;
-      const DECO_KEY = "habitrank_deco";
-      function readDeco() {
-        try { const v = localStorage.getItem(DECO_KEY); if (v === "full" || v === "classic" || v === "lite") return v; } catch (e) {}
-        return "full";
-      }
-      function setDeco(v) {
-        document.documentElement.dataset.deco = v;
-        try { localStorage.setItem(DECO_KEY, v); } catch (e) {}
-        bar.querySelectorAll("[data-pvdeco]").forEach(b => b.classList.toggle("on", b.dataset.pvdeco === v));
-      }
-      setDeco(readDeco());
       function sync() {
         const active = previewLv !== null;
         bar.hidden = !active;
         document.body.classList.toggle("is-previewing", active);
         if (!active) return;
-        sel.value = String(Math.floor(previewLv / 3));
+        const idx = Math.floor(previewLv / 3);
+        const info = getLevelAt(previewLv);
+        $("pvName").textContent = `${idx + 1}. ${MILITARY_TITLES[idx].name}`;
+        $("pvInfo").textContent = `Cấp ${previewLv + 1} · ${info.group}${EMBLEM_NAMES[info.tier] ? " · " + EMBLEM_NAMES[info.tier] : ""}`;
+        chips.querySelectorAll(".pv-chip").forEach(c => c.classList.toggle("on", Number(c.dataset.pvtitle) === idx));
+        const cur = chips.querySelector(".pv-chip.on");
+        if (cur) chips.scrollLeft = cur.offsetLeft - (chips.clientWidth - cur.offsetWidth) / 2;
         bar.querySelectorAll("[data-pvsub]").forEach(b => b.classList.toggle("on", Number(b.dataset.pvsub) === (previewLv % 3) + 1));
       }
       function setPreview(lv) {
@@ -1890,12 +1984,10 @@
       $("previewBtn").onclick = () => {
         $("settingsMenu").open = false;
         setPreview(calcCareer().info.lv - 1);
-        toast("Đang xem thử giao diện. Dữ liệu thật không bị đổi.");
       };
-      sel.onchange = () => setPreview(Number(sel.value) * 3 + (previewLv % 3));
       bar.addEventListener("click", e => {
-        const deco = e.target.closest("[data-pvdeco]");
-        if (deco) return setDeco(deco.dataset.pvdeco);
+        const chip = e.target.closest("[data-pvtitle]");
+        if (chip) return setPreview(Number(chip.dataset.pvtitle) * 3 + (previewLv % 3));
         const sub = e.target.closest("[data-pvsub]");
         if (sub) return setPreview(Math.floor(previewLv / 3) * 3 + Number(sub.dataset.pvsub) - 1);
         const step = e.target.closest("[data-pvstep]");
@@ -2377,6 +2469,11 @@
         delete globalRest[tk];
         toast("Đã kết thúc ngày nghỉ");
       } else {
+        const chk = canGlobalRest();
+        if (!chk.ok) {
+          toast(chk.msg);
+          return;
+        }
         globalRest[tk] = true;
         toast("❄️ Đã bật ngày nghỉ cho toàn bộ thói quen");
       }
@@ -2462,15 +2559,17 @@
       $("settingsBtn").focus();
     }
 
-    function resetCareerProgress() {
+    async function resetCareerProgress() {
       const career = calcCareer();
-      const firstConfirm = window.confirm(
-        `Bạn có chắc muốn reset từ Cấp ${career.info.lv} · ${career.info.full} về cấp thấp nhất không?\n\nThói quen và toàn bộ nhật ký sẽ được giữ nguyên.`
+      const firstConfirm = await uiConfirm(
+        `Bạn có chắc muốn reset từ Cấp ${career.info.lv} · ${career.info.full} về cấp thấp nhất không?\n\nThói quen và toàn bộ nhật ký sẽ được giữ nguyên.`,
+        { title: "Reset quân hàm", icon: "↻", okText: "Tiếp tục", danger: true }
       );
       if (!firstConfirm) return;
 
-      const secondConfirm = window.confirm(
-        "Xác nhận lần thứ hai: Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ ngày mai. Bạn có chắc chắn muốn tiếp tục?"
+      const secondConfirm = await uiConfirm(
+        "Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ ngày mai. Bạn có chắc chắn muốn tiếp tục?",
+        { title: "Xác nhận lần cuối", icon: "⚠️", okText: "Reset ngay", danger: true }
       );
       if (!secondConfirm) return;
 
@@ -2494,7 +2593,7 @@
       toast("Đã reset quân hàm về cấp thấp nhất");
     }
 
-    function undoCareerReset(id) {
+    async function undoCareerReset(id) {
       const index = careerResetHistory.findIndex(entry => entry.id === id);
       if (index < 0 || careerResetHistory[index].undoneAt) return;
 
@@ -2502,7 +2601,7 @@
       const message = laterActiveResets
         ? `Hoàn tác lần reset này cũng vô hiệu hóa ${laterActiveResets} lần reset mới hơn. Thói quen và nhật ký vẫn được giữ nguyên. Tiếp tục?`
         : "Hoàn tác lần reset này và khôi phục mốc quân hàm trước đó? Thói quen và nhật ký vẫn được giữ nguyên.";
-      if (!window.confirm(message)) return;
+      if (!(await uiConfirm(message, { title: "Hoàn tác reset", icon: "↩️", okText: "Hoàn tác" }))) return;
 
       const undoneAt = Date.now();
       careerStartKey = careerResetHistory[index].previousStartKey;
