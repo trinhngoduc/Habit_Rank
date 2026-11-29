@@ -688,16 +688,6 @@
       }
     }
 
-    .badge {
-      flex: none;
-      border: 1px solid var(--line);
-      border-radius: 99px;
-      padding: 0 5px;
-      font-size: 10.5px;
-      font-weight: 600;
-      color: var(--mut);
-    }
-
     .mbtn {
       all: unset;
       cursor: pointer;
@@ -3269,16 +3259,17 @@
 
     /* ---- Chuỗi lửa: đổi màu theo độ dài chuỗi ---- */
     .fl { --fo: #98a3af; --fm: #b4bdc7; --fi: #dce1e6; }
-    .fl.ft1 { --fo: #FF7A18; --fm: #FFB02E; --fi: #FFE08A; }   /* 1–2 ngày: tàn lửa */
-    .fl.ft2 { --fo: #FF6A00; --fm: #FF9F1C; --fi: #FFF1A8; }   /* 3–6: lửa cam */
-    .fl.ft3 { --fo: #E5251B; --fm: #FF5A1F; --fi: #FFC06B; }   /* 7–13: lửa đỏ */
-    .fl.ft4 { --fo: #1E6BFF; --fm: #35B6FF; --fi: #D6F4FF; }   /* 14–29: lửa xanh */
-    .fl.ft5 { --fo: #8B2BE2; --fm: #C45CFF; --fi: #F3DAFF; }   /* 30–59: lửa tím */
-    .fl.ft6 { --fo: #00B8D9; --fm: #7CF0FF; --fi: #FFFFFF; }   /* 60–99: lửa băng */
-    .fl.ft7 { --fo: #E0A100; --fm: #FFD84D; --fi: #FFFFFF; }   /* 100+: lửa vàng kim */
+    .fl.ft1 { --fo: #FF7A18; --fm: #FFB02E; --fi: #FFE08A; }   /* mốc 1: đốm lửa */
+    .fl.ft2 { --fo: #FF6A00; --fm: #FF9F1C; --fi: #FFF1A8; }   /* mốc 7: ngọn lửa */
+    .fl.ft3 { --fo: #E5251B; --fm: #FF5A1F; --fi: #FFC06B; }   /* mốc 30: lửa hai cánh */
+    .fl.ft4 { --fo: #1E6BFF; --fm: #35B6FF; --fi: #D6F4FF; }   /* mốc 90 */
+    .fl.ft5 { --fo: #8B2BE2; --fm: #C45CFF; --fi: #F3DAFF; }   /* mốc 180 */
+    .fl.ft6 { --fo: #00B8D9; --fm: #7CF0FF; --fi: #FFFFFF; }   /* mốc 360 */
+    .fl.ft7 { --fo: #E0A100; --fm: #FFD84D; --fi: #FFFFFF; }   /* mốc 720 */
 
     .fl span { filter: none; opacity: 1; display: inline-flex; align-items: center; }
-    .fl .flame { width: 16px; height: 16px; display: block; }
+    .fl .flame { height: 16px; width: 16px; display: block; overflow: visible; }
+.fl .flame.w2 { width: 24px; }
     .fl .flame .fo { fill: var(--fo); }
     .fl .flame .fm { fill: var(--fm); }
     .fl .flame .fi { fill: var(--fi); }
@@ -3299,7 +3290,8 @@
 
     /* Chuỗi càng dài càng nổi bật */
     :is(.ft4, .ft5, .ft6, .ft7).fl { padding: 1px 8px 1px 6px; }
-    :is(.ft5, .ft6, .ft7).fl .flame { width: 18px; height: 18px; }
+    :is(.ft5, .ft6, .ft7).fl .flame { height: 18px; width: 18px; }
+:is(.ft5, .ft6, .ft7).fl .flame.w2 { width: 27px; }
     .fl.ft7.hot { box-shadow: 0 0 0 1.5px var(--fm), 0 0 14px color-mix(in srgb, var(--fo) 70%, transparent); }
 
     /* Thẻ đã tích: lửa mờ theo thẻ thêm một chút */
@@ -3412,7 +3404,6 @@
 /* ---- Điểm trên nhãn Quân công, độ khó, mốc chuỗi ---- */
 .rk-xp { display: block; font-style: normal; font-size: 10px; font-weight: 700; color: var(--mut); line-height: 1.1; }
 .opt small { opacity: 0.75; font-weight: 700; }
-.badge[data-tip] { cursor: pointer; }
 .fl[data-tip] { cursor: pointer; }
 
 /* ---- Thư viện giao diện ---- */
@@ -3448,4 +3439,65 @@
   color: var(--tc-ink);
   font-size: 13px;
   font-weight: 800;
+}
+
+
+/* =====================================================================
+   LỬA: đốm / hai cánh / nhiều đầu + hiệu ứng nhẹ
+   ===================================================================== */
+.fl .flame .fx { fill: var(--fm); }
+.fl.lit:not(.hot) .flame .fx { opacity: .6; }
+.fl.hot .flame .sd { transform-box: fill-box; transform-origin: 50% 100%; animation: flSway 1.9s ease-in-out infinite; }
+.fl.hot .flame g:nth-of-type(2) .sd { animation-delay: -.7s; }
+.fl.hot .flame g:nth-of-type(3) .sd { animation-delay: -1.2s; }
+.fl.hot .flame .fx.sd { transform-origin: 50% 50%; animation: flTwinkle 1.6s ease-in-out infinite; }
+@keyframes flSway { 0%, 100% { transform: rotate(-5deg) scaleY(1); } 50% { transform: rotate(5deg) scaleY(1.12); } }
+@keyframes flTwinkle { 0%, 100% { opacity: .35; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .fl.hot .flame .sd { animation: none !important; } }
+
+/* Bảng luật: điểm gọn, tự xuống dòng */
+.pt-group { margin-top: 8px; }
+.pt-group h4 { margin: 0 0 5px; font-size: 11.5px; font-weight: 700; color: var(--mut); }
+.pts { display: flex; flex-wrap: wrap; gap: 5px; }
+.pt { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 12px; white-space: nowrap; }
+.pt em { font-style: normal; color: var(--mut); }
+.pt b { color: var(--ink); font-weight: 800; }
+.help-box .pt-group + p, .help-box .pts + p { margin-top: 8px; }
+.help-flames { display: grid; gap: 5px; margin-top: 9px; }
+.help-flame { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.help-flame .fl { min-width: 34px; justify-content: center; background: transparent; box-shadow: none; padding: 0; }
+.help-flame .fl .flame { height: 17px; }
+.hf-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.hf-name small { display: block; margin-top: 1px; font-size: 11px; font-weight: 500; color: var(--mut); }
+.hf-bonus { flex: none; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.hf-bonus.none { color: var(--mut); font-weight: 600; }
+
+/* Vuốt chuyển trang */
+main { touch-action: pan-y; }
+#list, #stats { will-change: transform; }
+
+/* =====================================================================
+   THANH TRƯỢT: mảnh, bo tròn, theo giao diện sáng/tối
+   ===================================================================== */
+:root { --sb-thumb: color-mix(in srgb, var(--mut) 38%, transparent); --sb-thumb-h: color-mix(in srgb, var(--mut) 68%, transparent); }
+*::-webkit-scrollbar { width: 12px; height: 12px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background-color: var(--sb-thumb);
+  background-clip: content-box;
+  border: 3.5px solid transparent;
+  border-radius: 99px;
+  min-height: 40px;
+  transition: background-color .2s;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-h); }
+*::-webkit-scrollbar-thumb:active { background-color: var(--fire, var(--ink)); }
+/* Hộp thoại bo góc: chừa lề trên/dưới để thanh trượt không đè lên góc bo */
+.modal::-webkit-scrollbar-track, .rank-gallery-list::-webkit-scrollbar-track, .dlg::-webkit-scrollbar-track { margin: 16px 0; }
+.modal, .rank-gallery-list { scrollbar-gutter: stable; }
+/* Trình duyệt không hỗ trợ ::-webkit-scrollbar (Firefox) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
 }

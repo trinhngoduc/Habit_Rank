@@ -133,10 +133,55 @@
     }).join("")}</defs></svg>`);
 
     const FROST = `<svg class="frost" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.4 2.4M12 2l2.4 2.4M12 22l-2.4-2.4M12 22l2.4-2.4M3.3 7l.9 3.3M3.3 7l3.3-.9M20.7 17l-.9-3.3M20.7 17l-3.3.9M3.3 17l3.3.9M3.3 17l.9-3.3M20.7 7l-3.3-.9M20.7 7l-.9 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    const flameTier = n => n >= 100 ? 7 : n >= 60 ? 6 : n >= 30 ? 5 : n >= 14 ? 4 : n >= 7 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
-    const FLAME_NAMES = ["", "Tàn lửa", "Lửa cam", "Lửa đỏ", "Lửa xanh", "Lửa tím", "Lửa băng", "Lửa vàng kim"];
-    function flameSvg() {
-      return `<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path class="fo" d="M12 1.5C13 5 17.8 7.3 17.8 13.6 17.8 18.6 15.2 22 12 22 8.8 22 6.2 18.6 6.2 13.6 6.2 10.9 7.5 9 8.6 7.6 9 9.6 9.9 10.6 10.9 11 10.5 7.4 11 4.2 12 1.5Z"/><path class="fm" d="M12 8.2C12.7 10.6 15.2 12 15.2 15.6 15.2 18.6 13.8 20.6 12 20.6 10.2 20.6 8.8 18.6 8.8 15.6 8.8 14.1 9.5 13 10.1 12.2 10.4 13.2 10.9 13.7 11.5 13.9 11.3 11.6 11.5 9.8 12 8.2Z"/><path class="fi" d="M12 13.2C12.5 14.6 13.8 15.4 13.8 17.2 13.8 18.7 13 19.8 12 19.8 11 19.8 10.2 18.7 10.2 17.2 10.2 16.3 10.7 15.6 11.2 15.1 11.4 15.7 11.7 16 12 16.1 11.9 14.9 11.9 14.1 12 13.2Z"/></svg>`;
+    // Mốc lửa: 1 → 7 → 30 → 90 → 180 → 360 → 720 ngày (càng về sau càng gấp đôi)
+    const FLAME_AT = [1, 7, 30, 90, 180, 360, 720];
+    const flameTier = n => { let t = 0; FLAME_AT.forEach((v, i) => { if (n >= v) t = i + 1; }); return t; };
+    const FLAME_NAMES = ["", "Đốm lửa", "Ngọn lửa", "Lửa hai cánh", "Lửa xanh", "Lửa tím", "Lửa băng", "Lửa vàng kim"];
+    // Thưởng Quân công khi tick, theo mốc lửa của chính thói quen đó
+    const FLAME_BONUS = [0, 0, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60];
+    const bonusTxt = t => FLAME_BONUS[t] ? `+${Math.round(FLAME_BONUS[t] * 100)}%` : "—";
+    const FL_MAIN_O = "M12 1.5C13 5 17.8 7.3 17.8 13.6 17.8 18.6 15.2 22 12 22 8.8 22 6.2 18.6 6.2 13.6 6.2 10.9 7.5 9 8.6 7.6 9 9.6 9.9 10.6 10.9 11 10.5 7.4 11 4.2 12 1.5Z";
+    const FL_MAIN_M = "M12 8.2C12.7 10.6 15.2 12 15.2 15.6 15.2 18.6 13.8 20.6 12 20.6 10.2 20.6 8.8 18.6 8.8 15.6 8.8 14.1 9.5 13 10.1 12.2 10.4 13.2 10.9 13.7 11.5 13.9 11.3 11.6 11.5 9.8 12 8.2Z";
+    const FL_MAIN_I = "M12 13.2C12.5 14.6 13.8 15.4 13.8 17.2 13.8 18.7 13 19.8 12 19.8 11 19.8 10.2 18.7 10.2 17.2 10.2 16.3 10.7 15.6 11.2 15.1 11.4 15.7 11.7 16 12 16.1 11.9 14.9 11.9 14.1 12 13.2Z";
+    // Ngọn lửa nhỏ ở hai bên: (tâm x, tỉ lệ, góc nghiêng)
+    function sideFlame(cx, s, rot) {
+      const tx = cx - 12 * s, ty = 21.4 - 22 * s;
+      return `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${rot} ${(12 * s).toFixed(2)} ${(22 * s).toFixed(2)}) scale(${s})"><path class="fo sd" d="${FL_MAIN_O}"/><path class="fm sd" d="${FL_MAIN_M}"/></g>`;
+    }
+    function flameSvg(tier = 2) {
+      const t = Math.max(1, Math.min(7, tier || 1));
+      if (t === 1) {
+        return `<svg class="flame w1" viewBox="6 0 24 24" aria-hidden="true"><g transform="translate(16.6 8.2) scale(.55)"><path class="fo" d="${FL_MAIN_O}"/><path class="fi" d="${FL_MAIN_I}"/></g></svg>`;
+      }
+      const main = `<g transform="translate(6 0)"><path class="fo" d="${FL_MAIN_O}"/><path class="fm" d="${FL_MAIN_M}"/><path class="fi" d="${FL_MAIN_I}"/></g>`;
+      if (t === 2) return `<svg class="flame w1" viewBox="6 0 24 24" aria-hidden="true">${main}</svg>`;
+      let extra = "";
+      const side = t === 3 ? 0.42 : t === 4 ? 0.52 : 0.58;
+      extra += sideFlame(7, side, -16) + sideFlame(29, side, 16);
+      if (t >= 5) extra += sideFlame(1.8, 0.3, -24) + sideFlame(34.2, 0.3, 24);
+      if (t >= 6) extra += `<circle class="fx sd" cx="11.5" cy="3.2" r="1.1"/><circle class="fx sd" cx="24.5" cy="3.2" r="1.1"/>`;
+      if (t >= 7) extra += `<circle class="fx sd" cx="18" cy="0.9" r="0.9"/>`;
+      return `<svg class="flame w2" viewBox="0 0 36 24" aria-hidden="true">${extra}${main}</svg>`;
+    }
+
+    // Chuỗi của thói quen tại từng ngày đã tick (để tính thưởng lửa)
+    function streakByDay(h) {
+      const map = {};
+      let cur = 0;
+      const first = Object.keys(h.logs || {}).sort()[0];
+      let startKey = habitStartKey(h);
+      if (first && first < startKey) startKey = first;
+      let d = new Date(startKey + "T00:00:00");
+      while (d <= today) {
+        const k = key(d);
+        if (isScheduled(h, d)) {
+          if (isDone(h, k)) { cur++; map[k] = cur; }
+          else if (isFrozen(h, k)) { /* giữ nguyên chuỗi */ }
+          else if (k < tk) cur = 0;
+        }
+        d = add(d, 1);
+      }
+      return map;
     }
 
     const sh = r => `<svg class="sh${r >= 3 ? " g" + r : ""}" viewBox="0 0 44 48" aria-hidden="true"><use href="#s${r}"/></svg>`;
@@ -1214,6 +1259,7 @@
       let merit = 80;
       let unlockedIdx = 0;
       let prevMissedAll = false;
+      const streakMaps = new Map(H.map(h => [h.id, streakByDay(h)]));
 
       let d = new Date(minKey + "T00:00:00");
       while (d <= today) {
@@ -1236,7 +1282,9 @@
           if (done) {
             doneCount++;
             const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
-            baseGain += h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
+            const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
+            const st = streakMaps.get(h.id)?.[k] || 1;
+            baseGain += one * (1 + (FLAME_BONUS[flameTier(st)] || 0));
           }
         });
 
@@ -1414,12 +1462,10 @@
            </details>`
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
 
-      const bd = s.cur >= 100 ? "💎100" : s.cur >= 30 ? "🏅30" : s.cur >= 7 ? "⭐7" : "";
-      const bdTip = s.cur >= 100 ? "Mốc chuỗi 100 ngày liên tiếp" : s.cur >= 30 ? "Mốc chuỗi 30 ngày liên tiếp" : "Mốc chuỗi 7 ngày liên tiếp";
       const ft = flameTier(s.cur);
       const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
-      const flIcon = tdFrz && !tdDone ? FROST : flameSvg();
-      const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""} · Kỷ lục ${s.best}`;
+      const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
+      const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
@@ -1428,7 +1474,6 @@
             <div class="name-row">
               <div class="name">${h.name}</div>
               <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
-              ${bd ? `<span class="badge" role="button" tabindex="0" title="${bdTip}" data-tip="${bdTip}. Các mốc: ⭐ 7 ngày, 🏅 30 ngày, 💎 100 ngày.">${bd}</span>` : ""}
             </div>
           </div>
           <div class="card-controls">
@@ -2012,8 +2057,7 @@
 
     // ---- Thư viện giao diện (xem trước lửa, đóng băng, huy hiệu...) + bảng chú thích điểm ----
     function renderLibrary() {
-      const tiers = [1, 3, 7, 14, 30, 60, 100];
-      const flames = tiers.map(n => `<div class="lib-item"><span class="fl lit hot ft${flameTier(n)}"><span>${flameSvg()}</span>${n}</span><small>${FLAME_NAMES[flameTier(n)]}<br>${n}+ ngày</small></div>`).join("");
+      const flames = FLAME_AT.map((n, i) => `<div class="lib-item"><span class="fl lit hot ft${i + 1}"><span>${flameSvg(i + 1)}</span>${n}</span><small>${FLAME_NAMES[i + 1]}<br>${n}+ ngày · ${bonusTxt(i + 1)}</small></div>`).join("");
       const ranks = RANKS.map((r, i) => `<div class="lib-item">${sh(i + 1)}<b>${r}</b><small>+${RANK_XP[i]} Quân công</small></div>`).join("");
       const diffs = DIFF_NAMES.map((n, i) => `<div class="lib-item"><span class="lib-diff">${"●".repeat(i + 1)}</span><b>${n}</b><small>+${DIFF_XP[i]} Quân công</small></div>`).join("");
       $("libBody").innerHTML = `
@@ -2021,8 +2065,8 @@
         <div class="lib-row">${flames}</div>
         <h3 class="lib-h">Chuỗi lửa · các trạng thái khác</h3>
         <div class="lib-row">
-          <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg()}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
-          <div class="lib-item"><span class="fl"><span>${flameSvg()}</span>0</span><small>Chưa có chuỗi</small></div>
+          <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg(2)}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
+          <div class="lib-item"><span class="fl"><span>${flameSvg(1)}</span>0</span><small>Chưa có chuỗi</small></div>
           <div class="lib-item"><span class="fl frz"><span>${FROST}</span>0</span><small>Đang nghỉ</small></div>
         </div>
         <h3 class="lib-h">Ô ngày trên thanh tuần</h3>
@@ -2035,12 +2079,7 @@
         <div class="lib-row">${ranks}</div>
         <h3 class="lib-h">Độ khó (thói quen thường)</h3>
         <div class="lib-row">${diffs}</div>
-        <h3 class="lib-h">Mốc chuỗi</h3>
-        <div class="lib-row">
-          <div class="lib-item"><span class="badge">⭐7</span><small>7 ngày liên tiếp</small></div>
-          <div class="lib-item"><span class="badge">🏅30</span><small>30 ngày liên tiếp</small></div>
-          <div class="lib-item"><span class="badge">💎100</span><small>100 ngày liên tiếp</small></div>
-        </div>`;
+      `;
     }
 
     function closeLibrary() {
@@ -2051,19 +2090,26 @@
     $("libModal").addEventListener("click", e => { if (e.target === $("libModal")) closeLibrary(); });
 
     function renderHelpPoints() {
-      const rk = RANKS.map((r, i) => `<span>${r} <b>+${RANK_XP[i]}</b></span>`).join("");
-      const df = DIFF_NAMES.map((n, i) => `<span>${n} <b>+${DIFF_XP[i]}</b></span>`).join("");
+      const chip = (n, v) => `<span class="pt"><em>${n}</em><b>+${v}</b></span>`;
+      const rk = RANKS.map((r, i) => chip(r, RANK_XP[i])).join("");
+      const df = DIFF_NAMES.map((n, i) => chip(n, DIFF_XP[i])).join("");
+      const fl = FLAME_AT.map((n, i) => `
+        <div class="help-flame ft${i + 1}">
+          <span class="fl lit hot ft${i + 1}"><span>${flameSvg(i + 1)}</span></span>
+          <span class="hf-name">${FLAME_NAMES[i + 1]}<small>từ ${n} ngày</small></span>
+          <b class="hf-bonus${FLAME_BONUS[i + 1] ? "" : " none"}">${bonusTxt(i + 1)}</b>
+        </div>`).join("");
       $("helpPoints").innerHTML = `
         <div class="help-box" style="margin-bottom:10px">
-          <b>🎯 Bảng điểm Quân công mỗi lần tích</b>
-          <p><b>Thói quen phân cấp:</b> ${rk}<br>
-          <b>Thói quen thường (chọn độ khó khi tạo):</b> ${df}<br>
-          Mức <b>Đồng</b> và <b>Thường</b> bằng nhau (+10), mức càng khó điểm càng cao. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
+          <b>🎯 Điểm Quân công mỗi lần tích</b>
+          <div class="pt-group"><h4>Thói quen phân cấp</h4><div class="pts">${rk}</div></div>
+          <div class="pt-group"><h4>Thói quen thường (chọn độ khó khi tạo)</h4><div class="pts">${df}</div></div>
+          <p>Mức <b>Đồng</b> và <b>Thường</b> bằng nhau (+10), càng khó điểm càng cao. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
         </div>
         <div class="help-box" style="margin-bottom:10px">
-          <b>🔥 Chuỗi lửa &amp; mốc chuỗi</b>
-          <p>Số bên cạnh lửa là số ngày tích liên tiếp. Lửa đổi màu theo độ dài: cam (1–6), đỏ (7–13), xanh (14–29), tím (30–59), xanh băng (60–99), vàng kim (100+). Lửa sáng rực khi bạn đã tích hôm nay, nhạt khi đang chờ tích.<br>
-          Mốc chuỗi: ⭐ 7 ngày · 🏅 30 ngày · 💎 100 ngày.</p>
+          <b>🔥 Chuỗi lửa &amp; thưởng Quân công</b>
+          <p>Số bên cạnh lửa là số ngày tích liên tiếp. Mỗi lần lên mốc lửa, điểm Quân công của thói quen đó khi tick được cộng thêm theo bảng dưới. Mốc sau xa gấp nhiều lần mốc trước. Lửa sáng rực khi đã tích hôm nay, nhạt khi đang chờ tích.</p>
+          <div class="help-flames">${fl}</div>
         </div>
         <div class="help-box" style="margin-bottom:10px">
           <b>★ Sao bậc &amp; ❄️ Nghỉ</b>
@@ -2183,8 +2229,9 @@
         showPromotion(curInfo, promoted, career.xp);
       } else if (rk && l.rank > pb && pb > 0) {
         toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
-      } else if ([7, 30, 100].includes(s.cur) && s.cur > pc) {
-        toast(`${s.cur} ngày liên tiếp! Mở khóa mốc ${s.cur} ngày 🔥`);
+      } else if (FLAME_AT.includes(s.cur) && s.cur > pc && flameTier(s.cur) >= 2) {
+        const ft = flameTier(s.cur);
+        toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
       } else if (k === tk && H.length && H.every(x => isDone(x, tk) || isFrozen(x, tk))) {
         toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
       }
@@ -2701,25 +2748,70 @@
       if (b) setTab(b.dataset.tab, b.dataset.tab === "stats" ? 1 : -1);
     });
 
-    // Vuốt ngang để chuyển giữa Hôm nay và Thống kê
+    // Vuốt ngang để chuyển giữa Hôm nay và Thống kê (nội dung chạy theo ngón tay)
     (function setupSwipe() {
       const area = document.querySelector("main");
-      let sx = 0, sy = 0, st = 0, ok = false;
+      const NO_SWIPE = "input, select, textarea, details[open], .week-rank-popup, .hm-pager, .pv-chips, .days-selector, .crit-grid";
+      let sx = 0, sy = 0, st = 0, mode = "idle", pane = null;
+
+      const canSwipe = t => {
+        if (dragState || document.body.classList.contains("modal-open")) return false;
+        if (t.closest(NO_SWIPE)) return false;
+        // bỏ qua nếu chạm trong vùng tự cuộn ngang
+        for (let el = t; el && el !== area; el = el.parentElement) {
+          if (el.scrollWidth > el.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return false;
+        }
+        return true;
+      };
+      const reset = animate => {
+        if (!pane) return;
+        pane.style.transition = animate ? "transform .22s ease, opacity .22s ease" : "";
+        pane.style.transform = "";
+        pane.style.opacity = "";
+        const p = pane;
+        if (animate) setTimeout(() => { p.style.transition = ""; }, 240);
+        pane = null;
+      };
+
       area.addEventListener("touchstart", e => {
-        ok = e.touches.length === 1 && !dragState && !e.target.closest(".hm-pager, input, select, textarea, details[open], .week-rank-popup");
+        mode = e.touches.length === 1 && canSwipe(e.target) ? "pending" : "idle";
         sx = e.touches[0].clientX;
         sy = e.touches[0].clientY;
         st = Date.now();
       }, { passive: true });
-      area.addEventListener("touchend", e => {
-        if (!ok) return;
-        ok = false;
+
+      area.addEventListener("touchmove", e => {
+        if (mode === "idle") return;
+        const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+        if (mode === "pending") {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { mode = "idle"; return; }
+          if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+          mode = "swipe";
+          pane = $(tab === "stats" ? "stats" : "list");
+        }
+        if (mode !== "swipe" || !pane) return;
+        // Hôm nay chỉ vuốt sang trái, Thống kê chỉ vuốt sang phải; hướng ngược lại kéo rất nhẹ
+        const allowed = (tab === "today" && dx < 0) || (tab === "stats" && dx > 0);
+        const shown = allowed ? dx * 0.55 : dx * 0.12;
+        pane.style.transition = "none";
+        pane.style.transform = `translateX(${shown}px)`;
+        pane.style.opacity = String(1 - Math.min(Math.abs(shown) / 320, 0.5));
+      }, { passive: true });
+
+      const finish = e => {
+        if (mode !== "swipe") { mode = "idle"; return; }
+        mode = "idle";
         const t = e.changedTouches[0];
-        const dx = t.clientX - sx, dy = t.clientY - sy;
-        if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 700) return;
+        const dx = t.clientX - sx;
+        const fast = Date.now() - st < 350 && Math.abs(dx) > 40;
+        const go = Math.abs(dx) > 80 || fast;
+        reset(false);
+        if (!go) return;
         if (dx < 0 && tab === "today") setTab("stats", 1);
         else if (dx > 0 && tab === "stats") setTab("today", -1);
-      }, { passive: true });
+      };
+      area.addEventListener("touchend", finish, { passive: true });
+      area.addEventListener("touchcancel", () => { mode = "idle"; reset(true); }, { passive: true });
     })();
 
     // Chú thích nhanh: chạm vào lửa / mốc chuỗi để xem ý nghĩa
