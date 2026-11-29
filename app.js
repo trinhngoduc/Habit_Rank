@@ -24,76 +24,123 @@
     const yk = key(add(today, -1));
     const week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
 
-    // ---- Huy hiệu Quân công 6 mức: Đồng → Bạc → Vàng → Kim Cương → Cao Thủ → Thách Đấu ----
-    // Dùng hình huy chương/đá quý (tròn, lục giác, kim cương, sao) để khác hẳn khiên của danh hiệu.
-    const RC = [["#F5C48E", "#C87A32", "#5E2B08", "#FFE8CC", "#3B1803"], ["#FFFFFF", "#BCCAD8", "#52657A", "#FFFFFF", "#2B3847"], ["#FFF7B2", "#F7B801", "#8F5B00", "#FFFBE0", "#593700"], ["#E6FCFF", "#18D2F8", "#005E8A", "#FFFFFF", "#003554"], ["#F1E4FF", "#A855F7", "#4C1D95", "#F8F0FF", "#2E1065"], ["#FFF3B0", "#FF8A00", "#C9182B", "#FFFFFF", "#6A040F"]];
+    // ---- Huy hiệu 6 mức Quân công: Đồng → Bạc → Vàng → Kim Cương → Cao Thủ → Thách Đấu ----
+    const RC = [
+      ["#F5C48E", "#C87A32", "#5E2B08", "#FFE8CC", "#3B1803"], // 1. Đồng
+      ["#FFFFFF", "#BCCAD8", "#52657A", "#FFFFFF", "#2B3847"], // 2. Bạc (không cánh)
+      ["#FFF7B2", "#F7B801", "#8F5B00", "#FFFBE0", "#593700"], // 3. Vàng - 1 cặp cánh + Kiếm
+      ["#E6FCFF", "#18D2F8", "#005E8A", "#FFFFFF", "#003554"], // 4. Kim Cương - Sư Tử Băng
+      ["#FFD6DA", "#E6192E", "#6B000D", "#FFF0F2", "#3D0007"], // 5. Cao Thủ - Rồng Đỏ
+      ["#FFF3B0", "#FF7B00", "#C9182B", "#FFFFFF", "#6A040F"]  // 6. Thần Thoại - Phượng Hoàng
+    ];
     const SH = "M22 5L35.5 10V23.5C35.5 33 29.8 40 22 44.5C14.2 40 8.5 33 8.5 23.5V10Z";
+    const SH_IN = "M22 8.2L32.4 12.2V23.5C32.4 31 27.8 36.8 22 40.5C16.2 36.8 11.6 31 11.6 23.5V12.2Z";
+    const SH_R = "M22 5L35.5 10V23.5C35.5 33 29.8 40 22 44.5Z";
 
-    function rankSymbol(i, a, b, c, d, e) {
-      const g = `url(#g${i})`, gi = `url(#ig${i})`;
-      const chev = (y, w) => `<path d="M14.5 ${y + 7}L22 ${y}L29.5 ${y + 7}" transform="translate(0 1)" fill="none" stroke="${e}" stroke-opacity=".5" stroke-width="${w + 0.9}" stroke-linecap="round" stroke-linejoin="round"/>` +
-        `<path d="M14.5 ${y + 7}L22 ${y}L29.5 ${y + 7}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      const ngon = (n, r, cx, cy, rot) => Array.from({ length: n }, (_, k) => {
-        const t = (rot + 360 / n * k) * Math.PI / 180;
-        return `${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`;
-      }).join(" ");
-      const star = (n, ro, ri, cx, cy) => Array.from({ length: n * 2 }, (_, k) => {
-        const t = (-90 + 180 / n * k) * Math.PI / 180, r = k % 2 ? ri : ro;
-        return `${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`;
-      }).join(" ");
-      let body = "";
-
-      if (i === 1) {
-        body = `<circle cx="22" cy="24" r="18.5" fill="${g}" stroke="${e}" stroke-width="1.4"/>` +
-          `<circle cx="22" cy="24" r="14.6" fill="${gi}" stroke="${d}" stroke-opacity=".8" stroke-width="1"/>` + chev(19.5, 3.6);
-      } else if (i === 2) {
-        body = `<polygon points="${ngon(6, 20, 22, 24, -90)}" fill="${g}" stroke="${e}" stroke-width="1.4" stroke-linejoin="round"/>` +
-          `<polygon points="${ngon(6, 15.6, 22, 24, -90)}" fill="${gi}" stroke="${d}" stroke-opacity=".8" stroke-width="1" stroke-linejoin="round"/>` +
-          chev(16, 3.2) + chev(24, 3.2);
-      } else if (i === 3) {
-        body = `<path d="M4.7 14L0.8 9.5L1.8 27L4.7 29ZM39.3 14L43.2 9.5L42.2 27L39.3 29Z" fill="${g}" stroke="${e}" stroke-width="1.1" stroke-linejoin="round"/>` +
-          `<path d="M16.5 6L22 0.8L27.5 6Z" fill="${g}" stroke="${e}" stroke-width="1.1" stroke-linejoin="round"/>` +
-          `<polygon points="${ngon(6, 20, 22, 24, -90)}" fill="${g}" stroke="${e}" stroke-width="1.4" stroke-linejoin="round"/>` +
-          `<polygon points="${ngon(6, 15.6, 22, 24, -90)}" fill="${gi}" stroke="${d}" stroke-opacity=".8" stroke-width="1" stroke-linejoin="round"/>` +
-          chev(13.5, 2.8) + chev(20.5, 2.8) + chev(27.5, 2.8);
-      } else if (i === 4) {
-        const f = (pts, fill) => `<polygon points="${pts}" fill="${fill}"/>`;
-        body = f("12,9 17,9 14,20 3,20", b) + f("17,9 27,9 30,20 14,20", a) + f("27,9 32,9 41,20 30,20", c) +
-          f("3,20 14,20 22,44", b) + f("14,20 30,20 22,44", d) + f("30,20 41,20 22,44", c) +
-          `<polygon points="12,9 32,9 41,20 22,44 3,20" fill="none" stroke="${e}" stroke-width="1.3" stroke-linejoin="round"/>` +
-          `<path d="M17 9L14 20L22 44L30 20L27 9M3 20H41" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".6"/>` +
-          `<path d="M36 1.5L37.4 5.6L41.5 7L37.4 8.4L36 12.5L34.6 8.4L30.5 7L34.6 5.6Z" fill="#fff"/>`;
-      } else if (i === 5) {
-        body = `<polygon points="${star(8, 21.5, 12.8, 22, 25)}" fill="${g}" stroke="${e}" stroke-width="1.2" stroke-linejoin="round"/>` +
-          `<polygon points="${ngon(8, 11, 22, 25, -67.5)}" fill="${d}" stroke="${e}" stroke-width="1"/>` +
-          `<polygon points="${ngon(8, 11, 22, 25, -67.5)}" fill="${gi}"/>` +
-          `<polygon points="${ngon(8, 5.6, 22, 25, -67.5)}" fill="${a}" stroke="${e}" stroke-opacity=".6" stroke-width=".6"/>` +
-          `<path d="M22 25L22 14M22 25L29.8 17.2M22 25L33 25M22 25L29.8 32.8M22 25L22 36M22 25L14.2 32.8M22 25L11 25M22 25L14.2 17.2" stroke="#fff" stroke-opacity=".5" stroke-width=".5"/>`;
-      } else {
-        body = `<path d="M22 0.5C24.2 3 24.6 5.2 22 8C19.4 5.2 19.8 3 22 0.5ZM12.5 4C14.2 6 14.2 7.8 12.5 9.8C10.8 7.8 10.8 6 12.5 4ZM31.5 4C33.2 6 33.2 7.8 31.5 9.8C29.8 7.8 29.8 6 31.5 4Z" fill="${g}" stroke="${e}" stroke-width=".9" stroke-linejoin="round"/>` +
-          `<polygon points="${star(12, 21.5, 15.6, 22, 27)}" fill="${g}" stroke="${e}" stroke-width="1.2" stroke-linejoin="round"/>` +
-          `<circle cx="22" cy="27" r="13" fill="${c}" stroke="${e}" stroke-width="1"/>` +
-          `<circle cx="22" cy="27" r="13" fill="${gi}"/>` +
-          `<path d="M14.8 33L15.8 22.5L19.6 27.4L22 19L24.4 27.4L28.2 22.5L29.2 33Z" fill="${a}" stroke="${e}" stroke-width=".8" stroke-linejoin="round"/>` +
-          `<rect x="14.8" y="33" width="14.4" height="3" rx=".8" fill="${b}" stroke="${e}" stroke-width=".8"/>`;
+    function armorWings(i, dark) {
+      // Đồng & Bạc: Không có cánh hai bên
+      if (i <= 2) {
+        return `<path d="M14 7L22 3L30 7L28 9.5H16Z" fill="url(#g${i})" stroke="${dark}" stroke-width="1.1"/>` +
+               `<path d="M18.5 41.5L22 46.8L25.5 41.5Z" fill="url(#g${i})" stroke="${dark}" stroke-width="1.1"/>`;
       }
-      return `<symbol id="s${i}" viewBox="0 0 44 48">${body}</symbol>`;
+      // Vàng: 1 cặp cánh
+      if (i === 3) {
+        return `<path d="M8.5 13L1.5 9L4.5 20.5L8.5 22.5ZM35.5 13L42.5 9L39.5 20.5L35.5 22.5Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M13 7L16 1.5L22 4.5L28 1.5L31 7Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M17.5 41L22 47.5L26.5 41Z" fill="url(#g3)" stroke="${dark}" stroke-width="1.1"/>`;
+      }
+      // Kim Cương: 2 cặp cánh
+      if (i === 4) {
+        return `<path d="M8.5 11L1 6.5L3.2 16.5L8.5 18.5ZM8.5 19.5L2 18.5L5.2 27L8.5 27ZM35.5 11L43 6.5L40.8 16.5L35.5 18.5ZM35.5 19.5L42 18.5L38.8 27L35.5 27Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M12 7.5L15 1.5L19 4.8L22 0.8L25 4.8L29 1.5L32 7.5Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="M17.5 41L22 47.8L26.5 41Z" fill="url(#g4)" stroke="${dark}" stroke-width="1.1"/>`;
+      }
+      // Cao Thủ: 3 cặp cánh
+      return `<path d="M9 9.5L0.5 2.5L2.5 14L8.5 16ZM8.5 16L0.5 15L3.5 23L8.5 24ZM8.5 24L2 25L5.5 33L9.5 32ZM35 9.5L43.5 2.5L41.5 14L35.5 16ZM35.5 16L43.5 15L40.5 23L35.5 24ZM35.5 24L42 25L38.5 33L34.5 32Z" fill="url(#g5)" stroke="${dark}" stroke-width="1.1" stroke-linejoin="round"/>` +
+             `<path d="M11 8L13.5 1L18 5.2L22 0.5L26 5.2L30.5 1L33 8Z" fill="url(#g5)" stroke="#FF8A96" stroke-width="1" stroke-linejoin="round"/>` +
+             `<path d="M17 40.5L22 48L27 40.5L22 43Z" fill="url(#g5)" stroke="#FF8A96" stroke-width="1" stroke-linejoin="round"/>`;
+    }
+
+    function emblem(i, dark, mid) {
+      // Đồng & Bạc: Vạch giáp
+      if (i <= 2) {
+        let s = "";
+        for (let k = 0; k < i; k++) {
+          const y = 24.5 + i * 3.2 - k * 6.5;
+          const p = `M15 ${y}L22 ${y - 6.5}L29 ${y}`;
+          s += `<path d="${p}" transform="translate(0 1.2)" fill="none" stroke="${dark}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`;
+          s += `<path d="${p}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        return s;
+      }
+      // Vàng: Thanh Kiếm
+      if (i === 3) {
+        const blade = "M22 11.2L24.6 15.2V27.2H19.4V15.2Z";
+        const guard = "M14.2 26L19.4 27.2H24.6L29.8 26L28.2 29.2H15.8Z";
+        const hilt = "M20.6 29.2H23.4V33L22 35.6L20.6 33Z";
+        return `<path d="${blade} ${guard} ${hilt}" transform="translate(0 1.3)" fill="${dark}" opacity=".55"/>` +
+               `<path d="${blade}" fill="#fff"/>` +
+               `<path d="M22 11.2L24.6 15.2V27.2H22Z" fill="rgba(0,0,0,.16)"/>` +
+               `<path d="${guard}" fill="#fff"/>` +
+               `<path d="${hilt}" fill="#fff"/>` +
+               `<line x1="22" y1="14" x2="22" y2="26.5" stroke="${mid}" stroke-width=".9"/>`;
+      }
+      // Kim Cương: Đầu Sư Tử Băng hình học
+      if (i === 4) {
+        const lion = "M15 15.5L17.5 12.5L22 14.5L26.5 12.5L29 15.5L30.5 21.5L27 28.5L22 33L17 28.5L13.5 21.5Z";
+        return `<path d="${lion}" transform="translate(0 1.3)" fill="${dark}" opacity=".55"/>` +
+               `<path d="${lion}" fill="#fff"/>` +
+               `<path d="M17 20L20.5 21.5L17.8 22.6ZM27 20L23.5 21.5L26.2 22.6Z" fill="${dark}"/>` +
+               `<path d="M20.2 25.2L22 23.8L23.8 25.2L22 27.6Z" fill="${mid}"/>`;
+      }
+      // Cao Thủ: Đầu Rồng Thần mắt vàng rực
+      const dragon = "M14.5 11.5L18.5 16.5L22 14.5L25.5 16.5L29.5 11.5L28 18.5L30.8 21.5L27.5 25.8L25.5 33L22 30.2L18.5 33L16.5 25.8L13.2 21.5L16 18.5Z";
+      return `<path d="${dragon}" transform="translate(0 1.3)" fill="${dark}" opacity=".65"/>` +
+             `<path d="${dragon}" fill="#fff"/>` +
+             `<polygon points="17.2,20.2 20.8,22.2 17.8,23.2" fill="#FF8A96"/>` +
+             `<polygon points="26.8,20.2 23.2,22.2 26.2,23.2" fill="#FF8A96"/>` +
+             `<path d="M19.5 26.5L22 24.5L24.5 26.5L22 28.2Z" fill="${mid}"/>`;
+    }
+
+    function phoenixSymbol(a, b, c, d, e) {
+      // Rank 6: Chỉ có Phượng Hoàng Lửa sải cánh, không khung khiên
+      const wings = "M22 13.5L18.5 17L10 9.5L1.5 6.5L5.5 15L1.5 16.5L7.5 22.5L4 25L12.5 28L17.5 25.5L18.5 33.5L13 40L18.5 38.5L22 46.5L25.5 38.5L31 40L25.5 33.5L26.5 25.5L31.5 28L40 25L36.5 22.5L42.5 16.5L38.5 15L42.5 6.5L34 9.5L25.5 17Z";
+      const crest = "M22 2.5L24.5 8.5L23.2 13.5H20.8L19.5 8.5Z";
+      const inner = "M22 16L16.5 19.5L9.5 14.5L13.5 21.5L18.5 22.5L22 37L25.5 22.5L30.5 21.5L34.5 14.5L27.5 19.5Z";
+      return `<symbol id="s6" viewBox="0 0 44 48">` +
+               `<path d="${crest}" fill="url(#g6)" stroke="${e}" stroke-width="1.1" stroke-linejoin="round"/>` +
+               `<path d="${wings}" fill="url(#g6)" stroke="${e}" stroke-width="1.2" stroke-linejoin="round"/>` +
+               `<path d="${inner}" fill="${d}" opacity=".92"/>` +
+               `<polygon points="22,19 24.4,22.5 22,27.5 19.6,22.5" fill="${c}"/>` +
+               `<polygon points="22,9.5 23.3,12.5 22,14.5 20.7,12.5" fill="#fff"/>` +
+             `</symbol>`;
     }
 
     document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${RC.map(([a, b, c, d, e], j) => {
       const i = j + 1;
-      return `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>` +
-        `<radialGradient id="ig${i}" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>` +
-        rankSymbol(i, a, b, c, d, e);
+      const grad = `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>` +
+        `<radialGradient id="ig${i}" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>`;
+      if (i === 6) return grad + phoenixSymbol(a, b, c, d, e);
+      return grad + `<symbol id="s${i}" viewBox="0 0 44 48">` +
+          `${armorWings(i, e)}` +
+          `<path d="${SH}" fill="url(#g${i})"/>` +
+          `<path d="${SH_R}" fill="rgba(0,0,0,.18)"/>` +
+          `<path d="${SH}" fill="none" stroke="${i === 5 ? "#FF8A96" : e}" stroke-width="1.3"/>` +
+          `<path d="${SH_IN}" fill="url(#ig${i})"/>` +
+          `<path d="${SH_IN}" fill="none" stroke="${d}" stroke-width=".9" stroke-opacity=".85"/>` +
+          `${emblem(i, e, b)}` +
+        `</symbol>`;
     }).join("")}</defs></svg>`);
 
+    const FROST = `<svg class="frost" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.4 2.4M12 2l2.4 2.4M12 22l-2.4-2.4M12 22l2.4-2.4M3.3 7l.9 3.3M3.3 7l3.3-.9M20.7 17l-.9-3.3M20.7 17l-3.3.9M3.3 17l3.3.9M3.3 17l.9-3.3M20.7 7l-3.3-.9M20.7 7l-.9 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    const flameTier = n => n >= 100 ? 7 : n >= 60 ? 6 : n >= 30 ? 5 : n >= 14 ? 4 : n >= 7 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
     const FLAME_NAMES = ["", "Tàn lửa", "Lửa cam", "Lửa đỏ", "Lửa xanh", "Lửa tím", "Lửa băng", "Lửa vàng kim"];
     function flameSvg() {
       return `<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path class="fo" d="M12 1.5C13 5 17.8 7.3 17.8 13.6 17.8 18.6 15.2 22 12 22 8.8 22 6.2 18.6 6.2 13.6 6.2 10.9 7.5 9 8.6 7.6 9 9.6 9.9 10.6 10.9 11 10.5 7.4 11 4.2 12 1.5Z"/><path class="fm" d="M12 8.2C12.7 10.6 15.2 12 15.2 15.6 15.2 18.6 13.8 20.6 12 20.6 10.2 20.6 8.8 18.6 8.8 15.6 8.8 14.1 9.5 13 10.1 12.2 10.4 13.2 10.9 13.7 11.5 13.9 11.3 11.6 11.5 9.8 12 8.2Z"/><path class="fi" d="M12 13.2C12.5 14.6 13.8 15.4 13.8 17.2 13.8 18.7 13 19.8 12 19.8 11 19.8 10.2 18.7 10.2 17.2 10.2 16.3 10.7 15.6 11.2 15.1 11.4 15.7 11.7 16 12 16.1 11.9 14.9 11.9 14.1 12 13.2Z"/></svg>`;
     }
 
     const sh = r => `<svg class="sh${r >= 3 ? " g" + r : ""}" viewBox="0 0 44 48" aria-hidden="true"><use href="#s${r}"/></svg>`;
-    const EMPTY = `<svg class="sh" viewBox="0 0 44 48" aria-hidden="true"><circle cx="22" cy="24" r="17" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
+    const EMPTY = `<svg class="sh" viewBox="0 0 44 48" aria-hidden="true"><path d="${SH}" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
 
     // ---- Quản lý Dữ liệu & Trạng thái ----
     const SK = "atomic-rank-v5";
@@ -668,10 +715,15 @@
     const wkSel = Object.create(null);
     const wkPos = Object.create(null);
     let nt = "simple";
+    let newDiff = 1;
+    let editDiff = 1;
     let newDays = [...ALL_DAYS];
     let editingId = null;
     let editDays = [...ALL_DAYS];
     let editType = "simple";
+    const holdIds = new Set();
+    let holdTimer = null;
+    const hmPage = Object.create(null);
     let previewLv = null; // chỉ số cấp đang xem thử (null = dùng cấp thật)
 
     // ---- Hệ thống 17 Danh Hiệu × 3 Bậc (51 Cấp) & Binh Lực ----
@@ -1068,7 +1120,11 @@
       }).join("");
     }
 
-    const RANK_XP = [10, 16, 25, 38, 55, 80];
+    // Đồng = Thường (+10) để công bằng; mỗi mức sau tăng dần ~1,45 lần
+    const RANK_XP = [10, 15, 22, 32, 45, 60];
+    // Thói quen không phân cấp nhưng khó/quan trọng: chọn độ khó
+    const DIFF_NAMES = ["Thường", "Khó", "Rất khó"];
+    const DIFF_XP = [10, 20, 35];
 
     function habitStartKey(h) {
       const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -1180,7 +1236,7 @@
           if (done) {
             doneCount++;
             const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
-            baseGain += h.type === "ranked" ? (RANK_XP[r - 1] || 10) : 10;
+            baseGain += h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
           }
         });
 
@@ -1300,7 +1356,7 @@
           last === h.id + k && "pop"
         ].filter(Boolean).join(" ");
 
-        const dotInner = done ? (rk ? sh(h.logs[k].rank) : "✓") : (frz ? "❄️" : "");
+        const dotInner = done ? (rk ? sh(h.logs[k].rank) : "✓") : (frz ? FROST : "");
         const dayTitle = !sched
           ? `${DAYS[i]} · Ngày nghỉ theo lịch`
           : missedYest
@@ -1328,7 +1384,7 @@
             const on = wkDone && h.logs[wkK].rank === i + 1;
             return `<button class="rk${on ? " on" : ""}" data-h="${h.id}" data-wkrank="${wkK}:${i + 1}">
               ${sh(i + 1)}
-              <span>${r}</span>
+              <span>${r}</span><em class="rk-xp">+${RANK_XP[i]}</em>
             </button>`;
           }).join("")}</div>
         </div>`;
@@ -1359,9 +1415,10 @@
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
 
       const bd = s.cur >= 100 ? "💎100" : s.cur >= 30 ? "🏅30" : s.cur >= 7 ? "⭐7" : "";
-      const ft = s.cur >= 100 ? 7 : s.cur >= 60 ? 6 : s.cur >= 30 ? 5 : s.cur >= 14 ? 4 : s.cur >= 7 ? 3 : s.cur >= 3 ? 2 : s.cur >= 1 ? 1 : 0;
+      const bdTip = s.cur >= 100 ? "Mốc chuỗi 100 ngày liên tiếp" : s.cur >= 30 ? "Mốc chuỗi 30 ngày liên tiếp" : "Mốc chuỗi 7 ngày liên tiếp";
+      const ft = flameTier(s.cur);
       const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
-      const flIcon = tdFrz && !tdDone ? "❄️" : flameSvg();
+      const flIcon = tdFrz && !tdDone ? FROST : flameSvg();
       const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""} · Kỷ lục ${s.best}`;
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
@@ -1370,8 +1427,8 @@
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
-              <span class="${flCls}" title="${flTitle}"><span>${flIcon}</span>${s.cur}</span>
-              ${bd ? `<span class="badge">${bd}</span>` : ""}
+              <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
+              ${bd ? `<span class="badge" role="button" tabindex="0" title="${bdTip}" data-tip="${bdTip}. Các mốc: ⭐ 7 ngày, 🏅 30 ngày, 💎 100 ngày.">${bd}</span>` : ""}
             </div>
           </div>
           <div class="card-controls">
@@ -1394,7 +1451,6 @@
 
     // ---- Render Tab Thống Kê & Heatmap ----
     function renderStats() {
-      const start = add(week[0], -28);
       $("stats").innerHTML = H.length ? H.map(h => {
         const rk = h.type === "ranked";
         const s = calc(h);
@@ -1408,24 +1464,42 @@
           if (isDone(h, key(add(today, -i)))) n30++;
         }
 
-        for (let i = 0; i < 35; i++) {
-          const d = add(start, i);
+        const cellHtml = d => {
           const k = key(d);
+          if (k > tk) return '<button class="f" disabled></button>';
           const done = isDone(h, k);
           const frz = isFrozen(h, k) && !done;
           const isSel = selK === k;
-          if (k > tk) {
-            cells += '<button class="f" disabled></button>';
-          } else {
-            const rVal = done && rk ? h.logs[k].rank : 0;
-            const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
-            const cls = [done && "on", rVal && "rk-cell", frz && "frz", isSel && "sel-hm"].filter(Boolean).join(" ");
-            const inner = rVal
-              ? `<span class="hm-d">${d.getDate()}</span>${sh(rVal)}`
-              : d.getDate();
-            cells += `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}">${inner}</button>`;
+          const rVal = done && rk ? h.logs[k].rank : 0;
+          const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
+          const cls = [done && "on", rVal && "rk-cell", frz && "frz", isSel && "sel-hm"].filter(Boolean).join(" ");
+          const inner = rVal
+            ? `<span class="hm-d">${d.getDate()}</span>${sh(rVal)}`
+            : (frz ? `<span class="hm-d">${d.getDate()}</span>${FROST}` : d.getDate());
+          return `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}${frz ? " · Ngày nghỉ" : ""}">${inner}</button>`;
+        };
+
+        const curPage = hmPage[h.id] ?? 2;
+        let pages = "";
+        let pageTabs = "";
+        for (let i = 0; i < 3; i++) {
+          const md = new Date(today.getFullYear(), today.getMonth() - (2 - i), 1);
+          const y = md.getFullYear(), mo = md.getMonth();
+          const dim = new Date(y, mo + 1, 0).getDate();
+          const lead = (md.getDay() + 6) % 7;
+          const upto = i === 2 ? today.getDate() : dim;
+          let mc = "";
+          let mDone = 0;
+          for (let b = 0; b < lead; b++) mc += '<span class="f-blank"></span>';
+          for (let dd = 1; dd <= dim; dd++) {
+            const dt = new Date(y, mo, dd);
+            if (isDone(h, key(dt))) mDone++;
+            mc += cellHtml(dt);
           }
+          pages += `<div class="hm-page"><div class="hm-title"><b>Tháng ${mo + 1}/${y}</b><span>${mDone}/${upto} ngày</span></div><div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${mc}</div></div>`;
+          pageTabs += `<button type="button" class="hm-tab${i === curPage ? " on" : ""}" data-h="${h.id}" data-hmpage="${i}">Tháng ${mo + 1}</button>`;
         }
+        const pagerHtml = `<div class="hm-wrap"><div class="hm-tabs">${pageTabs}</div><div class="hm-pager" data-pager="${h.id}">${pages}</div></div>`;
 
         let editor = "";
         if (selK) {
@@ -1445,7 +1519,7 @@
             </div>
             ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
               const on = done && h.logs[selK].rank === i + 1;
-              return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${r}</button>`;
+              return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${r} <small>+${RANK_XP[i]}</small></button>`;
             }).join("")}</div>` : ""}
           </div>`;
         }
@@ -1459,7 +1533,7 @@
             </div>
           </div>
           <div class="stats-layout">
-            <div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${cells}</div>
+            ${pagerHtml}
             <div class="stat">
               <div><b>${Math.round((n30 / 30) * 100)}%</b>30 ngày</div>
               <div><b>${doneCount}</b>Tổng ngày</div>
@@ -1470,7 +1544,20 @@
           ${editor}
         </section>`;
       }).join("") : '<p class="hint">Chưa có dữ liệu thống kê.</p>';
+      document.querySelectorAll("#stats .hm-pager").forEach(p => {
+        p.scrollLeft = (hmPage[p.dataset.pager] ?? 2) * p.clientWidth;
+      });
     }
+
+    // Vuốt giữa các tháng: cập nhật tab tháng đang xem
+    $("stats").addEventListener("scroll", e => {
+      const p = e.target;
+      if (!p.classList || !p.classList.contains("hm-pager")) return;
+      const idx = Math.max(0, Math.min(2, Math.round(p.scrollLeft / Math.max(1, p.clientWidth))));
+      hmPage[p.dataset.pager] = idx;
+      const tabs = p.parentElement.querySelectorAll(".hm-tab");
+      tabs.forEach((t, i) => t.classList.toggle("on", i === idx));
+    }, true);
 
     // ---- Họa tiết tăng dần theo cấp (form 0–6 = 7 nhóm huy hiệu). Toàn bộ là SVG/CSS tĩnh ----
     // ---- Linh vật vẽ tay dạng huy hiệu hình học (SVG tĩnh, đối xứng). Mỗi nhóm cấp một linh vật ----
@@ -1774,7 +1861,7 @@
 
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
-      H.sort((a, b) => Number(isDone(a, tk)) - Number(isDone(b, tk)));
+      H.sort((a, b) => Number(isDone(a, tk) && !holdIds.has(a.id)) - Number(isDone(b, tk) && !holdIds.has(b.id)));
       const n = H.length;
       const scheduledToday = H.filter(h => isScheduled(h, today));
       const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
@@ -1923,6 +2010,68 @@
       saveLocalState();
     }
 
+    // ---- Thư viện giao diện (xem trước lửa, đóng băng, huy hiệu...) + bảng chú thích điểm ----
+    function renderLibrary() {
+      const tiers = [1, 3, 7, 14, 30, 60, 100];
+      const flames = tiers.map(n => `<div class="lib-item"><span class="fl lit hot ft${flameTier(n)}"><span>${flameSvg()}</span>${n}</span><small>${FLAME_NAMES[flameTier(n)]}<br>${n}+ ngày</small></div>`).join("");
+      const ranks = RANKS.map((r, i) => `<div class="lib-item">${sh(i + 1)}<b>${r}</b><small>+${RANK_XP[i]} Quân công</small></div>`).join("");
+      const diffs = DIFF_NAMES.map((n, i) => `<div class="lib-item"><span class="lib-diff">${"●".repeat(i + 1)}</span><b>${n}</b><small>+${DIFF_XP[i]} Quân công</small></div>`).join("");
+      $("libBody").innerHTML = `
+        <h3 class="lib-h">Chuỗi lửa · đã tích hôm nay (phát sáng)</h3>
+        <div class="lib-row">${flames}</div>
+        <h3 class="lib-h">Chuỗi lửa · các trạng thái khác</h3>
+        <div class="lib-row">
+          <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg()}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
+          <div class="lib-item"><span class="fl"><span>${flameSvg()}</span>0</span><small>Chưa có chuỗi</small></div>
+          <div class="lib-item"><span class="fl frz"><span>${FROST}</span>0</span><small>Đang nghỉ</small></div>
+        </div>
+        <h3 class="lib-h">Ô ngày trên thanh tuần</h3>
+        <div class="lib-row">
+          <div class="lib-item"><span class="lib-cell on">✓</span><small>Đã tích</small></div>
+          <div class="lib-item"><span class="lib-cell frz">${FROST}</span><small>Ngày nghỉ<br>(đóng băng)</small></div>
+          <div class="lib-item"><span class="lib-cell"></span><small>Chưa tích</small></div>
+        </div>
+        <h3 class="lib-h">Mức Quân công (thói quen phân cấp)</h3>
+        <div class="lib-row">${ranks}</div>
+        <h3 class="lib-h">Độ khó (thói quen thường)</h3>
+        <div class="lib-row">${diffs}</div>
+        <h3 class="lib-h">Mốc chuỗi</h3>
+        <div class="lib-row">
+          <div class="lib-item"><span class="badge">⭐7</span><small>7 ngày liên tiếp</small></div>
+          <div class="lib-item"><span class="badge">🏅30</span><small>30 ngày liên tiếp</small></div>
+          <div class="lib-item"><span class="badge">💎100</span><small>100 ngày liên tiếp</small></div>
+        </div>`;
+    }
+
+    function closeLibrary() {
+      $("libModal").hidden = true;
+      updateModalScrollLock();
+    }
+    $("closeLib").onclick = closeLibrary;
+    $("libModal").addEventListener("click", e => { if (e.target === $("libModal")) closeLibrary(); });
+
+    function renderHelpPoints() {
+      const rk = RANKS.map((r, i) => `<span>${r} <b>+${RANK_XP[i]}</b></span>`).join("");
+      const df = DIFF_NAMES.map((n, i) => `<span>${n} <b>+${DIFF_XP[i]}</b></span>`).join("");
+      $("helpPoints").innerHTML = `
+        <div class="help-box" style="margin-bottom:10px">
+          <b>🎯 Bảng điểm Quân công mỗi lần tích</b>
+          <p><b>Thói quen phân cấp:</b> ${rk}<br>
+          <b>Thói quen thường (chọn độ khó khi tạo):</b> ${df}<br>
+          Mức <b>Đồng</b> và <b>Thường</b> bằng nhau (+10), mức càng khó điểm càng cao. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
+        </div>
+        <div class="help-box" style="margin-bottom:10px">
+          <b>🔥 Chuỗi lửa &amp; mốc chuỗi</b>
+          <p>Số bên cạnh lửa là số ngày tích liên tiếp. Lửa đổi màu theo độ dài: cam (1–6), đỏ (7–13), xanh (14–29), tím (30–59), xanh băng (60–99), vàng kim (100+). Lửa sáng rực khi bạn đã tích hôm nay, nhạt khi đang chờ tích.<br>
+          Mốc chuỗi: ⭐ 7 ngày · 🏅 30 ngày · 💎 100 ngày.</p>
+        </div>
+        <div class="help-box" style="margin-bottom:10px">
+          <b>★ Sao bậc &amp; ❄️ Nghỉ</b>
+          <p>Số sao ở giữa thẻ quân hàm là <b>Bậc</b> trong danh hiệu hiện tại (1 sao = Bậc 1/3, 3 sao = Bậc 3/3). Ô có bông tuyết là ngày nghỉ (đóng băng), không được nghỉ 2 ngày liên tiếp.</p>
+        </div>`;
+    }
+    renderHelpPoints();
+
     // ---- Xem thử giao diện theo danh hiệu (không lưu, không ảnh hưởng dữ liệu) ----
     (function setupPreview() {
       const bar = $("previewBar");
@@ -1959,6 +2108,12 @@
         setPreview(calcCareer().info.lv - 1);
       };
       bar.addEventListener("click", e => {
+        if (e.target.closest("[data-pvlib]")) {
+          renderLibrary();
+          $("libModal").hidden = false;
+          updateModalScrollLock();
+          return;
+        }
         const chip = e.target.closest("[data-pvtitle]");
         if (chip) return setPreview(Number(chip.dataset.pvtitle) * 3 + (previewLv % 3));
         const sub = e.target.closest("[data-pvsub]");
@@ -1973,6 +2128,35 @@
       });
     })();
 
+    // ---- Giữ thẻ vừa tích tại chỗ ~1 giây để thấy hiệu ứng, rồi trượt xuống mượt ----
+    const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function renderFlip() {
+      const first = new Map();
+      document.querySelectorAll("#list .habit-card").forEach(c => first.set(c.dataset.habitId, c.getBoundingClientRect().top));
+      render();
+      if (reduceMotion()) return;
+      document.querySelectorAll("#list .habit-card").forEach(c => {
+        const before = first.get(c.dataset.habitId);
+        if (before == null) return;
+        const dy = before - c.getBoundingClientRect().top;
+        if (!dy) return;
+        c.style.transition = "none";
+        c.style.transform = `translateY(${dy}px)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          c.style.transition = "transform .5s cubic-bezier(.22,1,.36,1)";
+          c.style.transform = "";
+          setTimeout(() => { c.style.transition = ""; }, 560);
+        }));
+      });
+    }
+
+    function holdThenSettle(id) {
+      holdIds.add(id);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => { holdIds.clear(); renderFlip(); }, 1000);
+    }
+
     // ---- Logic Ghi Log & Hiệu Ứng ----
     function setLog(h, k, rank) {
       const l = h.logs[k];
@@ -1982,6 +2166,7 @@
         return false;
       }
       h.logs[k] = { rank: h.type === "ranked" ? rank : null, frozen: false };
+      if (k === tk) holdThenSettle(h.id);
       scheduleCloudSave();
       return true;
     }
@@ -2037,6 +2222,7 @@
       if (!$("rankGalleryModal").hidden) closeRankGalleryModal();
       if (!$("promoModal").hidden) closePromotion();
       if (!$("resetModal").hidden) closeResetModal();
+      if (!$("libModal").hidden) closeLibrary();
     });
 
     // ---- Kéo thả thói quen (Drag & Drop) ----
@@ -2413,6 +2599,13 @@
     $("stats").addEventListener("click", e => {
       const t = e.target.closest("button");
       if (!t || t.disabled) return;
+      if (t.dataset.hmpage !== undefined) {
+        const p = t.closest(".hm-wrap").querySelector(".hm-pager");
+        const idx = Number(t.dataset.hmpage);
+        hmPage[t.dataset.h] = idx;
+        p.scrollTo({ left: idx * p.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+        return;
+      }
       const h = H.find(x => x.id === t.dataset.h);
       if (!h) return;
 
@@ -2491,12 +2684,65 @@
     };
 
     // ---- Chuyển Tab ----
+    function setTab(name, dir) {
+      if (name === tab) return;
+      tab = name;
+      render();
+      if (reduceMotion()) return;
+      const el = $(name === "stats" ? "stats" : "list");
+      el.classList.remove("slide-from-right", "slide-from-left");
+      void el.offsetWidth;
+      el.classList.add(dir > 0 ? "slide-from-right" : "slide-from-left");
+      el.addEventListener("animationend", () => el.classList.remove("slide-from-right", "slide-from-left"), { once: true });
+    }
+
     document.querySelector(".tabs").addEventListener("click", e => {
       const b = e.target.closest(".tab");
-      if (b) {
-        tab = b.dataset.tab;
-        render();
-      }
+      if (b) setTab(b.dataset.tab, b.dataset.tab === "stats" ? 1 : -1);
+    });
+
+    // Vuốt ngang để chuyển giữa Hôm nay và Thống kê
+    (function setupSwipe() {
+      const area = document.querySelector("main");
+      let sx = 0, sy = 0, st = 0, ok = false;
+      area.addEventListener("touchstart", e => {
+        ok = e.touches.length === 1 && !dragState && !e.target.closest(".hm-pager, input, select, textarea, details[open], .week-rank-popup");
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        st = Date.now();
+      }, { passive: true });
+      area.addEventListener("touchend", e => {
+        if (!ok) return;
+        ok = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 700) return;
+        if (dx < 0 && tab === "today") setTab("stats", 1);
+        else if (dx > 0 && tab === "stats") setTab("today", -1);
+      }, { passive: true });
+    })();
+
+    // Chú thích nhanh: chạm vào lửa / mốc chuỗi để xem ý nghĩa
+    document.addEventListener("click", e => {
+      const t = e.target.closest("[data-tip]");
+      if (t) toast(t.dataset.tip, undefined, undefined, 4200);
+    });
+
+    // ---- Chọn độ khó cho thói quen thường ----
+    function renderDiff(id, val) {
+      $(id).querySelectorAll(".opt").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === val));
+    }
+    $("addDiff").addEventListener("click", e => {
+      const b = e.target.closest("[data-d]");
+      if (!b) return;
+      newDiff = Number(b.dataset.d);
+      renderDiff("addDiff", newDiff);
+    });
+    $("editDiff").addEventListener("click", e => {
+      const b = e.target.closest("[data-d]");
+      if (!b) return;
+      editDiff = Number(b.dataset.d);
+      renderDiff("editDiff", editDiff);
     });
 
     // ---- Form Thêm Mới Thói Quen ----
@@ -2571,13 +2817,13 @@
       if (!firstConfirm) return;
 
       const secondConfirm = await uiConfirm(
-        "Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ ngày mai. Bạn có chắc chắn muốn tiếp tục?",
+        "Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ hôm nay, các thói quen bạn tích từ bây giờ sẽ được tính. Bạn có chắc chắn muốn tiếp tục?",
         { title: "Xác nhận lần cuối", icon: "⚠️", okText: "Reset ngay", danger: true }
       );
       if (!secondConfirm) return;
 
       const at = Date.now();
-      const startKey = key(add(today, 1));
+      const startKey = tk;
       careerResetHistory = normalizeCareerResetHistory([...careerResetHistory, {
         id: `${at}-${Math.random().toString(36).slice(2, 8)}`,
         at,
@@ -2733,6 +2979,9 @@
       renderDaySelector("addDaysSelector", newDays);
       $("types").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === nt));
       $("addCritWrap").hidden = true;
+      newDiff = 1;
+      renderDiff("addDiff", newDiff);
+      $("addDiffWrap").hidden = false;
       buildCritInputs($("addCritGrid"));
       $("addModal").hidden = false;
       updateModalScrollLock();
@@ -2759,6 +3008,7 @@
         nt = b.dataset.t;
         $("types").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
         $("addCritWrap").hidden = nt !== "ranked";
+        $("addDiffWrap").hidden = nt === "ranked";
       } else if (b.id === "save") {
         addHabit();
       }
@@ -2784,6 +3034,7 @@
         name: v,
         type: nt,
         criteria,
+        difficulty: nt === "simple" ? newDiff : 1,
         logs: {}
       });
       closeAddModal();
@@ -2808,6 +3059,9 @@
       $("editStartDate").value = habitStartKey(h);
       $("editTypes").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === editType));
       $("editCritWrap").hidden = editType !== "ranked";
+      editDiff = h.difficulty || 1;
+      renderDiff("editDiff", editDiff);
+      $("editDiffWrap").hidden = editType === "ranked";
       buildCritInputs($("editCritGrid"), h.criteria || []);
       $("editModal").hidden = false;
       updateModalScrollLock();
@@ -2823,6 +3077,7 @@
         editType = b.dataset.t;
         $("editTypes").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
         $("editCritWrap").hidden = editType !== "ranked";
+        $("editDiffWrap").hidden = editType === "ranked";
       }
     });
 
@@ -2844,6 +3099,7 @@
       h.icon = $("editIconInput").value.trim() || "✨";
       h.days = editDays.length === ALL_DAYS.length ? [] : [...editDays];
       h.type = editType;
+      h.difficulty = editType === "simple" ? editDiff : 1;
       h.startDate = startDate;
       h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
       if (editType === "ranked") {
@@ -2858,5 +3114,10 @@
 
     // Khởi chạy lần đầu
     render();
+
+    // Cho phép cài thành ứng dụng và dùng khi mất mạng
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    }
     void initializeFirebase();
   

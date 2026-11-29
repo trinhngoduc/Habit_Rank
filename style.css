@@ -3304,3 +3304,148 @@
 
     /* Thẻ đã tích: lửa mờ theo thẻ thêm một chút */
     .habit-card.done .fl { opacity: 0.82; }
+
+
+/* =====================================================================
+   ĐỢT HOÀN THIỆN: chuyển cảnh mượt, ô nghỉ bông tuyết, thống kê 3 tháng,
+   thư viện giao diện, sửa vệt cắt màu trên điện thoại
+   ===================================================================== */
+
+/* ---- Sửa vệt màu bị cắt ngang trên điện thoại: bỏ mask trên nền hero ---- */
+.hero::after {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  opacity: 0.6;
+}
+
+/* ---- Hiệu ứng mở/đóng hộp thoại và bảng (kiểu chuyển cảnh điện thoại) ---- */
+@keyframes bgIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheetIn {
+  from { opacity: 0; transform: translateY(30px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes slideFromRight { from { opacity: 0; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+@keyframes slideFromLeft  { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+
+:is(.modal-bg, .promo-bg, .dlg-bg):not([hidden]) { animation: bgIn 0.22s ease-out; }
+:is(.modal-bg, .promo-bg, .dlg-bg):not([hidden]) > * { animation: sheetIn 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Đóng mềm (trình duyệt mới); trình duyệt cũ sẽ đóng ngay, không lỗi */
+:is(.modal-bg, .promo-bg, .dlg-bg) { transition: opacity 0.2s ease, display 0.2s allow-discrete; }
+:is(.modal-bg, .promo-bg, .dlg-bg)[hidden] { opacity: 0; pointer-events: none; }
+
+.slide-from-right { animation: slideFromRight 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+.slide-from-left  { animation: slideFromLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ---- Phản hồi khi chạm + chuyển màu mượt ---- */
+:is(.tab, .filter-pill, .opt, .tbtn, .fab, .btn-primary, .day, .big, .rk, .dlg-btn, .pv-sub, .pv-chip, .pv-arrow, .hm-tab, .settings-action) {
+  transition: transform 0.14s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+:is(.tab, .filter-pill, .opt, .tbtn, .fab, .btn-primary, .day, .big, .dlg-btn, .pv-sub, .hm-tab, .settings-action):active { transform: scale(0.95); }
+
+.habit-card { transition: background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease; will-change: auto; }
+.habit-card .ico, .habit-card .meta, .habit-card .name { transition: opacity 0.4s ease, color 0.4s ease; }
+.bar i { transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+#toast { transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---- Ô nghỉ: bông tuyết + sọc băng, khác hẳn ô đã tích ở mọi chủ đề màu ---- */
+:root { --fz-a: #e4f3ff; --fz-b: #f4faff; --fz-c: #2f8fd0; --fz-line: #7cc4f0; }
+:root[data-theme="dark"] { --fz-a: #14344f; --fz-b: #0f2940; --fz-c: #7cc8ff; --fz-line: #3d7fb0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fz-a: #14344f; --fz-b: #0f2940; --fz-c: #7cc8ff; --fz-line: #3d7fb0; }
+}
+
+.frost { display: block; width: 100%; height: 100%; color: var(--fz-c); }
+
+.day.frz, .lib-cell.frz {
+  background: repeating-linear-gradient(135deg, var(--fz-a) 0 5px, var(--fz-b) 5px 10px);
+  box-shadow: inset 0 0 0 1.5px var(--fz-line);
+  color: var(--fz-c);
+}
+.day.frz .dot:not(.s) { width: 20px; height: 20px; background: transparent; color: var(--fz-c); }
+.heat button.frz {
+  background: repeating-linear-gradient(135deg, var(--fz-a) 0 4px, var(--fz-b) 4px 8px);
+  box-shadow: inset 0 0 0 1.5px var(--fz-line);
+  color: var(--fz-c);
+}
+.heat button.frz .hm-d { position: absolute; top: 2px; left: 3.5px; font-size: 8.5px; font-weight: 800; line-height: 1; opacity: 0.8; }
+.heat button.frz .frost { width: 62%; height: 62%; margin-top: 3px; }
+.fl.frz .frost { width: 14px; height: 14px; }
+.fl.frz { color: var(--fz-c); background: color-mix(in srgb, var(--fz-c) 12%, var(--bg)); }
+
+/* ---- Thống kê 3 tháng, vuốt ngang ---- */
+.hm-wrap { min-width: 0; margin: 10px 0; }
+.hm-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.hm-tab {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--bg);
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hm-tab.on { border-color: var(--tc); background: var(--grad-deep); color: #fff; }
+.hm-pager {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.hm-pager::-webkit-scrollbar { display: none; }
+.hm-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.hm-title { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 6px; font-size: 13px; }
+.hm-title b { color: var(--tc-ink); font-size: 14px; }
+.hm-title span { color: var(--mut); font-size: 12px; }
+.f-blank { display: block; }
+.stats-layout .hm-wrap .heat { margin: 0; }
+
+/* ---- Điểm trên nhãn Quân công, độ khó, mốc chuỗi ---- */
+.rk-xp { display: block; font-style: normal; font-size: 10px; font-weight: 700; color: var(--mut); line-height: 1.1; }
+.opt small { opacity: 0.75; font-weight: 700; }
+.badge[data-tip] { cursor: pointer; }
+.fl[data-tip] { cursor: pointer; }
+
+/* ---- Thư viện giao diện ---- */
+.lib-h { margin: 14px 0 8px; font-size: 13px; color: var(--tc-ink); }
+.lib-row { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+.lib-item { display: grid; justify-items: center; gap: 4px; min-width: 64px; text-align: center; font-size: 11px; color: var(--mut); }
+.lib-item b { color: var(--ink); font-size: 12px; }
+.lib-item .sh { width: 36px; height: 40px; }
+.lib-cell {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--empty);
+  font-weight: 800;
+}
+.lib-cell.on { background: var(--ok); color: #fff; }
+.lib-diff { color: var(--tc); letter-spacing: 2px; font-size: 14px; }
+
+.pv-lib {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tc);
+  border-radius: 12px;
+  color: var(--tc-ink);
+  font-size: 13px;
+  font-weight: 800;
+}

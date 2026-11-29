@@ -10,82 +10,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0A0F16">
-  <link rel="apple-touch-icon" id="appleTouchIcon" href="">
-  <link rel="manifest" id="pwaManifest" href="">
-  <link rel="icon" id="appFavicon" type="image/svg+xml" href="">
-  <script>
-    (function setupHabitRankApp() {
-      const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
-        <defs>
-          <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#2a2a35"/>
-            <stop offset="100%" stop-color="#1a1a24"/>
-          </linearGradient>
-          <linearGradient id="barGradient" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="190" y2="0">
-            <stop offset="0%" stop-color="#1d4ed8"/>
-            <stop offset="50%" stop-color="#4338ca"/>
-            <stop offset="100%" stop-color="#6b21a8"/>
-          </linearGradient>
-          <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#a855f7"/>
-            <stop offset="100%" stop-color="#7e22ce"/>
-          </linearGradient>
-          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" result="blur"/>
-            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-          </filter>
-        </defs>
-        <g stroke="url(#barGradient)" stroke-width="3" stroke-linejoin="round" fill="url(#barGradient)">
-          <path d="M48 186L48 143Q48 138 52 136L76 124Q81 122 81 127L81 170Q81 175 76 177L52 189Q48 191 48 186Z"/>
-          <path d="M90 194L90 123Q90 118 94 116L118 104Q123 102 123 107L123 178Q123 183 118 185L94 197Q90 199 90 194Z"/>
-          <path d="M132 202L132 105Q132 100 136 98L154 89L161 118L169 89L184 81Q188 79 188 84L188 186Q188 191 184 193L136 205Q132 207 132 202Z"/>
-        </g>
-        <path d="M195 30Q195 65 230 65Q195 65 195 100Q195 65 160 65Q195 65 195 30Z" fill="url(#starGradient)" filter="url(#glow)"/>
-      </svg>`;
-      const favicon = document.getElementById("appFavicon");
-      if (favicon) favicon.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
-      const img = new Image();
-      img.onload = function () {
-        const canvas = document.createElement("canvas");
-        canvas.width = 512;
-        canvas.height = 512;
-        canvas.getContext("2d").drawImage(img, 0, 0, 512, 512);
-        const pngUrl = canvas.toDataURL("image/png");
-        const favicon = document.getElementById("appFavicon");
-        if (favicon) {
-          favicon.type = "image/png";
-          favicon.href = pngUrl;
-        }
-        const appCanvas = document.createElement("canvas");
-        appCanvas.width = 512;
-        appCanvas.height = 512;
-        const appContext = appCanvas.getContext("2d");
-        const background = appContext.createLinearGradient(0, 0, 512, 512);
-        background.addColorStop(0, "#2a2a35");
-        background.addColorStop(1, "#1a1a24");
-        appContext.fillStyle = background;
-        appContext.fillRect(0, 0, 512, 512);
-        appContext.drawImage(img, 77, 77, 358, 358);
-        const appIconUrl = appCanvas.toDataURL("image/png");
-        const appleIcon = document.getElementById("appleTouchIcon");
-        if (appleIcon) appleIcon.href = appIconUrl;
-        const manifest = {
-          name: "Habit Rank",
-          short_name: "Habit Rank",
-          start_url: location.href,
-          display: "standalone",
-          background_color: "#0A0F16",
-          theme_color: "#0A0F16",
-          icons: [{ src: appIconUrl, sizes: "512x512", type: "image/png", purpose: "any" }]
-        };
-        const manifestEl = document.getElementById("pwaManifest");
-        if (manifestEl) {
-          manifestEl.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-        }
-      };
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
-    })();
-  </script>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -153,6 +80,14 @@
         <button class="opt" data-t="simple">Đơn giản · Tick</button>
         <button class="opt" data-t="ranked">Phân cấp · 6 mức Quân công</button>
       </div>
+      <div id="editDiffWrap">
+        <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
+        <div class="opts" id="editDiff">
+          <button class="opt on" type="button" data-d="1">Thường · +10</button>
+          <button class="opt" type="button" data-d="2">Khó · +20</button>
+          <button class="opt" type="button" data-d="3">Rất khó · +35</button>
+        </div>
+      </div>
       <div id="editCritWrap" hidden>
         <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng mức Quân công</label>
         <div class="crit-grid" id="editCritGrid"></div>
@@ -181,6 +116,14 @@
       <div class="opts" id="types">
         <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
         <button class="opt" type="button" data-t="ranked">Phân cấp · 6 mức Quân công</button>
+      </div>
+      <div id="addDiffWrap">
+        <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
+        <div class="opts" id="addDiff">
+          <button class="opt on" type="button" data-d="1">Thường · +10</button>
+          <button class="opt" type="button" data-d="2">Khó · +20</button>
+          <button class="opt" type="button" data-d="3">Rất khó · +35</button>
+        </div>
       </div>
       <div id="addCritWrap" hidden>
         <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng bậc rank (tùy chọn)</label>
@@ -234,6 +177,8 @@
         🚩 <b>Toàn Thắng</b> và <b>ĐẠI THẮNG</b>: xong 100% thói quen hôm nay (+15 Quân công).</p>
       </div>
 
+      <div id="helpPoints"></div>
+
       <ul class="help-notes">
         <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
         <li><b>❄️ Ngày nghỉ toàn cục:</b> Bảo lưu chuỗi và Điểm kỷ luật; không cộng Quân công, không cập nhật kỷ luật.</li>
@@ -282,8 +227,19 @@
           <button class="pv-sub" type="button" data-pvsub="2" aria-label="Bậc 2">★★</button>
           <button class="pv-sub" type="button" data-pvsub="3" aria-label="Bậc 3">★★★</button>
         </span>
+        <button class="pv-lib" type="button" data-pvlib aria-label="Xem mẫu các thành phần giao diện">Mẫu</button>
         <button class="pv-exit" type="button" data-pvexit aria-label="Thoát xem thử">Thoát</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="libModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="libTitle">
+      <div class="modal-hdr">
+        <h2 id="libTitle">Thư viện giao diện</h2>
+        <button class="tbtn sq" id="closeLib" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div id="libBody"></div>
     </div>
   </div>
 
