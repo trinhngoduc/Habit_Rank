@@ -130,7 +130,7 @@
 
     <!-- Tab Thống kê Heatmap -->
     <div id="stats" hidden></div>
-    <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Thói quen đã tích tự xếp xuống cuối; dùng mũi tên trong menu ⋮ hoặc nhấn giữ icon để đổi thứ tự.</p>
+    <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Thói quen đã tích tự xếp xuống cuối. Nhấn giữ icon hoặc tên thói quen rồi kéo để đổi thứ tự.</p>
   </main>
 
   <!-- Modal Sửa Thói Quen -->
@@ -151,10 +151,10 @@
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="editTypes">
         <button class="opt" data-t="simple">Đơn giản · Tick</button>
-        <button class="opt" data-t="ranked">Phân cấp · 6 Rank</button>
+        <button class="opt" data-t="ranked">Phân cấp · 6 mức Quân công</button>
       </div>
       <div id="editCritWrap" hidden>
-        <label class="lbl" style="display:block;margin-top:4px">Tiêu chí đạt từng bậc rank</label>
+        <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng mức Quân công</label>
         <div class="crit-grid" id="editCritGrid"></div>
       </div>
       <button class="btn-primary" id="saveEdit" style="margin-top:6px">Cập nhật thay đổi</button>
@@ -180,7 +180,7 @@
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="types">
         <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
-        <button class="opt" type="button" data-t="ranked">Phân cấp · 6 Rank</button>
+        <button class="opt" type="button" data-t="ranked">Phân cấp · 6 mức Quân công</button>
       </div>
       <div id="addCritWrap" hidden>
         <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng bậc rank (tùy chọn)</label>
@@ -211,7 +211,7 @@
       <div class="help-grid">
         <div class="help-box">
           <b>⚔️ Quân công</b>
-          <p>Tích lũy để thăng cấp, <b>không bị trừ lùi</b>. Hoàn thành việc nhận <b>+10 đến +80</b> theo Rank; hoàn thành 100% quân vụ trong ngày được thưởng thêm <b>+15</b>.</p>
+          <p>Tích lũy để thăng cấp, <b>không bị trừ lùi</b>. Hoàn thành việc nhận <b>+10 đến +80</b> theo mức Quân công; hoàn thành 100% quân vụ trong ngày được thưởng thêm <b>+15</b>.</p>
         </div>
         <div class="help-box">
           <b>📜 Điểm kỷ luật (0–100)</b>
@@ -230,7 +230,7 @@
         <b>🎖️ Huân chương (hiện dưới tên quân hàm, chạm để xem)</b>
         <p>🛡️ <b>Kỷ Luật Thép</b>: Điểm kỷ luật ≥ 85.<br>
         🔥 <b>Bất Bại</b>: có thói quen giữ chuỗi 7 / 14 / 30 ngày.<br>
-        ⚔️ <b>Kỳ Công</b> / 👑 <b>Thần Công</b>: từng đạt Rank 5 / Rank 6 ở thói quen phân cấp.<br>
+        💎 <b>Cao Thủ</b> / 👑 <b>Thách Đấu</b>: từng đạt mức Quân công Cao Thủ / Thách Đấu ở thói quen phân cấp.<br>
         🚩 <b>Toàn Thắng</b> và <b>ĐẠI THẮNG</b>: xong 100% thói quen hôm nay (+15 Quân công).</p>
       </div>
 

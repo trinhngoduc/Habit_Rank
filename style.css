@@ -71,7 +71,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    body.modal-open, body.is-dragging-active {
+    body.modal-open {
       overflow: hidden;
     }
 
@@ -3252,3 +3252,55 @@
       cursor: not-allowed;
     }
     .settings-action.blocked { background: var(--empty); border-color: var(--line); }
+
+
+    /* =====================================================================
+       KÉO THẢ TRÊN ĐIỆN THOẠI + CHUỖI LỬA ĐỔI MÀU + LINH VẬT NAI/VOI
+       ===================================================================== */
+    .drag-handle {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    body.is-dragging-active { user-select: none; -webkit-user-select: none; }
+
+    .emb-svg .ba { fill: none; stroke: var(--tc2); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .emb-svg .b2[d^="M92 132"] { fill: none; stroke: var(--tcd); stroke-width: 2.5; stroke-linecap: round; }
+
+    /* ---- Chuỗi lửa: đổi màu theo độ dài chuỗi ---- */
+    .fl { --fo: #98a3af; --fm: #b4bdc7; --fi: #dce1e6; }
+    .fl.ft1 { --fo: #FF7A18; --fm: #FFB02E; --fi: #FFE08A; }   /* 1–2 ngày: tàn lửa */
+    .fl.ft2 { --fo: #FF6A00; --fm: #FF9F1C; --fi: #FFF1A8; }   /* 3–6: lửa cam */
+    .fl.ft3 { --fo: #E5251B; --fm: #FF5A1F; --fi: #FFC06B; }   /* 7–13: lửa đỏ */
+    .fl.ft4 { --fo: #1E6BFF; --fm: #35B6FF; --fi: #D6F4FF; }   /* 14–29: lửa xanh */
+    .fl.ft5 { --fo: #8B2BE2; --fm: #C45CFF; --fi: #F3DAFF; }   /* 30–59: lửa tím */
+    .fl.ft6 { --fo: #00B8D9; --fm: #7CF0FF; --fi: #FFFFFF; }   /* 60–99: lửa băng */
+    .fl.ft7 { --fo: #E0A100; --fm: #FFD84D; --fi: #FFFFFF; }   /* 100+: lửa vàng kim */
+
+    .fl span { filter: none; opacity: 1; display: inline-flex; align-items: center; }
+    .fl .flame { width: 16px; height: 16px; display: block; }
+    .fl .flame .fo { fill: var(--fo); }
+    .fl .flame .fm { fill: var(--fm); }
+    .fl .flame .fi { fill: var(--fi); }
+    .fl:not(.lit):not(.frz) .flame { opacity: 0.55; }
+
+    .fl.lit { color: color-mix(in srgb, var(--fo) 72%, var(--ink)); }
+    .fl.lit span { animation: none; }
+
+    /* Chưa tích hôm nay: lửa ở trạng thái chờ (nhạt) */
+    .fl.lit:not(.hot) .flame { opacity: 0.7; filter: saturate(0.55); }
+
+    /* Đã tích hôm nay: lửa phát sáng */
+    .fl.hot {
+      background: color-mix(in srgb, var(--fo) 14%, var(--bg));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--fo) 40%, transparent), 0 0 9px color-mix(in srgb, var(--fo) 55%, transparent);
+    }
+    .fl.hot .flame { filter: drop-shadow(0 0 3px var(--fo)); }
+
+    /* Chuỗi càng dài càng nổi bật */
+    :is(.ft4, .ft5, .ft6, .ft7).fl { padding: 1px 8px 1px 6px; }
+    :is(.ft5, .ft6, .ft7).fl .flame { width: 18px; height: 18px; }
+    .fl.ft7.hot { box-shadow: 0 0 0 1.5px var(--fm), 0 0 14px color-mix(in srgb, var(--fo) 70%, transparent); }
+
+    /* Thẻ đã tích: lửa mờ theo thẻ thêm một chút */
+    .habit-card.done .fl { opacity: 0.82; }
