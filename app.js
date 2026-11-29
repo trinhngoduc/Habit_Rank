@@ -17,6 +17,30 @@
       return days.includes((dateObj.getDay() + 6) % 7);
     }
 
+    // ---- Thói quen theo số lần mỗi tuần (không cố định thứ) ----
+    const isWeekly = h => Number.isInteger(h.weekly) && h.weekly >= 1 && h.weekly <= 6;
+    const mondayOf = d => add(d, -((d.getDay() + 6) % 7));
+    function weekStats(h, d) {
+      const mon = mondayOf(d);
+      const startKey = habitStartKey(h);
+      let count = 0, avail = 0;
+      for (let i = 0; i < 7; i++) {
+        const k = key(add(mon, i));
+        if (isDone(h, k)) count++;
+        if (k >= startKey && !globalRest[k]) avail++;
+      }
+      const target = Math.min(h.weekly || 0, avail);
+      return { count, target, met: target > 0 && count >= target };
+    }
+    // Hôm nay còn "đến hạn" không? (thói quen tuần hết hạn khi đã đủ số lần)
+    function isDue(h, d) {
+      if (!isWeekly(h)) return isScheduled(h, d);
+      if (key(d) < habitStartKey(h)) return false;
+      if (isDone(h, key(d))) return true;
+      const w = weekStats(h, d);
+      return w.target > 0 && w.count < w.target;
+    }
+
     const nowTime = new Date();
     const today = new Date(nowTime);
     today.setHours(0, 0, 0, 0);
@@ -151,7 +175,7 @@
     function flameSvg(tier = 2) {
       const t = Math.max(1, Math.min(7, tier || 1));
       if (t === 1) {
-        return `<svg class="flame w1" viewBox="6 0 24 24" aria-hidden="true"><g transform="translate(16.6 8.2) scale(.55)"><path class="fo" d="${FL_MAIN_O}"/><path class="fi" d="${FL_MAIN_I}"/></g></svg>`;
+        return `<svg class="flame w1" viewBox="6 0 24 24" aria-hidden="true"><g transform="translate(8.4 3.4) scale(.82)"><path class="fo" d="${FL_MAIN_O}"/><path class="fi" d="${FL_MAIN_I}"/></g></svg>`;
       }
       const main = `<g transform="translate(6 0)"><path class="fo" d="${FL_MAIN_O}"/><path class="fm" d="${FL_MAIN_M}"/><path class="fi" d="${FL_MAIN_I}"/></g>`;
       if (t === 2) return `<svg class="flame w1" viewBox="6 0 24 24" aria-hidden="true">${main}</svg>`;
@@ -171,6 +195,31 @@
       const first = Object.keys(h.logs || {}).sort()[0];
       let startKey = habitStartKey(h);
       if (first && first < startKey) startKey = first;
+      if (isWeekly(h)) {
+        // Chuỗi theo tuần, quy đổi ×7 để dùng chung mốc lửa
+        let chain = 0;
+        let mon = mondayOf(new Date(startKey + "T00:00:00"));
+        while (mon <= today) {
+          const ws = weekStats(h, mon);
+          let running = 0;
+          for (let i = 0; i < 7; i++) {
+            const day = add(mon, i);
+            if (day > today) break;
+            const k = key(day);
+            if (isDone(h, k)) {
+              running++;
+              map[k] = (chain + (ws.target > 0 && running >= ws.target ? 1 : 0)) * 7;
+            }
+          }
+          const isCurrent = add(mon, 6) >= today;
+          if (ws.target > 0) {
+            if (ws.count >= ws.target) chain++;
+            else if (!isCurrent) chain = 0;
+          }
+          mon = add(mon, 7);
+        }
+        return map;
+      }
       let d = new Date(startKey + "T00:00:00");
       while (d <= today) {
         const k = key(d);
@@ -653,6 +702,7 @@
     }
 
     function canFreeze(h, dateStr) {
+      if (isWeekly(h)) return { ok: false, msg: "Thói quen theo tuần không cần nghỉ: chỉ cần đủ số lần trong tuần." };
       const d = new Date(`${dateStr}T00:00:00`);
       if (!Number.isFinite(d.getTime())) return { ok: false, msg: "Ngày không hợp lệ." };
       if (!isScheduled(h, d)) return { ok: false, msg: "Ngày này không nằm trong lịch hoạt động." };
@@ -683,7 +733,31 @@
       return !!(h.logs[k] && !h.logs[k].frozen);
     }
 
+    function calcWeekly(h) {
+      const startKey = habitStartKey(h);
+      const weeks = [];
+      let mon = mondayOf(new Date(startKey + "T00:00:00"));
+      while (mon <= today) {
+        const ws = weekStats(h, mon);
+        if (ws.target > 0) weeks.push({ met: ws.met, current: add(mon, 6) >= today });
+        mon = add(mon, 7);
+      }
+      let cur = 0;
+      for (let i = weeks.length - 1; i >= 0; i--) {
+        if (weeks[i].met) cur++;
+        else if (weeks[i].current) continue;
+        else break;
+      }
+      let best = 0, run = 0;
+      weeks.forEach(w => {
+        if (w.met) { run++; if (run > best) best = run; }
+        else if (!w.current) run = 0;
+      });
+      return { cur, best, missed: false, weekly: true };
+    }
+
     function calc(h) {
+      if (isWeekly(h)) return calcWeekly(h);
       let cur = 0;
       let c = new Date(today);
 
@@ -754,6 +828,9 @@
     }
 
     let last = null;
+    let listHintWanted = true;
+    let statsStale = true;
+    let prewarmT = 0;
     let tab = "today";
     let onlyDone = false;
     const hmSel = Object.create(null);
@@ -763,6 +840,7 @@
     let newDiff = 1;
     let editDiff = 1;
     let newDays = [...ALL_DAYS];
+    let newMode = "days", newWeekly = 3, editMode = "days", editWeekly = 3;
     let editingId = null;
     let editDays = [...ALL_DAYS];
     let editType = "simple";
@@ -1274,6 +1352,19 @@
 
         H.forEach(h => {
           if (k < habitStarts.get(h.id)) return;
+          if (isWeekly(h)) {
+            if (isDone(h, k)) {
+              active++;
+              doneCount++;
+              const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
+              const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
+              baseGain += one * (1 + (FLAME_BONUS[flameTier(streakMaps.get(h.id)?.[k] || 0)] || 0));
+            } else if (isPast && d.getDay() === 0) {
+              const ws = weekStats(h, d);
+              if (ws.target > ws.count) active += ws.target - ws.count;
+            }
+            return;
+          }
           if (!isScheduled(h, d)) return;
           const done = isDone(h, k);
           if (isFrozen(h, k) && !done) return;
@@ -1442,30 +1533,25 @@
       const activeRank = (todayLog && !todayLog.frozen) ? todayLog.rank : 0;
       const activeCrit = activeRank && crit[activeRank - 1] ? crit[activeRank - 1] : "";
 
+      const critList = crit.map((c, i) => ({ c: String(c || "").trim(), i })).filter(x => x.c);
+      const critPeek = rk && critList.length && !tdDone
+        ? (() => {
+            const lo = critList[0], hi = critList[critList.length - 1];
+            return `<button class="crit-peek" type="button" data-h="${h.id}" data-rankopen="1" aria-label="Xem nhiệm vụ từng mức Quân công"><span>Nhiệm vụ</span><b>${RANKS[lo.i]}: ${escapeHtml(lo.c)}${hi !== lo ? ` → ${RANKS[hi.i]}: ${escapeHtml(hi.c)}` : ""}</b><i aria-hidden="true">›</i></button>`;
+          })()
+        : "";
+
       const act = rk
-        ? `<details class="rank-menu">
-             <summary class="big sq" aria-label="Chọn Quân công hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</summary>
-             <div class="habit-menu-items rank-popup">
-               <div class="tray-hdr">
-                 <span class="tray-title">Quân công hôm nay${activeRank ? `: <b>${RANKS[activeRank - 1]}</b>` : ""}</span>
-                 ${tdDone ? `<button class="action-icon-btn rank-clear" type="button" data-h="${h.id}" data-clear="1" title="Bỏ đánh dấu hôm nay" aria-label="Bỏ đánh dấu hôm nay">🗑️</button>` : ""}
-               </div>
-               <div class="rank-list">
-                 ${RANKS.map((r, i) => `
-                   <button class="rk${tdDone && h.logs[tk].rank === i + 1 ? " on" : ""}" data-h="${h.id}" data-r="${i + 1}">
-                     ${sh(i + 1)}
-                     <span>${r}</span>
-                   </button>
-                 `).join("")}
-               </div>
-             </div>
-           </details>`
+        ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</button>`
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
 
-      const ft = flameTier(s.cur);
+      const eqDays = s.weekly ? s.cur * 7 : s.cur;
+      const ft = flameTier(eqDays);
+      const wk = isWeekly(h) ? weekStats(h, today) : null;
+      const wkPill = wk ? `<span class="wk-prog${wk.met ? " met" : ""}" title="Tuần này: ${wk.count}/${wk.target} lần" data-tip="Thói quen theo tuần: đã tích ${wk.count}/${wk.target} lần tuần này, không cần cố định thứ.">${wk.count}/${wk.target}</span>` : "";
       const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
       const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
-      const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
+      const flTitle = `Chuỗi hiện tại ${s.cur} ${s.weekly ? "tuần" : "ngày"}${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
@@ -1473,7 +1559,8 @@
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
-              <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
+              <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}${s.weekly ? '<small class="fl-u">T</small>' : ""}</span>
+              ${wkPill}
             </div>
           </div>
           <div class="card-controls">
@@ -1489,6 +1576,7 @@
           </div>
         </div>
         <div class="week">${cells}</div>
+        ${critPeek}
         ${activeCrit ? `<div class="today-criterion"><span>Hôm nay</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
         ${weekEditor}
       </section>`;
@@ -1906,9 +1994,10 @@
 
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
-      H.sort((a, b) => Number(isDone(a, tk) && !holdIds.has(a.id)) - Number(isDone(b, tk) && !holdIds.has(b.id)));
+      const settled = h => (isDone(h, tk) || (isWeekly(h) && weekStats(h, today).met)) && !holdIds.has(h.id);
+      H.sort((a, b) => Number(settled(a)) - Number(settled(b)));
       const n = H.length;
-      const scheduledToday = H.filter(h => isScheduled(h, today));
+      const scheduledToday = H.filter(h => isDue(h, today));
       const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
       const d = scheduledToday.filter(h => isDone(h, tk)).length;
       const frzCount = scheduledToday.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
@@ -2040,17 +2129,10 @@
             ? '<p class="hint">Hôm nay không có thói quen theo lịch.</p>'
             : (onlyDone ? '<p class="hint">Chưa có thói quen nào hoàn thành hôm nay. Cố lên!</p>' : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>'))
         : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
-      $("list").hidden = tab !== "today";
-      $("stats").hidden = tab !== "stats";
-      $("listHint").hidden = tab !== "today" || scheduledToday.length === 0;
-
-      document.querySelectorAll(".tab").forEach(b => {
-        const on = b.dataset.tab === tab;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-selected", on);
-      });
-
-      if (tab === "stats") renderStats();
+      listHintWanted = scheduledToday.length > 0;
+      statsStale = true;
+      if (tab === "stats") ensureStats(); else prewarmStats();
+      applyTabUi();
       last = null;
       saveLocalState();
     }
@@ -2220,6 +2302,8 @@
     function celebrate(h, k, rect, pb, pc, prevInfo) {
       const l = h.logs[k];
       const s = calc(h);
+      const mul = s.weekly ? 7 : 1;
+      const eq = s.cur * mul, pe = pc * mul;
       const rk = h.type === "ranked";
       const career = calcCareer();
       const curInfo = career.info;
@@ -2229,9 +2313,9 @@
         showPromotion(curInfo, promoted, career.xp);
       } else if (rk && l.rank > pb && pb > 0) {
         toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
-      } else if (FLAME_AT.includes(s.cur) && s.cur > pc && flameTier(s.cur) >= 2) {
-        const ft = flameTier(s.cur);
-        toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
+      } else if (flameTier(eq) > flameTier(pe) && flameTier(eq) >= 2) {
+        const ft = flameTier(eq);
+        toast(`${s.cur} ${s.weekly ? "tuần" : "ngày"} liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
       } else if (k === tk && H.length && H.every(x => isDone(x, tk) || isFrozen(x, tk))) {
         toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
       }
@@ -2485,6 +2569,58 @@
       }
     });
 
+    // ---- Bảng chọn Quân công (bottom sheet, hiện ở mọi thiết bị) ----
+    let sheetCtx = null;
+    function openRankSheet(h, k, rect) {
+      sheetCtx = { id: h.id, k, rect };
+      const crit = Array.isArray(h.criteria) ? h.criteria : [];
+      const done = isDone(h, k);
+      const cur = done ? (h.logs[k].rank || 0) : 0;
+      $("rsDate").textContent = k === tk ? "Hôm nay" : `Ngày ${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`;
+      $("rsTitle").textContent = `${h.icon || "✨"} ${h.name}`;
+      $("rsList").innerHTML = RANKS.map((r, i) => {
+        const c = String(crit[i] || "").trim();
+        return `<button class="rs-row${cur === i + 1 ? " on" : ""}" type="button" data-rsr="${i + 1}">
+          ${sh(i + 1)}
+          <span class="rs-txt"><b>${r}</b><small class="${c ? "" : "empty"}">${c ? escapeHtml(c) : "Chưa đặt nhiệm vụ cho mức này"}</small></span>
+          <em>+${RANK_XP[i]}</em>
+        </button>`;
+      }).join("");
+      $("rsClear").hidden = !done;
+      $("rsNote").hidden = crit.some(c => String(c || "").trim());
+      $("rankSheet").hidden = false;
+      updateModalScrollLock();
+    }
+    function closeRankSheet() {
+      $("rankSheet").hidden = true;
+      sheetCtx = null;
+      updateModalScrollLock();
+    }
+    $("rsClose").onclick = closeRankSheet;
+    $("rankSheet").addEventListener("click", e => {
+      if (e.target === $("rankSheet")) return closeRankSheet();
+      const b = e.target.closest("button");
+      if (!b || !sheetCtx) return;
+      const h = H.find(x => x.id === sheetCtx.id);
+      if (!h) return closeRankSheet();
+      const { k, rect } = sheetCtx;
+      if (b.id === "rsClear") {
+        delete h.logs[k];
+        scheduleCloudSave();
+        closeRankSheet();
+        render();
+        return;
+      }
+      if (!b.dataset.rsr) return;
+      const pb = bestRank(h), pc = calc(h).cur, prevInfo = calcCareer().info;
+      const ok = setLog(h, k, +b.dataset.rsr);
+      closeRankSheet();
+      if (ok !== null) last = h.id + k;
+      if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
+      render();
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("rankSheet").hidden) closeRankSheet(); });
+
     // ---- Sự Kiện Trên Danh Sách Thẻ Hôm Nay ----
     $("list").addEventListener("click", e => {
       const t = e.target.closest("button");
@@ -2494,6 +2630,8 @@
       const h = H[idx];
       const rk = h.type === "ranked";
       const rect = t.getBoundingClientRect();
+
+      if (t.dataset.rankopen) { openRankSheet(h, tk, rect); return; }
 
       if (t.dataset.move) {
         const cards = Array.from($("list").querySelectorAll(".habit-card"));
@@ -2616,18 +2754,7 @@
           ok = setLog(h, k);
         } else {
           if (k < tk) {
-            document.querySelectorAll(".rank-menu[open]").forEach(menu => menu.removeAttribute("open"));
-            wkSel[h.id] = wkSel[h.id] === k ? null : k;
-            if (wkSel[h.id]) {
-              const r = rect;
-              const width = Math.min(360, window.innerWidth - 24);
-              const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12));
-              const top = Math.max(12, Math.min(r.bottom + 6, window.innerHeight - 130));
-              wkPos[h.id] = { left, top };
-            } else {
-              wkPos[h.id] = null;
-            }
-            render();
+            openRankSheet(h, k, rect);
             return;
           } else if (!isDone(h, k)) {
             ok = setLog(h, k, 1);
@@ -2730,47 +2857,79 @@
       render();
     };
 
-    // ---- Chuyển Tab ----
-    function setTab(name, dir) {
-      if (name === tab) return;
+    // ---- Chuyển Tab: trượt mượt bằng transform (không dựng lại giao diện) ----
+    const pager = $("pager"), track = $("pagerTrack");
+    function ensureStats() {
+      if (!statsStale) return;
+      statsStale = false;
+      renderStats();
+    }
+    function prewarmStats() {
+      clearTimeout(prewarmT);
+      prewarmT = setTimeout(() => {
+        if (window.requestIdleCallback) requestIdleCallback(ensureStats, { timeout: 1500 });
+        else ensureStats();
+      }, 250);
+    }
+    function applyTabUi() {
+      document.querySelectorAll(".tab").forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-selected", on);
+      });
+      $("listHint").hidden = tab !== "today" || !listHintWanted;
+      $("todoFilterBtn").classList.toggle("is-off", tab !== "today");
+      if (!pager.classList.contains("live")) pager.dataset.tab = tab;
+    }
+    let tabFallback = 0;
+    function endTabAnim() {
+      clearTimeout(tabFallback);
+      track.style.cssText = "";
+      pager.classList.remove("live");
+      pager.dataset.tab = tab;
+    }
+    function animateTab(name, startPx) {
+      const w = pager.clientWidth || 1;
+      const from = startPx ?? (tab === "stats" ? -w : 0);
+      const to = name === "stats" ? -w : 0;
       tab = name;
-      render();
-      if (reduceMotion()) return;
-      const el = $(name === "stats" ? "stats" : "list");
-      el.classList.remove("slide-from-right", "slide-from-left");
-      void el.offsetWidth;
-      el.classList.add(dir > 0 ? "slide-from-right" : "slide-from-left");
-      el.addEventListener("animationend", () => el.classList.remove("slide-from-right", "slide-from-left"), { once: true });
+      ensureStats();
+      applyTabUi();
+      pager.classList.add("live");
+      track.style.transition = "none";
+      track.style.willChange = "transform";
+      track.style.transform = `translate3d(${from}px,0,0)`;
+      if (reduceMotion() || Math.abs(from - to) < 1) { endTabAnim(); return; }
+      void track.offsetWidth;
+      const dur = Math.round(230 + (Math.abs(to - from) / w) * 150);
+      track.style.transition = `transform ${dur}ms cubic-bezier(.22,.8,.24,1)`;
+      track.style.transform = `translate3d(${to}px,0,0)`;
+      clearTimeout(tabFallback);
+      tabFallback = setTimeout(endTabAnim, dur + 120);
+    }
+    function setTab(name) {
+      if (name === tab && !pager.classList.contains("live")) return;
+      animateTab(name, null);
     }
 
     document.querySelector(".tabs").addEventListener("click", e => {
       const b = e.target.closest(".tab");
-      if (b) setTab(b.dataset.tab, b.dataset.tab === "stats" ? 1 : -1);
+      if (b) setTab(b.dataset.tab);
     });
 
-    // Vuốt ngang để chuyển giữa Hôm nay và Thống kê (nội dung chạy theo ngón tay)
+    // Vuốt ngang: nội dung chạy theo ngón tay như lịch các tháng
     (function setupSwipe() {
       const area = document.querySelector("main");
-      const NO_SWIPE = "input, select, textarea, details[open], .week-rank-popup, .hm-pager, .pv-chips, .days-selector, .crit-grid";
-      let sx = 0, sy = 0, st = 0, mode = "idle", pane = null;
+      const NO_SWIPE = "input, select, textarea, details[open], .hm-pager, .pv-chips, .days-selector, .crit-grid";
+      let sx = 0, sy = 0, st = 0, mode = "idle", w = 1, base = 0, curX = 0;
 
       const canSwipe = t => {
         if (dragState || document.body.classList.contains("modal-open")) return false;
         if (t.closest(NO_SWIPE)) return false;
-        // bỏ qua nếu chạm trong vùng tự cuộn ngang
         for (let el = t; el && el !== area; el = el.parentElement) {
           if (el.scrollWidth > el.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return false;
         }
         return true;
-      };
-      const reset = animate => {
-        if (!pane) return;
-        pane.style.transition = animate ? "transform .22s ease, opacity .22s ease" : "";
-        pane.style.transform = "";
-        pane.style.opacity = "";
-        const p = pane;
-        if (animate) setTimeout(() => { p.style.transition = ""; }, 240);
-        pane = null;
       };
 
       area.addEventListener("touchstart", e => {
@@ -2778,40 +2937,45 @@
         sx = e.touches[0].clientX;
         sy = e.touches[0].clientY;
         st = Date.now();
+        if (mode === "pending") ensureStats();
       }, { passive: true });
 
       area.addEventListener("touchmove", e => {
         if (mode === "idle") return;
         const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
         if (mode === "pending") {
-          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { mode = "idle"; return; }
-          if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { mode = "idle"; return; }
+          if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
           mode = "swipe";
-          pane = $(tab === "stats" ? "stats" : "list");
+          clearTimeout(tabFallback);
+          w = pager.clientWidth || 1;
+          base = tab === "stats" ? -w : 0;
+          pager.classList.add("live");
+          track.style.transition = "none";
+          track.style.willChange = "transform";
         }
-        if (mode !== "swipe" || !pane) return;
-        // Hôm nay chỉ vuốt sang trái, Thống kê chỉ vuốt sang phải; hướng ngược lại kéo rất nhẹ
-        const allowed = (tab === "today" && dx < 0) || (tab === "stats" && dx > 0);
-        const shown = allowed ? dx * 0.55 : dx * 0.12;
-        pane.style.transition = "none";
-        pane.style.transform = `translateX(${shown}px)`;
-        pane.style.opacity = String(1 - Math.min(Math.abs(shown) / 320, 0.5));
+        if (mode !== "swipe") return;
+        let x = base + dx;
+        if (x > 0) x *= 0.22;
+        if (x < -w) x = -w + (x + w) * 0.22;
+        curX = x;
+        track.style.transform = `translate3d(${x}px,0,0)`;
       }, { passive: true });
 
-      const finish = e => {
+      area.addEventListener("touchend", () => {
         if (mode !== "swipe") { mode = "idle"; return; }
         mode = "idle";
-        const t = e.changedTouches[0];
-        const dx = t.clientX - sx;
-        const fast = Date.now() - st < 350 && Math.abs(dx) > 40;
-        const go = Math.abs(dx) > 80 || fast;
-        reset(false);
-        if (!go) return;
-        if (dx < 0 && tab === "today") setTab("stats", 1);
-        else if (dx > 0 && tab === "stats") setTab("today", -1);
-      };
-      area.addEventListener("touchend", finish, { passive: true });
-      area.addEventListener("touchcancel", () => { mode = "idle"; reset(true); }, { passive: true });
+        const moved = curX - base;
+        const fast = Date.now() - st < 320 && Math.abs(moved) > 36;
+        const go = Math.abs(moved) > w * 0.22 || fast;
+        const wantStats = moved < 0;
+        if (go && ((wantStats && tab === "today") || (!wantStats && tab === "stats"))) animateTab(tab === "today" ? "stats" : "today", curX);
+        else animateTab(tab, curX);
+      }, { passive: true });
+      area.addEventListener("touchcancel", () => {
+        if (mode === "swipe") animateTab(tab, curX);
+        mode = "idle";
+      }, { passive: true });
     })();
 
     // Chú thích nhanh: chạm vào lửa / mốc chuỗi để xem ý nghĩa
@@ -2847,7 +3011,7 @@
     }
 
     function updateModalScrollLock() {
-      const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden || !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden;
+      const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden || !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden || !$("rankSheet").hidden;
       document.body.classList.toggle("modal-open", anyOpen);
     }
 
@@ -3061,7 +3225,29 @@
       }
     });
 
+    function renderSched(p, mode, n) {
+      $(p + "Sched").querySelectorAll("[data-sm]").forEach(b => b.classList.toggle("on", b.dataset.sm === mode));
+      $(p + "DaysWrap").hidden = mode === "weekly";
+      $(p + "WeeklyWrap").hidden = mode !== "weekly";
+      $(p + "WeeklyN").querySelectorAll("[data-wn]").forEach(b => b.classList.toggle("on", Number(b.dataset.wn) === n));
+    }
+    ["add", "edit"].forEach(p => {
+      $(p + "Modal").addEventListener("click", e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.sm) {
+          if (p === "add") newMode = b.dataset.sm; else editMode = b.dataset.sm;
+          renderSched(p, p === "add" ? newMode : editMode, p === "add" ? newWeekly : editWeekly);
+        } else if (b.dataset.wn) {
+          if (p === "add") newWeekly = Number(b.dataset.wn); else editWeekly = Number(b.dataset.wn);
+          renderSched(p, p === "add" ? newMode : editMode, p === "add" ? newWeekly : editWeekly);
+        }
+      });
+    });
+
     function openAddModal() {
+      newMode = "days"; newWeekly = 3;
+      renderSched("add", newMode, newWeekly);
       $("nm").value = "";
       $("startDate").max = tk;
       $("startDate").value = tk;
@@ -3122,7 +3308,8 @@
         createdAt: tk,
         startDate,
         icon: $("addIconInput").value.trim() || "✨",
-        days: newDays.length === ALL_DAYS.length ? [] : [...newDays],
+        days: newMode === "weekly" || newDays.length === ALL_DAYS.length ? [] : [...newDays],
+        weekly: newMode === "weekly" ? newWeekly : 0,
         name: v,
         type: nt,
         criteria,
@@ -3145,6 +3332,9 @@
       if (!editDays.length) editDays = [...ALL_DAYS];
       editDays.sort((a, b) => a - b);
       renderDaySelector("editDaysSelector", editDays);
+      editMode = isWeekly(h) ? "weekly" : "days";
+      editWeekly = isWeekly(h) ? h.weekly : 3;
+      renderSched("edit", editMode, editWeekly);
       editType = h.type || "simple";
       $("editNm").value = h.name;
       $("editStartDate").max = tk;
@@ -3189,7 +3379,8 @@
       }
       h.name = v;
       h.icon = $("editIconInput").value.trim() || "✨";
-      h.days = editDays.length === ALL_DAYS.length ? [] : [...editDays];
+      h.days = editMode === "weekly" || editDays.length === ALL_DAYS.length ? [] : [...editDays];
+      h.weekly = editMode === "weekly" ? editWeekly : 0;
       h.type = editType;
       h.difficulty = editType === "simple" ? editDiff : 1;
       h.startDate = startDate;
@@ -3209,7 +3400,22 @@
 
     // Cho phép cài thành ứng dụng và dùng khi mất mạng
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-      window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+      window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}); });
     }
+    let deferredInstall = null;
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; });
+    window.addEventListener("appinstalled", () => { deferredInstall = null; toast("Đã cài đặt ứng dụng 🎉"); });
+    $("installBtn").onclick = async () => {
+      $("settingsMenu").open = false;
+      if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return toast("Ứng dụng đã được cài đặt rồi");
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        await deferredInstall.userChoice.catch(() => {});
+        deferredInstall = null;
+        return;
+      }
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      toast(ios ? "Safari: bấm nút Chia sẻ rồi chọn “Thêm vào Màn hình chính”" : "Chrome: bấm ⋮ rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”", undefined, undefined, 7000);
+    };
     void initializeFirebase();
   

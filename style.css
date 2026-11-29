@@ -345,7 +345,7 @@
     }
 
     .habit-card.done .ico,
-    .habit-card.done .meta {
+    .habit-card.done .name {
       opacity: 0.68;
     }
 
@@ -3295,7 +3295,7 @@
     .fl.ft7.hot { box-shadow: 0 0 0 1.5px var(--fm), 0 0 14px color-mix(in srgb, var(--fo) 70%, transparent); }
 
     /* Thẻ đã tích: lửa mờ theo thẻ thêm một chút */
-    .habit-card.done .fl { opacity: 0.82; }
+    /* lửa giữ nguyên độ sáng sau khi tích */
 
 
 /* =====================================================================
@@ -3474,7 +3474,7 @@
 
 /* Vuốt chuyển trang */
 main { touch-action: pan-y; }
-#list, #stats { will-change: transform; }
+
 
 /* =====================================================================
    THANH TRƯỢT: mảnh, bo tròn, theo giao diện sáng/tối
@@ -3501,3 +3501,102 @@ main { touch-action: pan-y; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
 }
+
+
+/* =====================================================================
+   CHUYỂN TAB MƯỢT (pager) — nội dung trượt theo ngón tay
+   ===================================================================== */
+.pager { position: relative; }
+.pager-track { display: block; backface-visibility: hidden; }
+.pager:not(.live)[data-tab="today"] #stats,
+.pager:not(.live)[data-tab="stats"] #list {
+  height: 0; overflow: hidden; visibility: hidden; pointer-events: none; margin: 0; padding: 0;
+}
+.pager.live { overflow: hidden; }
+.pager.live .pager-track { display: flex; width: 200%; align-items: flex-start; }
+.pager.live .pane { flex: 0 0 50%; min-width: 0; }
+.pager.live .pane { contain: layout paint; }
+.filter-pill.is-off { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .pager-track { transition: none !important; } }
+
+/* =====================================================================
+   LỬA: không bị mờ khi thẻ đã tích + nhãn tuần
+   ===================================================================== */
+.fl .fl-u { font-size: 9.5px; font-weight: 800; margin-left: 1px; opacity: .75; letter-spacing: .02em; }
+.habit-card.done .fl, .habit-card.done .fl.lit { opacity: 1; }
+.habit-card.done .fl.hot .flame { filter: drop-shadow(0 0 3px var(--fo)); }
+.wk-prog {
+  flex: none; display: inline-flex; align-items: center;
+  padding: 1px 8px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--bg);
+  color: var(--mut); font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.wk-prog::before { content: "🎯"; font-size: 10px; margin-right: 3px; filter: grayscale(1); opacity: .7; }
+.wk-prog.met { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 10%, var(--bg)); }
+.wk-prog.met::before { filter: none; opacity: 1; }
+.weekly-n .opt { flex: 1; min-width: 0; text-align: center; justify-content: center; }
+.weekly-hint { margin: -2px 0 10px; font-size: 11.5px; line-height: 1.4; color: var(--mut); }
+
+/* =====================================================================
+   NHIỆM VỤ TỪNG MỨC (dòng xem nhanh trên thẻ)
+   ===================================================================== */
+.rank-open { padding: 0; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.crit-peek {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  width: 100%; margin-top: 8px; padding: 7px 10px;
+  border: 1px dashed var(--line); border-radius: 10px;
+  color: var(--mut); font-size: 11.5px; -webkit-tap-highlight-color: transparent;
+}
+.crit-peek span { font-weight: 700; }
+.crit-peek b { min-width: 0; color: var(--ink); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crit-peek i { font-style: normal; font-size: 16px; line-height: 1; }
+.crit-peek:active { background: var(--bg); }
+
+/* =====================================================================
+   BẢNG CHỌN QUÂN CÔNG (bottom sheet — luôn hiện đúng trên điện thoại)
+   ===================================================================== */
+.sheet-bg {
+  position: fixed; inset: 0; z-index: 1200;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(10, 15, 22, .55);
+  animation: bgIn .18s ease;
+}
+.sheet-bg[hidden] { display: none; }
+.sheet {
+  width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  padding: 8px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .28);
+  animation: sheetUp .26s cubic-bezier(.22, .8, .24, 1);
+}
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 640px) { .sheet-bg { align-items: center; } .sheet { border-radius: 22px; border-bottom: 1px solid var(--line); } }
+.sheet-grab { width: 40px; height: 4px; border-radius: 99px; background: var(--line); margin: 2px auto 10px; }
+.sheet-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.sheet-ttl { min-width: 0; }
+.sheet-ttl small { display: block; font-size: 11.5px; font-weight: 700; color: var(--mut); letter-spacing: .02em; }
+.sheet-ttl h2 { margin: 1px 0 0; font-size: 17px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-list { display: grid; gap: 6px; }
+.rs-row {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg);
+  -webkit-tap-highlight-color: transparent; transition: transform .12s, border-color .15s, background .15s;
+}
+.rs-row:active { transform: scale(.98); }
+.rs-row.on { border-color: var(--ink); background: var(--card); box-shadow: 0 0 0 1px var(--ink) inset; }
+.rs-row .sh { width: 34px; height: 40px; }
+.rs-txt { min-width: 0; display: grid; gap: 1px; }
+.rs-txt b { font-size: 14px; color: var(--ink); }
+.rs-txt small { font-size: 12.5px; line-height: 1.35; color: var(--ink); opacity: .85; overflow-wrap: anywhere; }
+.rs-txt small.empty { color: var(--mut); opacity: .75; font-style: italic; }
+.rs-row em { font-style: normal; font-size: 12.5px; font-weight: 800; color: var(--mut); }
+.rs-note { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--mut); }
+.rs-clear {
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; margin-top: 10px; padding: 11px;
+  text-align: center; border-radius: 12px; border: 1px solid var(--line); color: var(--mut); font-weight: 700; font-size: 13px;
+}
+.rs-clear[hidden], .rs-note[hidden] { display: none; }
+.rs-clear:active { background: var(--bg); }

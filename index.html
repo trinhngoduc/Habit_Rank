@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Habit Rank</title>
-  <meta name="application-name" content="Habit Rank">
-  <meta name="apple-mobile-web-app-title" content="Habit Rank">
+  <title>Atomic Rank</title>
+  <meta name="application-name" content="Atomic Rank">
+  <meta name="apple-mobile-web-app-title" content="Atomic Rank">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0A0F16">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;700;800&display=swap">
@@ -33,6 +34,7 @@
             <button class="settings-action" id="globalFreezeBtn" type="button" aria-label="Nghỉ hôm nay" title="Đóng băng toàn bộ chuỗi hôm nay">❄️</button>
             <button class="settings-action" id="previewBtn" type="button" aria-label="Xem thử giao diện" title="Xem thử giao diện các danh hiệu">🎨</button>
             <button class="settings-action" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">?</button>
+            <button class="settings-action" id="installBtn" type="button" aria-label="Cài đặt ứng dụng" title="Cài ứng dụng lên điện thoại">📲</button>
             <button class="settings-action" id="themeBtn" type="button" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối"><span id="themeIcon">🌓</span></button>
           </div>
         </details>
@@ -53,10 +55,13 @@
     </div>
 
     <!-- Danh sách thói quen hôm nay -->
-    <div id="list"></div>
-
-    <!-- Tab Thống kê Heatmap -->
-    <div id="stats" hidden></div>
+    <div class="pager" id="pager" data-tab="today">
+      <div class="pager-track" id="pagerTrack">
+        <div id="list" class="pane"></div>
+        <!-- Tab Thống kê Heatmap -->
+        <div id="stats" class="pane"></div>
+      </div>
+    </div>
     <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Thói quen đã tích tự xếp xuống cuối. Nhấn giữ icon hoặc tên thói quen rồi kéo để đổi thứ tự.</p>
   </main>
 
@@ -73,8 +78,27 @@
       <input class="inp" id="editStartDate" type="date">
       <label class="lbl" for="editIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
       <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
-      <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
-      <div class="days-selector" id="editDaysSelector"></div>
+      <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
+      <div class="opts" id="editSched">
+        <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
+        <button class="opt" type="button" data-sm="weekly">Số lần mỗi tuần</button>
+      </div>
+      <div id="editDaysWrap">
+        <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
+        <div class="days-selector" id="editDaysSelector"></div>
+      </div>
+      <div id="editWeeklyWrap" hidden>
+        <label class="lbl" style="display:block;margin-bottom:4px">Cần tích bao nhiêu lần mỗi tuần (ngày nào cũng được)</label>
+        <div class="opts weekly-n" id="editWeeklyN">
+          <button class="opt" type="button" data-wn="1">1</button>
+          <button class="opt" type="button" data-wn="2">2</button>
+          <button class="opt on" type="button" data-wn="3">3</button>
+          <button class="opt" type="button" data-wn="4">4</button>
+          <button class="opt" type="button" data-wn="5">5</button>
+          <button class="opt" type="button" data-wn="6">6</button>
+        </div>
+        <p class="weekly-hint">Chuỗi lửa tính theo số tuần liên tiếp đủ chỉ tiêu. Tuần chưa đủ thì chưa bị phạt cho tới hết Chủ nhật.</p>
+      </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="editTypes">
         <button class="opt" data-t="simple">Đơn giản · Tick</button>
@@ -110,8 +134,27 @@
       <input class="inp" id="startDate" type="date">
       <label class="lbl" for="addIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
       <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
-      <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
-      <div class="days-selector" id="addDaysSelector"></div>
+      <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
+      <div class="opts" id="addSched">
+        <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
+        <button class="opt" type="button" data-sm="weekly">Số lần mỗi tuần</button>
+      </div>
+      <div id="addDaysWrap">
+        <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
+        <div class="days-selector" id="addDaysSelector"></div>
+      </div>
+      <div id="addWeeklyWrap" hidden>
+        <label class="lbl" style="display:block;margin-bottom:4px">Cần tích bao nhiêu lần mỗi tuần (ngày nào cũng được)</label>
+        <div class="opts weekly-n" id="addWeeklyN">
+          <button class="opt" type="button" data-wn="1">1</button>
+          <button class="opt" type="button" data-wn="2">2</button>
+          <button class="opt on" type="button" data-wn="3">3</button>
+          <button class="opt" type="button" data-wn="4">4</button>
+          <button class="opt" type="button" data-wn="5">5</button>
+          <button class="opt" type="button" data-wn="6">6</button>
+        </div>
+        <p class="weekly-hint">Chuỗi lửa tính theo số tuần liên tiếp đủ chỉ tiêu. Tuần chưa đủ thì chưa bị phạt cho tới hết Chủ nhật.</p>
+      </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="types">
         <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
@@ -130,6 +173,23 @@
         <div class="crit-grid" id="addCritGrid"></div>
       </div>
       <button class="btn-primary" id="save" type="button" style="margin-top:6px">Lưu thói quen</button>
+    </div>
+  </div>
+
+  <!-- Bảng chọn Quân công -->
+  <div class="sheet-bg" id="rankSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-hdr">
+        <div class="sheet-ttl">
+          <small id="rsDate">Hôm nay</small>
+          <h2 id="rsTitle"></h2>
+        </div>
+        <button class="tbtn sq" id="rsClose" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="rs-list" id="rsList"></div>
+      <p class="rs-note" id="rsNote" hidden>Muốn thấy nhiệm vụ cho từng mức? Mở ⋮ → ✏️ Chỉnh sửa rồi điền “Tiêu chí từng mức Quân công”.</p>
+      <button class="rs-clear" id="rsClear" type="button" hidden>🗑️ Bỏ đánh dấu</button>
     </div>
   </div>
 
@@ -181,7 +241,8 @@
 
       <ul class="help-notes">
         <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
-        <li><b>❄️ Ngày nghỉ toàn cục:</b> Bảo lưu chuỗi và Điểm kỷ luật; không cộng Quân công, không cập nhật kỷ luật.</li>
+        <li><b>🎯 Thói quen theo tuần:</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Chuỗi lửa đếm theo <b>tuần</b> đủ chỉ tiêu (1 tuần tính như 7 ngày). Thiếu chỉ tiêu mới bị tính vào Điểm kỷ luật khi hết Chủ nhật.</li>
+                <li><b>❄️ Ngày nghỉ toàn cục:</b> Bảo lưu chuỗi và Điểm kỷ luật; không cộng Quân công, không cập nhật kỷ luật.</li>
       </ul>
     </div>
   </div>
