@@ -1629,7 +1629,22 @@
             if (isDone(h, key(dt))) mDone++;
             mc += cellHtml(dt);
           }
-          pages += `<div class="hm-page"><div class="hm-title"><b>Tháng ${mo + 1}/${y}</b><span>${mDone}/${upto} ngày</span></div><div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${mc}</div></div>`;
+          const startK = habitStartKey(h);
+          let elapsed = 0, mBest = 0;
+          for (let dd = 1; dd <= upto; dd++) {
+            const kk = key(new Date(y, mo, dd));
+            if (kk >= startK) elapsed++;
+            if (rk && isDone(h, kk)) mBest = Math.max(mBest, h.logs[kk].rank || 0);
+          }
+          const mPct = Math.min(100, Math.round((mDone / Math.max(1, elapsed)) * 100));
+          const unit = s.weekly ? "tuần" : "ngày";
+          const statRow = `<div class="stat-row">
+            <div><b>${mPct}%</b><span>Tỉ lệ</span></div>
+            <div><b>${mDone}</b><span>Ngày xong</span></div>
+            ${rk ? `<div>${mBest ? sh(mBest) : "<b>–</b>"}<span>Cao nhất</span></div>` : ""}
+            <div class="all"><b>${s.best}</b><span>🏆 Kỷ lục (${unit})</span></div>
+          </div>`;
+          pages += `<div class="hm-page"><div class="hm-title"><b>Tháng ${mo + 1}/${y}</b><span>${mDone}/${upto} ngày</span></div><div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${mc}</div>${statRow}</div>`;
           pageTabs += `<button type="button" class="hm-tab${i === curPage ? " on" : ""}" data-h="${h.id}" data-hmpage="${i}">Tháng ${mo + 1}</button>`;
         }
         const pagerHtml = `<div class="hm-wrap"><div class="hm-tabs">${pageTabs}</div><div class="hm-pager" data-pager="${h.id}">${pages}</div></div>`;
@@ -1662,31 +1677,28 @@
             <div class="ico" style="width:38px;height:38px">${escapeHtml(h.icon || "✨")}</div>
             <div class="meta">
               <div class="name">${h.name}</div>
-              <div class="lbl">Chạm ô ngày bên dưới để xem hoặc tick bù</div>
+              <div class="lbl">Chạm ô ngày để tick bù · Kỷ lục tính toàn bộ</div>
             </div>
           </div>
-          <div class="stats-layout">
-            ${pagerHtml}
-            <div class="stat">
-              <div><b>${Math.round((n30 / 30) * 100)}%</b>30 ngày</div>
-              <div><b>${doneCount}</b>Tổng ngày</div>
-              <div><b>${s.best}</b>Kỷ lục</div>
-              ${rk && br ? `<div>${sh(br)}Cao nhất</div>` : ""}
-            </div>
-          </div>
+          ${pagerHtml}
           ${editor}
         </section>`;
       }).join("") : '<p class="hint">Chưa có dữ liệu thống kê.</p>';
       document.querySelectorAll("#stats .hm-pager").forEach(p => {
-        p.scrollLeft = (hmPage[p.dataset.pager] ?? 2) * p.clientWidth;
+        p.scrollLeft = hmLeft(p, hmPage[p.dataset.pager] ?? 2);
       });
     }
 
+    function hmLeft(p, idx) {
+      const c = p.children[idx];
+      return c ? c.offsetLeft - p.children[0].offsetLeft : 0;
+    }
     // Vuốt giữa các tháng: cập nhật tab tháng đang xem
     $("stats").addEventListener("scroll", e => {
       const p = e.target;
       if (!p.classList || !p.classList.contains("hm-pager")) return;
-      const idx = Math.max(0, Math.min(2, Math.round(p.scrollLeft / Math.max(1, p.clientWidth))));
+      const step = p.children[1] ? p.children[1].offsetLeft - p.children[0].offsetLeft : p.clientWidth;
+      const idx = Math.max(0, Math.min(2, Math.round(p.scrollLeft / Math.max(1, step))));
       hmPage[p.dataset.pager] = idx;
       const tabs = p.parentElement.querySelectorAll(".hm-tab");
       tabs.forEach((t, i) => t.classList.toggle("on", i === idx));
@@ -2777,7 +2789,7 @@
         const p = t.closest(".hm-wrap").querySelector(".hm-pager");
         const idx = Number(t.dataset.hmpage);
         hmPage[t.dataset.h] = idx;
-        p.scrollTo({ left: idx * p.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+        p.scrollTo({ left: hmLeft(p, idx), behavior: reduceMotion() ? "auto" : "smooth" });
         return;
       }
       const h = H.find(x => x.id === t.dataset.h);
@@ -2857,7 +2869,7 @@
       render();
     };
 
-    // ---- Chuyển Tab: trượt mượt bằng transform (không dựng lại giao diện) ----
+    // ---- Chuyển Tab: cả hai trang luôn nằm cạnh nhau, chỉ trượt bằng transform ----
     const pager = $("pager"), track = $("pagerTrack");
     function ensureStats() {
       if (!statsStale) return;
@@ -2871,6 +2883,18 @@
         else ensureStats();
       }, 250);
     }
+    // Chiều cao khung = chiều cao trang đang xem (đang trượt thì lấy trang cao hơn)
+    function syncPagerH() {
+      const l = $("list").offsetHeight, s = $("stats").offsetHeight;
+      const h = pager.classList.contains("live") ? Math.max(l, s) : (tab === "stats" ? s : l);
+      pager.style.height = h + "px";
+    }
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(syncPagerH);
+      ro.observe($("list"));
+      ro.observe($("stats"));
+    }
+    window.addEventListener("resize", syncPagerH);
     function applyTabUi() {
       document.querySelectorAll(".tab").forEach(b => {
         const on = b.dataset.tab === tab;
@@ -2880,6 +2904,7 @@
       $("listHint").hidden = tab !== "today" || !listHintWanted;
       $("todoFilterBtn").classList.toggle("is-off", tab !== "today");
       if (!pager.classList.contains("live")) pager.dataset.tab = tab;
+      syncPagerH();
     }
     let tabFallback = 0;
     function endTabAnim() {
@@ -2887,25 +2912,28 @@
       track.style.cssText = "";
       pager.classList.remove("live");
       pager.dataset.tab = tab;
+      syncPagerH();
     }
-    function animateTab(name, startPx) {
+    function animateTab(name, startPx, vel = 0) {
       const w = pager.clientWidth || 1;
       const from = startPx ?? (tab === "stats" ? -w : 0);
       const to = name === "stats" ? -w : 0;
       tab = name;
       ensureStats();
-      applyTabUi();
       pager.classList.add("live");
-      track.style.transition = "none";
+      syncPagerH();
+      applyTabUi();
       track.style.willChange = "transform";
+      track.style.transition = "none";
       track.style.transform = `translate3d(${from}px,0,0)`;
       if (reduceMotion() || Math.abs(from - to) < 1) { endTabAnim(); return; }
       void track.offsetWidth;
-      const dur = Math.round(230 + (Math.abs(to - from) / w) * 150);
-      track.style.transition = `transform ${dur}ms cubic-bezier(.22,.8,.24,1)`;
+      const dist = Math.abs(to - from);
+      const dur = Math.round(Math.max(210, Math.min(420, vel > 0.3 ? dist / vel : 180 + (dist / w) * 190)));
+      track.style.transition = `transform ${dur}ms cubic-bezier(.2,.85,.3,1)`;
       track.style.transform = `translate3d(${to}px,0,0)`;
       clearTimeout(tabFallback);
-      tabFallback = setTimeout(endTabAnim, dur + 120);
+      tabFallback = setTimeout(endTabAnim, dur + 90);
     }
     function setTab(name) {
       if (name === tab && !pager.classList.contains("live")) return;
@@ -2917,11 +2945,11 @@
       if (b) setTab(b.dataset.tab);
     });
 
-    // Vuốt ngang: nội dung chạy theo ngón tay như lịch các tháng
+    // Vuốt ngang: nội dung chạy theo ngón tay, thả tay thì trượt tiếp theo đà
     (function setupSwipe() {
       const area = document.querySelector("main");
       const NO_SWIPE = "input, select, textarea, details[open], .hm-pager, .pv-chips, .days-selector, .crit-grid";
-      let sx = 0, sy = 0, st = 0, mode = "idle", w = 1, base = 0, curX = 0;
+      let sx = 0, sy = 0, mode = "idle", w = 1, base = 0, curX = 0, samples = [];
 
       const canSwipe = t => {
         if (dragState || document.body.classList.contains("modal-open")) return false;
@@ -2931,12 +2959,18 @@
         }
         return true;
       };
+      const velocity = () => {
+        const n = samples.length;
+        if (n < 2) return 0;
+        const a = samples[Math.max(0, n - 4)], b = samples[n - 1];
+        return b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;   // px / ms
+      };
 
       area.addEventListener("touchstart", e => {
         mode = e.touches.length === 1 && canSwipe(e.target) ? "pending" : "idle";
         sx = e.touches[0].clientX;
         sy = e.touches[0].clientY;
-        st = Date.now();
+        samples = [];
         if (mode === "pending") ensureStats();
       }, { passive: true });
 
@@ -2951,6 +2985,7 @@
           w = pager.clientWidth || 1;
           base = tab === "stats" ? -w : 0;
           pager.classList.add("live");
+          syncPagerH();
           track.style.transition = "none";
           track.style.willChange = "transform";
         }
@@ -2959,21 +2994,24 @@
         if (x > 0) x *= 0.22;
         if (x < -w) x = -w + (x + w) * 0.22;
         curX = x;
+        samples.push({ x, t: e.timeStamp });
+        if (samples.length > 6) samples.shift();
         track.style.transform = `translate3d(${x}px,0,0)`;
       }, { passive: true });
 
       area.addEventListener("touchend", () => {
         if (mode !== "swipe") { mode = "idle"; return; }
         mode = "idle";
-        const moved = curX - base;
-        const fast = Date.now() - st < 320 && Math.abs(moved) > 36;
-        const go = Math.abs(moved) > w * 0.22 || fast;
-        const wantStats = moved < 0;
-        if (go && ((wantStats && tab === "today") || (!wantStats && tab === "stats"))) animateTab(tab === "today" ? "stats" : "today", curX);
-        else animateTab(tab, curX);
+        const moved = curX - base, v = velocity();
+        const dirStats = moved < 0;
+        const flick = Math.abs(v) > 0.4 && Math.abs(moved) > 20 && (v < 0) === dirStats;
+        const go = Math.abs(moved) > w * 0.28 || flick;
+        const valid = (dirStats && tab === "today") || (!dirStats && tab === "stats");
+        if (go && valid) animateTab(tab === "today" ? "stats" : "today", curX, Math.abs(v));
+        else animateTab(tab, curX, Math.abs(v));
       }, { passive: true });
       area.addEventListener("touchcancel", () => {
-        if (mode === "swipe") animateTab(tab, curX);
+        if (mode === "swipe") animateTab(tab, curX, 0);
         mode = "idle";
       }, { passive: true });
     })();

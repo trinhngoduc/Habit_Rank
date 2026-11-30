@@ -3504,18 +3504,25 @@ main { touch-action: pan-y; }
 
 
 /* =====================================================================
-   CHUYỂN TAB MƯỢT (pager) — nội dung trượt theo ngón tay
+   CHUYỂN TAB MƯỢT (pager): hai trang luôn cạnh nhau, chỉ dịch bằng transform
    ===================================================================== */
-.pager { position: relative; }
-.pager-track { display: block; backface-visibility: hidden; }
-.pager:not(.live)[data-tab="today"] #stats,
-.pager:not(.live)[data-tab="stats"] #list {
-  height: 0; overflow: hidden; visibility: hidden; pointer-events: none; margin: 0; padding: 0;
+.pager {
+  position: relative;
+  margin-inline: calc(var(--main-pad) * -1);   /* tràn hết bề ngang để trang trượt ra sát mép màn hình */
+  overflow-x: clip;
+  overflow-y: visible;
 }
-.pager.live { overflow: hidden; }
-.pager.live .pager-track { display: flex; width: 200%; align-items: flex-start; }
-.pager.live .pane { flex: 0 0 50%; min-width: 0; }
-.pager.live .pane { contain: layout paint; }
+.pager-track {
+  display: flex; width: 200%;
+  align-items: flex-start;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+.pager[data-tab="stats"] .pager-track { transform: translate3d(-50%, 0, 0); }
+.pane { flex: 0 0 50%; min-width: 0; padding-inline: var(--main-pad); box-sizing: border-box; }
+#list, #stats { display: flow-root; }
+.pager:not(.live)[data-tab="today"] #paneStats,
+.pager:not(.live)[data-tab="stats"] #paneToday { visibility: hidden; pointer-events: none; }
 .filter-pill.is-off { visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .pager-track { transition: none !important; } }
 
@@ -3600,3 +3607,34 @@ main { touch-action: pan-y; }
 }
 .rs-clear[hidden], .rs-note[hidden] { display: none; }
 .rs-clear:active { background: var(--bg); }
+
+
+/* =====================================================================
+   THỐNG KÊ: bố cục cân đối, tháng cách nhau, số liệu theo tháng
+   ===================================================================== */
+.hm-pager { position: relative; gap: 22px; }
+.hm-page { padding: 0 2px; }
+.hm-title { margin: 2px 2px 8px; }
+.hm-page .heat {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-content: stretch;
+  gap: 6px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.hm-page .heat .dn { font-size: 11px; font-weight: 700; color: var(--mut); padding-bottom: 2px; }
+.stat-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 8px; margin: 14px auto 2px; max-width: 440px;
+}
+.stat-row > div {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 64px; padding: 9px 4px; text-align: center;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+}
+.stat-row b { display: block; font-size: 19px; line-height: 1.1; color: var(--ink); }
+.stat-row span { font-size: 10.5px; line-height: 1.2; font-weight: 600; color: var(--mut); }
+.stat-row .sh { width: 22px; height: 27px; }
+.stat-row .all { border-color: color-mix(in srgb, var(--tc, var(--ink)) 45%, var(--line)); background: color-mix(in srgb, var(--tc, var(--ink)) 8%, var(--bg)); }
+.hm-wrap { margin: 12px 0 4px; }
+.hm-tabs { justify-content: center; }
