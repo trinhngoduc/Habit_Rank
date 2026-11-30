@@ -1475,7 +1475,7 @@
       const frzTitle = isFrzToday ? "Bỏ tạm nghỉ" : (canToggleFreeze ? "Tạm nghỉ" : frzCheck.msg);
       const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
       const safeIcon = escapeHtml(h.icon || "✨");
-      const stamp = h.type !== "ranked" && h.difficulty === 3 ? `<span class="ico-stamp" title="Rất khó · tương ứng Cao Thủ">${sh(5)}</span>` : "";
+      const stamp = h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp" title="Rất khó · tương ứng Cao Thủ">CAO THỦ</span>' : "";
 
       const cells = week.map((d, i) => {
         const k = key(d);
@@ -1547,7 +1547,7 @@
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
-          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}${stamp}</div>
+          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}</div>
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
@@ -1555,6 +1555,7 @@
               ${wkPill}
             </div>
           </div>
+          ${stamp}
           <div class="card-controls">
             ${act}
             <details class="habit-menu">
@@ -1791,8 +1792,8 @@
 
         return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
           <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
-            <span class="srow-ico">${escapeHtml(h.icon || "✨")}${h.type !== "ranked" && h.difficulty === 3 ? `<span class="ico-stamp" title="Rất khó · Cao Thủ">${sh(5)}</span>` : ""}</span>
-            <span class="srow-name">${escapeHtml(h.name)}</span>
+            <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
+            <span class="srow-name"><span class="srow-nm">${escapeHtml(h.name)}</span>${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}</span>
             <span class="srow-rate ${tone}">${pct(rate)}</span>
             ${dHtml || '<span class="srow-d none"></span>'}
             <i class="srow-chev" aria-hidden="true">›</i>

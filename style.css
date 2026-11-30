@@ -3831,3 +3831,30 @@ main { touch-action: pan-y; }
 .ov-cell.lv3 .ov-snow, .ov-cell.lv4 .ov-snow { color: #fff; }
 .ov-legend .ov-lg-rest { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
 .ov-legend .ov-lg-rest .ov-cell { width: 14px; height: 14px; font-size: 8px; }
+
+
+/* Con dấu chữ "CAO THỦ" (cùng kiểu với dấu ĐẠI THẮNG) cho thói quen Rất khó */
+.diff-stamp {
+  position: absolute; top: -9px; right: 16px; z-index: 2; pointer-events: none;
+  padding: 2px 9px; border: 1.5px solid #E23B3B; border-radius: 6px;
+  background: var(--card); color: #E23B3B;
+  font-size: 11px; font-weight: 900; letter-spacing: .08em; line-height: 1.35; white-space: nowrap;
+  transform: rotate(-4deg);
+  box-shadow: 0 0 0 2px var(--card), inset 0 0 0 1px color-mix(in srgb, #E23B3B 28%, transparent);
+}
+.diff-stamp.mini { position: static; flex: none; margin-left: 8px; padding: 0 5px; font-size: 9px; border-width: 1.2px; box-shadow: none; transform: rotate(-3deg); }
+.srow-name { display: flex; align-items: center; min-width: 0; }
+.srow-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ico-stamp { display: none; }
+.diff-stamp:not(.mini) { top: -10px; right: 74px; }
+
+/* Chừa chỗ phía trên thẻ có con dấu để dấu không đè lên thẻ liền trước */
+.habit-card.has-stamp { margin-top: 18px; }
+.habit-card.has-stamp:first-child, .slot-hd + .habit-card.has-stamp { margin-top: 16px; }
+
+/* Con dấu CAO THỦ nằm trong hàng đầu của thẻ, y như dấu ĐẠI THẮNG (không dán lên mép) */
+.diff-stamp:not(.mini) {
+  position: static; flex: none; margin-left: auto; margin-right: 2px;
+  padding: 2px 8px; font-size: 10.5px; box-shadow: none; transform: rotate(-4deg);
+}
+.habit-card.has-stamp, .habit-card.has-stamp:first-child, .slot-hd + .habit-card.has-stamp { margin-top: 0; }
