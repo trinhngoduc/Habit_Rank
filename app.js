@@ -824,9 +824,9 @@
     let showOff = false;     // mở danh sách thói quen không có lịch hôm nay
     const SLOTS = [
       { id: "morning", ic: "🌅", nm: "Sáng" },
+      { id: "", ic: "⏳", nm: "Bất kỳ lúc nào" },
       { id: "afternoon", ic: "☀️", nm: "Chiều" },
       { id: "evening", ic: "🌙", nm: "Tối" },
-      { id: "", ic: "⏳", nm: "Bất kỳ lúc nào" }
     ];
     let statsStale = true;
     let prewarmT = 0;
