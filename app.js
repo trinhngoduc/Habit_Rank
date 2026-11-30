@@ -821,6 +821,13 @@
 
     let last = null;
     let listHintWanted = true;
+    let showOff = false;     // mở danh sách thói quen không có lịch hôm nay
+    const SLOTS = [
+      { id: "morning", ic: "🌅", nm: "Sáng" },
+      { id: "afternoon", ic: "☀️", nm: "Chiều" },
+      { id: "evening", ic: "🌙", nm: "Tối" },
+      { id: "", ic: "⏳", nm: "Bất kỳ lúc nào" }
+    ];
     let statsStale = true;
     let prewarmT = 0;
     let tab = "today";
@@ -832,7 +839,7 @@
     let newDiff = 1;
     let editDiff = 1;
     let newDays = [...ALL_DAYS];
-    let newMode = "days", newWeekly = 3, editMode = "days", editWeekly = 3;
+    let newMode = "days", newWeekly = 3, editMode = "days", editWeekly = 3, newSlot = "", editSlot = "";
     let editingId = null;
     let editDays = [...ALL_DAYS];
     let editType = "simple";
@@ -1468,6 +1475,7 @@
       const frzTitle = isFrzToday ? "Bỏ tạm nghỉ" : (canToggleFreeze ? "Tạm nghỉ" : frzCheck.msg);
       const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
       const safeIcon = escapeHtml(h.icon || "✨");
+      const stamp = h.type !== "ranked" && h.difficulty === 3 ? `<span class="ico-stamp" title="Rất khó · tương ứng Cao Thủ">${sh(5)}</span>` : "";
 
       const cells = week.map((d, i) => {
         const k = key(d);
@@ -1525,14 +1533,6 @@
       const activeRank = (todayLog && !todayLog.frozen) ? todayLog.rank : 0;
       const activeCrit = activeRank && crit[activeRank - 1] ? crit[activeRank - 1] : "";
 
-      const critList = crit.map((c, i) => ({ c: String(c || "").trim(), i })).filter(x => x.c);
-      const critPeek = rk && critList.length && !tdDone
-        ? (() => {
-            const lo = critList[0], hi = critList[critList.length - 1];
-            return `<button class="crit-peek" type="button" data-h="${h.id}" data-rankopen="1" aria-label="Xem nhiệm vụ từng mức Quân công"><span>Nhiệm vụ</span><b>${RANKS[lo.i]}: ${escapeHtml(lo.c)}${hi !== lo ? ` → ${RANKS[hi.i]}: ${escapeHtml(hi.c)}` : ""}</b><i aria-hidden="true">›</i></button>`;
-          })()
-        : "";
-
       const act = rk
         ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</button>`
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
@@ -1547,7 +1547,7 @@
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
-          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}</div>
+          <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}${stamp}</div>
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
@@ -1568,7 +1568,6 @@
           </div>
         </div>
         <div class="week">${cells}</div>
-        ${critPeek}
         ${activeCrit ? `<div class="today-criterion"><span>Hôm nay</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
         ${weekEditor}
       </section>`;
@@ -1596,19 +1595,20 @@
       let done = 0, due = 0, perfect = 0;
       for (let dd = 1; dd <= m.upto; dd++) {
         const dt = new Date(m.y, m.mo, dd), k = key(dt);
-        let a = 0, x = 0;
+        let a = 0, x = 0, fz = 0;
         if (!globalRest[k]) {
           H.forEach(h => {
             if (k < starts.get(h.id)) return;
             const dn = isDone(h, k);
             if (isWeekly(h)) { if (dn) { a++; x++; } return; }
             if (!isScheduled(h, dt)) return;
-            if (!dn && (isFrozen(h, k) || k === tk)) return;
+            if (!dn && isFrozen(h, k)) { fz++; return; }
+            if (!dn && k === tk) return;
             a++;
             if (dn) x++;
           });
         }
-        days[dd] = { a, x };
+        days[dd] = { a, x, fz, rest: !!globalRest[k] };
         done += x; due += a;
         if (a > 0 && x === a) perfect++;
         const w = (dt.getDay() + 6) % 7;
@@ -1660,8 +1660,9 @@
         let lv = "n";
         if (d && d.a > 0) { const r = d.x / d.a; lv = r >= 1 ? "4" : r >= 0.67 ? "3" : r >= 0.34 ? "2" : "1"; }
         if (!d) lv = "f";
-        const tip = d && d.a ? `${dd}/${cur.mo + 1}: ${d.x}/${d.a} thói quen` : `${dd}/${cur.mo + 1}`;
-        cells += `<span class="ov-cell lv${lv}${k === tk ? " now" : ""}" title="${tip}">${dd}</span>`;
+        const tip = d && d.a ? `${dd}/${cur.mo + 1}: ${d.x}/${d.a} thói quen${d.fz ? ` · ${d.fz} đang nghỉ` : ""}` : (d && d.rest ? `${dd}/${cur.mo + 1}: ngày nghỉ toàn cục` : `${dd}/${cur.mo + 1}`);
+        const restCls = d && d.rest ? " rest" : "";
+        cells += `<span class="ov-cell lv${lv}${restCls}${k === tk ? " now" : ""}" title="${tip}">${d && d.rest ? "❄" : dd}${d && d.fz && !d.rest ? '<i class="ov-snow">❄</i>' : ""}</span>`;
       }
       let dTxt = "–", dCls = "flat";
       if (agg.rate != null && prevAgg.rate != null && prevAgg.due >= 3) {
@@ -1677,7 +1678,7 @@
           </div>
           <div class="ov-week">${DAYS.map(d => `<span>${d}</span>`).join("")}</div>
           <div class="ov-grid">${cells}</div>
-          <div class="ov-legend"><span>Ít</span><i class="ov-cell lv1"></i><i class="ov-cell lv2"></i><i class="ov-cell lv3"></i><i class="ov-cell lv4"></i><span>Đủ hết</span></div>
+          <div class="ov-legend"><span class="ov-lg-rest"><i class="ov-cell rest">❄</i>Nghỉ</span><span>Ít</span><i class="ov-cell lv1"></i><i class="ov-cell lv2"></i><i class="ov-cell lv3"></i><i class="ov-cell lv4"></i><span>Đủ hết</span></div>
           <div class="stat-row four">
             <div><b>${pct(agg.rate)}</b><span>Tỉ lệ tháng</span></div>
             <div><b>${agg.perfect}</b><span>Ngày đủ 100%</span></div>
@@ -1759,15 +1760,17 @@
             const statusTxt = done ? (rk ? `Đạt Quân công ${RANKS[h.logs[selK].rank - 1]}` : "Đã hoàn thành") : (frz ? "Đang đóng băng (❄️)" : "Chưa hoàn thành");
             const fz = !h.logs[selK]?.frozen && !canFreeze(h, selK).ok;
             editor = `<div class="hm-editor">
-              <div><b>Ngày ${labelDate}:</b> <span class="lbl">${statusTxt}</span></div>
-              <div style="display:flex;gap:4px">
+              <div class="hme-top">
+                <div class="hme-date"><b>Ngày ${labelDate}</b><span>${statusTxt}</span></div>
+                <button class="mbtn" data-h="${h.id}" data-hmclose="1" aria-label="Đóng">✕</button>
+              </div>
+              <div class="hme-actions">
                 ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : ""}
                 <button class="opt${h.logs[selK]?.frozen ? " on" : ""}${fz ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${fz ? escapeHtml(canFreeze(h, selK).msg) : "Nghỉ ngày này"}">❄️ Nghỉ</button>
-                <button class="mbtn" data-h="${h.id}" data-hmclose="1">✕</button>
               </div>
               ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
                 const on = done && h.logs[selK].rank === i + 1;
-                return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${r} <small>+${RANK_XP[i]}</small></button>`;
+                return `<button class="hme-rk${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${sh(i + 1)}<b>${r}</b><small>+${RANK_XP[i]}</small></button>`;
               }).join("")}</div>` : ""}
             </div>`;
           }
@@ -1788,7 +1791,7 @@
 
         return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
           <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
-            <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
+            <span class="srow-ico">${escapeHtml(h.icon || "✨")}${h.type !== "ranked" && h.difficulty === 3 ? `<span class="ico-stamp" title="Rất khó · Cao Thủ">${sh(5)}</span>` : ""}</span>
             <span class="srow-name">${escapeHtml(h.name)}</span>
             <span class="srow-rate ${tone}">${pct(rate)}</span>
             ${dHtml || '<span class="srow-d none"></span>'}
@@ -1799,7 +1802,7 @@
         </section>`;
       }).join("");
 
-      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div>${rowsHtml}</div>`;
+      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div><div class="srow-legend"><span><i class="sd on" style="--c:var(--r3)"></i>Xong (màu = mức)</span><span><i class="sd frz"></i>Nghỉ</span><span><i class="sd miss"></i>Bỏ lỡ</span></div>${rowsHtml}</div>`;
     }
 
     function hmLeft(p, idx) {
@@ -2243,16 +2246,39 @@
       const visibleHabits = onlyDone
         ? todayVisible.filter(h => isScheduled(h, today) && isDone(h, tk))
         : todayVisible;
+      const nowSlot = hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
+      const hasSlots = visibleHabits.some(h => h.slot);
+      const groups = hasSlots
+        ? SLOTS.map(s => ({ s, items: visibleHabits.filter(h => (h.slot || "") === s.id) })).filter(g => g.items.length)
+        : [{ s: null, items: visibleHabits }];
+      const cardsHtml = groups.map(g => {
+        const head = g.s
+          ? `<div class="slot-hd${g.s.id === nowSlot ? " now" : ""}"><span>${g.s.ic} ${g.s.nm}</span>${g.s.id === nowSlot ? "<i>Bây giờ</i>" : ""}<em>${g.items.filter(h => isDone(h, tk)).length}/${g.items.length}</em></div>`
+          : "";
+        return head + g.items.map((h, i) => card(
+          h,
+          i > 0 && isDone(g.items[i - 1], tk) === isDone(h, tk),
+          i < g.items.length - 1 && isDone(g.items[i + 1], tk) === isDone(h, tk)
+        )).join("");
+      }).join("");
+
+      // Thói quen không có lịch hôm nay: vẫn truy cập được để sửa nếu lỡ bấm nhầm
+      const offToday = onlyDone ? [] : H.filter(h => !isScheduled(h, today) && !isDone(h, tk));
+      const offHtml = offToday.length
+        ? `<div class="off-wrap${showOff ? " open" : ""}">
+            <button type="button" class="off-toggle" data-offtoggle="1" aria-expanded="${showOff}">
+              <span>📅 Không có lịch hôm nay</span><em>${offToday.length}</em><i aria-hidden="true">›</i>
+            </button>
+            ${showOff ? offToday.map(h => card(h, false, false).replace('class="card habit-card', 'class="card habit-card off-today')).join("") : ""}
+          </div>`
+        : "";
+
       $("list").innerHTML = n
-        ? (visibleHabits.length
-          ? visibleHabits.map((h, i) => card(
-            h,
-            i > 0 && isDone(visibleHabits[i - 1], tk) === isDone(h, tk),
-            i < visibleHabits.length - 1 && isDone(visibleHabits[i + 1], tk) === isDone(h, tk)
-          )).join("")
+        ? ((visibleHabits.length
+          ? cardsHtml
           : scheduledToday.length === 0
-            ? '<p class="hint">Hôm nay không có thói quen theo lịch.</p>'
-            : (onlyDone ? '<p class="hint">Chưa có thói quen nào hoàn thành hôm nay. Cố lên!</p>' : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>'))
+            ? (offToday.length ? "" : '<p class="hint">Hôm nay không có thói quen theo lịch.</p>')
+            : (onlyDone ? '<p class="hint">Chưa có thói quen nào hoàn thành hôm nay. Cố lên!</p>' : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')) + offHtml)
         : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
       listHintWanted = scheduledToday.length > 0;
       statsStale = true;
@@ -2461,7 +2487,7 @@
       if (onlyDone) return;
       const handle = e.target.closest("[data-drag-handle]");
       const card = handle?.closest(".habit-card");
-      if (!card || e.target.closest("button") || e.target.closest("details")) return;
+      if (!card || card.classList.contains("off-today") || e.target.closest("button") || e.target.closest("details")) return;
       if (!e.isPrimary || e.button !== 0) return;
 
       const rect = card.getBoundingClientRect();
@@ -2522,7 +2548,7 @@
       if (!ph) return;
 
       const cardCenterY = dragState.rect.top + dragState.deltaY + dragState.rect.height / 2;
-      const cards = Array.from($("list").querySelectorAll(".habit-card:not(.is-dragging)"));
+      const cards = Array.from($("list").querySelectorAll(".habit-card:not(.is-dragging):not(.off-today)"));
       let target = null;
       let after = false;
 
@@ -2616,7 +2642,7 @@
 
       document.body.classList.remove("is-dragging-active");
 
-      const newOrder = Array.from($("list").querySelectorAll(".habit-card")).map(c => c.dataset.habitId);
+      const newOrder = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)")).map(c => c.dataset.habitId);
       const visibleIds = new Set(newOrder);
       const orderedVisible = H
         .filter(h => visibleIds.has(h.id))
@@ -2723,6 +2749,7 @@
     $("list").addEventListener("click", e => {
       const t = e.target.closest("button");
       if (!t || t.disabled) return;
+      if (t.dataset.offtoggle) { showOff = !showOff; render(); return; }
       const idx = H.findIndex(x => x.id === t.dataset.h);
       if (idx === -1) return;
       const h = H[idx];
@@ -2732,7 +2759,7 @@
       if (t.dataset.rankopen) { openRankSheet(h, tk, rect); return; }
 
       if (t.dataset.move) {
-        const cards = Array.from($("list").querySelectorAll(".habit-card"));
+        const cards = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)"));
         const currentCard = t.closest(".habit-card");
         const currentIndex = cards.indexOf(currentCard);
         const direction = t.dataset.move === "up" ? -1 : 1;
@@ -2902,6 +2929,7 @@
         const pb = bestRank(h), pc = calc(h).cur;
         const prevInfo = calcCareer().info;
         const ok = setLog(h, k, 1);
+        hmSel[h.id] = null;
         if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
         render();
         return;
@@ -2920,6 +2948,7 @@
           h.logs[k] = { rank: null, frozen: true };
         }
         scheduleCloudSave();
+        hmSel[h.id] = null;
         render();
         return;
       }
@@ -2929,6 +2958,7 @@
         const pb = bestRank(h), pc = calc(h).cur;
         const prevInfo = calcCareer().info;
         const ok = setLog(h, k, +rStr);
+        hmSel[h.id] = null;
         if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
         render();
       }
@@ -2974,6 +3004,7 @@
     }
     // Chiều cao khung = chiều cao trang đang xem (đang trượt thì lấy trang cao hơn)
     function syncPagerH() {
+      if (document.body.classList.contains("is-dragging-active")) return;
       const l = $("list").offsetHeight, s = $("stats").offsetHeight;
       const h = pager.classList.contains("live") ? Math.max(l, s) : (tab === "stats" ? s : l);
       pager.style.height = h + "px";
@@ -3358,11 +3389,17 @@
       $(p + "WeeklyWrap").hidden = mode !== "weekly";
       $(p + "WeeklyN").querySelectorAll("[data-wn]").forEach(b => b.classList.toggle("on", Number(b.dataset.wn) === n));
     }
+    function renderSlot(p, v) {
+      $(p + "Slot").querySelectorAll("[data-sl]").forEach(b => b.classList.toggle("on", b.dataset.sl === v));
+    }
     ["add", "edit"].forEach(p => {
       $(p + "Modal").addEventListener("click", e => {
         const b = e.target.closest("button");
         if (!b) return;
-        if (b.dataset.sm) {
+        if (b.dataset.sl !== undefined) {
+          if (p === "add") newSlot = b.dataset.sl; else editSlot = b.dataset.sl;
+          renderSlot(p, b.dataset.sl);
+        } else if (b.dataset.sm) {
           if (p === "add") newMode = b.dataset.sm; else editMode = b.dataset.sm;
           renderSched(p, p === "add" ? newMode : editMode, p === "add" ? newWeekly : editWeekly);
         } else if (b.dataset.wn) {
@@ -3373,8 +3410,9 @@
     });
 
     function openAddModal() {
-      newMode = "days"; newWeekly = 3;
+      newMode = "days"; newWeekly = 3; newSlot = "";
       renderSched("add", newMode, newWeekly);
+      renderSlot("add", newSlot);
       $("nm").value = "";
       $("startDate").max = tk;
       $("startDate").value = tk;
@@ -3437,6 +3475,7 @@
         icon: $("addIconInput").value.trim() || "✨",
         days: newMode === "weekly" || newDays.length === ALL_DAYS.length ? [] : [...newDays],
         weekly: newMode === "weekly" ? newWeekly : 0,
+        slot: newSlot,
         name: v,
         type: nt,
         criteria,
@@ -3462,6 +3501,8 @@
       editMode = isWeekly(h) ? "weekly" : "days";
       editWeekly = isWeekly(h) ? h.weekly : 3;
       renderSched("edit", editMode, editWeekly);
+      editSlot = h.slot || "";
+      renderSlot("edit", editSlot);
       editType = h.type || "simple";
       $("editNm").value = h.name;
       $("editStartDate").max = tk;
@@ -3508,6 +3549,7 @@
       h.icon = $("editIconInput").value.trim() || "✨";
       h.days = editMode === "weekly" || editDays.length === ALL_DAYS.length ? [] : [...editDays];
       h.weekly = editMode === "weekly" ? editWeekly : 0;
+      h.slot = editSlot;
       h.type = editType;
       h.difficulty = editType === "simple" ? editDiff : 1;
       h.startDate = startDate;
