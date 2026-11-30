@@ -821,12 +821,15 @@
 
     let last = null;
     let listHintWanted = true;
+    let reminderT = 0, inAppTimers = [];
     let showOff = false;     // mở danh sách thói quen không có lịch hôm nay
+    const slotOfTime = t => { const hh = parseInt(String(t).slice(0, 2), 10); return hh < 12 ? "morning" : hh < 18 ? "afternoon" : "evening"; };
+    const slotOf = h => h.slot || (h.time ? slotOfTime(h.time) : "");
     const SLOTS = [
       { id: "morning", ic: "🌅", nm: "Sáng" },
       { id: "", ic: "⏳", nm: "Bất kỳ lúc nào" },
       { id: "afternoon", ic: "☀️", nm: "Chiều" },
-      { id: "evening", ic: "🌙", nm: "Tối" },
+      { id: "evening", ic: "🌙", nm: "Tối" }
     ];
     let statsStale = true;
     let prewarmT = 0;
@@ -1551,6 +1554,7 @@
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
+              ${h.time ? `<span class="time-tag" title="Giờ thực hiện">${h.time}</span>` : ""}
               <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
               ${wkPill}
             </div>
@@ -2124,7 +2128,7 @@
     // ---- Render Toàn Bộ Giao Diện ----
     function render() {
       const settled = h => (isDone(h, tk) || (isWeekly(h) && weekStats(h, today).met)) && !holdIds.has(h.id);
-      H.sort((a, b) => Number(settled(a)) - Number(settled(b)));
+      // Thứ tự gốc (bạn tự xếp) được giữ nguyên, lưu qua các ngày. Việc đã xong chỉ tạm xuống cuối khi hiển thị.
       const n = H.length;
       const scheduledToday = H.filter(h => isDue(h, today));
       const todayVisible = H.filter(h => isScheduled(h, today) || isDone(h, tk));
@@ -2248,10 +2252,12 @@
         ? todayVisible.filter(h => isScheduled(h, today) && isDone(h, tk))
         : todayVisible;
       const nowSlot = hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
-      const hasSlots = visibleHabits.some(h => h.slot);
+      const hasSlots = visibleHabits.some(h => slotOf(h));
+      // Trong mỗi khung giờ: việc chưa xong lên trước, rồi xếp theo giờ cụ thể (không đặt giờ thì giữ thứ tự tự xếp)
+      const byTime = (a, b) => Number(settled(a)) - Number(settled(b)) || (a.time || "99:99").localeCompare(b.time || "99:99");
       const groups = hasSlots
-        ? SLOTS.map(s => ({ s, items: visibleHabits.filter(h => (h.slot || "") === s.id) })).filter(g => g.items.length)
-        : [{ s: null, items: visibleHabits }];
+        ? SLOTS.map(s => ({ s, items: visibleHabits.filter(h => slotOf(h) === s.id).sort(byTime) })).filter(g => g.items.length)
+        : [{ s: null, items: visibleHabits.slice().sort(byTime) }];
       const cardsHtml = groups.map(g => {
         const head = g.s
           ? `<div class="slot-hd${g.s.id === nowSlot ? " now" : ""}"><span>${g.s.ic} ${g.s.nm}</span>${g.s.id === nowSlot ? "<i>Bây giờ</i>" : ""}<em>${g.items.filter(h => isDone(h, tk)).length}/${g.items.length}</em></div>`
@@ -2287,6 +2293,7 @@
       applyTabUi();
       last = null;
       saveLocalState();
+      scheduleReminders();
     }
 
     // ---- Thư viện giao diện (xem trước lửa, đóng băng, huy hiệu...) + bảng chú thích điểm ----
@@ -2643,15 +2650,20 @@
 
       document.body.classList.remove("is-dragging-active");
 
-      const newOrder = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)")).map(c => c.dataset.habitId);
-      const visibleIds = new Set(newOrder);
-      const orderedVisible = H
-        .filter(h => visibleIds.has(h.id))
-        .sort((a, b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
-      let nextVisible = 0;
-      H.forEach((h, i) => {
-        if (visibleIds.has(h.id)) H[i] = orderedVisible[nextVisible++];
-      });
+      // Chỉ di chuyển thẻ vừa kéo tới ngay trước/sau thẻ lân cận; thứ tự gốc của các thẻ khác không bị đụng tới
+      const ids = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)")).map(c => c.dataset.habitId);
+      const dragId = card.dataset.habitId;
+      const at = ids.indexOf(dragId);
+      const from = H.findIndex(h => h.id === dragId);
+      if (from >= 0 && at >= 0) {
+        const [moved] = H.splice(from, 1);
+        let to = ids[at + 1] ? H.findIndex(h => h.id === ids[at + 1]) : -1;
+        if (to < 0 && ids[at - 1]) {
+          const p = H.findIndex(h => h.id === ids[at - 1]);
+          to = p < 0 ? -1 : p + 1;
+        }
+        H.splice(to < 0 ? H.length : to, 0, moved);
+      }
 
       render();
       scheduleCloudSave();
@@ -3394,10 +3406,19 @@
       $(p + "Slot").querySelectorAll("[data-sl]").forEach(b => b.classList.toggle("on", b.dataset.sl === v));
     }
     ["add", "edit"].forEach(p => {
+      $(p + "Time").addEventListener("change", () => {
+        const v = $(p + "Time").value;
+        if (!v) return;
+        const sl = slotOfTime(v);
+        if (p === "add") newSlot = sl; else editSlot = sl;
+        renderSlot(p, sl);
+      });
       $(p + "Modal").addEventListener("click", e => {
         const b = e.target.closest("button");
         if (!b) return;
-        if (b.dataset.sl !== undefined) {
+        if (b.dataset.timeclear !== undefined) {
+          $(p + "Time").value = "";
+        } else if (b.dataset.sl !== undefined) {
           if (p === "add") newSlot = b.dataset.sl; else editSlot = b.dataset.sl;
           renderSlot(p, b.dataset.sl);
         } else if (b.dataset.sm) {
@@ -3412,6 +3433,7 @@
 
     function openAddModal() {
       newMode = "days"; newWeekly = 3; newSlot = "";
+      $("addTime").value = "";
       renderSched("add", newMode, newWeekly);
       renderSlot("add", newSlot);
       $("nm").value = "";
@@ -3477,6 +3499,7 @@
         days: newMode === "weekly" || newDays.length === ALL_DAYS.length ? [] : [...newDays],
         weekly: newMode === "weekly" ? newWeekly : 0,
         slot: newSlot,
+        time: $("addTime").value || "",
         name: v,
         type: nt,
         criteria,
@@ -3502,8 +3525,9 @@
       editMode = isWeekly(h) ? "weekly" : "days";
       editWeekly = isWeekly(h) ? h.weekly : 3;
       renderSched("edit", editMode, editWeekly);
-      editSlot = h.slot || "";
+      editSlot = slotOf(h);
       renderSlot("edit", editSlot);
+      $("editTime").value = h.time || "";
       editType = h.type || "simple";
       $("editNm").value = h.name;
       $("editStartDate").max = tk;
@@ -3551,6 +3575,7 @@
       h.days = editMode === "weekly" || editDays.length === ALL_DAYS.length ? [] : [...editDays];
       h.weekly = editMode === "weekly" ? editWeekly : 0;
       h.slot = editSlot;
+      h.time = $("editTime").value || "";
       h.type = editType;
       h.difficulty = editType === "simple" ? editDiff : 1;
       h.startDate = startDate;
@@ -3572,6 +3597,96 @@
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}); });
     }
+    // ---- Nhắc giờ ----
+    const NOTIF_KEY = "atomic-rank-notif";
+    const notifSupported = () => "Notification" in window && "serviceWorker" in navigator;
+    const notifOn = () => notifSupported() && localStorage.getItem(NOTIF_KEY) === "1" && Notification.permission === "granted";
+    const canTrigger = () => notifSupported() && "showTrigger" in Notification.prototype && typeof TimestampTrigger !== "undefined";
+
+    // Các lần nhắc trong 3 ngày tới: bỏ qua ngày nghỉ, thói quen đã xong hôm nay, giờ đã qua
+    function reminderPlan() {
+      const out = [], now = Date.now();
+      for (let i = 0; i < 3; i++) {
+        const d = add(today, i), k = key(d);
+        if (globalRest[k]) continue;
+        H.forEach(h => {
+          if (!h.time || k < habitStartKey(h)) return;
+          if (isWeekly(h)) {
+            const ws = weekStats(h, d);
+            if (ws.target > 0 && ws.count >= ws.target) return;
+          } else if (!isScheduled(h, d) || isFrozen(h, k)) return;
+          if (i === 0 && isDone(h, tk)) return;
+          const [hh, mm] = h.time.split(":").map(Number);
+          const ts = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0).getTime();
+          if (ts <= now + 3000) return;
+          out.push({
+            tag: `hr:${h.id}:${k}`, ts,
+            title: `${h.icon || "✨"} ${h.name}`,
+            body: h.type === "ranked" ? "Đến giờ rồi, chọn mức Quân công hôm nay nhé." : "Đến giờ rồi, tick thôi!"
+          });
+        });
+      }
+      return out;
+    }
+    async function clearReminders(reg) {
+      inAppTimers.forEach(clearTimeout);
+      inAppTimers = [];
+      try {
+        const list = await reg.getNotifications({ includeTriggered: true });
+        list.filter(n => (n.tag || "").startsWith("hr:")).forEach(n => n.close());
+      } catch (e) { /* trình duyệt không hỗ trợ includeTriggered */ }
+    }
+    async function syncReminders() {
+      if (!notifOn()) return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) return;
+      await clearReminders(reg);
+      const plan = reminderPlan();
+      const opts = p => ({ tag: p.tag, body: p.body, icon: "icon-192.png", badge: "icon-192.png", data: { url: "./index.html" } });
+      if (canTrigger()) {
+        for (const p of plan) {
+          try { await reg.showNotification(p.title, { ...opts(p), showTrigger: new TimestampTrigger(p.ts) }); } catch (e) { /* bỏ qua */ }
+        }
+      } else {
+        // Chưa có hẹn giờ trên máy: chỉ nhắc được khi app còn mở
+        plan.filter(p => p.ts - Date.now() < 12 * 3600e3).forEach(p => {
+          inAppTimers.push(setTimeout(() => reg.showNotification(p.title, opts(p)).catch(() => {}), p.ts - Date.now()));
+        });
+      }
+    }
+    function scheduleReminders() {
+      clearTimeout(reminderT);
+      reminderT = setTimeout(() => { syncReminders().catch(() => {}); }, 800);
+    }
+    function updateNotifBtn() {
+      const on = notifOn();
+      const b = $("notifBtn");
+      b.classList.toggle("on", on);
+      b.title = on ? "Nhắc giờ: đang bật (bấm để tắt)" : "Bật nhắc giờ cho thói quen";
+      b.setAttribute("aria-pressed", on);
+    }
+    $("notifBtn").onclick = async () => {
+      $("settingsMenu").open = false;
+      if (!notifSupported()) return toast("Trình duyệt này chưa hỗ trợ thông báo");
+      if (notifOn()) {
+        localStorage.setItem(NOTIF_KEY, "0");
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await clearReminders(reg);
+        updateNotifBtn();
+        return toast("Đã tắt nhắc giờ");
+      }
+      let perm = Notification.permission;
+      if (perm === "default") perm = await Notification.requestPermission();
+      if (perm !== "granted") return toast("Chưa được cho phép thông báo. Hãy bật trong cài đặt trang web.", undefined, undefined, 6000);
+      localStorage.setItem(NOTIF_KEY, "1");
+      updateNotifBtn();
+      scheduleReminders();
+      toast(canTrigger()
+        ? "Đã bật nhắc giờ (hẹn giờ ngay trên máy) ⏰"
+        : "Đã bật nhắc giờ. Trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.", undefined, undefined, 7000);
+    };
+    updateNotifBtn();
+
     let deferredInstall = null;
     window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; });
     window.addEventListener("appinstalled", () => { deferredInstall = null; toast("Đã cài đặt ứng dụng 🎉"); });

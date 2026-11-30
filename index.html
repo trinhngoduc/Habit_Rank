@@ -34,6 +34,7 @@
             <button class="settings-action" id="globalFreezeBtn" type="button" aria-label="Nghỉ hôm nay" title="Đóng băng toàn bộ chuỗi hôm nay">❄️</button>
             <button class="settings-action" id="previewBtn" type="button" aria-label="Xem thử giao diện" title="Xem thử giao diện các danh hiệu">🎨</button>
             <button class="settings-action" id="helpBtn" type="button" aria-label="Luật tính điểm" title="Cơ chế tính điểm">?</button>
+            <button class="settings-action" id="notifBtn" type="button" aria-label="Nhắc giờ" title="Bật nhắc giờ cho thói quen">🔔</button>
             <button class="settings-action" id="installBtn" type="button" aria-label="Cài đặt ứng dụng" title="Cài ứng dụng lên điện thoại">📲</button>
             <button class="settings-action" id="themeBtn" type="button" aria-label="Đổi giao diện Sáng/Tối" title="Sáng / Tối"><span id="themeIcon">🌓</span></button>
           </div>
@@ -62,7 +63,7 @@
         <div class="pane" id="paneStats"><div id="stats"></div></div>
       </div>
     </div>
-    <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Thói quen đã tích tự xếp xuống cuối. Nhấn giữ icon hoặc tên thói quen rồi kéo để đổi thứ tự.</p>
+    <p class="hint" id="listHint">Chạm ô ngày có lịch trên thanh tuần để tick bù hoặc đổi rank. Thói quen đã tích tạm xuống cuối, bỏ tích là về lại đúng chỗ. Nhấn giữ icon hoặc tên thói quen rồi kéo để đổi thứ tự.</p>
   </main>
 
   <!-- Modal Sửa Thói Quen -->
@@ -101,10 +102,15 @@
       </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
       <div class="opts slot-opts" id="editSlot">
-        <button class="opt on" type="button" data-sl="">Bất kỳ</button>
         <button class="opt" type="button" data-sl="morning">🌅 Sáng</button>
+        <button class="opt on" type="button" data-sl="">⏳ Bất kỳ</button>
         <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
         <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
+      </div>
+      <label class="lbl" for="editTime" style="display:block;margin-bottom:4px">Giờ cụ thể (tùy chọn, để xếp theo thời gian)</label>
+      <div class="time-row">
+        <input class="inp" id="editTime" type="time">
+        <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
       </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="editTypes">
@@ -164,10 +170,15 @@
       </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
       <div class="opts slot-opts" id="addSlot">
-        <button class="opt on" type="button" data-sl="">Bất kỳ</button>
         <button class="opt" type="button" data-sl="morning">🌅 Sáng</button>
+        <button class="opt on" type="button" data-sl="">⏳ Bất kỳ</button>
         <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
         <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
+      </div>
+      <label class="lbl" for="addTime" style="display:block;margin-bottom:4px">Giờ cụ thể (tùy chọn, để xếp theo thời gian)</label>
+      <div class="time-row">
+        <input class="inp" id="addTime" type="time">
+        <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
       </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="types">

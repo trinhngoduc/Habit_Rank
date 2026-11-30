@@ -1,5 +1,5 @@
 /* Atomic Rank — service worker: chạy offline, tự cập nhật khi có bản mới */
-const VERSION = "atomic-rank-v7";
+const VERSION = "atomic-rank-v8";
 const CORE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", event => {
@@ -36,5 +36,16 @@ self.addEventListener("fetch", event => {
         return res;
       })
       .catch(() => caches.match(req).then(hit => hit || (req.mode === "navigate" ? caches.match("index.html") : undefined)))
+  );
+});
+
+// Bấm vào thông báo nhắc giờ: mở lại app
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      for (const c of list) if ("focus" in c) return c.focus();
+      return self.clients.openWindow("./index.html");
+    })
   );
 });
