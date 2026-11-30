@@ -97,7 +97,7 @@
           <button class="opt" type="button" data-wn="5">5</button>
           <button class="opt" type="button" data-wn="6">6</button>
         </div>
-        <p class="weekly-hint">Chuỗi lửa tính theo số tuần liên tiếp đủ chỉ tiêu. Tuần chưa đủ thì chưa bị phạt cho tới hết Chủ nhật.</p>
+        <p class="weekly-hint">Mỗi lần tích được 1 lửa (3 lần/tuần = 3 lửa). Tuần nào thiếu chỉ tiêu thì chuỗi về 0, nhưng chưa bị tính cho tới hết Chủ nhật.</p>
       </div>
       <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
       <div class="opts" id="editTypes">
@@ -107,9 +107,9 @@
       <div id="editDiffWrap">
         <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
         <div class="opts" id="editDiff">
-          <button class="opt on" type="button" data-d="1">Thường · +10</button>
-          <button class="opt" type="button" data-d="2">Khó · +20</button>
-          <button class="opt" type="button" data-d="3">Rất khó · +35</button>
+          <button class="opt on" type="button" data-d="1">Thường · +20</button>
+          <button class="opt" type="button" data-d="2">Khó · +30</button>
+          <button class="opt" type="button" data-d="3">Rất khó · +45</button>
         </div>
       </div>
       <div id="editCritWrap" hidden>
@@ -163,9 +163,9 @@
       <div id="addDiffWrap">
         <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
         <div class="opts" id="addDiff">
-          <button class="opt on" type="button" data-d="1">Thường · +10</button>
-          <button class="opt" type="button" data-d="2">Khó · +20</button>
-          <button class="opt" type="button" data-d="3">Rất khó · +35</button>
+          <button class="opt on" type="button" data-d="1">Thường · +20</button>
+          <button class="opt" type="button" data-d="2">Khó · +30</button>
+          <button class="opt" type="button" data-d="3">Rất khó · +45</button>
         </div>
       </div>
       <div id="addCritWrap" hidden>
@@ -214,7 +214,7 @@
       <div class="help-grid">
         <div class="help-box">
           <b>⚔️ Quân công</b>
-          <p>Tích lũy để thăng cấp, <b>không bị trừ lùi</b>. Hoàn thành việc nhận <b>+10 đến +80</b> theo mức Quân công; hoàn thành 100% quân vụ trong ngày được thưởng thêm <b>+15</b>.</p>
+          <p>Tích lũy để thăng cấp, <b>không bị trừ lùi</b>. Hoàn thành việc nhận <b>+10 đến +60</b> theo mức Quân công; hoàn thành 100% quân vụ trong ngày được thưởng thêm <b>+15</b>.</p>
         </div>
         <div class="help-box">
           <b>📜 Điểm kỷ luật (0–100)</b>
@@ -241,7 +241,7 @@
 
       <ul class="help-notes">
         <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
-        <li><b>🎯 Thói quen theo tuần:</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Chuỗi lửa đếm theo <b>tuần</b> đủ chỉ tiêu (1 tuần tính như 7 ngày). Thiếu chỉ tiêu mới bị tính vào Điểm kỷ luật khi hết Chủ nhật.</li>
+        <li><b>🎯 Thói quen theo tuần:</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Mỗi lần tích được <b>1 lửa</b>, tuần thiếu chỉ tiêu thì chuỗi về 0. Thiếu chỉ tiêu chỉ bị tính vào Điểm kỷ luật khi hết Chủ nhật.</li>
                 <li><b>❄️ Ngày nghỉ toàn cục:</b> Bảo lưu chuỗi và Điểm kỷ luật; không cộng Quân công, không cập nhật kỷ luật.</li>
       </ul>
     </div>
@@ -288,19 +288,8 @@
           <button class="pv-sub" type="button" data-pvsub="2" aria-label="Bậc 2">★★</button>
           <button class="pv-sub" type="button" data-pvsub="3" aria-label="Bậc 3">★★★</button>
         </span>
-        <button class="pv-lib" type="button" data-pvlib aria-label="Xem mẫu các thành phần giao diện">Mẫu</button>
         <button class="pv-exit" type="button" data-pvexit aria-label="Thoát xem thử">Thoát</button>
       </div>
-    </div>
-  </div>
-
-  <div class="modal-bg" id="libModal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="libTitle">
-      <div class="modal-hdr">
-        <h2 id="libTitle">Thư viện giao diện</h2>
-        <button class="tbtn sq" id="closeLib" type="button" aria-label="Đóng">✕</button>
-      </div>
-      <div id="libBody"></div>
     </div>
   </div>
 

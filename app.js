@@ -196,7 +196,7 @@
       let startKey = habitStartKey(h);
       if (first && first < startKey) startKey = first;
       if (isWeekly(h)) {
-        // Chuỗi theo tuần, quy đổi ×7 để dùng chung mốc lửa
+        // Mỗi lần tích cộng 1 vào chuỗi; tuần thiếu chỉ tiêu thì về 0
         let chain = 0;
         let mon = mondayOf(new Date(startKey + "T00:00:00"));
         while (mon <= today) {
@@ -206,14 +206,11 @@
             const day = add(mon, i);
             if (day > today) break;
             const k = key(day);
-            if (isDone(h, k)) {
-              running++;
-              map[k] = (chain + (ws.target > 0 && running >= ws.target ? 1 : 0)) * 7;
-            }
+            if (isDone(h, k)) { running++; map[k] = chain + running; }
           }
           const isCurrent = add(mon, 6) >= today;
           if (ws.target > 0) {
-            if (ws.count >= ws.target) chain++;
+            if (ws.count >= ws.target) chain += ws.count;
             else if (!isCurrent) chain = 0;
           }
           mon = add(mon, 7);
@@ -733,27 +730,22 @@
       return !!(h.logs[k] && !h.logs[k].frozen);
     }
 
+    // Thói quen theo tuần: mỗi lần tích = 1 lửa. Tuần thiếu chỉ tiêu thì chuỗi về 0.
     function calcWeekly(h) {
       const startKey = habitStartKey(h);
-      const weeks = [];
+      let chain = 0, best = 0;
       let mon = mondayOf(new Date(startKey + "T00:00:00"));
       while (mon <= today) {
         const ws = weekStats(h, mon);
-        if (ws.target > 0) weeks.push({ met: ws.met, current: add(mon, 6) >= today });
+        const isCurrent = add(mon, 6) >= today;
+        if (ws.target > 0) {
+          if (ws.count >= ws.target || isCurrent) chain += ws.count;
+          else chain = 0;
+          if (chain > best) best = chain;
+        }
         mon = add(mon, 7);
       }
-      let cur = 0;
-      for (let i = weeks.length - 1; i >= 0; i--) {
-        if (weeks[i].met) cur++;
-        else if (weeks[i].current) continue;
-        else break;
-      }
-      let best = 0, run = 0;
-      weeks.forEach(w => {
-        if (w.met) { run++; if (run > best) best = run; }
-        else if (!w.current) run = 0;
-      });
-      return { cur, best, missed: false, weekly: true };
+      return { cur: chain, best, missed: false, weekly: true };
     }
 
     function calc(h) {
@@ -1244,10 +1236,10 @@
     }
 
     // Đồng = Thường (+10) để công bằng; mỗi mức sau tăng dần ~1,45 lần
-    const RANK_XP = [10, 15, 22, 32, 45, 60];
+    const RANK_XP = [10, 15, 20, 30, 45, 60];
     // Thói quen không phân cấp nhưng khó/quan trọng: chọn độ khó
     const DIFF_NAMES = ["Thường", "Khó", "Rất khó"];
-    const DIFF_XP = [10, 20, 35];
+    const DIFF_XP = [20, 30, 45];   // Thường = Vàng, Khó = Kim Cương, Rất khó = Cao Thủ
 
     function habitStartKey(h) {
       const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -1545,13 +1537,13 @@
         ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</button>`
         : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
 
-      const eqDays = s.weekly ? s.cur * 7 : s.cur;
+      const eqDays = s.cur;
       const ft = flameTier(eqDays);
       const wk = isWeekly(h) ? weekStats(h, today) : null;
       const wkPill = wk ? `<span class="wk-prog${wk.met ? " met" : ""}" title="Tuần này: ${wk.count}/${wk.target} lần" data-tip="Thói quen theo tuần: đã tích ${wk.count}/${wk.target} lần tuần này, không cần cố định thứ.">${wk.count}/${wk.target}</span>` : "";
       const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
       const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
-      const flTitle = `Chuỗi hiện tại ${s.cur} ${s.weekly ? "tuần" : "ngày"}${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
+      const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
 
       return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : "")}" data-habit-id="${h.id}">
         <div class="top">
@@ -1559,7 +1551,7 @@
           <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
             <div class="name-row">
               <div class="name">${h.name}</div>
-              <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}${s.weekly ? '<small class="fl-u">T</small>' : ""}</span>
+              <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
               ${wkPill}
             </div>
           </div>
@@ -1583,110 +1575,231 @@
     }
 
     // ---- Render Tab Thống Kê & Heatmap ----
+    // ---- Tab Thống kê: tổng quan trước, chi tiết khi cần ----
+    let statMo = 0;        // 0 = tháng này, -1 = tháng trước…
+    let statOpen = null;   // thói quen đang mở chi tiết (mỗi lần chỉ mở một)
+    const WD_FULL = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+
+    function monthInfo(off) {
+      const first = new Date(today.getFullYear(), today.getMonth() + off, 1);
+      const y = first.getFullYear(), mo = first.getMonth();
+      const dim = new Date(y, mo + 1, 0).getDate();
+      return { y, mo, dim, first, upto: off === 0 ? today.getDate() : dim };
+    }
+
+    // Tổng hợp mọi thói quen trong một tháng (ngày hôm nay chưa xong thì chưa tính là bỏ lỡ)
+    function monthAgg(off) {
+      const m = monthInfo(off);
+      const starts = new Map(H.map(h => [h.id, habitStartKey(h)]));
+      const days = [];
+      const wd = Array.from({ length: 7 }, () => ({ d: 0, a: 0 }));
+      let done = 0, due = 0, perfect = 0;
+      for (let dd = 1; dd <= m.upto; dd++) {
+        const dt = new Date(m.y, m.mo, dd), k = key(dt);
+        let a = 0, x = 0;
+        if (!globalRest[k]) {
+          H.forEach(h => {
+            if (k < starts.get(h.id)) return;
+            const dn = isDone(h, k);
+            if (isWeekly(h)) { if (dn) { a++; x++; } return; }
+            if (!isScheduled(h, dt)) return;
+            if (!dn && (isFrozen(h, k) || k === tk)) return;
+            a++;
+            if (dn) x++;
+          });
+        }
+        days[dd] = { a, x };
+        done += x; due += a;
+        if (a > 0 && x === a) perfect++;
+        const w = (dt.getDay() + 6) % 7;
+        wd[w].d += x; wd[w].a += a;
+      }
+      return { m, days, wd, done, due, perfect, rate: due ? done / due : null };
+    }
+
+    // Số liệu một thói quen trong một tháng
+    function habitMonth(h, off) {
+      const m = monthInfo(off), start = habitStartKey(h), rk = h.type === "ranked";
+      let done = 0, due = 0, best = 0, elapsed = 0;
+      for (let dd = 1; dd <= m.upto; dd++) {
+        const dt = new Date(m.y, m.mo, dd), k = key(dt);
+        const dn = isDone(h, k);
+        if (dn) { done++; if (rk) best = Math.max(best, h.logs[k].rank || 0); }
+        if (k < start || globalRest[k]) continue;
+        elapsed++;
+        if (isWeekly(h) || !isScheduled(h, dt)) continue;
+        if (!dn && (isFrozen(h, k) || k === tk)) continue;
+        due++;
+      }
+      if (isWeekly(h)) due = elapsed ? Math.max(1, Math.round((h.weekly * elapsed) / 7)) : 0;
+      return { done, due, best, rate: due ? Math.min(1, done / due) : null };
+    }
+
     function renderStats() {
-      $("stats").innerHTML = H.length ? H.map(h => {
-        const rk = h.type === "ranked";
-        const s = calc(h);
-        const doneCount = Object.keys(h.logs).filter(k => isDone(h, k)).length;
-        const br = bestRank(h);
-        const selK = hmSel[h.id];
-        let n30 = 0;
-        let cells = "";
+      const el = $("stats");
+      if (!H.length) { el.innerHTML = '<p class="hint">Chưa có dữ liệu thống kê.</p>'; return; }
 
-        for (let i = 0; i < 30; i++) {
-          if (isDone(h, key(add(today, -i)))) n30++;
-        }
+      // Giới hạn lùi tháng: không lùi quá tháng bắt đầu sớm nhất
+      const earliest = H.map(habitStartKey).sort()[0] || tk;
+      const idxOf = (y, mo) => y * 12 + mo;
+      const eIdx = idxOf(+earliest.slice(0, 4), +earliest.slice(5, 7) - 1);
+      statMo = Math.min(0, statMo);
+      const cur = monthInfo(statMo);
+      while (statMo < 0 && idxOf(cur.y, cur.mo) < eIdx) { statMo++; return renderStats(); }
+      const canPrev = idxOf(monthInfo(statMo - 1).y, monthInfo(statMo - 1).mo) >= eIdx && statMo > -24;
+      const agg = monthAgg(statMo), prevAgg = monthAgg(statMo - 1);
+      const pct = r => (r == null ? "–" : Math.round(r * 100) + "%");
 
-        const cellHtml = d => {
-          const k = key(d);
-          if (k > tk) return '<button class="f" disabled></button>';
-          const done = isDone(h, k);
-          const frz = isFrozen(h, k) && !done;
-          const isSel = selK === k;
-          const rVal = done && rk ? h.logs[k].rank : 0;
-          const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
-          const cls = [done && "on", rVal && "rk-cell", frz && "frz", isSel && "sel-hm"].filter(Boolean).join(" ");
-          const inner = rVal
-            ? `<span class="hm-d">${d.getDate()}</span>${sh(rVal)}`
-            : (frz ? `<span class="hm-d">${d.getDate()}</span>${FROST}` : d.getDate());
-          return `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}${frz ? " · Ngày nghỉ" : ""}">${inner}</button>`;
-        };
-
-        const curPage = hmPage[h.id] ?? 2;
-        let pages = "";
-        let pageTabs = "";
-        for (let i = 0; i < 3; i++) {
-          const md = new Date(today.getFullYear(), today.getMonth() - (2 - i), 1);
-          const y = md.getFullYear(), mo = md.getMonth();
-          const dim = new Date(y, mo + 1, 0).getDate();
-          const lead = (md.getDay() + 6) % 7;
-          const upto = i === 2 ? today.getDate() : dim;
-          let mc = "";
-          let mDone = 0;
-          for (let b = 0; b < lead; b++) mc += '<span class="f-blank"></span>';
-          for (let dd = 1; dd <= dim; dd++) {
-            const dt = new Date(y, mo, dd);
-            if (isDone(h, key(dt))) mDone++;
-            mc += cellHtml(dt);
-          }
-          const startK = habitStartKey(h);
-          let elapsed = 0, mBest = 0;
-          for (let dd = 1; dd <= upto; dd++) {
-            const kk = key(new Date(y, mo, dd));
-            if (kk >= startK) elapsed++;
-            if (rk && isDone(h, kk)) mBest = Math.max(mBest, h.logs[kk].rank || 0);
-          }
-          const mPct = Math.min(100, Math.round((mDone / Math.max(1, elapsed)) * 100));
-          const unit = s.weekly ? "tuần" : "ngày";
-          const statRow = `<div class="stat-row">
-            <div><b>${mPct}%</b><span>Tỉ lệ</span></div>
-            <div><b>${mDone}</b><span>Ngày xong</span></div>
-            ${rk ? `<div>${mBest ? sh(mBest) : "<b>–</b>"}<span>Cao nhất</span></div>` : ""}
-            <div class="all"><b>${s.best}</b><span>🏆 Kỷ lục (${unit})</span></div>
-          </div>`;
-          pages += `<div class="hm-page"><div class="hm-title"><b>Tháng ${mo + 1}/${y}</b><span>${mDone}/${upto} ngày</span></div><div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${mc}</div>${statRow}</div>`;
-          pageTabs += `<button type="button" class="hm-tab${i === curPage ? " on" : ""}" data-h="${h.id}" data-hmpage="${i}">Tháng ${mo + 1}</button>`;
-        }
-        const pagerHtml = `<div class="hm-wrap"><div class="hm-tabs">${pageTabs}</div><div class="hm-pager" data-pager="${h.id}">${pages}</div></div>`;
-
-        let editor = "";
-        if (selK) {
-          const done = isDone(h, selK);
-          const frz = isFrozen(h, selK) && !done;
-          const labelDate = `${selK.slice(8, 10)}/${selK.slice(5, 7)}/${selK.slice(0, 4)}`;
-          const statusTxt = done
-            ? (rk ? `Đạt Quân công ${RANKS[h.logs[selK].rank - 1]}` : "Đã hoàn thành")
-            : (frz ? "Đang đóng băng (❄️)" : "Chưa hoàn thành");
-
-          editor = `<div class="hm-editor">
-            <div><b>Ngày ${labelDate}:</b> <span class="lbl">${statusTxt}</span></div>
-            <div style="display:flex;gap:4px">
-              ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : ""}
-              <button class="opt${h.logs[selK]?.frozen ? " on" : ""}${(!h.logs[selK]?.frozen && !canFreeze(h, selK).ok) ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${(!h.logs[selK]?.frozen && !canFreeze(h, selK).ok) ? escapeHtml(canFreeze(h, selK).msg) : "Nghỉ ngày này"}">❄️ Nghỉ</button>
-              <button class="mbtn" data-h="${h.id}" data-hmclose="1">✕</button>
-            </div>
-            ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
-              const on = done && h.logs[selK].rank === i + 1;
-              return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${r} <small>+${RANK_XP[i]}</small></button>`;
-            }).join("")}</div>` : ""}
-          </div>`;
-        }
-
-        return `<section class="card" style="padding:12px 13px;margin-bottom:10px">
-          <div class="top" style="margin-bottom:4px">
-            <div class="ico" style="width:38px;height:38px">${escapeHtml(h.icon || "✨")}</div>
-            <div class="meta">
-              <div class="name">${h.name}</div>
-              <div class="lbl">Chạm ô ngày để tick bù · Kỷ lục tính toàn bộ</div>
-            </div>
+      // --- Lịch tổng quan: ô ngày đậm nhạt theo tỉ lệ hoàn thành ---
+      const lead = (cur.first.getDay() + 6) % 7;
+      let cells = "";
+      for (let b = 0; b < lead; b++) cells += '<span class="ov-blank"></span>';
+      for (let dd = 1; dd <= cur.dim; dd++) {
+        const d = agg.days[dd];
+        const k = key(new Date(cur.y, cur.mo, dd));
+        let lv = "n";
+        if (d && d.a > 0) { const r = d.x / d.a; lv = r >= 1 ? "4" : r >= 0.67 ? "3" : r >= 0.34 ? "2" : "1"; }
+        if (!d) lv = "f";
+        const tip = d && d.a ? `${dd}/${cur.mo + 1}: ${d.x}/${d.a} thói quen` : `${dd}/${cur.mo + 1}`;
+        cells += `<span class="ov-cell lv${lv}${k === tk ? " now" : ""}" title="${tip}">${dd}</span>`;
+      }
+      let dTxt = "–", dCls = "flat";
+      if (agg.rate != null && prevAgg.rate != null && prevAgg.due >= 3) {
+        const dv = Math.round((agg.rate - prevAgg.rate) * 100);
+        if (dv >= 2) { dTxt = `▲ ${dv}%`; dCls = "up"; } else if (dv <= -2) { dTxt = `▼ ${Math.abs(dv)}%`; dCls = "down"; } else { dTxt = "≈ 0%"; }
+      }
+      const overview = `
+        <section class="card ov-card">
+          <div class="stat-nav">
+            <button type="button" class="nav-btn" data-statmo="-1" aria-label="Tháng trước" ${canPrev ? "" : "disabled"}>‹</button>
+            <b>Tháng ${cur.mo + 1}/${cur.y}</b>
+            <button type="button" class="nav-btn" data-statmo="1" aria-label="Tháng sau" ${statMo >= 0 ? "disabled" : ""}>›</button>
           </div>
-          ${pagerHtml}
-          ${editor}
+          <div class="ov-week">${DAYS.map(d => `<span>${d}</span>`).join("")}</div>
+          <div class="ov-grid">${cells}</div>
+          <div class="ov-legend"><span>Ít</span><i class="ov-cell lv1"></i><i class="ov-cell lv2"></i><i class="ov-cell lv3"></i><i class="ov-cell lv4"></i><span>Đủ hết</span></div>
+          <div class="stat-row four">
+            <div><b>${pct(agg.rate)}</b><span>Tỉ lệ tháng</span></div>
+            <div><b>${agg.perfect}</b><span>Ngày đủ 100%</span></div>
+            <div><b>${agg.done}</b><span>Lượt tích</span></div>
+            <div class="${dCls}"><b>${dTxt}</b><span>So tháng trước</span></div>
+          </div>
         </section>`;
-      }).join("") : '<p class="hint">Chưa có dữ liệu thống kê.</p>';
-      document.querySelectorAll("#stats .hm-pager").forEach(p => {
-        p.scrollLeft = hmLeft(p, hmPage[p.dataset.pager] ?? 2);
+
+      // --- Mỗi thói quen một hàng gọn ---
+      const rows = H.map(h => {
+        const mCur = habitMonth(h, statMo), mPrev = habitMonth(h, statMo - 1);
+        const delta = mCur.rate != null && mPrev.rate != null && mPrev.due >= 3 ? Math.round((mCur.rate - mPrev.rate) * 100) : null;
+        return { h, mCur, delta };
+      }).sort((a, b) => {
+        const ra = a.mCur.rate ?? 2, rb = b.mCur.rate ?? 2;   // chưa có dữ liệu xuống cuối
+        return ra - rb || (a.delta ?? 0) - (b.delta ?? 0);
       });
+
+      // --- Nhận xét ngắn ---
+      const ins = [];
+      const wdR = agg.wd.map((w, i) => ({ i, r: w.a >= 3 ? w.d / w.a : null })).filter(x => x.r !== null);
+      if (wdR.length >= 3 && agg.rate != null) {
+        const lo = wdR.reduce((p, c) => (c.r < p.r ? c : p));
+        if (agg.rate - lo.r >= 0.12) ins.push(`📉 Hay bỏ lỡ nhất vào <b>${WD_FULL[lo.i]}</b> (xong ${Math.round(lo.r * 100)}%)`);
+      }
+      const withD = rows.filter(r => r.delta !== null);
+      const drop = withD.reduce((p, c) => (!p || c.delta < p.delta ? c : p), null);
+      const rise = withD.reduce((p, c) => (!p || c.delta > p.delta ? c : p), null);
+      if (drop && drop.delta <= -10) ins.push(`⚠️ <b>${escapeHtml(drop.h.name)}</b> tụt ${Math.abs(drop.delta)}% so với tháng trước`);
+      if (rise && rise.delta >= 10) ins.push(`🚀 <b>${escapeHtml(rise.h.name)}</b> tăng ${rise.delta}% so với tháng trước`);
+      if (!ins.length) {
+        const top = rows.filter(r => r.mCur.due >= 5).sort((a, b) => b.mCur.rate - a.mCur.rate)[0];
+        if (top && top.mCur.rate >= 0.7) ins.push(`🏅 Đều đặn nhất: <b>${escapeHtml(top.h.name)}</b> (${pct(top.mCur.rate)})`);
+      }
+      const insHtml = ins.length ? `<section class="card ins-card"><b>Nhận xét</b>${ins.slice(0, 3).map(t => `<p>${t}</p>`).join("")}</section>` : "";
+
+      const rowsHtml = rows.map(({ h, mCur, delta }) => {
+        const rk = h.type === "ranked";
+        const open = statOpen === h.id;
+        const rate = mCur.rate;
+        const tone = rate == null ? "na" : rate >= 0.85 ? "hi" : rate >= 0.6 ? "mid" : "lo";
+        const dHtml = delta == null ? "" : `<span class="srow-d ${delta >= 2 ? "up" : delta <= -2 ? "down" : "flat"}">${delta >= 2 ? "▲" : delta <= -2 ? "▼" : "≈"}${Math.abs(delta) >= 2 ? Math.abs(delta) : ""}</span>`;
+
+        // dải 28 ngày gần nhất tính tới cuối tháng đang xem
+        const endD = new Date(cur.y, cur.mo, cur.upto);
+        const start = habitStartKey(h);
+        let strip = "";
+        for (let i = 27; i >= 0; i--) {
+          const dt = add(endD, -i), k = key(dt);
+          const dn = isDone(h, k);
+          let cls = "n";
+          if (dn) cls = "on";
+          else if (isFrozen(h, k)) cls = "frz";
+          else if (k >= start && k < tk && !isWeekly(h) && isScheduled(h, dt) && !globalRest[k]) cls = "miss";
+          const col = dn ? (rk ? `var(--r${h.logs[k].rank || 1})` : "var(--ok)") : "";
+          strip += `<i class="sd ${cls}"${col ? ` style="--c:${col}"` : ""}></i>`;
+        }
+
+        let detail = "";
+        if (open) {
+          const s = calc(h);
+          const selK = hmSel[h.id];
+          let hc = "";
+          for (let b = 0; b < lead; b++) hc += '<span class="f-blank"></span>';
+          for (let dd = 1; dd <= cur.dim; dd++) {
+            const d = new Date(cur.y, cur.mo, dd), k = key(d);
+            if (k > tk) { hc += '<button class="f" disabled></button>'; continue; }
+            const done = isDone(h, k), frz = isFrozen(h, k) && !done;
+            const rVal = done && rk ? h.logs[k].rank : 0;
+            const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
+            const cls = [done && "on", rVal && "rk-cell", frz && "frz", selK === k && "sel-hm"].filter(Boolean).join(" ");
+            const inner = rVal ? `<span class="hm-d">${dd}</span>${sh(rVal)}` : (frz ? `<span class="hm-d">${dd}</span>${FROST}` : dd);
+            hc += `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}${frz ? " · Ngày nghỉ" : ""}">${inner}</button>`;
+          }
+          let editor = "";
+          if (selK) {
+            const done = isDone(h, selK), frz = isFrozen(h, selK) && !done;
+            const labelDate = `${selK.slice(8, 10)}/${selK.slice(5, 7)}/${selK.slice(0, 4)}`;
+            const statusTxt = done ? (rk ? `Đạt Quân công ${RANKS[h.logs[selK].rank - 1]}` : "Đã hoàn thành") : (frz ? "Đang đóng băng (❄️)" : "Chưa hoàn thành");
+            const fz = !h.logs[selK]?.frozen && !canFreeze(h, selK).ok;
+            editor = `<div class="hm-editor">
+              <div><b>Ngày ${labelDate}:</b> <span class="lbl">${statusTxt}</span></div>
+              <div style="display:flex;gap:4px">
+                ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : ""}
+                <button class="opt${h.logs[selK]?.frozen ? " on" : ""}${fz ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${fz ? escapeHtml(canFreeze(h, selK).msg) : "Nghỉ ngày này"}">❄️ Nghỉ</button>
+                <button class="mbtn" data-h="${h.id}" data-hmclose="1">✕</button>
+              </div>
+              ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
+                const on = done && h.logs[selK].rank === i + 1;
+                return `<button class="opt${on ? " on" : ""}" data-h="${h.id}" data-hmrank="${selK}:${i + 1}">${r} <small>+${RANK_XP[i]}</small></button>`;
+              }).join("")}</div>` : ""}
+            </div>`;
+          }
+          detail = `<div class="srow-detail">
+            <div class="hm-page">
+              <div class="hm-title"><b>Chạm ô ngày để xem hoặc tick bù</b><span>${mCur.done}/${cur.upto} ngày</span></div>
+              <div class="heat">${DAYS.map(d => `<span class="dn" style="text-align:center">${d}</span>`).join("")}${hc}</div>
+              <div class="stat-row">
+                <div><b>${pct(rate)}</b><span>Tỉ lệ tháng</span></div>
+                <div><b>${mCur.done}</b><span>Ngày xong</span></div>
+                ${rk ? `<div>${mCur.best ? sh(mCur.best) : "<b>–</b>"}<span>Cao nhất</span></div>` : ""}
+                <div class="all"><b>${s.best}</b><span>🏆 Kỷ lục</span></div>
+              </div>
+            </div>
+            ${editor}
+          </div>`;
+        }
+
+        return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
+          <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
+            <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
+            <span class="srow-name">${escapeHtml(h.name)}</span>
+            <span class="srow-rate ${tone}">${pct(rate)}</span>
+            ${dHtml || '<span class="srow-d none"></span>'}
+            <i class="srow-chev" aria-hidden="true">›</i>
+            <span class="srow-strip" aria-hidden="true">${strip}</span>
+          </button>
+          ${detail}
+        </section>`;
+      }).join("");
+
+      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div>${rowsHtml}</div>`;
     }
 
     function hmLeft(p, idx) {
@@ -2150,43 +2263,10 @@
     }
 
     // ---- Thư viện giao diện (xem trước lửa, đóng băng, huy hiệu...) + bảng chú thích điểm ----
-    function renderLibrary() {
-      const flames = FLAME_AT.map((n, i) => `<div class="lib-item"><span class="fl lit hot ft${i + 1}"><span>${flameSvg(i + 1)}</span>${n}</span><small>${FLAME_NAMES[i + 1]}<br>${n}+ ngày · ${bonusTxt(i + 1)}</small></div>`).join("");
-      const ranks = RANKS.map((r, i) => `<div class="lib-item">${sh(i + 1)}<b>${r}</b><small>+${RANK_XP[i]} Quân công</small></div>`).join("");
-      const diffs = DIFF_NAMES.map((n, i) => `<div class="lib-item"><span class="lib-diff">${"●".repeat(i + 1)}</span><b>${n}</b><small>+${DIFF_XP[i]} Quân công</small></div>`).join("");
-      $("libBody").innerHTML = `
-        <h3 class="lib-h">Chuỗi lửa · đã tích hôm nay (phát sáng)</h3>
-        <div class="lib-row">${flames}</div>
-        <h3 class="lib-h">Chuỗi lửa · các trạng thái khác</h3>
-        <div class="lib-row">
-          <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg(2)}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
-          <div class="lib-item"><span class="fl"><span>${flameSvg(1)}</span>0</span><small>Chưa có chuỗi</small></div>
-          <div class="lib-item"><span class="fl frz"><span>${FROST}</span>0</span><small>Đang nghỉ</small></div>
-        </div>
-        <h3 class="lib-h">Ô ngày trên thanh tuần</h3>
-        <div class="lib-row">
-          <div class="lib-item"><span class="lib-cell on">✓</span><small>Đã tích</small></div>
-          <div class="lib-item"><span class="lib-cell frz">${FROST}</span><small>Ngày nghỉ<br>(đóng băng)</small></div>
-          <div class="lib-item"><span class="lib-cell"></span><small>Chưa tích</small></div>
-        </div>
-        <h3 class="lib-h">Mức Quân công (thói quen phân cấp)</h3>
-        <div class="lib-row">${ranks}</div>
-        <h3 class="lib-h">Độ khó (thói quen thường)</h3>
-        <div class="lib-row">${diffs}</div>
-      `;
-    }
-
-    function closeLibrary() {
-      $("libModal").hidden = true;
-      updateModalScrollLock();
-    }
-    $("closeLib").onclick = closeLibrary;
-    $("libModal").addEventListener("click", e => { if (e.target === $("libModal")) closeLibrary(); });
-
     function renderHelpPoints() {
-      const chip = (n, v) => `<span class="pt"><em>${n}</em><b>+${v}</b></span>`;
-      const rk = RANKS.map((r, i) => chip(r, RANK_XP[i])).join("");
-      const df = DIFF_NAMES.map((n, i) => chip(n, DIFF_XP[i])).join("");
+      const chip = (n, v, icon = "") => `<span class="pt">${icon}<em>${n}</em><b>+${v}</b></span>`;
+      const rk = RANKS.map((r, i) => chip(r, RANK_XP[i], sh(i + 1))).join("");
+      const df = DIFF_NAMES.map((n, i) => chip(`${n} (= ${RANKS[[2, 3, 4][i]]})`, DIFF_XP[i], `<span class="pt-dots">${"●".repeat(i + 1)}</span>`)).join("");
       const fl = FLAME_AT.map((n, i) => `
         <div class="help-flame ft${i + 1}">
           <span class="fl lit hot ft${i + 1}"><span>${flameSvg(i + 1)}</span></span>
@@ -2198,12 +2278,25 @@
           <b>🎯 Điểm Quân công mỗi lần tích</b>
           <div class="pt-group"><h4>Thói quen phân cấp</h4><div class="pts">${rk}</div></div>
           <div class="pt-group"><h4>Thói quen thường (chọn độ khó khi tạo)</h4><div class="pts">${df}</div></div>
-          <p>Mức <b>Đồng</b> và <b>Thường</b> bằng nhau (+10), càng khó điểm càng cao. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
+          <p>Độ khó của thói quen thường tương ứng mức Quân công: <b>Thường = Vàng</b>, <b>Khó = Kim Cương</b>, <b>Rất khó = Cao Thủ</b>. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
         </div>
         <div class="help-box" style="margin-bottom:10px">
           <b>🔥 Chuỗi lửa &amp; thưởng Quân công</b>
           <p>Số bên cạnh lửa là số ngày tích liên tiếp. Mỗi lần lên mốc lửa, điểm Quân công của thói quen đó khi tick được cộng thêm theo bảng dưới. Mốc sau xa gấp nhiều lần mốc trước. Lửa sáng rực khi đã tích hôm nay, nhạt khi đang chờ tích.</p>
           <div class="help-flames">${fl}</div>
+        </div>
+        <div class="help-box" style="margin-bottom:10px">
+          <b>🔎 Ký hiệu thường gặp</b>
+          <div class="lib-row" style="margin-top:10px">
+            <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg(2)}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
+            <div class="lib-item"><span class="fl"><span>${flameSvg(1)}</span>0</span><small>Chưa có chuỗi</small></div>
+            <div class="lib-item"><span class="fl frz"><span>${FROST}</span>0</span><small>Đang nghỉ</small></div>
+          </div>
+          <div class="lib-row" style="margin-top:12px">
+            <div class="lib-item"><span class="lib-cell on">✓</span><small>Đã tích</small></div>
+            <div class="lib-item"><span class="lib-cell frz">${FROST}</span><small>Ngày nghỉ<br>(đóng băng)</small></div>
+            <div class="lib-item"><span class="lib-cell"></span><small>Chưa tích</small></div>
+          </div>
         </div>
         <div class="help-box" style="margin-bottom:10px">
           <b>★ Sao bậc &amp; ❄️ Nghỉ</b>
@@ -2248,12 +2341,6 @@
         setPreview(calcCareer().info.lv - 1);
       };
       bar.addEventListener("click", e => {
-        if (e.target.closest("[data-pvlib]")) {
-          renderLibrary();
-          $("libModal").hidden = false;
-          updateModalScrollLock();
-          return;
-        }
         const chip = e.target.closest("[data-pvtitle]");
         if (chip) return setPreview(Number(chip.dataset.pvtitle) * 3 + (previewLv % 3));
         const sub = e.target.closest("[data-pvsub]");
@@ -2314,7 +2401,7 @@
     function celebrate(h, k, rect, pb, pc, prevInfo) {
       const l = h.logs[k];
       const s = calc(h);
-      const mul = s.weekly ? 7 : 1;
+      const mul = 1;
       const eq = s.cur * mul, pe = pc * mul;
       const rk = h.type === "ranked";
       const career = calcCareer();
@@ -2327,7 +2414,7 @@
         toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
       } else if (flameTier(eq) > flameTier(pe) && flameTier(eq) >= 2) {
         const ft = flameTier(eq);
-        toast(`${s.cur} ${s.weekly ? "tuần" : "ngày"} liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
+        toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
       } else if (k === tk && H.length && H.every(x => isDone(x, tk) || isFrozen(x, tk))) {
         toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
       }
@@ -2365,7 +2452,6 @@
       if (!$("rankGalleryModal").hidden) closeRankGalleryModal();
       if (!$("promoModal").hidden) closePromotion();
       if (!$("resetModal").hidden) closeResetModal();
-      if (!$("libModal").hidden) closeLibrary();
     });
 
     // ---- Kéo thả thói quen (Drag & Drop) ----
@@ -2785,11 +2871,14 @@
     $("stats").addEventListener("click", e => {
       const t = e.target.closest("button");
       if (!t || t.disabled) return;
-      if (t.dataset.hmpage !== undefined) {
-        const p = t.closest(".hm-wrap").querySelector(".hm-pager");
-        const idx = Number(t.dataset.hmpage);
-        hmPage[t.dataset.h] = idx;
-        p.scrollTo({ left: hmLeft(p, idx), behavior: reduceMotion() ? "auto" : "smooth" });
+      if (t.dataset.statmo) {
+        statMo = Math.min(0, statMo + Number(t.dataset.statmo));
+        renderStats();
+        return;
+      }
+      if (t.dataset.statopen) {
+        statOpen = statOpen === t.dataset.h ? null : t.dataset.h;
+        renderStats();
         return;
       }
       const h = H.find(x => x.id === t.dataset.h);
