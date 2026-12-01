@@ -1,0 +1,52 @@
+'use strict';
+/* focus-actions.js — Hộp thoại khối giờ, mọi hành động bấm/nhập/kéo thả.
+   Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
+/* ---------- Hộp thoại việc / khối giờ ---------- */
+function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
+ $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
+ <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
+ <div class="fa"><button data-a="bp">▶ Tập trung</button><button data-a="bedit">Sửa việc</button></div><div class="fa"><button data-a="gp">📅 Đồng bộ Google Calendar</button></div>
+ <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
+/* ---------- Hành động ---------- */
+const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(360,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
+const minOf=(e,el)=>360+e.clientY-el.getBoundingClientRect().top;
+const A={
+go:id=>{if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
+menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
+addl:()=>{const n=prompt('Tên danh sách mới');if(!n||!n.trim())return;const id=uid();S.lists.push({id,n:n.trim(),c:['#e5484d','#f5a524','#30a46c','#8e4ec6','#0091ff','#e93d82'][S.lists.length%6]});save();A.go('l:'+id)},
+lmore:()=>{const l=S.lists.find(x=>x.id===flt.slice(2));if(!l)return;const n=prompt('Đổi tên danh sách (để trống để xóa)',l.n);if(n===null)return;
+ if(!n.trim()){if(l.id==='inbox')return alert('Không xóa được Hộp thư');S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);flt='today'}else l.n=n.trim();save();render()},
+open:id=>{sel=id;render()},back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;render()},close:()=>$('#dl').close(),
+ck:id=>{const t=task(id);if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false)}else t.done=!t.done;save();render()},
+pri:id=>{task(sel).p=+id;save();render()},sk:id=>{const x=task(sel).sub[+id];x.d=!x.d;save();render()},sd:id=>{task(sel).sub.splice(+id,1);save();render()},
+rmv:()=>{if(!confirm('Xóa việc này?'))return;const id=sel;S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(t=>t.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);sel=null;save();render()},
+cday:id=>{day=id;render()},cmn:id=>{cm=+id?cm+ +id:0;render()},cmode:id=>{cmode=id;render()},
+play:id=>{$('#dl').open&&$('#dl').close();if(P.run&&P.tid!==id&&!confirm('Đang tập trung việc khác. Chuyển sang việc này?'))return;if(P.run)pStop();
+ P.tid=id;if(P.mode==='b'){P.mode='f';P.left=pTotal()}pStart();if(matchMedia('(min-width:900px)').matches){view='focus';sel=null;render()}else $('#pomo').classList.add('open')},
+sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
+day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
+slot:(id,b,e)=>{if(pick)place(pick,minOf(e,b))},blk:id=>openBlock(id),
+bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
+bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
+bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
+pp:()=>P.run?pPause():pStart(),pstop:()=>pStop(),pskip:()=>pEnd(false),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),
+dur:id=>{if(P.run)return;S.cfg.f=+id;if(P.mode==='f')P.left=pTotal();save();pSave();renderPomo()},
+sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=>gSync(),
+gset:()=>{const u=prompt('Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec):',S.gs||'');if(u===null)return;const k=prompt('Mật khẩu bạn đặt trong script (biến KEY):',S.gk||'');if(k===null)return;S.gs=u.trim();S.gk=k.trim();save(1);if(S.gs)gSync()},
+rm:async()=>{if(!('Notification' in window))return alert('Trình duyệt chưa hỗ trợ thông báo');if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;S.cfg.rm=!S.cfg.rm;save();render();
+ alert(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy).':'Đã bật nhắc trước 5 phút, nhưng trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.'):'Đã tắt nhắc giờ.')}};
+document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
+function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0};
+ v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)#(\S+)/g,(m,a,g)=>{o.tags.push(g);return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});
+ if(flt==='today')o.due=o.due||dstr();if(flt==='tmr')o.due=o.due||dstr(1);if(flt.startsWith('l:'))o.l=flt.slice(2);if(flt.startsWith('t:')&&!o.tags.includes(flt.slice(2)))o.tags.push(flt.slice(2));
+ o.t=v.trim();if(!o.t)return;S.tasks.push(o);save();render();$('#q')?.focus()}
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value?.trim();if(!v)return;if(e.target.id==='q')qadd(v);else if(e.target.id==='sa'){const t=task(sel);(t.sub=t.sub||[]).push({t:v,d:false});save();render();$('#sa').focus()}});
+const setF=(t,f,el)=>{const v=el.value;if(f==='tags')t.tags=v.split(/[\s,]+/).map(x=>x.replace(/^#/,'')).filter(Boolean);else if(f==='est')t.est=+v||0;else t[f]=v};
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save()}});
+document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();render(true)}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('pmTask')){P.tid=e.target.value||null;pSave();renderPomo()}});
+document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c)e.dataTransfer.setData('text/plain',c.dataset.drag)});
+document.addEventListener('dragover',e=>{if(e.target.closest('.quad,.tg'))e.preventDefault()});
+document.addEventListener('drop',e=>{const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg');if(!t)return;e.preventDefault();
+ if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g))});
+

@@ -1,0 +1,36 @@
+'use strict';
+/* focus-calendar.js — Kéo đổi độ dài khối, nhắc giờ, đồng bộ Google Calendar 2 chiều.
+   Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
+/* ---------- Kéo mép dưới để đổi độ dài khối ---------- */
+let rz=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));rz.bl.style.height=Math.max(rz.b.d,24)+'px'});
+document.addEventListener('pointerup',()=>{if(rz){rz.b.mu=Date.now();rz=null;save();render()}});
+
+/* ---------- Nhắc trước 5 phút (hẹn giờ trên máy nếu trình duyệt hỗ trợ, nếu không thì khi app đang mở) ---------- */
+let tms=[];const TRIG=()=>'Notification' in window&&'showTrigger' in Notification.prototype&&typeof TimestampTrigger!=='undefined';
+async function remind(){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
+ try{(await reg.getNotifications({includeTriggered:true})).filter(n=>(n.tag||'').startsWith('bk:')).forEach(n=>n.close())}catch(e){}
+ tms.forEach(clearTimeout);tms=[];if(!S.cfg.rm)return;const now=Date.now();
+ S.blocks.forEach(b=>{const t=task(b.tid);if(!t||t.done)return;const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();if(ts<=now)return;
+  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'../icon-192.png'};
+  if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
+
+/* ---------- Google Calendar 2 chiều qua Apps Script (chạy bằng tài khoản của bạn, không cần OAuth) ---------- */
+let EXT=[],gBusy=false,gT=0;
+const gcb=m=>{const b=$('#gcb');if(b)b.textContent=m},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
+async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
+function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m-360)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
+async function gSync(){if(!S.gs)return A.gset();if(gBusy)return;gBusy=true;gcb('📅 …');
+ try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let ch=0;
+  if((S.dead||[]).length){await gpost('del',{ids:S.dead});S.dead=[];ch++}
+  S.blocks=S.blocks.filter(b=>{if(!b.ev)return true;const x=by.get(b.ev),t0=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;
+   if(!x){if(b.gu&&t0>=from&&t0<=to){ch++;return false}return true}
+   if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s);b.day=ds(t);b.s=t.getHours()*60+t.getMinutes();b.d=Math.max(15,Math.round((x.e-x.s)/6e4));b.gu=x.u;ch++}return true});
+  const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:t?t.t:'Giờ học',s:st,e:st+b.d*6e4}});
+  if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;ch++}})}
+  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));if(ch)save(1);
+  const n=new Date();gcb('📅 '+pad(n.getHours())+':'+pad(n.getMinutes()));render(true)}
+ catch(e){gcb('📅 Lỗi');alert('Không đồng bộ được Google Calendar: '+e.message+'\n\nKiểm tra lại: đường dẫn Web app (kết thúc /exec), mật khẩu (KEY), và đã Deploy với "Who has access: Anyone".')}
+ finally{gBusy=false}}
+

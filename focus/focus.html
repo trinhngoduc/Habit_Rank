@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Focus</title>
+<meta name="theme-color" content="#4772fa">
+<link rel="stylesheet" href="focus.css">
+
+</head>
+<body>
+<div id="app"><aside id="sb"></aside>
+<main><header><button id="mn" data-a="menu" aria-label="Menu">☰</button><div><h1 id="ttl"></h1><small id="dt"></small></div><span class="sp"></span><button id="gcb" data-a="gsync" title="Đồng bộ Google Calendar (2 chiều)">📅</button><button id="rmb" data-a="rm" title="Nhắc trước giờ bắt đầu khối">🔕</button><button id="sync" data-a="sync">☁ Đăng nhập</button></header><div id="v"></div></main>
+<aside id="dp"></aside>
+<nav class="side" id="bt"><button data-a="go" data-id="today"><i>☑</i>Việc</button><button data-a="go" data-id="plan"><i>▦</i>Lịch</button><button data-a="go" data-id="focus"><i>◔</i>Tập trung</button><button data-a="go" data-id="stats"><i>▥</i>Thống kê</button></nav>
+<section class="pomo" id="pomo"></section></div><div id="scrim" data-a="menu"></div>
+<dialog id="dl"></dialog>
+<script src="focus-core.js"></script>
+<script src="focus-views.js"></script>
+<script src="focus-actions.js"></script>
+<script src="focus-pomodoro.js"></script>
+<script src="focus-calendar.js"></script>
+<script src="focus-sync.js"></script>
+</body>
+</html>
