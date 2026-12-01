@@ -16,7 +16,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 main{padding:14px 14px 0;max-width:760px;margin:auto}
 header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 header h1{font-size:22px;margin:0}header small{color:var(--mut);display:block}header .sp{flex:1}
-#sync,#rmb{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12px;color:var(--mut);background:var(--card)}
+#sync,#rmb,#gcb{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12px;color:var(--mut);background:var(--card)}
 .side{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .side b{display:none}.side button{flex:1;padding:8px 0 7px;font-size:11px;color:var(--mut);display:grid;gap:1px;justify-items:center}
 .side button i{font-style:normal;font-size:19px}.side button.on{color:var(--pri);font-weight:700}
@@ -108,11 +108,12 @@ body{background:var(--card)}#app{display:block}
  .dempty{display:grid;place-items:center;align-content:center;gap:8px;height:100%;color:var(--mut)}.dempty span{font-size:42px;opacity:.35}.dh .back{display:none}
  .pomo,.pomo.idle{display:none}.pomo.open{display:block;position:fixed;inset:0;height:auto;z-index:80}
 }
+.blk.ext{--c:#9aa3b5;left:0;right:0;pointer-events:none;opacity:.75;background:repeating-linear-gradient(135deg,rgba(150,160,180,.2) 0 6px,transparent 6px 12px)}
 </style>
 </head>
 <body>
 <div id="app"><aside id="sb"></aside>
-<main><header><button id="mn" data-a="menu" aria-label="Menu">☰</button><div><h1 id="ttl"></h1><small id="dt"></small></div><span class="sp"></span><button id="rmb" data-a="rm" title="Nhắc trước giờ bắt đầu khối">🔕</button><button id="sync" data-a="sync">☁ Đăng nhập</button></header><div id="v"></div></main>
+<main><header><button id="mn" data-a="menu" aria-label="Menu">☰</button><div><h1 id="ttl"></h1><small id="dt"></small></div><span class="sp"></span><button id="gcb" data-a="gsync" title="Đồng bộ Google Calendar (2 chiều)">📅</button><button id="rmb" data-a="rm" title="Nhắc trước giờ bắt đầu khối">🔕</button><button id="sync" data-a="sync">☁ Đăng nhập</button></header><div id="v"></div></main>
 <aside id="dp"></aside>
 <nav class="side" id="bt"><button data-a="go" data-id="today"><i>☑</i>Việc</button><button data-a="go" data-id="plan"><i>▦</i>Lịch</button><button data-a="go" data-id="focus"><i>◔</i>Tập trung</button><button data-a="go" data-id="stats"><i>▥</i>Thống kê</button></nav>
 <section class="pomo" id="pomo"></section></div><div id="scrim" data-a="menu"></div>
@@ -127,7 +128,7 @@ const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
 let view='today',flt='today',sel=null,cm=0,cmode='m',day=dstr(),pick=null,dctx=null;
-let rmT=0;const save=()=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800)};
+let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(gSync,4000)}};
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
 const imp=t=>t.imp===undefined?(t.p||0)>=2:t.imp,urg=t=>t.u===true||t.u===false?t.u:!!(t.due&&t.due<=dstr(2)),quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
@@ -157,7 +158,7 @@ today(){const l=S.tasks.filter(pass).sort(cmp2),cl=flt.startsWith('l:')&&S.lists
  return h+(Object.entries(g).map(([k,a])=>`<div class="grp ${k==='Quá hạn'?'late':''}">${k} · ${a.length}</div><div class="lst">${a.map(row).join('')}</div>`).join('')||'<p class="hint">Trống trải quá. Thêm việc ở ô phía trên.</p>')},
 cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.getFullYear(),m=f.getMonth(),n=new Date(y,m+1,0).getDate(),lead=(f.getDay()+6)%7;let c='';
  for(let i=0;i<lead;i++)c+='<span></span>';
- for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),ts=S.tasks.filter(t=>t.due===k&&!t.done).sort(cmp2);c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${ts.slice(0,3).map(t=>`<i style="--c:${PCOL[t.p||0]}">${esc(t.t)}</i>`).join('')}${ts.length>3?`<s>+${ts.length-3}</s>`:''}</button>`}
+ for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),ts=S.tasks.filter(t=>t.due===k&&!t.done).sort(cmp2);c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${ts.slice(0,3).map(t=>`<i style="--c:${PCOL[t.p||0]}">${esc(t.t)}</i>`).join('')}${EXT.filter(x=>ds(new Date(x.s))===k).slice(0,2).map(x=>`<i style="--c:#9aa3b5">${esc(x.t)}</i>`).join('')}${ts.length>3?`<s>+${ts.length-3}</s>`:''}</button>`}
  const dl=S.tasks.filter(t=>t.due===day).sort(cmp2);
  return `<div class="cmh"><button data-a="cmn" data-id="-1">‹</button><b>Tháng ${m+1}, ${y}</b><button data-a="cmn" data-id="1">›</button><button data-a="cmn" data-id="0">Hôm nay</button></div><div class="cmw">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cmg">${c}</div>
  <h4 class="dayh">${toD(day).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</h4><div class="lst">${dl.map(row).join('')||'<p class="hint">Không có việc nào trong ngày này.</p>'}</div>`},
@@ -166,16 +167,16 @@ matrix(){const c={1:'--q1',2:'--q2',3:'--q3',4:'--q4'},u=S.tasks.filter(t=>!t.do
  return `<p class="hint">Kéo việc sang ô khác (máy tính) hoặc chạm vào việc để đổi mức quan trọng / gấp. Việc có hạn trong 2 ngày tự tính là gấp.</p>
  <div class="ax"><span>Gấp</span><span>Chưa gấp</span></div><div class="mx">${[1,2,3,4].map(q=>{const l=u.filter(t=>quad(t)===q).sort(cmp);
  return `<div class="card quad" data-q="${q}" style="--c:var(${c[q]})"><h3>${QN[q][0]}</h3><small>${QN[q][1]} · ${l.length}</small>${l.map(t=>`<button class="chip" draggable="true" data-drag="${t.id}" data-a="edit" data-id="${t.id}">${esc(t.t)}${t.due?` · ${dueTxt(t.due)}`:''}</button>`).join('')}</div>`}).join('')}</div>`},
-plan(){return `<div class="seg"><button data-a="cmode" data-id="m" class="${cmode==='m'?'on':''}">Tháng</button><button data-a="cmode" data-id="d" class="${cmode==='d'?'on':''}">Ngày</button></div>`+(cmode==='m'?V.cal():V.planDay())},
+plan(){return `<div class="seg"><button data-a="cmode" data-id="m" class="${cmode==='m'?'on':''}">Tháng</button><button data-a="cmode" data-id="d" class="${cmode==='d'?'on':''}">Ngày</button></div>`+`<button class="lm" style="margin-left:10px" data-a="gset">⚙ Cài đặt Google Calendar</button>`+(cmode==='m'?V.cal():V.planDay())},
 planDay(){const d0=toD(day),mon=new Date(d0);mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
  const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);return `<button data-a="day" data-id="${k}" class="${k===day?'on':''}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span></button>`}).join('');
  const bs=S.blocks.filter(b=>b.day===day).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
  const pool=S.tasks.filter(t=>!t.done&&!S.blocks.some(b=>b.tid===t.id)).sort(cmp),now=new Date(),nm=now.getHours()*60+now.getMinutes();
  return `<div class="wk"><button class="nv" data-a="wk" data-id="-7">‹</button>${wk}<button class="nv" data-a="wk" data-id="7">›</button></div>
  <div class="pool">${pool.map(t=>`<button class="chip ${pick===t.id?'on':''}" draggable="true" data-drag="${t.id}" data-a="pick" data-id="${t.id}">${esc(t.t)}</button>`).join('')||'<span class="hint">Mọi việc đã có giờ.</span>'}</div>
- <p class="hint">${pick?'Chạm vào giờ muốn xếp.':'Chọn một việc rồi chạm vào giờ, hoặc kéo thả (máy tính). Chạm vào khối để sửa, kéo mép dưới để đổi độ dài.'}</p>${bs.length?'<button class="chip" data-a="gday" style="width:auto;margin-bottom:8px">📅 Đẩy cả ngày lên Google Calendar</button>':''}
+ <p class="hint">${pick?'Chạm vào giờ muốn xếp.':'Chọn một việc rồi chạm vào giờ, hoặc kéo thả (máy tính). Chạm vào khối để sửa, kéo mép dưới để đổi độ dài.'}</p>${bs.length?'<button class="chip" data-a="gday" style="width:auto;margin-bottom:8px">📅 Đồng bộ Google Calendar</button>':''}
  <div class="tl">${[...Array(18)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i+6)}:00</span>`).join('')}
- <div class="tg" data-a="slot">${bs.map(b=>{const t=task(b.tid);return `<button class="blk" data-a="blk" data-id="${b.id}" style="--c:var(--q${t?quad(t):4});top:${b.s-360}px;height:${Math.max(b.d,24)}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%">${esc(t?t.t:'(đã xóa)')}<small>${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}</small><span class="rz"></span></button>`}).join('')}</div>
+ <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid);return `<button class="blk" data-a="blk" data-id="${b.id}" style="--c:var(--q${t?quad(t):4});top:${b.s-360}px;height:${Math.max(b.d,24)}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%">${esc(t?t.t:'(đã xóa)')}<small>${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}</small><span class="rz"></span></button>`}).join('')}</div>
  ${day===dstr()&&nm>=360&&nm<1440?`<div class="now" style="top:${nm-360}px"></div>`:''}</div>`},
 stats(){const k=o=>dstr(-o),dm=x=>S.log.filter(l=>ds(new Date(l.ts))===x).reduce((a,l)=>a+l.m,0);
  const days=[...Array(7)].map((_,i)=>({k:k(6-i),m:dm(k(6-i))})),tot=days.reduce((a,x)=>a+x.m,0),mx=Math.max(1,...days.map(x=>x.m));
@@ -215,10 +216,10 @@ function render(skip){renderNav();$('#ttl').textContent=title();$('#v').innerHTM
 function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
  $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
  <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
- <div class="fa"><button data-a="bp">▶ Tập trung</button><button data-a="bedit">Sửa việc</button></div><div class="fa"><button data-a="gp">📅 Đẩy lên Google Calendar</button></div>
+ <div class="fa"><button data-a="bp">▶ Tập trung</button><button data-a="bedit">Sửa việc</button></div><div class="fa"><button data-a="gp">📅 Đồng bộ Google Calendar</button></div>
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
 /* ---------- Hành động ---------- */
-const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(360,Math.min(1410,Math.round(m/15)*15)),d:t.est||30});pick=null;save();render()};
+const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(360,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
 const minOf=(e,el)=>360+e.clientY-el.getBoundingClientRect().top;
 const A={
 go:id=>{if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
@@ -236,12 +237,13 @@ play:id=>{$('#dl').open&&$('#dl').close();if(P.run&&P.tid!==id&&!confirm('Đang 
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
 slot:(id,b,e)=>{if(pick)place(pick,minOf(e,b))},blk:id=>openBlock(id),
-bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);save();openBlock(k.id);render()},
+bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStop(),pskip:()=>pEnd(false),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),
 dur:id=>{if(P.run)return;S.cfg.f=+id;if(P.mode==='f')P.left=pTotal();save();pSave();renderPomo()},
-sync:()=>cloudBtn(),gp:()=>{const b=S.blocks.find(x=>x.id===dctx.id);$('#dl').close();gPush([b])},gday:()=>gPush(S.blocks.filter(b=>b.day===day)),
+sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=>gSync(),
+gset:()=>{const u=prompt('Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec):',S.gs||'');if(u===null)return;const k=prompt('Mật khẩu bạn đặt trong script (biến KEY):',S.gk||'');if(k===null)return;S.gs=u.trim();S.gk=k.trim();save(1);if(S.gs)gSync()},
 rm:async()=>{if(!('Notification' in window))return alert('Trình duyệt chưa hỗ trợ thông báo');if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;S.cfg.rm=!S.cfg.rm;save();render();
  alert(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy).':'Đã bật nhắc trước 5 phút, nhưng trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.'):'Đã tắt nhắc giờ.')}};
 document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
@@ -289,7 +291,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.run){lo
 let rz=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
 document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));rz.bl.style.height=Math.max(rz.b.d,24)+'px'});
-document.addEventListener('pointerup',()=>{if(rz){rz=null;save();render()}});
+document.addEventListener('pointerup',()=>{if(rz){rz.b.mu=Date.now();rz=null;save();render()}});
 
 /* ---------- Nhắc trước 5 phút (hẹn giờ trên máy nếu trình duyệt hỗ trợ, nếu không thì khi app đang mở) ---------- */
 let tms=[];const TRIG=()=>'Notification' in window&&'showTrigger' in Notification.prototype&&typeof TimestampTrigger!=='undefined';
@@ -300,18 +302,23 @@ async function remind(){if(!('Notification' in window)||Notification.permission!
   const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'icon-192.png'};
   if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
 
-/* ---------- Đẩy khối giờ sang Google Calendar (một chiều, chỉ ghi vào lịch riêng "Giờ học (Focus)") ---------- */
-let gTok=null,gExp=0;
-async function gAuth(){if(gTok&&Date.now()<gExp)return;if(!fb)throw new Error('offline');const p=new fb.Au.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/calendar.app.created');p.setCustomParameters({prompt:'select_account'});
- const r=await fb.Au.signInWithPopup(fb.auth,p);gTok=fb.Au.GoogleAuthProvider.credentialFromResult(r).accessToken;gExp=Date.now()+3.4e6}
-const gf=async(path,o={})=>{const r=await fetch('https://www.googleapis.com/calendar/v3'+path,{...o,headers:{Authorization:'Bearer '+gTok,'Content-Type':'application/json'}});if(!r.ok)throw new Error(r.status);return r.status===204?null:r.json()};
-async function gPush(list){if(!list.length)return;try{await gAuth();status('☁ Đang đẩy lên Calendar…');
- if(!S.cal)S.cal=(await gf('/calendars',{method:'POST',body:JSON.stringify({summary:'Giờ học (Focus)',timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone})})).id;
- for(const b of list){const t=task(b.tid),[y,mo,d]=b.day.split('-').map(Number),at=m=>new Date(y,mo-1,d,0,m).toISOString();
-  const body=JSON.stringify({summary:t?t.t:'Giờ học',start:{dateTime:at(b.s)},end:{dateTime:at(b.s+b.d)},reminders:{useDefault:false,overrides:[{method:'popup',minutes:10}]}});
-  if(b.ev)await gf(`/calendars/${S.cal}/events/${b.ev}`,{method:'PUT',body});else b.ev=(await gf(`/calendars/${S.cal}/events`,{method:'POST',body})).id}
- save();status('☁ Đã đẩy '+list.length+' khối lên Google Calendar')}catch(e){status('☁ Lỗi Calendar ('+e.message+')')}}
-const gDel=b=>{if(b&&b.ev&&S.cal&&gTok&&Date.now()<gExp)gf(`/calendars/${S.cal}/events/${b.ev}`,{method:'DELETE'}).catch(()=>{})};
+/* ---------- Google Calendar 2 chiều qua Apps Script (chạy bằng tài khoản của bạn, không cần OAuth) ---------- */
+let EXT=[],gBusy=false,gT=0;
+const gcb=m=>{const b=$('#gcb');if(b)b.textContent=m},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
+async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
+function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m-360)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
+async function gSync(){if(!S.gs)return A.gset();if(gBusy)return;gBusy=true;gcb('📅 …');
+ try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let ch=0;
+  if((S.dead||[]).length){await gpost('del',{ids:S.dead});S.dead=[];ch++}
+  S.blocks=S.blocks.filter(b=>{if(!b.ev)return true;const x=by.get(b.ev),t0=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;
+   if(!x){if(b.gu&&t0>=from&&t0<=to){ch++;return false}return true}
+   if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s);b.day=ds(t);b.s=t.getHours()*60+t.getMinutes();b.d=Math.max(15,Math.round((x.e-x.s)/6e4));b.gu=x.u;ch++}return true});
+  const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:t?t.t:'Giờ học',s:st,e:st+b.d*6e4}});
+  if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;ch++}})}
+  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));if(ch)save(1);
+  const n=new Date();gcb('📅 '+pad(n.getHours())+':'+pad(n.getMinutes()));render(true)}
+ catch(e){gcb('📅 Lỗi');alert('Không đồng bộ được Google Calendar: '+e.message+'\n\nKiểm tra lại: đường dẫn Web app (kết thúc /exec), mật khẩu (KEY), và đã Deploy với "Who has access: Anyone".')}
+ finally{gBusy=false}}
 
 /* ---------- Đồng bộ Firebase (cùng dự án & tài khoản với app thói quen) ---------- */
 let fb=null,user=null,saveT=0;const status=m=>{$('#sync').textContent=m};
@@ -323,7 +330,7 @@ function cloudSave(){if(!user||!fb)return;clearTimeout(saveT);saveT=setTimeout((
 async function cloudBtn(){if(!fb)return;try{if(user){if(confirm('Đăng xuất khỏi đồng bộ?'))await fb.Au.signOut(fb.auth)}else{const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await fb.Au.signInWithPopup(fb.auth,p)}}catch(e){}}
 
 $('#dt').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
-navigator.serviceWorker?.register('sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);
+navigator.serviceWorker?.register('sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync()},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync()},3e5);
 </script>
 </body>
 </html>
