@@ -50,7 +50,8 @@ function renderNav(){const si=(id,ic,n,c,on)=>`<button class="si ${on?'on':''}" 
  $('#sb').innerHTML=`<div class="sb-h">◉ Focus</div>${Object.entries(SM).map(([k,v])=>si(k,v[0],v[1],k==='done'?'':cnt(k),T&&flt===k)).join('')}
  <div class="sb-t">Công cụ</div>${si('plan','▦','Lịch','',view==='plan')}${si('matrix','⊞','Ma trận','',view==='matrix')}${si('focus','◔','Tập trung','',view==='focus')}${si('stats','▥','Thống kê','',view==='stats')}
  <div class="sb-t">Danh sách<button data-a="addl" aria-label="Thêm danh sách">＋</button></div>${S.lists.map(l=>si('l:'+l.id,`<b class="ldot" style="background:${l.c}"></b>`,esc(l.n),cnt('l:'+l.id),T&&flt==='l:'+l.id)).join('')}
- ${tg.length?'<div class="sb-t">Thẻ</div>'+tg.map(g=>si('t:'+g,'#',esc(g),cnt('t:'+g),T&&flt==='t:'+g)).join(''):''}`;
+ ${tg.length?'<div class="sb-t">Thẻ</div>'+tg.map(g=>si('t:'+g,'#',esc(g),cnt('t:'+g),T&&flt==='t:'+g)).join(''):''}
+ <a class="si hl" href="../"><i>🔥</i><span>Chuyển sang Habit</span><em>↗</em></a>`;
  $$('#bt button').forEach(b=>b.classList.toggle('on',b.dataset.id===view))}
 function renderDetail(){const t=task(sel),d=$('#dp');d.classList.toggle('show',!!t);
  if(!t){d.innerHTML='<div class="dempty"><span>☑</span>Chọn một việc để xem chi tiết</div>';return}

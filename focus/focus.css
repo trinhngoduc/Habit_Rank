@@ -101,3 +101,5 @@ body{background:var(--card)}#app{display:block}
  .pomo,.pomo.idle{display:none}.pomo.open{display:block;position:fixed;inset:0;height:auto;z-index:80}
 }
 .blk.ext{--c:#9aa3b5;left:0;right:0;pointer-events:none;opacity:.75;background:repeating-linear-gradient(135deg,rgba(150,160,180,.2) 0 6px,transparent 6px 12px)}
+
+a.si{text-decoration:none;color:inherit}a.si.hl{margin-top:18px;border:1px solid var(--line);background:var(--card)}a.si.hl:active{background:var(--hl)}
