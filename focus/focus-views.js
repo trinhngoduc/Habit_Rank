@@ -48,10 +48,8 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  return `<div class="plan-bar">
   <div class="wk-wrap">
    <div class="wk"><button class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button>${wk}<button class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
-   <div class="today-row"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
-  </div>
-  <div class="plan-ctrl">
-   <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div>
+   <div class="today-row"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span>
+    <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div></div>
   </div>
  </div>
  <div class="plan-split">

@@ -1551,12 +1551,14 @@ dialog::backdrop { background: rgba(9, 13, 24, .5); backdrop-filter: blur(4px); 
 .sb-h .logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
 
 /* ===== Nút Hôm nay cố định dưới thanh tuần ===== */
-.wk-wrap { flex: 1; min-width: 260px; display: grid; gap: 6px; }
-.wk-wrap .wk { min-width: 0; }
-.today-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.wk-wrap { flex: 1 1 100%; width: 100%; min-width: 0; display: grid; gap: 6px; }
+.wk-wrap .wk { width: 100%; min-width: 0; box-sizing: border-box; }
+.today-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; min-height: 34px; }
+.today-row .lm.today { flex: none; }
+.today-row .seg { margin-left: auto; }
 .today-row .lm.today { margin-bottom: 0; padding: 5px 12px; font-weight: 600; color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
 .today-row .lm.today:disabled { color: var(--mut); border-color: var(--line); background: var(--bg); opacity: 1; }
-.today-lbl { font-size: 12.5px; color: var(--mut); font-weight: 500; text-transform: capitalize; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-lbl { flex: 0 1 auto; font-size: 12.5px; color: var(--mut); font-weight: 500; text-transform: capitalize; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== Kéo thả ===== */
 .blk { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
