@@ -1,12 +1,49 @@
 'use strict';
-/* focus-core.js — Dữ liệu, tiện ích, bộ lọc, tên hiển thị.
+/* focus-core.js — Dữ liệu, tiện ích, bộ icon SVG tự code, bộ lọc, tên hiển thị.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dstr=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return ds(d)},toD=s=>new Date(s+'T00:00:00');
 const uid=()=>Math.random().toString(36).slice(2,9),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Bộ icon SVG tự code (không dùng emoji hệ thống) ---------- */
+const ICO={
+  logo:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
+  sunrise:'<path d="M12 2v4M4.93 10.93l1.41 1.41M2 18h20M19.07 10.93l-1.41 1.41M16 18a4 4 0 0 0-8 0"/>',
+  calendarDays:'<rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
+  grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  barChart:'<path d="M18 20V10M12 20V4M6 20v-6"/>',
+  hash:'<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
+  flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  arrowUpRight:'<path d="M7 17 17 7M7 7h10v10"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  bellOff:'<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" x2="22" y1="2" y2="22"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  cloudCheck:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9.5 14 2 2 4-4"/>',
+  cloudOff:'<path d="M22 2 2 22"/><path d="M17.5 19H9a7 7 0 0 1-5.84-10.85"/><path d="M10.4 5.18A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 2.9 7.93"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  more:'<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  play:'<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+  pause:'<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
+  repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  subtasks:'<path d="M3 6h18M3 12h12M3 18h12"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
+  chevronLeft:'<path d="m15 18-6-6 6-6"/>',
+  chevronRight:'<path d="m9 18 6-6-6-6"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>'
+};
+const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
+
 const KEY='focus-v1',CFG={apiKey:"AIzaSyBFntSvtaBMoy-XH60ZoL6NSpMMnv8wrro",authDomain:"habit-2ae11.firebaseapp.com",projectId:"habit-2ae11",storageBucket:"habit-2ae11.firebasestorage.app",messagingSenderId:"1041846308380",appId:"1:1041846308380:web:5b9889dffa1365542419d9"};
-const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4772fa'}],upd:0,...s});
+const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s});
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
 let view='today',flt='today',sel=null,cm=0,cmode='m',day=dstr(),pick=null,dctx=null;
@@ -14,17 +51,16 @@ let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringif
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
 const imp=t=>t.imp===undefined?(t.p||0)>=2:t.imp,urg=t=>t.u===true||t.u===false?t.u:!!(t.due&&t.due<=dstr(2)),quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
-const QN={1:['Làm ngay','Quan trọng · Gấp'],2:['Lên lịch','Quan trọng · Chưa gấp'],3:['Làm nhanh','Gấp · Ít quan trọng'],4:['Bỏ bớt','Không quan trọng · Chưa gấp']};
+const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Quan trọng'],3:['III','Khẩn cấp & Không quan trọng'],4:['IV','Không khẩn cấp & Không quan trọng']};
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
 const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'/'+d.slice(5,7);
-const TT={plan:'Lịch',matrix:'Ma trận ưu tiên',focus:'Tập trung',stats:'Thống kê'};
-const SM={today:['☀','Hôm nay'],tmr:['🌅','Ngày mai'],week:['📅','7 ngày tới'],all:['☑','Tất cả'],done:['✓','Đã hoàn thành']};
-const PCOL=['#a0a7b8','#4772fa','#f5a524','#e5484d'],listOf=t=>S.lists.find(l=>l.id===t.l)||S.lists[0],tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
+const TT={plan:'Lịch',matrix:'Ma trận Eisenhower',focus:'Tập trung',stats:'Thống kê'};
+const SM={today:['sun','Hôm nay'],tmr:['sunrise','Ngày mai'],week:['calendarDays','7 ngày tới'],all:['layers','Tất cả'],done:['checkCircle','Đã hoàn thành']};
+const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'],listOf=t=>S.lists.find(l=>l.id===t.l)||S.lists[0],tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
 const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(b.p||0)-(a.p||0)||(a.tm||'').localeCompare(b.tm||'');
 function pass(t){const k=dstr();if(flt==='done')return t.done;if(t.done)return false;
  if(flt==='today')return t.due&&t.due<=k;if(flt==='tmr')return t.due===dstr(1);if(flt==='week')return t.due&&t.due<=dstr(6);if(flt==='all')return true;
  if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);if(flt.startsWith('t:'))return(t.tags||[]).includes(flt.slice(2));return true}
 const cnt=f=>{const o=flt;flt=f;const n=S.tasks.filter(pass).length;flt=o;return n||''};
 const title=()=>view!=='today'?TT[view]:SM[flt]?SM[flt][1]:flt.startsWith('l:')?(S.lists.find(l=>l.id===flt.slice(2))||{n:''}).n:'#'+flt.slice(2);
-

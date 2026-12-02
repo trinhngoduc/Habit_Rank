@@ -1,19 +1,20 @@
 'use strict';
 /* focus-actions.js — Hộp thoại khối giờ, mọi hành động bấm/nhập/kéo thả.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
-/* ---------- Hộp thoại việc / khối giờ ---------- */
 function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
  $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
  <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
- <div class="fa"><button data-a="bp">▶ Tập trung</button><button data-a="bedit">Sửa việc</button></div><div class="fa"><button data-a="gp">📅 Đồng bộ Google Calendar</button></div>
+ <div class="fa"><button data-a="bp">${ic('play')}<span>Tập trung</span></button><button data-a="bedit">${ic('edit')}<span>Sửa việc</span></button></div>
+ <div class="fa"><button data-a="gp">${ic('calendar')}<span>Đồng bộ Google Calendar</span></button></div>
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
-/* ---------- Hành động ---------- */
+
 const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(360,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
 const minOf=(e,el)=>360+e.clientY-el.getBoundingClientRect().top;
 const A={
 go:id=>{if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
-addl:()=>{const n=prompt('Tên danh sách mới');if(!n||!n.trim())return;const id=uid();S.lists.push({id,n:n.trim(),c:['#e5484d','#f5a524','#30a46c','#8e4ec6','#0091ff','#e93d82'][S.lists.length%6]});save();A.go('l:'+id)},
+madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
+addl:()=>{const n=prompt('Tên danh sách mới');if(!n||!n.trim())return;const id=uid();S.lists.push({id,n:n.trim(),c:['#ef4444','#f59e0b','#10b981','#8b5cf6','#0ea5e9','#ec4899'][S.lists.length%6]});save();A.go('l:'+id)},
 lmore:()=>{const l=S.lists.find(x=>x.id===flt.slice(2));if(!l)return;const n=prompt('Đổi tên danh sách (để trống để xóa)',l.n);if(n===null)return;
  if(!n.trim()){if(l.id==='inbox')return alert('Không xóa được Hộp thư');S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);flt='today'}else l.n=n.trim();save();render()},
 open:id=>{sel=id;render()},back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;render()},close:()=>$('#dl').close(),
@@ -40,13 +41,13 @@ function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0
  v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)#(\S+)/g,(m,a,g)=>{o.tags.push(g);return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});
  if(flt==='today')o.due=o.due||dstr();if(flt==='tmr')o.due=o.due||dstr(1);if(flt.startsWith('l:'))o.l=flt.slice(2);if(flt.startsWith('t:')&&!o.tags.includes(flt.slice(2)))o.tags.push(flt.slice(2));
  o.t=v.trim();if(!o.t)return;S.tasks.push(o);save();render();$('#q')?.focus()}
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value?.trim();if(!v)return;if(e.target.id==='q')qadd(v);else if(e.target.id==='sa'){const t=task(sel);(t.sub=t.sub||[]).push({t:v,d:false});save();render();$('#sa').focus()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.classList.contains('mq-inp')){e.target.value='';e.target.closest('.mq-add').classList.remove('open');return}if(e.key!=='Enter')return;const v=e.target.value?.trim();if(!v)return;if(e.target.id==='q')qadd(v);else if(e.target.id==='sa'){const t=task(sel);(t.sub=t.sub||[]).push({t:v,d:false});save();render();$('#sa').focus()}else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q;S.tasks.push({id:uid(),t:v,done:false,l:'inbox',p:q===1?3:q===2?2:q===3?1:0,imp:q<=2,u:q===1||q===3,tags:[],due:(q===1||q===3)?dstr():'',est:0});save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input').focus()}}});
 const setF=(t,f,el)=>{const v=el.value;if(f==='tags')t.tags=v.split(/[\s,]+/).map(x=>x.replace(/^#/,'')).filter(Boolean);else if(f==='est')t.est=+v||0;else t[f]=v};
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save()}});
 document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();render(true)}});
 document.addEventListener('change',e=>{if(e.target.classList.contains('pmTask')){P.tid=e.target.value||null;pSave();renderPomo()}});
 document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c)e.dataTransfer.setData('text/plain',c.dataset.drag)});
-document.addEventListener('dragover',e=>{if(e.target.closest('.quad,.tg'))e.preventDefault()});
-document.addEventListener('drop',e=>{const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg');if(!t)return;e.preventDefault();
+document.addEventListener('dragover',e=>{const q=e.target.closest('.quad');if(q||e.target.closest('.tg'))e.preventDefault();$$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});if(q)q.classList.add('over')});
+document.addEventListener('dragleave',e=>{const q=e.target.closest('.quad');if(q&&!q.contains(e.relatedTarget))q.classList.remove('over')});
+document.addEventListener('drop',e=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg');if(!t)return;e.preventDefault();
  if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g))});
-
