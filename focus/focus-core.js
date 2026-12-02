@@ -41,6 +41,7 @@ const ICO={
   chevronLeft:'<path d="m15 18-6-6 6-6"/>',
   chevronRight:'<path d="m9 18 6-6-6-6"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  skip:'<polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" x2="19" y1="5" y2="19"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>',
   check:'<path d="m5 12 5 5 9-9"/>'
 };
