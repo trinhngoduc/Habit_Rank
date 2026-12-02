@@ -2,7 +2,7 @@
    Cách dùng: script.google.com → Dự án mới → dán toàn bộ file này → đổi KEY →
    Triển khai > Quản lý bản triển khai > Sửa > Phiên bản mới > Triển khai (Who has access: Anyone).
    Nếu đã có script cũ: thay bằng file này rồi triển khai PHIÊN BẢN MỚI, đường dẫn /exec giữ nguyên. */
-const KEY = 'ĐỔI_MẬT_KHẨU_Ở_ĐÂY';          // phải trùng mật khẩu nhập trong app
+const KEY = 'trinh150585';          // phải trùng mật khẩu nhập trong app
 const CAL_ID = '';                           // để trống = lịch chính; hoặc dán ID lịch riêng
 
 function cal_() { return CAL_ID ? CalendarApp.getCalendarById(CAL_ID) : CalendarApp.getDefaultCalendar(); }
