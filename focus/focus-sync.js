@@ -11,4 +11,13 @@ function cloudSave(){if(!user||!fb)return;clearTimeout(saveT);saveT=setTimeout((
 async function cloudBtn(){if(!fb)return;try{if(user){if(confirm('Đăng xuất khỏi đồng bộ?'))await fb.Au.signOut(fb.auth)}else{const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await fb.Au.signInWithPopup(fb.auth,p)}}catch(e){}}
 
 $('#dt').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
-navigator.serviceWorker?.register('../sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync()},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync()},3e5);
+navigator.serviceWorker?.register('focus-sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync()},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync()},3e5);
+
+/* Cài đặt như một ứng dụng (PWA) */
+let dip=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+ isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instBtn=()=>{const b=$('#inst');if(b)b.hidden=standalone()||!(dip||isIOS)};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;instBtn()});
+addEventListener('appinstalled',()=>{dip=null;instBtn()});
+A.install=async()=>{if(dip){dip.prompt();try{await dip.userChoice}catch(e){}dip=null;instBtn()}else alert('Trên iPhone/iPad: bấm nút Chia sẻ (hình vuông có mũi tên) rồi chọn “Thêm vào MH chính”.')};
+instBtn();

@@ -12,7 +12,7 @@ function pEnd(auto=true){if(auto&&P.mode==='f')logS(S.cfg.f);else if(!auto&&P.mo
  if(auto)ding();P.mode=P.mode==='f'?'b':'f';P.left=pTotal();P.run=false;P.st=0;unlock();pSave();if(view==='stats'||view==='today')render();else renderPomo()}
 function ding(){const msg=P.mode==='f'?'Hết giờ tập trung! Nghỉ một chút nhé.':'Hết giờ nghỉ, quay lại làm việc!';
  try{navigator.vibrate?.([200,100,200,100,200]);const o=ac||new AudioContext();[0,.25,.5].forEach(t=>{const s=o.createOscillator(),g=o.createGain();s.connect(g);g.connect(o.destination);s.frequency.value=880;g.gain.value=.2;s.start(o.currentTime+t);s.stop(o.currentTime+t+.15)})}catch(e){}
- try{if(Notification.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?r.showNotification('Pomodoro',{body:msg,tag:'pomo'}):new Notification('Pomodoro',{body:msg}))}catch(e){}}
+ try{if(Notification.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?r.showNotification('Pomodoro',{body:msg,tag:'pomo',icon:'focus-icon-192.png',badge:'focus-icon-192.png'}):new Notification('Pomodoro',{body:msg}))}catch(e){}}
 
 const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(x.t)])]});
 

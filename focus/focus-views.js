@@ -46,9 +46,11 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  return `<div class="plan-bar">
-  <div class="wk"><button class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button>${wk}<button class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
+  <div class="wk-wrap">
+   <div class="wk"><button class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button>${wk}<button class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
+   <div class="today-row"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+  </div>
   <div class="plan-ctrl">
-   ${day!==td?`<button class="lm" data-a="day" data-id="${td}">Hôm nay</button>`:''}
    <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div>
   </div>
  </div>
@@ -73,7 +75,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
    ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm giờ bên dưới</span><button data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
    <div class="tl-wrap">
     <div class="tl">${[...Array(24)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i)}:00</span>`).join('')}
-     <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid);return `<button class="blk" data-a="blk" data-id="${b.id}" style="--c:var(--q${t?quad(t):4});top:${b.s}px;height:${Math.max(b.d,24)}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%">${esc(t?t.t:'(đã xóa)')}<small>${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}</small><span class="rz"></span></button>`}).join('')}</div>
+     <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid);return `<button class="blk" data-a="blk" data-id="${b.id}" style="--c:var(--q${t?quad(t):4});top:${b.s}px;height:${Math.max(b.d,24)}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%">${esc(t?t.t:'(đã xóa)')}<small>${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
      ${day===td&&nm>=0&&nm<1440?`<div class="now" style="top:${nm}px"></div>`:''}
     </div>
    </div>

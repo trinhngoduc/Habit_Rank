@@ -3892,3 +3892,57 @@ main { touch-action: pan-y; }
 }
 .srow-kind.tk { color: var(--tick); border-color: color-mix(in srgb, var(--tick) 55%, transparent); background: color-mix(in srgb, var(--tick) 10%, transparent); }
 .srow-kind.rk { color: var(--r3, #C99A1E); border-color: color-mix(in srgb, var(--r3, #C99A1E) 55%, transparent); background: color-mix(in srgb, var(--r3, #C99A1E) 12%, transparent); }
+
+
+/* =====================================================================
+   THỐNG KÊ — bảng màu dịu, đồng bộ
+   Tick thường = ô vuông xanh ngọc · Rank = huy chương tròn, màu theo mức
+   ===================================================================== */
+:root { --tick: #2E9E7B; --miss: #D9675F; }
+:root[data-theme="dark"] { --tick: #4CC3A0; --miss: #E27D75; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tick: #4CC3A0; --miss: #E27D75; } }
+
+/* Dải 28 ngày */
+.srow-strip { gap: 3px; align-items: center; }
+.sd { height: 9px; border-radius: 3px; background: color-mix(in srgb, var(--empty) 55%, transparent); box-shadow: none; clip-path: none; }
+.sd.tk { background: var(--tick); box-shadow: none; }
+.sd.rk {
+  height: auto; aspect-ratio: 1; width: 100%; max-width: 10px; justify-self: center; border-radius: 50%; clip-path: none; box-shadow: none;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c, var(--r3)) 35%, #fff) 0 24%, var(--c, var(--r3)) 28%);
+}
+.sd.miss { background: color-mix(in srgb, var(--miss) 24%, var(--empty)); }
+.sd.frz {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--freeze, #5AA9E6) 70%, transparent) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--freeze, #5AA9E6) 70%, transparent);
+}
+
+/* Chú giải */
+.srow-legend { gap: 5px 14px; margin: 0 0 8px; padding: 7px 11px; border-radius: 10px; background: color-mix(in srgb, var(--empty) 38%, transparent); font-weight: 600; }
+.srow-legend .sd { width: 12px; height: 9px; }
+.srow-legend .sd.rk { width: 10px; height: 10px; max-width: none; }
+
+/* Nhãn loại thói quen */
+.srow-kind { margin-left: 7px; padding: 0 6px; border: 0; border-radius: 6px; font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1.75; }
+.srow-kind.tk { color: var(--tick); background: color-mix(in srgb, var(--tick) 14%, transparent); border: 0; }
+.srow-kind.rk { color: color-mix(in srgb, var(--r3, #C99A1E) 70%, var(--ink)); background: color-mix(in srgb, var(--r3, #C99A1E) 20%, transparent); border: 0; }
+
+/* Lịch chi tiết: cả hai loại cùng phong cách "nền nhạt + biểu tượng" */
+.heat button.tk-cell {
+  background: color-mix(in srgb, var(--tick) 15%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--tick) 48%, transparent);
+  color: var(--ink);
+}
+.heat button.tk-cell .hm-d { color: var(--ink); opacity: .72; }
+.heat button .tk-mark { color: var(--tick); font-size: 14px; }
+
+/* Lịch tổng quan: dải màu nhạt thay vì khối nâu đặc */
+.ov-cell { background: color-mix(in srgb, var(--empty) 65%, transparent); }
+.ov-cell.lv1 { background: color-mix(in srgb, var(--tc) 14%, var(--card)); color: var(--ink); }
+.ov-cell.lv2 { background: color-mix(in srgb, var(--tc) 30%, var(--card)); color: var(--ink); }
+.ov-cell.lv3 { background: color-mix(in srgb, var(--tc) 52%, var(--card)); color: var(--ink); }
+.ov-cell.lv4 { background: color-mix(in srgb, var(--tc) 78%, var(--card)); color: #fff; }
+.ov-cell.lv3 .ov-snow { color: var(--freeze, #5AA9E6); }
+
+/* Màu tốt / xấu thống nhất */
+.srow-rate.hi, .srow-d.up, .stat-row .up b { color: var(--tick); }
+.srow-rate.lo, .srow-d.down, .stat-row .down b { color: var(--miss); }

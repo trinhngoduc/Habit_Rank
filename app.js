@@ -1797,7 +1797,7 @@
         return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
           <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
             <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
-            <span class="srow-name"><span class="srow-nm">${escapeHtml(h.name)}</span><span class="srow-kind ${rk ? "rk" : "tk"}">${rk ? "🛡 Rank" : "✓ Tick"}</span>${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}</span>
+            <span class="srow-name"><span class="srow-nm">${escapeHtml(h.name)}</span><span class="srow-kind ${rk ? "rk" : "tk"}">${rk ? "RANK" : "TICK"}</span>${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}</span>
             <span class="srow-rate ${tone}">${pct(rate)}</span>
             ${dHtml || '<span class="srow-d none"></span>'}
             <i class="srow-chev" aria-hidden="true">›</i>
@@ -1807,7 +1807,7 @@
         </section>`;
       }).join("");
 
-      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div><div class="srow-legend"><span><i class="sd on tk"></i>Tick thường</span><span><i class="sd on rk" style="--c:var(--r3)"></i>Quân công (màu = mức)</span><span><i class="sd frz"></i>Nghỉ</span><span><i class="sd miss"></i>Bỏ lỡ</span></div>${rowsHtml}</div>`;
+      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div><div class="srow-legend"><span><i class="sd on tk"></i>Tick thường</span><span><i class="sd on rk" style="--c:var(--r3)"></i>Rank (màu = mức)</span><span><i class="sd frz"></i>Nghỉ</span><span><i class="sd miss"></i>Bỏ lỡ</span></div>${rowsHtml}</div>`;
     }
 
     function hmLeft(p, idx) {

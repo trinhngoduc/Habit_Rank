@@ -11,10 +11,12 @@ async function remind(){if(!('Notification' in window)||Notification.permission!
  try{(await reg.getNotifications({includeTriggered:true})).filter(n=>(n.tag||'').startsWith('bk:')).forEach(n=>n.close())}catch(e){}
  tms.forEach(clearTimeout);tms=[];if(!S.cfg.rm)return;const now=Date.now();
  S.blocks.forEach(b=>{const t=task(b.tid);if(!t||t.done)return;const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();if(ts<=now)return;
-  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'../icon-192.png'};
+  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'focus-icon-192.png',badge:'focus-icon-192.png'};
   if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
 
 let EXT=[],gBusy=false,gT=0;
+/* Màu Google Calendar theo ô Eisenhower: I Tomato(11) · II Blueberry(9) · III Tangerine(6) · IV Graphite(8) */
+const GC={1:'11',2:'9',3:'6',4:'8'},gcol=b=>{const t=task(b.tid);return GC[t?quad(t):4]};
 const gcb=m=>{const b=$('#gcb');if(b)b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'')},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
 async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
 function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
@@ -24,8 +26,8 @@ async function gSync(){if(!S.gs)return A.gset();if(gBusy)return;gBusy=true;gcb('
   S.blocks=S.blocks.filter(b=>{if(!b.ev)return true;const x=by.get(b.ev),t0=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;
    if(!x){if(b.gu&&t0>=from&&t0<=to){ch++;return false}return true}
    if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s);b.day=ds(t);b.s=t.getHours()*60+t.getMinutes();b.d=Math.max(15,Math.round((x.e-x.s)/6e4));b.gu=x.u;ch++}return true});
-  const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:t?t.t:'Giờ học',s:st,e:st+b.d*6e4}});
-  if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;ch++}})}
+  const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)||b.gc!==gcol(b)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:t?t.t:'Giờ học',s:st,e:st+b.d*6e4,c:gcol(b)}});
+  if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;b.gc=gcol(b);ch++}})}
   EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));if(ch)save(1);
   const n=new Date();gcb(pad(n.getHours())+':'+pad(n.getMinutes()));render(true)}
  catch(e){gcb('Lỗi');alert('Không đồng bộ được Google Calendar: '+e.message+'\n\nKiểm tra lại: đường dẫn Web app (kết thúc /exec), mật khẩu (KEY), và đã Deploy với "Who has access: Anyone".')}

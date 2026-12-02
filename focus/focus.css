@@ -220,7 +220,7 @@ main {
   gap: 6px;
 }
 
-#sync, #rmb, #gcb, #gsetb {
+#sync, #inst, #rmb, #gcb, #gsetb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -236,7 +236,10 @@ main {
   box-shadow: var(--sh-sm);
   white-space: nowrap;
 }
-#sync { width: 100%; }
+#sync, #inst { width: 100%; }
+#inst[hidden] { display: none; }
+#inst { color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
+#inst .ic { color: var(--pri); }
 .sb-tools button { flex: 1; min-width: 0; padding: 7px 6px; }
 #sync .ic, #rmb .ic, #gcb .ic, #gsetb .ic { width: 15px; height: 15px; color: var(--mut); }
 #sync:hover, #rmb:hover, #gcb:hover, #gsetb:hover { border-color: var(--line-2); background: var(--bg); color: var(--ink); }
@@ -1543,3 +1546,27 @@ dialog::backdrop { background: rgba(9, 13, 24, .5); backdrop-filter: blur(4px); 
 .dd-o:hover { background: var(--bg); color: var(--ink); }
 .dd-o.on { background: var(--hl); color: var(--pri); font-weight: 600; }
 .dd-o:active { transform: none; }
+
+/* ===== Logo ===== */
+.sb-h .logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
+
+/* ===== Nút Hôm nay cố định dưới thanh tuần ===== */
+.wk-wrap { flex: 1; min-width: 260px; display: grid; gap: 6px; }
+.wk-wrap .wk { min-width: 0; }
+.today-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.today-row .lm.today { margin-bottom: 0; padding: 5px 12px; font-weight: 600; color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
+.today-row .lm.today:disabled { color: var(--mut); border-color: var(--line); background: var(--bg); opacity: 1; }
+.today-lbl { font-size: 12.5px; color: var(--mut); font-weight: 500; text-transform: capitalize; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== Kéo thả ===== */
+.blk { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.blk.dragging { cursor: grabbing; z-index: 8; box-shadow: var(--sh-lg); filter: none; }
+.blk .rzt { position: absolute; left: 0; right: 0; top: 0; height: 10px; cursor: ns-resize; touch-action: none; }
+.blk .rzt::after { content: ""; position: absolute; left: 50%; top: 2px; width: 24px; height: 3px; margin-left: -12px; border-radius: 99px; background: var(--c); opacity: .7; }
+body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.row[data-drag] { -webkit-touch-callout: none; }
+.dnd-over { outline: 2px solid var(--pri); outline-offset: -2px; background: var(--hl) !important; border-radius: 10px; }
+.quad.dnd-over { outline-offset: -3px; }
+.dnd-ghost { position: fixed; left: 0; top: 0; z-index: 400; max-width: 220px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--pri); box-shadow: var(--sh-lg); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnd-guide { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--pri); z-index: 7; pointer-events: none; }
+.dnd-guide::after { content: attr(data-t); position: absolute; right: 0; top: -10px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; color: #fff; background: var(--pri); }

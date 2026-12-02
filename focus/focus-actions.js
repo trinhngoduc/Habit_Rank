@@ -69,9 +69,8 @@ const setF=(t,f,el)=>{const v=el.value;if(f==='tags')t.tags=v.split(/[\s,]+/).ma
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save()}});
 document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();render(true)}});
 document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c)e.dataTransfer.setData('text/plain',c.dataset.drag)});
-document.addEventListener('dragover',e=>{const q=e.target.closest('.quad');if(q||e.target.closest('.tg'))e.preventDefault();$$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});if(q)q.classList.add('over')});
+const DZ='.wk > button[data-a="day"],.mc';
+document.addEventListener('dragover',e=>{const q=e.target.closest('.quad'),w=e.target.closest(DZ);if(q||w||e.target.closest('.tg'))e.preventDefault();$$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});$$('.dnd-over').forEach(x=>{if(x!==w)x.classList.remove('dnd-over')});if(q)q.classList.add('over');if(w)w.classList.add('dnd-over')});
 document.addEventListener('dragleave',e=>{const q=e.target.closest('.quad');if(q&&!q.contains(e.relatedTarget))q.classList.remove('over')});
-document.addEventListener('drop',e=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg');if(!t)return;e.preventDefault();
- if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g))});
-document.addEventListener('click',e=>{if(!e.target.closest('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'))});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.dd.open').forEach(x=>x.classList.remove('open'))});
+document.addEventListener('drop',e=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);if(!t)return;e.preventDefault();
+ if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g));else if(w){t.due=w.dataset.id;save();render()}});
