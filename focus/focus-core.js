@@ -31,6 +31,8 @@ const ICO={
   trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   play:'<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
   pause:'<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+  maximize:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
   clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
   repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
@@ -38,9 +40,15 @@ const ICO={
   edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
   chevronLeft:'<path d="m15 18-6-6 6-6"/>',
   chevronRight:'<path d="m9 18 6-6-6-6"/>',
-  x:'<path d="M18 6 6 18M6 6l12 12"/>'
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  chevronDown:'<path d="m6 9 6 6 6-6"/>',
+  check:'<path d="m5 12 5 5 9-9"/>'
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
+
+/* Dropdown tùy chỉnh (thay <select> gốc của trình duyệt): opts=[[giá trị, nhãn đã esc],...] */
+const dd=o=>{const cur=o.opts.find(x=>String(x[0])===String(o.val)),lb=cur&&cur[0]!==''?cur[1]:(o.ph||(cur?cur[1]:''));
+ return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
 const KEY='focus-v1',CFG={apiKey:"AIzaSyBFntSvtaBMoy-XH60ZoL6NSpMMnv8wrro",authDomain:"habit-2ae11.firebaseapp.com",projectId:"habit-2ae11",storageBucket:"habit-2ae11.firebasestorage.app",messagingSenderId:"1041846308380",appId:"1:1041846308380:web:5b9889dffa1365542419d9"};
 const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s});
@@ -55,7 +63,7 @@ const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Q
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
 const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'/'+d.slice(5,7);
-const TT={plan:'Lịch',matrix:'Ma trận Eisenhower',focus:'Tập trung',stats:'Thống kê'};
+const TT={plan:'Lịch',matrix:'Ma trận Eisenhower',stats:'Thống kê'};
 const SM={all:['layers','Tất cả']};
 const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'],listOf=t=>S.lists.find(l=>l.id===t.l)||S.lists[0],tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
 const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(b.p||0)-(a.p||0)||(a.tm||'').localeCompare(b.tm||'');
@@ -63,4 +71,4 @@ function pass(t){if(t.done)return false;
  if(flt==='all')return true;
  if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);if(flt.startsWith('t:'))return(t.tags||[]).includes(flt.slice(2));return true}
 const cnt=f=>{const o=flt;flt=f;const n=S.tasks.filter(pass).length;flt=o;return n||''};
-const title=()=>view!=='today'?TT[view]:SM[flt]?SM[flt][1]:flt.startsWith('l:')?(S.lists.find(x=>x.id===flt.slice(2))||{n:''}).n:'#'+flt.slice(2);
+const title=()=>view!=='today'?TT[view]||'Lịch':SM[flt]?SM[flt][1]:flt.startsWith('l:')?(S.lists.find(x=>x.id===flt.slice(2))||{n:''}).n:'#'+flt.slice(2);

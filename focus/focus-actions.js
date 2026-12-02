@@ -1,5 +1,5 @@
 'use strict';
-/* focus-actions.js — Hộp thoại khối giờ, mọi hành động bấm/nhập/kéo thả.
+/* focus-actions.js — Hộp thoại khối giờ, tùy chỉnh đồng hồ, mọi hành động bấm/nhập/kéo thả.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
  $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
@@ -8,35 +8,56 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
  <div class="fa"><button data-a="gp">${ic('calendar')}<span>Đồng bộ Google Calendar</span></button></div>
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
 
-const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(360,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
-const minOf=(e,el)=>360+e.clientY-el.getBoundingClientRect().top;
+function openPomoCustom(){const f=P.mode==='f';
+ $('#dl').innerHTML=`<form class="fm" id="pform"><h3>Tùy chỉnh thời gian</h3>
+ <div class="fa pm-seg">
+  <button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button>
+  <button type="button" class="${f?'':'on'}" data-a="pmode" data-id="b">Nghỉ ngơi</button>
+ </div>
+ <label>${f?'Thời gian tập trung':'Thời gian nghỉ ngơi'} (phút)<input type="number" name="m" inputmode="numeric" min="1" max="${f?180:60}" value="${f?S.cfg.f:brk()}" required></label>
+ <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
+ $('#dl').showModal();
+ const inp=$('#pform input[name="m"]');if(inp){inp.focus();inp.select()}
+}
+
+const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(0,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
+const minOf=(e,el)=>e.clientY-el.getBoundingClientRect().top;
 const A={
-go:id=>{if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
+ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o)d.classList.add('open')},
+ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
+ if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
+ const t=task(sel);if(!t)return;setF(t,k,{value:id});save();render()},
+go:id=>{if(id==='focus')id='plan';if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
 madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
 addl:()=>{const n=prompt('Tên danh sách mới');if(!n||!n.trim())return;const id=uid();S.lists.push({id,n:n.trim(),c:['#ef4444','#f59e0b','#10b981','#8b5cf6','#0ea5e9','#ec4899'][S.lists.length%6]});save();A.go('l:'+id)},
 lmore:()=>{const l=S.lists.find(x=>x.id===flt.slice(2));if(!l)return;const n=prompt('Đổi tên danh sách (để trống để xóa)',l.n);if(n===null)return;
  if(!n.trim()){if(l.id==='inbox')return alert('Không xóa được Hộp thư');S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);flt='all'}else l.n=n.trim();save();render()},
-open:id=>{sel=id;render()},back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;render()},close:()=>$('#dl').close(),
+open:id=>{sel=id;const t=task(id);if(t&&!t.done)pSetTask(id);render()},
+back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;render()},close:()=>$('#dl').close(),
 ck:id=>{const t=task(id);if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false)}else t.done=!t.done;save();render()},
 pri:id=>{task(sel).p=+id;save();render()},sk:id=>{const x=task(sel).sub[+id];x.d=!x.d;save();render()},sd:id=>{task(sel).sub.splice(+id,1);save();render()},
-rmv:()=>{if(!confirm('Xóa việc này?'))return;const id=sel;S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(t=>t.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);sel=null;save();render()},
+rmv:()=>{if(!confirm('Xóa việc này?'))return;const id=sel;S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(t=>t.id!==id);S.blocks=S.blocks.filter(b=>b.tid===id);sel=null;save();render()},
 cday:id=>{day=id;render()},cmn:id=>{cm=+id?cm+ +id:0;render()},cmode:id=>{cmode=id;render()},
 play:id=>{$('#dl').open&&$('#dl').close();if(P.run&&P.tid!==id&&!confirm('Đang tập trung việc khác. Chuyển sang việc này?'))return;if(P.run)pStop();
- P.tid=id;if(P.mode==='b'){P.mode='f';P.left=pTotal()}pStart();if(matchMedia('(min-width:900px)').matches){view='focus';sel=null;render()}else $('#pomo').classList.add('open')},
+ P.tid=id;if(P.mode==='b'){P.mode='f';P.left=pTotal()}pStart();if(view!=='plan'){view='plan';sel=null;render()}else if(sel){sel=null;renderDetail();renderPomo()}},
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
 slot:(id,b,e)=>{if(pick)place(pick,minOf(e,b))},blk:id=>openBlock(id),
 bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
-pp:()=>P.run?pPause():pStart(),pstop:()=>pStop(),pskip:()=>pEnd(false),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),
-dur:id=>{if(P.run)return;S.cfg.f=+id;if(P.mode==='f')P.left=pTotal();save();pSave();renderPomo()},
+pp:()=>P.run?pPause():pStart(),pstop:()=>pStop(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),
+pcustom:()=>openPomoCustom(),
+pmode:id=>{if(P.mode===id)return;if(P.run)pPause();P.mode=id;P.left=pTotal();P.st=0;pSave();renderPomo();openPomoCustom()},
 sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=>gSync(),
 gset:()=>{const u=prompt('Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec):',S.gs||'');if(u===null)return;const k=prompt('Mật khẩu bạn đặt trong script (biến KEY):',S.gk||'');if(k===null)return;S.gs=u.trim();S.gk=k.trim();save(1);if(S.gs)gSync()},
 rm:async()=>{if(!('Notification' in window))return alert('Trình duyệt chưa hỗ trợ thông báo');if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;S.cfg.rm=!S.cfg.rm;save();render();
  alert(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy).':'Đã bật nhắc trước 5 phút, nhưng trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.'):'Đã tắt nhắc giờ.')}};
 document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
+document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const v=+new FormData(e.target).get('m');
+ if(P.mode==='f')S.cfg.f=Math.max(1,Math.min(180,Math.round(v)||S.cfg.f));else S.cfg.b=Math.max(1,Math.min(60,Math.round(v)||brk()));
+ P.left=pTotal();if(P.run)P.end=Date.now()+P.left*1000;else P.st=0;save();pSave();$('#dl').close();renderPomo()});
 function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0};
  v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)#(\S+)/g,(m,a,g)=>{o.tags.push(g);return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});
  if(view==='plan')o.due=o.due||day;
@@ -47,9 +68,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.classList.
 const setF=(t,f,el)=>{const v=el.value;if(f==='tags')t.tags=v.split(/[\s,]+/).map(x=>x.replace(/^#/,'')).filter(Boolean);else if(f==='est')t.est=+v||0;else t[f]=v};
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save()}});
 document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();render(true)}});
-document.addEventListener('change',e=>{if(e.target.classList.contains('pmTask')){P.tid=e.target.value||null;pSave();renderPomo()}});
 document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c)e.dataTransfer.setData('text/plain',c.dataset.drag)});
 document.addEventListener('dragover',e=>{const q=e.target.closest('.quad');if(q||e.target.closest('.tg'))e.preventDefault();$$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});if(q)q.classList.add('over')});
 document.addEventListener('dragleave',e=>{const q=e.target.closest('.quad');if(q&&!q.contains(e.relatedTarget))q.classList.remove('over')});
 document.addEventListener('drop',e=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg');if(!t)return;e.preventDefault();
  if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g))});
+document.addEventListener('click',e=>{if(!e.target.closest('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.dd.open').forEach(x=>x.classList.remove('open'))});

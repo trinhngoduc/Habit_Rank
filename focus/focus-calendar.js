@@ -17,7 +17,7 @@ async function remind(){if(!('Notification' in window)||Notification.permission!
 let EXT=[],gBusy=false,gT=0;
 const gcb=m=>{const b=$('#gcb');if(b)b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'')},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
 async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
-function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m-360)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
+function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
 async function gSync(){if(!S.gs)return A.gset();if(gBusy)return;gBusy=true;gcb('…');
  try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let ch=0;
   if((S.dead||[]).length){await gpost('del',{ids:S.dead});S.dead=[];ch++}

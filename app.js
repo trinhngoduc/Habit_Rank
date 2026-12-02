@@ -1735,10 +1735,10 @@
           const dt = add(endD, -i), k = key(dt);
           const dn = isDone(h, k);
           let cls = "n";
-          if (dn) cls = "on";
+          if (dn) cls = rk ? "on rk" : "on tk";
           else if (isFrozen(h, k)) cls = "frz";
           else if (k >= start && k < tk && !isWeekly(h) && isScheduled(h, dt) && !globalRest[k]) cls = "miss";
-          const col = dn ? (rk ? `var(--r${h.logs[k].rank || 1})` : "var(--ok)") : "";
+          const col = dn && rk ? `var(--r${h.logs[k].rank || 1})` : "";
           strip += `<i class="sd ${cls}"${col ? ` style="--c:${col}"` : ""}></i>`;
         }
 
@@ -1753,9 +1753,9 @@
             if (k > tk) { hc += '<button class="f" disabled></button>'; continue; }
             const done = isDone(h, k), frz = isFrozen(h, k) && !done;
             const rVal = done && rk ? h.logs[k].rank : 0;
-            const col = done ? (rk ? `var(--r${rVal})` : "var(--ok)") : "";
-            const cls = [done && "on", rVal && "rk-cell", frz && "frz", selK === k && "sel-hm"].filter(Boolean).join(" ");
-            const inner = rVal ? `<span class="hm-d">${dd}</span>${sh(rVal)}` : (frz ? `<span class="hm-d">${dd}</span>${FROST}` : dd);
+            const col = done ? (rk ? `var(--r${rVal})` : "var(--tick)") : "";
+            const cls = [done && "on", rVal && "rk-cell", done && !rk && "tk-cell", frz && "frz", selK === k && "sel-hm"].filter(Boolean).join(" ");
+            const inner = rVal ? `<span class="hm-d">${dd}</span>${sh(rVal)}` : (frz ? `<span class="hm-d">${dd}</span>${FROST}` : (done ? `<span class="hm-d">${dd}</span><i class="tk-mark">✓</i>` : dd));
             hc += `<button class="${cls}" data-h="${h.id}" data-hmk="${k}" style="--c:${col}" title="${k}${frz ? " · Ngày nghỉ" : ""}">${inner}</button>`;
           }
           let editor = "";
@@ -1797,7 +1797,7 @@
         return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
           <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
             <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
-            <span class="srow-name"><span class="srow-nm">${escapeHtml(h.name)}</span>${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}</span>
+            <span class="srow-name"><span class="srow-nm">${escapeHtml(h.name)}</span><span class="srow-kind ${rk ? "rk" : "tk"}">${rk ? "🛡 Rank" : "✓ Tick"}</span>${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}</span>
             <span class="srow-rate ${tone}">${pct(rate)}</span>
             ${dHtml || '<span class="srow-d none"></span>'}
             <i class="srow-chev" aria-hidden="true">›</i>
@@ -1807,7 +1807,7 @@
         </section>`;
       }).join("");
 
-      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div><div class="srow-legend"><span><i class="sd on" style="--c:var(--r3)"></i>Xong (màu = mức)</span><span><i class="sd frz"></i>Nghỉ</span><span><i class="sd miss"></i>Bỏ lỡ</span></div>${rowsHtml}</div>`;
+      el.innerHTML = `${overview}${insHtml}<div class="srow-list"><div class="srow-cap">Cần chú ý nhất ở trên · 28 ngày gần nhất</div><div class="srow-legend"><span><i class="sd on tk"></i>Tick thường</span><span><i class="sd on rk" style="--c:var(--r3)"></i>Quân công (màu = mức)</span><span><i class="sd frz"></i>Nghỉ</span><span><i class="sd miss"></i>Bỏ lỡ</span></div>${rowsHtml}</div>`;
     }
 
     function hmLeft(p, idx) {
