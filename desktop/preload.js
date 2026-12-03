@@ -20,4 +20,7 @@ contextBridge.exposeInMainWorld('FocusDesktop', {
   onTimerState: (cb) => subscribe('focus:timer-state', cb),
   onWidgetSize: (cb) => subscribe('focus:widget-size', cb),
   getInitialState: () => ipcRenderer.invoke('focus:get-state'),
+  reloadFresh: () => ipcRenderer.invoke('focus:reload-fresh'),
+  checkForUpdates: () => ipcRenderer.invoke('focus:check-updates'),
+  getAppVersion: () => ipcRenderer.invoke('focus:get-version'),
 });

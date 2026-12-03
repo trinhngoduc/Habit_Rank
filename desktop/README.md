@@ -32,3 +32,10 @@ npm run build
 ```
 
 File cài đặt (`Focus-1.0.0-x64.exe` NSIS) và bản chạy ngay (`portable`) sẽ nằm trong thư mục `desktop/dist/`.
+
+## 4. Nút Cập nhật tích hợp sẵn trong app
+
+- **Trong app:** Thanh bên trái có nút **Cập nhật app** (và trong menu chuột phải của icon khay hệ thống có mục **Làm mới giao diện web** / **Kiểm tra cập nhật...**).
+- Khi bấm nút này, app tự xóa cache web & Service Worker cũ (giữ nguyên dữ liệu việc làm và phiên đăng nhập Google) rồi tải lại giao diện Focus + Widget nổi mới nhất từ GitHub Pages.
+- Khi dùng bản cài đặt **NSIS `.exe`** phát hành qua **GitHub Releases** (`npm run build -- --publish always` kèm `GH_TOKEN`), app cũng tự kiểm tra và tải bản cập nhật phần vỏ `.exe` mới qua `electron-updater`.
+

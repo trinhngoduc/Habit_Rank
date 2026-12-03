@@ -12,9 +12,20 @@ const {
   shell,
   session,
   nativeImage,
+  dialog,
+  net,
 } = require('electron');
 
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require('electron-updater'));
+} catch {
+  autoUpdater = null;
+}
+
 const PARTITION = 'persist:focus-main';
+const GITHUB_REPO_URL = 'https://github.com/trinhngoduc/Habit_Rank';
+const REMOTE_PKG_URL = 'https://raw.githubusercontent.com/trinhngoduc/Habit_Rank/main/desktop/package.json';
 const WIDGET_SIZES = {
   std: { width: 230, height: 126 },
   mini: { width: 148, height: 54 },
@@ -40,6 +51,9 @@ let latestTimerState = {
   isLong: false,
 };
 let lastTrayMenuSig = '';
+let updaterInitialized = false;
+let updateCheckInFlight = false;
+let interactiveUpdateCheck = false;
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -293,6 +307,19 @@ function buildTrayMenu() {
     },
     { type: 'separator' },
     {
+      label: 'Làm mới giao diện web',
+      click: () => {
+        void clearWebCacheAndReload();
+      },
+    },
+    {
+      label: 'Kiểm tra cập nhật...',
+      click: () => {
+        void checkForUpdates(true);
+      },
+    },
+    { type: 'separator' },
+    {
       label: 'Thoát hẳn Focus',
       click: () => {
         isQuitting = true;
@@ -419,6 +446,26 @@ function loadLocalWidget(win) {
   win.loadFile(localPath, { query: { size: currentWidgetSize } }).catch(() => {});
 }
 
+function loadWidgetSource(win) {
+  if (!win || win.isDestroyed()) return;
+  win._fallbackTriggered = false;
+  if (APP_CFG.widgetUrl) {
+    const remoteUrl = new URL(APP_CFG.widgetUrl);
+    remoteUrl.searchParams.set('size', currentWidgetSize);
+    win.loadURL(remoteUrl.toString(), {
+      extraHeaders: 'pragma: no-cache\nCache-Control: no-cache',
+    }).catch(() => {
+      if (!win.isDestroyed() && !win._fallbackTriggered) {
+        win._fallbackTriggered = true;
+        loadLocalWidget(win);
+      }
+    });
+  } else {
+    win._fallbackTriggered = true;
+    loadLocalWidget(win);
+  }
+}
+
 function openWidgetWindow(requestedSize) {
   const saved = loadWidgetState();
   const targetSize = requestedSize === 'mini' || requestedSize === 'std'
@@ -479,28 +526,28 @@ function openWidgetWindow(requestedSize) {
     widgetWindow.webContents.send('focus:timer-state', latestTimerState);
   });
 
-  let fallbackTriggered = false;
   widgetWindow.webContents.on('did-fail-load', (_e, errorCode, _desc, _url, isMainFrame) => {
-    if (!isMainFrame || errorCode === -3 || fallbackTriggered) return;
-    fallbackTriggered = true;
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    if (!isMainFrame || errorCode === -3 || widgetWindow._fallbackTriggered) return;
+    widgetWindow._fallbackTriggered = true;
     loadLocalWidget(widgetWindow);
   });
 
   widgetWindow.webContents.on('did-finish-load', async () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
     const loadedUrl = widgetWindow.webContents.getURL();
-    if (loadedUrl.startsWith('http') && !fallbackTriggered) {
+    if (loadedUrl.startsWith('http') && !widgetWindow._fallbackTriggered) {
       try {
         const isWidget = await widgetWindow.webContents.executeJavaScript(
           'Boolean(window.__FOCUS_WIDGET__ && document.querySelector("style") && document.querySelector(".card"))'
         );
         if (!isWidget) {
-          fallbackTriggered = true;
+          widgetWindow._fallbackTriggered = true;
           loadLocalWidget(widgetWindow);
           return;
         }
       } catch {
-        fallbackTriggered = true;
+        widgetWindow._fallbackTriggered = true;
         loadLocalWidget(widgetWindow);
         return;
       }
@@ -527,21 +574,7 @@ function openWidgetWindow(requestedSize) {
     updateTrayDisplay(true);
   });
 
-  if (APP_CFG.widgetUrl) {
-    const remoteUrl = new URL(APP_CFG.widgetUrl);
-    remoteUrl.searchParams.set('size', currentWidgetSize);
-    widgetWindow.loadURL(remoteUrl.toString(), {
-      extraHeaders: 'pragma: no-cache\nCache-Control: no-cache',
-    }).catch(() => {
-      if (!fallbackTriggered) {
-        fallbackTriggered = true;
-        loadLocalWidget(widgetWindow);
-      }
-    });
-  } else {
-    fallbackTriggered = true;
-    loadLocalWidget(widgetWindow);
-  }
+  loadWidgetSource(widgetWindow);
 
   sendToMain('widgetOpened');
   updateTrayDisplay(true);
@@ -579,6 +612,223 @@ function setWidgetWindowSize(size) {
   return true;
 }
 
+function getDialogParent() {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+    return mainWindow;
+  }
+  return undefined;
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+async function clearWebCacheAndReload() {
+  const persistentSes = session.fromPartition(PARTITION);
+  try {
+    await persistentSes.clearCache();
+  } catch {
+    // Ignore cache clear failure
+  }
+  try {
+    // Keep localstorage, cookies, and indexeddb intact so Firebase login and user data are preserved
+    await persistentSes.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+  } catch {
+    // Ignore storage clear failure
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (APP_CFG.appUrl) {
+      mainWindow.webContents.reloadIgnoringCache();
+    } else {
+      loadConfigNotice(mainWindow);
+    }
+  }
+  if (widgetWindow && !widgetWindow.isDestroyed()) {
+    loadWidgetSource(widgetWindow);
+  }
+  return true;
+}
+
+function setupAutoUpdater() {
+  if (updaterInitialized || !autoUpdater) return;
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+
+  updaterInitialized = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('update-available', async (info) => {
+    const wasInteractive = interactiveUpdateCheck;
+    updateCheckInFlight = false;
+    interactiveUpdateCheck = false;
+    const ver = info?.version || 'mới';
+    const res = await dialog.showMessageBox(getDialogParent(), {
+      type: 'info',
+      title: 'Có bản cập nhật Focus Desktop',
+      message: `Đã có phiên bản Focus Desktop v${ver} (hiện tại: v${app.getVersion()}).`,
+      detail: 'Bấm "Tải xuống ngay" để tải bản cập nhật ở chế độ nền. Dữ liệu và tài khoản đăng nhập của bạn được giữ nguyên.',
+      buttons: ['Tải xuống ngay', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (res.response === 0) {
+      autoUpdater.downloadUpdate().catch((err) => {
+        if (wasInteractive) {
+          dialog.showMessageBox(getDialogParent(), {
+            type: 'warning',
+            title: 'Không tải được bản cập nhật',
+            message: 'Tải bản cập nhật thất bại.',
+            detail: err?.message || 'Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.',
+          });
+        }
+      });
+    }
+  });
+
+  autoUpdater.on('update-not-available', () => {
+    const wasInteractive = interactiveUpdateCheck;
+    updateCheckInFlight = false;
+    interactiveUpdateCheck = false;
+    if (!wasInteractive) return;
+    dialog.showMessageBox(getDialogParent(), {
+      type: 'info',
+      title: 'Focus Desktop',
+      message: `Bạn đang dùng phiên bản mới nhất (v${app.getVersion()}).`,
+      detail: 'Giao diện web Focus cũng vừa được làm mới từ máy chủ.',
+      buttons: ['Đóng'],
+    });
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    const ver = info?.version || 'mới';
+    const res = await dialog.showMessageBox(getDialogParent(), {
+      type: 'question',
+      title: 'Sẵn sàng cài đặt bản cập nhật',
+      message: `Đã tải xong Focus Desktop v${ver}.`,
+      detail: 'Ứng dụng cần khởi động lại để hoàn tất cập nhật phần vỏ desktop.',
+      buttons: ['Cài đặt & khởi động lại', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (res.response === 0) {
+      isQuitting = true;
+      autoUpdater.quitAndInstall();
+    }
+  });
+
+  autoUpdater.on('error', (err) => {
+    const wasInteractive = interactiveUpdateCheck;
+    updateCheckInFlight = false;
+    interactiveUpdateCheck = false;
+    if (!wasInteractive) return;
+    dialog.showMessageBox(getDialogParent(), {
+      type: 'info',
+      title: 'Kiểm tra cập nhật',
+      message: 'Đã làm mới giao diện web Focus!',
+      detail: `Không thể kiểm tra bản cài đặt .exe tự động (${err?.message || 'chưa có bản phát hành trên GitHub Releases hoặc mất mạng'}).`,
+      buttons: ['Đóng'],
+    });
+  });
+}
+
+async function fetchRemoteDesktopVersion() {
+  try {
+    const res = await net.fetch(REMOTE_PKG_URL, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.version === 'string' ? data.version.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function checkForUpdates(interactive = true) {
+  await clearWebCacheAndReload();
+
+  if (updateCheckInFlight) return { status: 'busy' };
+
+  const currentVer = app.getVersion();
+  const isPortable = Boolean(app.isPackaged && process.env.PORTABLE_EXECUTABLE_DIR);
+
+  // Unpackaged (npm start) or Portable .exe cannot run electron-updater NSIS auto-install
+  if (!app.isPackaged || isPortable || !autoUpdater) {
+    if (!interactive) return { status: 'web-refreshed', version: currentVer };
+    updateCheckInFlight = true;
+    try {
+      const remoteVer = await fetchRemoteDesktopVersion();
+      const hasNewerShell = remoteVer && compareSemver(remoteVer, currentVer) > 0;
+      if (hasNewerShell) {
+        const msg = isPortable
+          ? `Đã làm mới giao diện web! Hiện có bản Focus Desktop v${remoteVer} trên GitHub (bản portable đang chạy là v${currentVer}).`
+          : `Đã làm mới giao diện web! Phần vỏ desktop trên GitHub đã có bản v${remoteVer} (máy bạn đang chạy v${currentVer}).`;
+        const detail = isPortable
+          ? 'Bản portable không tự ghi đè file .exe được. Bạn hãy tải bản mới (hoặc chuyển sang bản cài đặt NSIS để tự cập nhật).'
+          : 'Bạn đang chạy bằng mã nguồn (npm start). Hãy chạy "git pull" và "npm install" trong thư mục desktop/ để cập nhật phần vỏ.';
+        const res = await dialog.showMessageBox(getDialogParent(), {
+          type: 'info',
+          title: 'Có phiên bản vỏ Desktop mới',
+          message: msg,
+          detail,
+          buttons: ['Mở trang GitHub', 'Đóng'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (res.response === 0) {
+          shell.openExternal(`${GITHUB_REPO_URL}/releases`).catch(() => {});
+        }
+        return { status: 'shell-update-available', currentVer, remoteVer };
+      }
+
+      const modeNote = !app.isPackaged
+        ? 'Bạn đang chạy bản mã nguồn (npm start), giao diện web đã tự tải lại bản mới nhất. Tính năng tự cập nhật phần vỏ .exe hoạt động khi bạn build/cài bản NSIS (.exe).'
+        : isPortable
+          ? 'Giao diện web đã tự tải lại bản mới nhất. Bản Portable không hỗ trợ tự cập nhật .exe như bản cài đặt NSIS.'
+          : 'Giao diện web đã tự tải lại bản mới nhất.';
+      await dialog.showMessageBox(getDialogParent(), {
+        type: 'info',
+        title: 'Đã làm mới & kiểm tra cập nhật',
+        message: `Đã làm mới giao diện web Focus (v${currentVer}).`,
+        detail: modeNote,
+        buttons: ['Đóng'],
+      });
+      return { status: 'up-to-date', version: currentVer };
+    } finally {
+      updateCheckInFlight = false;
+    }
+  }
+
+  setupAutoUpdater();
+  interactiveUpdateCheck = interactive;
+  updateCheckInFlight = true;
+  try {
+    await autoUpdater.checkForUpdates();
+    return { status: 'checked', version: currentVer };
+  } catch (err) {
+    updateCheckInFlight = false;
+    interactiveUpdateCheck = false;
+    if (interactive) {
+      await dialog.showMessageBox(getDialogParent(), {
+        type: 'info',
+        title: 'Đã làm mới giao diện web',
+        message: 'Đã tải lại giao diện web Focus mới nhất!',
+        detail: err?.message ? `Chưa kiểm tra được bản cập nhật .exe (${err.message}).` : undefined,
+        buttons: ['Đóng'],
+      });
+    }
+    return { status: 'error', error: err?.message || 'unknown' };
+  }
+}
+
 app.on('second-instance', () => {
   showMainWindow();
 });
@@ -593,6 +843,19 @@ app.whenReady().then(() => {
 
   createMainWindow();
   createTray();
+  setupAutoUpdater();
+
+  if (app.isPackaged && autoUpdater && !process.env.PORTABLE_EXECUTABLE_DIR) {
+    setTimeout(() => {
+      if (!updateCheckInFlight) {
+        interactiveUpdateCheck = false;
+        updateCheckInFlight = true;
+        autoUpdater.checkForUpdates().catch(() => {
+          updateCheckInFlight = false;
+        });
+      }
+    }, 10000);
+  }
 
   ipcMain.handle('focus:open-widget', (_event, size) => openWidgetWindow(size));
   ipcMain.handle('focus:close-widget', () => closeWidgetWindow());
@@ -601,6 +864,9 @@ app.whenReady().then(() => {
     state: latestTimerState,
     size: currentWidgetSize,
   }));
+  ipcMain.handle('focus:reload-fresh', () => clearWebCacheAndReload());
+  ipcMain.handle('focus:check-updates', () => checkForUpdates(true));
+  ipcMain.handle('focus:get-version', () => app.getVersion());
 
   ipcMain.on('focus:timer-state', (_event, payload) => {
     if (!payload || typeof payload !== 'object') return;
