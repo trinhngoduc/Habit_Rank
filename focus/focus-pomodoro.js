@@ -16,6 +16,23 @@ function logS(m,force){if(m<1)return false;const mr=pc('minrec');
  const t=task(P.tid);S.log.push({id:uid(),ts:P.st||Date.now()-m*6e4,e:Date.now(),m,tid:P.tid,n:t?t.t:''});save();return true}
 /* Kết thúc sớm / bỏ giữa chừng */
 function logEarly(m){if(m<1)return;if(!pc('recp'))return toast('Phiên kết thúc sớm không được ghi nhận (đã tắt trong cài đặt)','info',4200);logS(m)}
+/* Trạng thái nút phát của một việc: đang chạy → hiện Tạm dừng, dừng giữa chừng → Tiếp tục */
+function playState(id){const same=P.tid===id&&P.mode==='f',run=same&&P.run,part=same&&!P.run&&left()<pTotal();
+ return {run,on:run||part,label:run?'Tạm dừng':part?'Tiếp tục':'Tập trung',title:run?'Tạm dừng':part?'Tiếp tục phiên đang dừng':'Bắt đầu tập trung việc này'}}
+/* Đặt lại đồng hồ, không ghi nhận */
+/* Đổi số phút: hỏi trước nếu đồng hồ đang chạy dở */
+async function pSetMin(v){const cur=P.mode==='f'?S.cfg.f:bshort();if(v===cur)return true;
+ if((P.run||left()<pTotal())&&!await uiConfirm('Đổi thời gian?','Đồng hồ đang chạy dở sẽ được đặt lại theo thời gian mới.','Đổi'))return false;
+ if(P.mode==='f')S.cfg.f=v;else S.cfg.b=v;P.left=pTotal();if(P.run)P.end=Date.now()+P.left*1000;else P.st=0;save();pSave();renderPomo();return true}
+function pReset(){P.run=false;P.left=pTotal();P.st=0;unlock();pSave();renderPomo()}
+/* Bấm Kết thúc: luôn hỏi trước, nói rõ phiên có được ghi nhận hay không */
+async function pStopAsk(){
+ if(P.mode==='b'){pStop();return}
+ const was=P.run;if(was)pPause();
+ const m=Math.round((pTotal()-left())/60),mr=pc('minrec'),ok=m>=1&&m>=mr&&pc('recp');
+ const why=m<1?'Bạn mới bắt đầu nên chưa có thời gian nào để ghi.':m<mr?'Mới được '+m+' phút, dưới mức tối thiểu '+mr+' phút nên sẽ không được ghi nhận.':!pc('recp')?'Phiên kết thúc sớm đang được cài là không ghi nhận.':'Đã tập trung '+m+' phút, sẽ được ghi vào lịch sử.';
+ const r=await uiDialog({icon:ok?'help':'alert',kind:ok?'':'dg',title:ok?'Kết thúc phiên này?':'Dừng phiên này?',msg:why+(ok?'':'\nBạn có chắc muốn dừng không?'),ok:ok?'Kết thúc & lưu':'Dừng, bỏ phiên',cancel:'Tiếp tục tập trung'});
+ if(r){ok?pStop():pReset()}else if(was)pStart()}
 function pStop(){if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));P.run=false;P.left=pTotal();P.st=0;unlock();pSave();renderPomo()}
 function pEnd(auto=true){const wasF=P.mode==='f';
  if(auto&&wasF)logS(S.cfg.f,true);else if(!auto&&wasF)logEarly(Math.round((pTotal()-left())/60));
@@ -49,10 +66,11 @@ function tick(soft=P.mode==='b'){try{const o=ac||(ac=new AudioContext());if(o.st
 const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(lbl(x))])]});
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
-function pSetTask(id){if(P.tid===id)return true;if(P.run)return false;
+function pSetTask(id){if(P.tid===id)return true;if(P.run||left()<pTotal())return false;
  if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));
  P.tid=id;P.left=pTotal();P.st=0;pSave();return true}
 
+const qchips=()=>{const q=(P.mode==='f'?S.cfg.qf:S.cfg.qb)||[],cur=P.mode==='f'?S.cfg.f:bshort();return q.length?`<div class="pm-q">${q.map(m=>`<button data-a="qpick" data-id="${m}" class="${m===cur?'on':''}">${m} phút</button>`).join('')}</div>`:''};
 const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${P.mode==='b'?'brk':''}">
   <button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>
   <div class="pm-top">
@@ -63,6 +81,7 @@ const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full
     <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg>
     <span class="pmt"></span>
   </div>
+  ${!dirty?qchips():''}
   <div class="ctl">
     <button class="pri pm-btn" data-a="pp">${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</button>
     ${!P.run&&dirty?`<button class="pm-btn-ghost" data-a="pstop">Kết thúc</button>`:''}
@@ -85,7 +104,7 @@ const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main"
 function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!P.run&&P.left>=pTotal());
  $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmo"><span class="pmt"></span><span class="nm">${t?esc(lbl(t)):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
- $$('.pk-play').forEach(b=>b.classList.toggle('on',P.run&&b.dataset.id===P.tid));
+ $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});
  tickPomo()}
 function tickPomo(){const l=left(),T=pTotal(),s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>x.textContent=s);
  $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-l/T));document.title=P.run?`${s} · Focus`:'Focus'}
