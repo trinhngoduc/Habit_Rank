@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="focus-widget" content="1">
+<title>Focus Widget</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+:root{
+  --bg:#ffffff;
+  --fg:#151a26;
+  --mut:#64748b;
+  --soft:#f1f4fa;
+  --soft-h:#e5eaf5;
+  --line:rgba(21,26,38,.09);
+  --ring-bg:rgba(21,26,38,.09);
+  --c:#4466f2;
+  --c-soft:rgba(68,102,242,.13);
+  --shadow:0 4px 14px rgba(15,23,42,.16),0 1px 3px rgba(15,23,42,.1);
+  --bd:rgba(21,26,38,.08);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#181e2c;
+    --fg:#eef2fa;
+    --mut:#94a3b8;
+    --soft:#232b3e;
+    --soft-h:#2c364e;
+    --line:rgba(255,255,255,.09);
+    --ring-bg:rgba(255,255,255,.11);
+    --shadow:0 6px 18px rgba(0,0,0,.48),0 1px 3px rgba(0,0,0,.35);
+    --bd:rgba(255,255,255,.1);
+  }
+}
+html,body{
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:transparent;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--fg);
+}
+body.brk{
+  --c:#10b981;
+  --c-soft:rgba(16,185,129,.15);
+}
+.wrap{
+  width:100%;
+  height:100%;
+  padding:6px;
+}
+body.mini .wrap{
+  padding:4px;
+}
+.card{
+  width:100%;
+  height:100%;
+  background:var(--bg);
+  border:1px solid var(--bd);
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  -webkit-app-region:drag;
+  overflow:hidden;
+  position:relative;
+}
+button{
+  -webkit-app-region:no-drag;
+  border:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  cursor:pointer;
+  display:inline-grid;
+  place-items:center;
+  transition:background .15s ease,transform .12s ease,color .15s ease;
+}
+button:active{transform:scale(.93)}
+.ic{width:14px;height:14px;display:block;flex:none}
+
+/* ---------- Standard Mode (230x126) ---------- */
+.std{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:9px 11px 7px;
+}
+body.mini .std{display:none}
+.std-top{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+}
+.ring-btn{
+  position:relative;
+  width:54px;
+  height:54px;
+  flex:none;
+  border-radius:50%;
+}
+.ring-btn svg{
+  width:54px;
+  height:54px;
+  transform:rotate(-90deg);
+  display:block;
+}
+.ring-btn circle{
+  fill:none;
+  stroke-width:4.4;
+}
+.ring-btn .r-bg{stroke:var(--ring-bg)}
+.ring-btn .r-fg{
+  stroke:var(--c);
+  stroke-linecap:round;
+  transition:stroke-dashoffset .35s linear,stroke .2s ease;
+}
+.ring-core{
+  position:absolute;
+  inset:7px;
+  border-radius:50%;
+  background:var(--c-soft);
+  color:var(--c);
+  display:grid;
+  place-items:center;
+  transition:background .15s ease,color .15s ease;
+}
+.ring-btn:hover .ring-core{
+  background:var(--c);
+  color:#fff;
+}
+.ring-core .ic{width:17px;height:17px}
+.std-info{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.lbl-row{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+}
+.dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--mut);
+  flex:none;
+  opacity:.55;
+}
+body.run .dot{
+  background:var(--c);
+  opacity:1;
+  box-shadow:0 0 0 3px var(--c-soft);
+}
+.task-lbl{
+  font-size:11.5px;
+  font-weight:600;
+  color:var(--mut);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+body.brk .task-lbl{color:var(--c)}
+.time-big{
+  font-size:29px;
+  font-weight:800;
+  letter-spacing:-.03em;
+  line-height:1.05;
+  font-variant-numeric:tabular-nums;
+}
+.std-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  padding-top:6px;
+  border-top:1px solid var(--line);
+}
+.stats{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.stat{
+  display:flex;
+  flex-direction:column;
+  line-height:1.1;
+}
+.stat span{
+  font-size:9px;
+  color:var(--mut);
+  font-weight:600;
+}
+.stat b{
+  font-size:11.5px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.acts{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  flex:none;
+}
+.ib{
+  width:23px;
+  height:23px;
+  border-radius:7px;
+  color:var(--mut);
+}
+.ib:hover{
+  background:var(--soft);
+  color:var(--fg);
+}
+.ib.close:hover{
+  background:rgba(239,68,68,.14);
+  color:#ef4444;
+}
+.ib[hidden]{display:none}
+
+/* ---------- Mini Mode (148x54) ---------- */
+.mini-v{
+  display:none;
+  height:100%;
+  padding:0 8px 2px 10px;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+}
+body.mini .card{border-radius:14px}
+body.mini .mini-v{display:flex}
+.mini-left{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+}
+.mini-time{
+  font-size:16.5px;
+  font-weight:800;
+  letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+}
+.mini-acts{
+  display:flex;
+  align-items:center;
+  gap:3px;
+  flex:none;
+}
+.mini-pp{
+  width:25px;
+  height:25px;
+  border-radius:8px;
+  background:var(--c-soft);
+  color:var(--c);
+}
+.mini-pp:hover{
+  background:var(--c);
+  color:#fff;
+}
+.mini-pp .ic{width:13px;height:13px}
+.mini-exp{
+  width:22px;
+  height:22px;
+  border-radius:7px;
+  color:var(--mut);
+}
+.mini-exp:hover{
+  background:var(--soft);
+  color:var(--fg);
+}
+.mini-bar{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:3px;
+  background:var(--ring-bg);
+}
+.mini-bar i{
+  display:block;
+  height:100%;
+  width:0%;
+  background:var(--c);
+  transition:width .35s linear,background .2s ease;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="std">
+      <div class="std-top">
+        <button class="ring-btn" id="stdPp" type="button" title="Bắt đầu / Tạm dừng" aria-label="Bắt đầu hoặc tạm dừng">
+          <svg viewBox="0 0 56 56" aria-hidden="true">
+            <circle class="r-bg" cx="28" cy="28" r="23"></circle>
+            <circle class="r-fg" id="ringFg" cx="28" cy="28" r="23" stroke-dasharray="144.51" stroke-dashoffset="144.51"></circle>
+          </svg>
+          <span class="ring-core" id="stdPpIc"></span>
+        </button>
+        <div class="std-info">
+          <div class="lbl-row">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="task-lbl" id="taskLbl">Tập trung</span>
+          </div>
+          <div class="time-big" id="stdTime">25:00</div>
+        </div>
+      </div>
+      <div class="std-foot">
+        <div class="stats">
+          <div class="stat"><span>Hôm nay</span><b id="todayMin">0p</b></div>
+          <div class="stat"><span>Phiên</span><b id="todayCnt">0</b></div>
+        </div>
+        <div class="acts">
+          <button class="ib" id="skipBtn" type="button" title="Bỏ qua nghỉ" aria-label="Bỏ qua nghỉ" hidden>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 6 14.6 12 5.6 18Z" fill="currentColor" stroke-linejoin="round"/><path d="M19 5.8v12.4"/></svg>
+          </button>
+          <button class="ib" id="toMiniBtn" type="button" title="Thu gọn siêu nhỏ" aria-label="Thu gọn siêu nhỏ">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button class="ib" id="openBtn" type="button" title="Mở app chính" aria-label="Mở app chính">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </button>
+          <button class="ib close" id="closeBtn" type="button" title="Đóng đồng hồ nổi" aria-label="Đóng đồng hồ nổi">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mini-v">
+      <div class="mini-left">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="mini-time" id="miniTime">25:00</span>
+      </div>
+      <div class="mini-acts">
+        <button class="mini-pp" id="miniPp" type="button" title="Bắt đầu / Tạm dừng" aria-label="Bắt đầu hoặc tạm dừng"></button>
+        <button class="mini-exp" id="toStdBtn" type="button" title="Mở rộng cỡ chuẩn" aria-label="Mở rộng cỡ chuẩn">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+      <div class="mini-bar"><i id="miniBar"></i></div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__FOCUS_WIDGET__ = true;
+(function () {
+  const PLAY_IC = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 6.2 18 12 8 17.8Z"/></svg>';
+  const PAUSE_IC = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.4"/></svg>';
+  const CIRC = 2 * Math.PI * 23;
+
+  const els = {
+    stdTime: document.getElementById('stdTime'),
+    miniTime: document.getElementById('miniTime'),
+    taskLbl: document.getElementById('taskLbl'),
+    todayMin: document.getElementById('todayMin'),
+    todayCnt: document.getElementById('todayCnt'),
+    ringFg: document.getElementById('ringFg'),
+    miniBar: document.getElementById('miniBar'),
+    stdPpIc: document.getElementById('stdPpIc'),
+    miniPp: document.getElementById('miniPp'),
+    skipBtn: document.getElementById('skipBtn'),
+  };
+
+  let state = {
+    mode: 'f',
+    run: false,
+    left: 25 * 60,
+    total: 25 * 60,
+    task: '',
+    todayMin: 0,
+    todayCount: 0,
+    isLong: false,
+  };
+
+  const pad = n => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+
+  function applySize(size) {
+    document.body.classList.toggle('mini', size === 'mini');
+  }
+
+  function render(next) {
+    if (next && typeof next === 'object') {
+      state = { ...state, ...next };
+    }
+    const isBreak = state.mode === 'b';
+    const isRun = !!state.run;
+    document.body.classList.toggle('brk', isBreak);
+    document.body.classList.toggle('run', isRun);
+
+    const total = Math.max(1, Number(state.total) || 1500);
+    const left = Math.max(0, Math.min(total, Number(state.left) || 0));
+    const timeStr = pad(left / 60) + ':' + pad(left % 60);
+    const progress = 1 - left / total;
+
+    els.stdTime.textContent = timeStr;
+    els.miniTime.textContent = timeStr;
+
+    const statusText = isBreak
+      ? (state.isLong ? 'Nghỉ dài' : 'Nghỉ ngơi')
+      : (state.task || 'Tập trung');
+    els.taskLbl.textContent = statusText;
+    els.taskLbl.title = statusText;
+
+    els.todayMin.textContent = (Number(state.todayMin) || 0) + 'p';
+    els.todayCnt.textContent = String(Number(state.todayCount) || 0);
+
+    els.ringFg.style.strokeDasharray = CIRC.toFixed(2);
+    els.ringFg.style.strokeDashoffset = (CIRC * (1 - progress)).toFixed(2);
+    els.miniBar.style.width = (progress * 100).toFixed(1) + '%';
+
+    const icon = isRun ? PAUSE_IC : PLAY_IC;
+    els.stdPpIc.innerHTML = icon;
+    els.miniPp.innerHTML = icon;
+    els.skipBtn.hidden = !isBreak;
+  }
+
+  const send = cmd => window.FocusDesktop?.sendCommand?.(cmd);
+
+  document.getElementById('stdPp').addEventListener('click', () => send('toggle'));
+  document.getElementById('miniPp').addEventListener('click', () => send('toggle'));
+  document.getElementById('skipBtn').addEventListener('click', () => send('skip'));
+  document.getElementById('openBtn').addEventListener('click', () => send('openMain'));
+  document.getElementById('closeBtn').addEventListener('click', () => window.FocusDesktop?.closeWidget?.() || send('close'));
+  document.getElementById('toMiniBtn').addEventListener('click', () => {
+    applySize('mini');
+    window.FocusDesktop?.setWidgetSize?.('mini');
+  });
+  document.getElementById('toStdBtn').addEventListener('click', () => {
+    applySize('std');
+    window.FocusDesktop?.setWidgetSize?.('std');
+  });
+
+  const qSize = new URLSearchParams(location.search).get('size');
+  if (qSize === 'mini' || qSize === 'std') applySize(qSize);
+
+  render();
+
+  if (window.FocusDesktop) {
+    window.FocusDesktop.onTimerState?.(render);
+    window.FocusDesktop.onWidgetSize?.(applySize);
+    window.FocusDesktop.getInitialState?.().then(init => {
+      if (!init) return;
+      if (init.size) applySize(init.size);
+      if (init.state) render(init.state);
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

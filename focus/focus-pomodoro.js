@@ -73,7 +73,7 @@ function pSetTask(id){if(P.tid===id)return true;if(P.run||left()<pTotal())return
 
 const qchips=()=>{const q=(P.mode==='f'?S.cfg.qf:S.cfg.qb)||[],cur=P.mode==='f'?S.cfg.f:bshort();return q.length?`<div class="pm-q">${q.map(m=>`<button data-a="qpick" data-id="${m}" class="${m===cur?'on':''}">${m} phút</button>`).join('')}</div>`:''};
 const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${P.mode==='b'?'brk':''}">
-  <button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button><button class="pm-pip ${PW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>
+  <button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button><button class="pm-pip ${(PW||(typeof DW!=='undefined'&&DW))?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>
   <div class="pm-top">
     <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':isLong()?'NGHỈ DÀI':'NGHỈ NGƠI'}</span>
     ${ptDd('pm-dd',false)}
@@ -98,7 +98,7 @@ const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main"
  <div class="pp-ctrl">
   <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
   ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
-  <button class="pp-ib ${PW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>
+  <button class="pp-ib ${(PW||(typeof DW!=='undefined'&&DW))?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>
   ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
   <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
  </div>`};
