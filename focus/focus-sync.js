@@ -38,3 +38,6 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;instBtn()});
 addEventListener('appinstalled',()=>{dip=null;instBtn()});
 A.install=async()=>{if(dip){dip.prompt();try{await dip.userChoice}catch(e){}dip=null;instBtn()}else uiDialog({icon:'info',title:'Cài đặt trên iPhone / iPad',msg:'Bấm nút Chia sẻ (hình vuông có mũi tên) ở thanh công cụ Safari, rồi chọn “Thêm vào MH chính”.',cancel:false,ok:'Đã hiểu'})};
 instBtn();
+
+/* Mở app từ nút trên thông báo khi trang đã đóng */
+{const q=new URLSearchParams(location.search).get('pomo');if(q){history.replaceState(null,'',location.pathname);setTimeout(()=>pomoCmd(q),900)}}

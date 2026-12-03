@@ -1973,3 +1973,29 @@ dialog:has(#pform) { width: min(94vw, 440px); }
 .gr input[type=number] { flex: none; width: 76px; text-align: right; padding: 8px 10px; background: var(--card); font-weight: 600; }
 .gr.vol input { width: 150px; }
 @media (max-width: 420px) { .step .sv input { width: 84px; font-size: 32px; } }
+
+/* ===== Thông báo hết phiên: bảng đè lên màn hình, chỉ tắt khi bấm ✕ ===== */
+.pend { position: fixed; inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; width: min(92vw, 390px); padding: 30px 24px 22px; border: 1px solid var(--line-2); border-radius: 26px; background: var(--elev); color: var(--ink); box-shadow: 0 30px 80px rgba(10, 15, 35, .35); text-align: center; animation: pendin .32s cubic-bezier(.22, 1, .36, 1); --pc: var(--pri); }
+.pend.brk { --pc: #10b981; }
+.pend.fb { z-index: 9999; }
+.pend::backdrop { background: rgba(12, 17, 32, .5); backdrop-filter: blur(4px); }
+@keyframes pendin { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.pend-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--mut); }
+.pend-x:hover { background: var(--bg); color: var(--ink); }
+.pend-x .ic { width: 18px; height: 18px; }
+.pend-ic { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 22px; display: grid; place-items: center; color: var(--pc); background: color-mix(in srgb, var(--pc) 14%, transparent); animation: pendpulse 1.8s ease-in-out infinite; }
+.pend-ic .ic { width: 32px; height: 32px; }
+@keyframes pendpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pc) 35%, transparent); } 50% { box-shadow: 0 0 0 14px transparent; } }
+.pend h3 { margin: 0 0 6px; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
+.pend p { margin: 0 0 18px; font-size: 14px; line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; }
+.pend-b { display: grid; gap: 8px; }
+.pend-b .big { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 14px 18px; border-radius: 15px; font-size: 15px; font-weight: 700; background: var(--pc); border-color: var(--pc); color: #fff; }
+.pend-b .big .ic { width: 17px; height: 17px; }
+.pend-b .skipb { padding: 11px; border-radius: 13px; font-size: 13.5px; font-weight: 600; color: var(--mut); }
+.pend-b .skipb:hover { background: var(--bg); color: var(--ink); }
+
+/* nút mở cửa sổ đồng hồ nổi */
+.pm-pip { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--mut); }
+.pm-pip:hover, .pm-pip.on { background: var(--hl); color: var(--pri); }
+.pm-pip .ic { width: 19px; height: 19px; }
+.pp-ib.on { color: var(--pri); background: var(--hl); }
