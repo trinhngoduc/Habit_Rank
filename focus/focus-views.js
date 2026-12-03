@@ -1,14 +1,15 @@
 'use strict';
 /* focus-views.js — Giao diện: lịch gộp nhiệm vụ + bấm giờ tập trung phía dưới, danh sách tất cả, ma trận, thống kê, thanh bên, khung chi tiết, render().
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
-const row=(t,sp=false)=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'';
- return `<div class="row ${t.done?'done':''} ${sel===t.id?'sel':''} ${sp&&pick===t.id?'picking':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${t.p||0} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
- <div class="tt"><b>${chip(L)}${esc(t.t)}</b><small>${t.due&&!sp?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}${t.est?`<span>~${t.est}p</span>`:''}${(t.tags||[]).map(g=>`<span class="tg2">#${esc(g)}</span>`).join('')}</small></div>
- ${sp&&!t.done?`<button class="pk pk-play ${P.run&&P.tid===t.id?'on':''}" data-a="play" data-id="${t.id}" title="Tập trung ngay vào việc này">${ic('play')}</button><button class="pk ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}</div>`};
+const row=(t,sp=false)=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',bk=sp?S.blocks.filter(b=>b.tid===t.id&&b.day===day).sort((a,b)=>a.s-b.s)[0]:S.blocks.filter(b=>b.tid===t.id&&b.day>=dstr()).sort((a,b)=>a.day.localeCompare(b.day)||a.s-b.s)[0];
+ return `<div class="row ${t.done?'done':''} ${sel===t.id?'sel':''} ${sp&&pick===t.id?'picking':''}"${dg} data-a="open" data-id="${t.id}">${sp?`<span class="tcol">${bk?`<b>${tfm(bk.s)}</b><i>${tfm(bk.s+bk.d)}</i>`:t.tm?`<b>${t.tm}</b>`:''}</span>`:''}<button class="ck p${t.p||0} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
+ <div class="tt"><b>${chip(L)}${esc(t.t)}</b><small>${t.due&&!sp?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}${t.est?`<span>~${t.est}p</span>`:''}${!sp&&bk?`<span class="bt">${ic('clock')}${dueTxt(bk.day)} ${tfm(bk.s)}–${tfm(bk.s+bk.d)}</span>`:''}${(t.tags||[]).map(g=>`<span class="tg2">#${esc(g)}</span>`).join('')}</small></div>
+ ${sp&&!t.done?`<button class="pk pk-play ${P.run&&P.tid===t.id?'on':''}" data-a="play" data-id="${t.id}" title="Tập trung ngay vào việc này">${ic('play')}</button><button class="pk ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}<button class="pk pk-more" data-a="rowmenu" data-id="${t.id}" aria-label="Tùy chọn">${ic('more')}</button></div>`};
 
+const ST={rng:'d',off:0,grp:'t',tr:'w',toff:0,cs:'',ce:'',hn:15};
 const V={
 today(){const l=S.tasks.filter(pass).sort(cmp2),cl=flt.startsWith('l:')&&S.lists.find(x=>x.id===flt.slice(2));
- let h=(cl?`<button class="lm" data-a="lmore">${ic('more')}<span>Sửa tên, màu, xóa danh sách</span></button>`:'')+`<div class="add">${ic('plus','add-ic')}<input id="q" placeholder="Thêm việc${cl?' vào “'+esc(cl.n)+'”':''} (vd: nộp bài mai !3 #toán)" enterkeyhint="done"></div>`;
+ let h=(cl?`<button class="lm" data-a="lmore">${ic('more')}<span>Sửa tên, màu, xóa danh sách</span></button>`:'')+`<div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="Thêm việc${cl?' vào “'+esc(cl.n)+'”':''} (vd: nộp bài mai !3 #toán)" enterkeyhint="done"></div>`;
  const g={};l.forEach(t=>{const k=!t.due?'Không có ngày':t.due<dstr()?'Quá hạn':dueTxt(t.due);(g[k]=g[k]||[]).push(t)});
  h+=Object.entries(g).map(([k,a])=>`<div class="grp ${k==='Quá hạn'?'late':''}">${k} · ${a.length}</div><div class="lst">${a.map(t=>row(t)).join('')}</div>`).join('')||'<p class="hint">Trống trải quá. Thêm việc ở ô phía trên.</p>';
  const dn=flt==='all'?S.tasks.filter(t=>t.done).sort(cmp2):flt.startsWith('l:')?S.tasks.filter(t=>t.done&&listOf(t).id===flt.slice(2)).sort(cmp2):[];
@@ -17,7 +18,9 @@ today(){const l=S.tasks.filter(pass).sort(cmp2),cl=flt.startsWith('l:')&&S.lists
 
 cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.getFullYear(),m=f.getMonth(),n=new Date(y,m+1,0).getDate(),lead=(f.getDay()+6)%7;let c='';
  for(let i=0;i<lead;i++)c+='<span></span>';
- for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),ts=S.tasks.filter(t=>t.due===k&&!t.done).sort(cmp2);c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${ts.slice(0,3).map(t=>{const L=listOf(t);return `<i style="--c:${L.id==='inbox'?PCOL[t.p||0]:L.c}">${esc(t.t)}</i>`}).join('')}${EXT.filter(x=>ds(new Date(x.s))===k).slice(0,2).map(x=>`<i style="--c:#94a3b8">${esc(x.t)}</i>`).join('')}${ts.length>3?`<s>+${ts.length-3}</s>`:''}</button>`}
+ for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),bl=S.blocks.filter(x=>x.day===k).sort((a,b)=>a.s-b.s),bt=new Set(bl.map(x=>x.tid)),ts=S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)).sort(cmp2),
+  it=[...bl.map(x=>{const t=task(x.tid);if(!t||t.done)return null;const L=listOf(t);return {c:L.id==='inbox'?PCOL[t.p||0]:L.c,x:`<u>${tfm(x.s)}</u>${esc(t.t)}`}}).filter(Boolean),...ts.map(t=>{const L=listOf(t);return {c:L.id==='inbox'?PCOL[t.p||0]:L.c,x:esc(t.t)}}),...EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map(x=>({c:'#94a3b8',x:`<u>${tfm(new Date(x.s).getHours()*60+new Date(x.s).getMinutes())}</u>${esc(x.t)}`}))];
+  c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${it.slice(0,3).map(i=>`<i style="--c:${i.c}">${i.x}</i>`).join('')}${it.length>3?`<s>+${it.length-3}</s>`:''}</button>`}
  const dl=S.tasks.filter(t=>t.due===day).sort(cmp2);
  return `<div class="plan-bar m"><div class="wk-wrap">
   <div class="wk"><button class="nv" data-a="cmn" data-id="-1" aria-label="Tháng trước">${ic('chevronLeft')}</button><b class="cmt">Tháng ${m+1}, ${y}</b><button class="nv" data-a="cmn" data-id="1" aria-label="Tháng sau">${ic('chevronRight')}</button></div>
@@ -26,7 +29,7 @@ cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.ge
  </div></div>
  <div class="cmw">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cmg">${c}</div>
  <h4 class="dayh">${toD(day).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</h4>
- <div class="add">${ic('plus','add-ic')}<input id="q" placeholder="Thêm nhiệm vụ cho ${day===dstr()?'hôm nay':dueTxt(day)} (vd: nộp bài !3 #toán)" enterkeyhint="done"></div>
+ <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="Thêm nhiệm vụ cho ${day===dstr()?'hôm nay':dueTxt(day)} (vd: nộp bài !3 #toán)" enterkeyhint="done"></div>
  <div class="lst">${dl.map(t=>row(t,true)).join('')||'<p class="hint">Không có việc nào trong ngày này.</p>'}</div>
  <section id="plan-pomo" class="plan-pomo"></section>`},
 
@@ -34,7 +37,7 @@ matrix(){const c={1:'--m1',2:'--m2',3:'--m3',4:'--m4'},u=S.tasks.filter(t=>!t.do
  return `<div class="mx">${[1,2,3,4].map(q=>{const l=u.filter(t=>quad(t)===q).sort(cmp);
   const items=l.map(t=>{const L=listOf(t),late=t.due&&t.due<dstr();
    return `<div class="mq-row ${sel===t.id?'sel':''}" draggable="true" data-drag="${t.id}" data-a="open" data-id="${t.id}"><button class="mq-ck" data-a="ck" data-id="${t.id}" aria-label="Xong"></button><span class="mq-t">${chip(L)}${esc(t.t)}</span><span class="mq-meta">${t.due?`<em class="${late?'late':''}">${dueTxt(t.due)}</em>`:''}</span></div>`}).join('');
-  return `<section class="card quad" data-q="${q}" style="--c:var(${c[q]})"><div class="mq-h"><span class="mq-num">${QN[q][0]}</span><h3>${QN[q][1]}</h3><button class="mq-plus" data-a="madd" data-id="${q}" title="Thêm việc vào ô này">${ic('plus')}</button></div><div class="mq-add" data-qa="${q}"><input class="mq-inp" data-q="${q}" placeholder="Nhập tên việc, nhấn Enter…"></div><div class="mq-list">${items||'<div class="mq-empty">Không có nhiệm vụ</div>'}</div></section>`}).join('')}</div>`},
+  return `<section class="card quad" data-q="${q}" style="--c:var(${c[q]})"><div class="mq-h"><span class="mq-num">${QN[q][0]}</span><h3>${QN[q][1]}</h3><button class="mq-plus" data-a="madd" data-id="${q}" title="Thêm việc vào ô này">${ic('plus')}</button></div><div class="mq-add" data-qa="${q}"><input autocomplete="off" class="mq-inp" data-q="${q}" placeholder="Nhập tên việc, nhấn Enter…"></div><div class="mq-list">${items||'<div class="mq-empty">Không có nhiệm vụ</div>'}</div></section>`}).join('')}</div>`},
 
 plan(){return cmode==='m'?V.cal():V.planDay()},
 
@@ -43,7 +46,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const bs=S.blocks.filter(b=>b.day===day).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?S.tasks.filter(t=>!t.done&&t.due&&t.due<td).sort(cmp2):[];
- const todo=S.tasks.filter(t=>!t.done&&t.due===day).sort(cmp2);
+ const tmin=t=>{const b=S.blocks.filter(x=>x.tid===t.id&&x.day===day).sort((a,b)=>a.s-b.s)[0];return b?b.s:t.tm?+t.tm.slice(0,2)*60+ +t.tm.slice(3):1e5},todo=S.tasks.filter(t=>!t.done&&t.due===day).sort((a,b)=>tmin(a)-tmin(b)||cmp2(a,b));
  const done=S.tasks.filter(t=>t.done&&t.due===day).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
@@ -60,7 +63,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
     <h4>Nhiệm vụ · ${day===td?'Hôm nay':dayLbl}</h4>
     <span class="cnt-b">${todo.length}</span>
    </div>
-   <div class="add">${ic('plus','add-ic')}<input id="q" placeholder="Thêm việc cho ${day===td?'hôm nay':dayLbl} (vd: nộp bài !3 #toán)" enterkeyhint="done"></div>
+   <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="Thêm việc cho ${day===td?'hôm nay':dayLbl} (vd: nộp bài !3 #toán)" enterkeyhint="done"></div>
    <div class="plan-left-scroll">
     ${over.length?`<div class="grp late">Quá hạn · ${over.length}</div><div class="lst">${over.map(t=>row(t,true)).join('')}</div>`:''}
     <div class="lst">${todo.map(t=>row(t,true)).join('')||'<p class="hint">Chưa có nhiệm vụ nào cho ngày này.</p>'}</div>
@@ -83,18 +86,58 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  </div>
  <section id="plan-pomo" class="plan-pomo"></section>`},
 
-stats(){const k=o=>dstr(-o),dm=x=>S.log.filter(l=>ds(new Date(l.ts))===x).reduce((a,l)=>a+l.m,0);
- const days=[...Array(7)].map((_,i)=>({k:k(6-i),m:dm(k(6-i))})),tot=days.reduce((a,x)=>a+x.m,0),mx=Math.max(1,...days.map(x=>x.m));
- const hr=Array(24).fill(0);S.log.filter(l=>l.ts>Date.now()-30*864e5).forEach(l=>hr[new Date(l.ts).getHours()]+=l.m);const hm=Math.max(1,...hr);
- const rk={};S.log.filter(l=>l.ts>Date.now()-7*864e5).forEach(l=>rk[l.n||'(Không gắn việc)']=(rk[l.n||'(Không gắn việc)']||0)+l.m);
+stats(){
+ const day0=o=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+o);return d},DAY=864e5,sumR=(a,b)=>S.log.filter(l=>l.ts>=a&&l.ts<b).reduce((x,l)=>x+l.m,0);
+ /* --- Khoảng thời gian của thẻ Chi tiết --- */
+ let a,b,lb;const n0=new Date();
+ if(ST.rng==='d'){const d=day0(ST.off);a=+d;b=a+DAY;lb=ST.off===0?'Hôm nay':ST.off===-1?'Hôm qua':d.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'})}
+ else if(ST.rng==='w'){const d=day0(ST.off*7-((n0.getDay()+6)%7));a=+d;b=a+7*DAY;lb=ST.off===0?'Tuần này':d.getDate()+'/'+(d.getMonth()+1)+' – '+new Date(b-DAY).getDate()+'/'+(new Date(b-DAY).getMonth()+1)}
+ else if(ST.rng==='m'){const d=new Date(n0.getFullYear(),n0.getMonth()+ST.off,1);a=+d;b=+new Date(d.getFullYear(),d.getMonth()+1,1);lb=ST.off===0?'Tháng này':'Tháng '+(d.getMonth()+1)+', '+d.getFullYear()}
+ else{const s=ST.cs||dstr(-6),e=ST.ce||dstr();a=+toD(s);b=+toD(e<s?s:e)+DAY;lb=fmtDate(s)+' → '+fmtDate(e<s?s:e)}
+ const ent=S.log.filter(l=>l.ts>=a&&l.ts<b),tot=ent.reduce((x,l)=>x+l.m,0);
+ /* --- Nhóm theo việc / danh sách --- */
+ const PAL=['#4466f2','#10b981','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6'],gm=new Map();
+ ent.forEach(l=>{const t=l.tid&&task(l.tid),L=t?listOf(t):null;let k,nm,col;
+  if(ST.grp==='l'){k=L?L.id:'_';nm=L?L.n:'Không gắn việc';col=L&&L.id!=='inbox'?L.c:'#94a3b8'}
+  else{k=l.tid||l.n||'_';nm=t?t.t:(l.n||'Không gắn việc');col=L&&L.id!=='inbox'?L.c:null}
+  const g=gm.get(k)||{k,nm,col,m:0,L};g.m+=l.m;gm.set(k,g)});
+ const gs=[...gm.values()].sort((x,y)=>y.m-x.m);gs.forEach((g,i)=>{if(!g.col)g.col=PAL[i%PAL.length]});
+ const C=2*Math.PI*46;let off=0;
+ const donut=tot?gs.map(g=>{const len=g.m/tot*C,gap=gs.length>1?Math.min(3,len*.3):0,s=`<circle cx="60" cy="60" r="46" fill="none" stroke="${g.col}" stroke-width="14" stroke-dasharray="${Math.max(len-gap,.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`;off+=len;return s}).join(''):'';
+ /* --- Xu hướng --- */
+ let tb=[],tl,nd=1;
+ if(ST.tr==='w'){const d=day0(ST.toff*7-((n0.getDay()+6)%7));tb=[...Array(7)].map((_,i)=>{const s=+d+i*DAY;return {l:DOW[new Date(s).getDay()],m:sumR(s,s+DAY),f:s>Date.now()}});tl=ST.toff===0?'Tuần này':d.getDate()+'/'+(d.getMonth()+1)+' – '+new Date(+d+6*DAY).getDate()+'/'+(new Date(+d+6*DAY).getMonth()+1);nd=ST.toff===0?(n0.getDay()+6)%7+1:7}
+ else if(ST.tr==='m'){const f=new Date(n0.getFullYear(),n0.getMonth()+ST.toff,1),dn=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();tb=[...Array(dn)].map((_,i)=>{const s=+new Date(f.getFullYear(),f.getMonth(),i+1);return {l:(i+1)%5===1||i===dn-1?String(i+1):'',m:sumR(s,s+DAY),f:s>Date.now()}});tl=ST.toff===0?'Tháng này':'Tháng '+(f.getMonth()+1)+', '+f.getFullYear();nd=ST.toff===0?n0.getDate():dn}
+ else{const y=n0.getFullYear()+ST.toff;tb=[...Array(12)].map((_,i)=>{const s=+new Date(y,i,1),e=+new Date(y,i+1,1);return {l:'T'+(i+1),m:sumR(s,e),f:s>Date.now()}});tl=ST.toff===0?'Năm nay':'Năm '+y;nd=ST.toff===0?Math.max(1,Math.ceil((Date.now()-+new Date(y,0,1))/DAY)):365}
+ const tt=tb.reduce((x,y)=>x+y.m,0),tmx=Math.max(1,...tb.map(x=>x.m));
+ /* --- Khung giờ trong khoảng đang xem --- */
+ const hr=Array(24).fill(0);ent.forEach(l=>hr[new Date(l.ts).getHours()]+=l.m);const hmx=Math.max(1,...hr);
+ /* --- Cả năm --- */
  const ym={};S.log.forEach(l=>{const q=ds(new Date(l.ts));ym[q]=(ym[q]||0)+l.m});const t0=new Date();t0.setDate(t0.getDate()-364);t0.setDate(t0.getDate()-((t0.getDay()+6)%7));let yt=0,yc='';
  for(let i=0;i<371;i++){const d=new Date(t0);d.setDate(t0.getDate()+i);const q=ds(d),m=ym[q]||0;yt+=m;yc+=`<i title="${q}: ${fmt(m)}" style="--a:${q>dstr()?0:m>=120?1:m>=60?.75:m>=30?.5:m>0?.3:.1}"></i>`}
- const top=Object.entries(rk).sort((a,b)=>b[1]-a[1]).slice(0,5),tm=top[0]?top[0][1]:1;
- return `<div class="tiles"><div class="card"><b>${fmt(dm(k(0)))}</b><small>Hôm nay</small></div><div class="card"><b>${fmt(tot)}</b><small>7 ngày qua</small></div><div class="card"><b>${fmt(tot/7)}</b><small>Trung bình / ngày</small></div></div>
- <div class="card" style="margin-bottom:10px"><h4>7 ngày gần nhất</h4><div class="bars">${days.map(x=>`<div>${x.m?fmt(x.m):''}<i style="height:${x.m/mx*80}%"></i>${['CN','T2','T3','T4','T5','T6','T7'][toD(x.k).getDay()]}</div>`).join('')}</div></div>
- <div class="card" style="margin-bottom:10px"><h4>Giờ tập trung nhiều nhất (30 ngày)</h4><div class="bars h">${hr.map((m,i)=>`<div><i style="height:${m/hm*85}%"></i>${i%6===0?i:''}</div>`).join('')}</div></div>
- <div class="card" style="margin-bottom:10px"><h4>Cả năm · ${fmt(yt)}</h4><div class="yg">${yc}</div></div>
- <div class="card"><h4>Việc tốn nhiều thời gian nhất (7 ngày)</h4>${top.map(([n,m])=>`<div class="rk"><span>${esc(n)}</span><i style="width:${m/tm*50}%"></i>${fmt(m)}</div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào.</p>'}</div>`}
+ /* --- Lịch sử --- */
+ const hs=[...S.log].sort((x,y)=>y.ts-x.ts),shown=hs.slice(0,ST.hn),gd=[];
+ shown.forEach(l=>{const k=ds(new Date(l.ts)),g=gd.length&&gd[gd.length-1].k===k?gd[gd.length-1]:(gd.push({k,a:[],m:0}),gd[gd.length-1]);g.a.push(l);g.m+=l.m});
+ const hrow=l=>{const t=l.tid&&task(l.tid),e=l.e||l.ts+l.m*6e4,s=new Date(l.ts),f=new Date(e);return `<div class="hs"><div class="hs-t"><b>${tfm(s.getHours()*60+s.getMinutes())}</b><i>${tfm(f.getHours()*60+f.getMinutes())}</i></div><div class="hs-b"><b>${t?chip(listOf(t))+esc(t.t):esc(l.n||'Không gắn việc')}</b></div><span class="hs-d">${fmt(l.m)}</span><button class="hs-x" data-a="logdel" data-id="${l.id||l.ts}" aria-label="Xóa phiên">${ic('x')}</button></div>`};
+ const sess=S.log.filter(l=>l.ts>=+day0(0)).length,w7=sumR(+day0(-6),+day0(1));
+ const tab=(k,cur,items)=>`<div class="seg st-seg">${items.map(([i,n])=>`<button data-a="${k}" data-id="${i}" class="${cur===i?'on':''}">${n}</button>`).join('')}</div>`;
+ const nav=(k,lbl)=>`<div class="st-nav"><button data-a="${k}" data-id="-1" aria-label="Trước">${ic('chevronLeft')}</button><span>${lbl}</span><button data-a="${k}" data-id="1" aria-label="Sau">${ic('chevronRight')}</button></div>`;
+ return `<div class="tiles"><div class="card"><b>${fmt(sumR(+day0(0),+day0(1)))}</b><small>Hôm nay</small></div><div class="card"><b>${fmt(w7)}</b><small>7 ngày qua</small></div><div class="card"><b>${fmt(w7/7)}</b><small>Trung bình / ngày</small></div><div class="card"><b>${sess}</b><small>Phiên hôm nay</small></div></div>
+ <div class="card st-c"><div class="st-hd"><h4>Chi tiết</h4>${ST.rng==='c'?`<div class="st-rg"><button class="pickb sm" data-a="scs">${ic('calendar')}<span>${fmtDate(ST.cs||dstr(-6))}</span></button><i>→</i><button class="pickb sm" data-a="sce">${ic('calendar')}<span>${fmtDate(ST.ce||dstr())}</span></button></div>`:nav('soff',lb)}</div>
+  ${tab('srng',ST.rng,[['d','Ngày'],['w','Tuần'],['m','Tháng'],['c','Tùy chọn']])}
+  <div class="dn-w"><svg viewBox="0 0 120 120" class="dn"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="14"/>${donut}</svg><div class="dn-c">${tot?`<b>${fmt(tot)}</b><small>${ent.length} phiên</small>`:'<small>Chưa có dữ liệu</small>'}</div></div>
+  <div class="st-hd sub"><h5>Xếp hạng tập trung</h5>${tab('sgrp',ST.grp,[['t','Theo việc'],['l','Theo danh sách']])}</div>
+  ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div>
+ <div class="card st-c"><div class="st-hd"><h4>Xu hướng</h4>${nav('stoff',tl)}</div>
+  ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
+  <div class="bars ${ST.tr==='m'?'dense':''}">${tb.map(x=>`<div class="${x.f?'fut':''}" style="--h:${x.m/tmx}">${x.m&&ST.tr!=='m'?`<em>${fmt(x.m)}</em>`:''}<i title="${fmt(x.m)}"></i><span>${x.l}</span></div>`).join('')}</div>
+  <div class="st-avg"><span>Trung bình mỗi ngày</span><b>${fmt(tt/nd)}</b></div></div>
+ <div class="card st-c"><h4>Khung giờ tập trung · ${lb.toLowerCase()}</h4><div class="bars h">${hr.map((m,i)=>`<div><i style="height:${m/hmx*85}%"></i><span>${i%6===0?i:''}</span></div>`).join('')}</div></div>
+ <div class="card st-c"><h4>Cả năm · ${fmt(yt)}</h4><div class="yg">${yc}</div></div>
+ <div class="card st-c"><div class="st-hd"><h4>Lịch sử tập trung</h4><button class="lm" data-a="pcustom">${ic('settings')}<span>Quy tắc ghi nhận</span></button></div>
+  <p class="hint rule">Phiên ngắn hơn ${pc('minrec')} phút${pc('recp')?'':' hoặc kết thúc sớm'} không được ghi nhận. Phiên chạy trọn thời gian luôn được ghi.</p>
+  ${gd.map(g=>`<div class="hs-g"><span>${fmtDate(g.k)}</span><i>${fmt(g.m)}</i></div>${g.a.map(hrow).join('')}`).join('')||'<p class="hint">Chưa có phiên tập trung nào.</p>'}
+  ${hs.length>ST.hn?`<button class="more-b" data-a="shmore">Xem thêm (${hs.length-ST.hn})</button>`:''}</div>`}
 };
 
 function renderNav(){
@@ -115,14 +158,14 @@ function renderNav(){
 function renderDetail(){const t=task(sel),d=$('#dp');d.classList.toggle('show',!!t);
  if(!t){d.innerHTML='';return}
  const sb=t.sub||[];
- d.innerHTML=`<div class="dh"><button class="back" data-a="back" aria-label="Đóng">${ic('chevronLeft')}</button><button class="ck p${t.p||0} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}"></button><input class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button class="x" data-a="rmv" title="Xóa việc">${ic('trash')}</button></div>
- <div class="db"><div class="fl"><label>Hạn</label><div class="two"><input type="date" data-f="due" value="${t.due||''}"><input type="time" data-f="tm" value="${t.tm||''}"></div></div>
+ d.innerHTML=`<div class="dh"><button class="back" data-a="back" aria-label="Đóng">${ic('chevronLeft')}</button><button class="ck p${t.p||0} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}"></button><input autocomplete="off" class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button class="x" data-a="rmv" title="Xóa việc">${ic('trash')}</button></div>
+ <div class="db"><div class="fl"><label>Hạn</label><div class="two"><button type="button" class="pickb ${t.due?'':'empty'}" data-a="pdate">${ic('calendar')}<span>${t.due?fmtDate(t.due):'Chọn ngày'}</span></button><button type="button" class="pickb ${t.tm?'':'empty'}" data-a="ptime">${ic('clock')}<span>${t.tm||'Chọn giờ'}</span></button></div></div>
  <div class="fl"><label>Lặp lại</label>${dd({key:'rep',val:t.rep||'',opts:[['','Không lặp'],['d','Hằng ngày'],['w','Hằng tuần'],['m','Hằng tháng']]})}</div>
  <div class="fl"><label>Ưu tiên</label><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button data-a="pri" data-id="${i}" class="p${i} ${(t.p||0)===i?'on':''}">${n}</button>`).join('')}</div></div>
  <div class="fl"><label>Danh sách</label>${dd({key:'l',val:listOf(t).id,opts:S.lists.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])})}</div>
- <div class="fl"><label>Thẻ</label><input data-f="tags" placeholder="#toán #thi" value="${esc((t.tags||[]).map(x=>'#'+x).join(' '))}"></div>
- <div class="fl"><label>Dự kiến (phút)</label><input type="number" min="5" step="5" data-f="est" value="${t.est||''}"></div>
- <div class="fl"><label>Việc con</label>${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><span>${esc(x.t)}</span><button class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}<input id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
+ <div class="fl"><label>Thẻ</label><input autocomplete="off" data-f="tags" placeholder="#toán #thi" value="${esc((t.tags||[]).map(x=>'#'+x).join(' '))}"></div>
+ <div class="fl"><label>Dự kiến (phút)</label><input autocomplete="off" type="number" min="5" step="5" data-f="est" value="${t.est||''}"></div>
+ <div class="fl"><label>Việc con</label>${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><span>${esc(x.t)}</span><button class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}<input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
  <div class="fl"><label>Ghi chú</label><textarea data-f="note" rows="4" placeholder="Mô tả…">${esc(t.note||'')}</textarea></div>
  <div class="fa"><button data-a="play" data-id="${t.id}">${ic('play')}<span>Tập trung</span></button><button data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button></div></div>`}
 

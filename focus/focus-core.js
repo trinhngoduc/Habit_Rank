@@ -29,7 +29,7 @@ const ICO={
   plus:'<path d="M12 5v14M5 12h14"/>',
   more:'<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
   trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-  play:'<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+  play:'<path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.6 4.3C8.9 3.9 8 4.4 8 5.2Z" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
   pause:'<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
   stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   maximize:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
@@ -48,6 +48,10 @@ const ICO={
   link:'<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.7-1.7"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 17.5h.01"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  flag:'<path d="M5 22V4M5 4h11l-2 4 2 4H5"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>',
   check:'<path d="m5 12 5 5 9-9"/>'
 };
@@ -84,3 +88,10 @@ const title=()=>view!=='today'?TT[view]||'Lịch':SM[flt]?SM[flt][1]:flt.startsW
 const LCOL=['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#14b8a6','#0ea5e9','#4466f2','#8b5cf6','#d946ef','#ec4899','#64748b'];
 const lbl=t=>{const L=listOf(t);return L.id==='inbox'?t.t:L.n+': '+t.t};
 const chip=L=>L.id==='inbox'?'':`<span class="lt" style="--lc:${L.c}">${esc(L.n)}</span>`;
+
+const tfm=m=>pad(m/60|0)+':'+pad(m%60);
+const DOW=['CN','T2','T3','T4','T5','T6','T7'];
+/* Ngày nhanh kiểu TickTick: hôm nay, ngày mai, cuối tuần (thứ 7 sắp tới), tuần sau (thứ 2 sắp tới) */
+const quickDates=()=>{const add=n=>{const d=new Date();d.setDate(d.getDate()+n);return d},w=new Date().getDay();
+ return [['Hôm nay','sun',add(0)],['Ngày mai','sunrise',add(1)],['Cuối tuần','calendarDays',add((6-w+7)%7||7)],['Tuần sau','arrowUpRight',add((8-w)%7||7)]].map(([n,i,d])=>({n,i,k:ds(d),w:DOW[d.getDay()]}))};
+const fmtDate=d=>{if(!d)return '';const x=toD(d),n=new Date();return d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d===dstr(-1)?'Hôm qua':DOW[x.getDay()]+', '+x.getDate()+' Th'+(x.getMonth()+1)+(x.getFullYear()!==n.getFullYear()?' '+x.getFullYear():'')};

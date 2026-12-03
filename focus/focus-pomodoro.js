@@ -2,7 +2,7 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60,lb:0,ln:4},pc=k=>S.cfg[k]??PD[k];
+const PD={minrec:5,recp:true,ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60,lb:0,ln:4},pc=k=>S.cfg[k]??PD[k];
 if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
 const bshort=()=>S.cfg.b||(S.cfg.f>=45?10:5),isLong=()=>P.mode==='b'&&!!P.lng&&pc('lb')>0,brk=()=>isLong()?pc('lb'):bshort(),
 pTotal=()=>(P.mode==='f'?S.cfg.f:brk())*60,left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
@@ -10,10 +10,15 @@ let wl=null,ac=null;
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
 function pStart(){if(!P.run){lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();lock();try{ac=ac||new AudioContext();if(Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave();renderPomo()}
 function pPause(){P.left=left();P.run=false;unlock();pSave();renderPomo()}
-function logS(m){if(m<1)return;const t=task(P.tid);S.log.push({ts:P.st||Date.now()-m*6e4,m,tid:P.tid,n:t?t.t:''});save()}
-function pStop(){if(P.mode==='f')logS(Math.round((pTotal()-left())/60));P.run=false;P.left=pTotal();P.st=0;unlock();pSave();renderPomo()}
+/* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
+function logS(m,force){if(m<1)return false;const mr=pc('minrec');
+ if(!force&&m<mr){toast('Phiên chỉ '+m+' phút, dưới '+mr+' phút nên không được ghi nhận','info',4200);return false}
+ const t=task(P.tid);S.log.push({id:uid(),ts:P.st||Date.now()-m*6e4,e:Date.now(),m,tid:P.tid,n:t?t.t:''});save();return true}
+/* Kết thúc sớm / bỏ giữa chừng */
+function logEarly(m){if(m<1)return;if(!pc('recp'))return toast('Phiên kết thúc sớm không được ghi nhận (đã tắt trong cài đặt)','info',4200);logS(m)}
+function pStop(){if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));P.run=false;P.left=pTotal();P.st=0;unlock();pSave();renderPomo()}
 function pEnd(auto=true){const wasF=P.mode==='f';
- if(auto&&wasF)logS(S.cfg.f);else if(!auto&&wasF)logS(Math.round((pTotal()-left())/60));
+ if(auto&&wasF)logS(S.cfg.f,true);else if(!auto&&wasF)logEarly(Math.round((pTotal()-left())/60));
  if(auto)ding();
  if(wasF){if(auto){P.n=(P.n||0)+1;P.lng=pc('lb')>0&&P.n%Math.max(2,pc('ln'))===0}}else P.lng=false;
  P.mode=wasF?'b':'f';P.left=pTotal();P.run=false;P.st=0;unlock();
@@ -45,7 +50,7 @@ const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn v
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
 function pSetTask(id){if(P.tid===id)return true;if(P.run)return false;
- if(P.mode==='f'){const m=Math.round((pTotal()-left())/60);if(m>=1)logS(m)}
+ if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));
  P.tid=id;P.left=pTotal();P.st=0;pSave();return true}
 
 const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${P.mode==='b'?'brk':''}">
