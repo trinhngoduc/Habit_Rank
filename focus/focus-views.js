@@ -41,9 +41,9 @@ cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.ge
   c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${it.slice(0,3).map(i=>`<i style="--c:${i.c}">${i.x}</i>`).join('')}${it.length>3?`<s>+${it.length-3}</s>`:''}</button>`}
  const dl=S.tasks.filter(t=>t.due===day).sort(cmp2);
  return `<div class="plan-bar m"><div class="wk-wrap">
+  <div class="today-info"><button class="lm today" data-a="cmn" data-id="0" ${cm===0&&day===dstr()?'disabled':''}>Hôm nay</button><span class="today-lbl">${new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
   <div class="wk"><button class="nv" data-a="cmn" data-id="-1" aria-label="Tháng trước">${ic('chevronLeft')}</button><b class="cmt">Tháng ${m+1}, ${y}</b><button class="nv" data-a="cmn" data-id="1" aria-label="Tháng sau">${ic('chevronRight')}</button></div>
-  <div class="today-row"><button class="lm today" data-a="cmn" data-id="0" ${cm===0&&day===dstr()?'disabled':''}>Hôm nay</button><span class="today-lbl">${new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span>
-   <div class="seg"><button data-a="cmode" data-id="d">Ngày</button><button data-a="cmode" data-id="m" class="on">Tháng</button></div></div>
+  <div class="seg"><button data-a="cmode" data-id="d">Ngày</button><button data-a="cmode" data-id="m" class="on">Tháng</button></div>
  </div></div>
  <div class="cmw">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cmg">${c}</div>
  <h4 class="dayh">${toD(day).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</h4>
@@ -70,9 +70,9 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  return `<div class="plan-bar">
   <div class="wk-wrap">
+   <div class="today-info"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
    <div class="wk"><button class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button>${wk}<button class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
-   <div class="today-row"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span>
-    <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div></div>
+   <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div>
   </div>
  </div>
  <div class="plan-split">
@@ -146,7 +146,7 @@ stats(){
   ${tab('srng',ST.rng,[['d','Ngày'],['w','Tuần'],['m','Tháng'],['c','Tùy chọn']])}
   <div class="st-body"><div class="dn-col"><div class="dn-w"><svg viewBox="0 0 120 120" class="dn"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="14"/>${donut}</svg><div class="dn-c">${tot?`<b>${fmt(tot)}</b><small>${ent.length} phiên</small>`:'<small>Chưa có dữ liệu</small>'}</div></div></div><div class="rk-col">
   <div class="st-hd sub"><h5>Xếp hạng tập trung</h5>${tab('sgrp',ST.grp,[['t','Theo việc'],['l','Theo danh sách']])}</div>
-  ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div></div>
+  ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div></div></div>
  <div class="card st-c"><div class="st-hd"><h4>Xu hướng</h4>${nav('stoff',tl)}</div>
   ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
   <div class="bars ${ST.tr==='m'?'dense':''}">${tb.map(x=>`<div class="${x.f?'fut':''}" style="--h:${x.m/tmx}">${x.m&&ST.tr!=='m'?`<em>${fmt(x.m)}</em>`:''}<i title="${fmt(x.m)}"></i><span>${x.l}</span></div>`).join('')}</div>

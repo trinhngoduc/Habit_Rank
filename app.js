@@ -365,11 +365,41 @@
     let authOriginAllowed = false;
     let cloudSyncReady = false;
     let applyingCloudState = false;
+    let resolvingConflict = false;
     let stopCloudSnapshot = null;
     let cloudSaveTimer = null;
     let cloudWriteChain = Promise.resolve();
     let lastSyncedState = null;
     const syncClientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const SYNC_META_KEY = "atomic-rank-sync-meta-v1";
+
+    function loadSyncMeta() {
+      try {
+        const raw = localStorage.getItem(SYNC_META_KEY);
+        if (!raw) return { uid: null, rev: 0, dirty: false };
+        const parsed = JSON.parse(raw);
+        return {
+          uid: typeof parsed?.uid === "string" ? parsed.uid : null,
+          rev: Number.isFinite(parsed?.rev) ? parsed.rev : 0,
+          dirty: !!parsed?.dirty
+        };
+      } catch {
+        return { uid: null, rev: 0, dirty: false };
+      }
+    }
+    let syncMeta = loadSyncMeta();
+    function saveSyncMeta() {
+      try {
+        localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta));
+      } catch { /* ignore storage errors; saveLocalState reports quota issues */ }
+    }
+    function markLocalDirty() {
+      if (applyingCloudState) return;
+      if (!syncMeta.dirty) {
+        syncMeta.dirty = true;
+        saveSyncMeta();
+      }
+    }
 
     function stableSerialize(value) {
       if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
@@ -445,29 +475,134 @@
       button.setAttribute("aria-label", button.title);
     }
 
+    function parseRemoteState(data) {
+      if (!Array.isArray(data?.habits)) throw new Error("Dữ liệu users/{uid} không chứa danh sách habits hợp lệ.");
+      return {
+        habits: data.habits,
+        globalRest: data.globalRest && typeof data.globalRest === "object" && !Array.isArray(data.globalRest) ? data.globalRest : {},
+        careerStartKey: isDateKey(data.careerStartKey) ? data.careerStartKey : null,
+        careerResetHistory: normalizeCareerResetHistory(data.careerResetHistory)
+      };
+    }
+
+    function applyRemoteState(remoteState, remoteSignature, remoteRev, uid, toastMessage) {
+      applyingCloudState = true;
+      try {
+        H = remoteState.habits;
+        globalRest = remoteState.globalRest;
+        careerStartKey = remoteState.careerStartKey;
+        careerResetHistory = remoteState.careerResetHistory;
+        lastSyncedState = remoteSignature;
+        syncMeta = { uid, rev: remoteRev, dirty: false };
+        saveSyncMeta();
+        saveLocalState();
+        render();
+      } finally {
+        applyingCloudState = false;
+      }
+      if (toastMessage) toast(toastMessage);
+    }
+
+    async function resolveSyncConflict(remoteState, remoteSignature, remoteRev, user) {
+      if (resolvingConflict || firebaseUser?.uid !== user.uid) return;
+      resolvingConflict = true;
+      try {
+        const useCloud = await uiConfirm(
+          "Trên thiết bị này có dữ liệu thay đổi khi chưa đồng bộ, khác với dữ liệu đang lưu trên đám mây.\n\nBạn nên tải dữ liệu từ đám mây về để tránh ghi đè nhầm dữ liệu máy khác.",
+          { title: "Xung đột đồng bộ", icon: "⚠️", okText: "Tải từ đám mây", cancelText: "Giữ bản máy này" }
+        );
+        if (firebaseUser?.uid !== user.uid) return;
+        if (useCloud) {
+          cloudSyncReady = true;
+          applyRemoteState(remoteState, remoteSignature, remoteRev, user.uid, "Đã tải dữ liệu từ Firebase");
+          setSyncStatus("");
+          return;
+        }
+        const confirmOverwrite = await uiConfirm(
+          "Dữ liệu trên đám mây (và các thiết bị khác) sẽ bị thay thế bằng dữ liệu hiện tại của thiết bị này. Bạn chắc chắn chứ?",
+          { title: "Xác nhận ghi đè đám mây", icon: "⚠️", okText: "Ghi đè đám mây", cancelText: "Tải từ đám mây", danger: true }
+        );
+        if (firebaseUser?.uid !== user.uid) return;
+        if (confirmOverwrite) {
+          syncMeta = { uid: user.uid, rev: remoteRev, dirty: true };
+          saveSyncMeta();
+          cloudSyncReady = true;
+          lastSyncedState = null;
+          await flushCloudSave(user.uid);
+        } else {
+          cloudSyncReady = true;
+          applyRemoteState(remoteState, remoteSignature, remoteRev, user.uid, "Đã tải dữ liệu từ Firebase");
+          setSyncStatus("");
+        }
+      } finally {
+        resolvingConflict = false;
+      }
+    }
+
     async function flushCloudSave(uid = firebaseUser?.uid) {
       if (cloudSaveTimer) {
         clearTimeout(cloudSaveTimer);
         cloudSaveTimer = null;
       }
-      if (!uid || !firebaseUser || firebaseUser.uid !== uid || !cloudSyncReady || !firebaseFirestoreSdk) return false;
+      if (!uid || !firebaseUser || firebaseUser.uid !== uid || !cloudSyncReady || resolvingConflict || !firebaseFirestoreSdk) return false;
 
       const stateToSave = syncState();
       const signature = stableSerialize(stateToSave);
-      if (signature === lastSyncedState) return true;
+      if (!syncMeta.dirty && signature === lastSyncedState) return true;
 
       const ref = firebaseFirestoreSdk.doc(firestoreDb, "users", uid);
-      const payload = {
-        ...stateToSave,
-        writerId: syncClientId,
-        updatedAt: firebaseFirestoreSdk.serverTimestamp()
-      };
-      const write = cloudWriteChain.catch(() => {}).then(() => firebaseFirestoreSdk.setDoc(ref, payload));
+      const write = cloudWriteChain.catch(() => {}).then(async () => {
+        if (typeof firebaseFirestoreSdk.runTransaction === "function") {
+          return firebaseFirestoreSdk.runTransaction(firestoreDb, async tx => {
+            const snap = await tx.get(ref);
+            let remoteRev = 0;
+            if (snap.exists()) {
+              const remoteData = snap.data();
+              remoteRev = Number.isFinite(Number(remoteData?.syncRev)) ? Number(remoteData.syncRev) : 0;
+              if (syncMeta.uid !== uid || syncMeta.rev !== remoteRev) {
+                return { conflict: true, remoteData, remoteRev };
+              }
+            }
+            const nextRev = remoteRev + 1;
+            tx.set(ref, {
+              ...stateToSave,
+              syncRev: nextRev,
+              writerId: syncClientId,
+              updatedAt: firebaseFirestoreSdk.serverTimestamp()
+            });
+            return { conflict: false, rev: nextRev };
+          });
+        }
+        const nextRev = (syncMeta.uid === uid ? syncMeta.rev : 0) + 1;
+        await firebaseFirestoreSdk.setDoc(ref, {
+          ...stateToSave,
+          syncRev: nextRev,
+          writerId: syncClientId,
+          updatedAt: firebaseFirestoreSdk.serverTimestamp()
+        });
+        return { conflict: false, rev: nextRev };
+      });
       cloudWriteChain = write;
 
       try {
-        await write;
+        const result = await write;
+        if (firebaseUser?.uid !== uid) return false;
+        if (result?.conflict) {
+          const remoteState = parseRemoteState(result.remoteData);
+          const remoteSignature = stableSerialize(remoteState);
+          if (remoteSignature === signature) {
+            lastSyncedState = remoteSignature;
+            syncMeta = { uid, rev: result.remoteRev, dirty: false };
+            saveSyncMeta();
+            setSyncStatus("");
+            return true;
+          }
+          await resolveSyncConflict(remoteState, remoteSignature, result.remoteRev, firebaseUser);
+          return false;
+        }
         lastSyncedState = signature;
+        syncMeta = { uid, rev: result?.rev ?? syncMeta.rev + 1, dirty: false };
+        saveSyncMeta();
         if (firebaseUser?.uid === uid) setSyncStatus("");
         return true;
       } catch (error) {
@@ -477,8 +612,11 @@
     }
 
     function scheduleCloudSave() {
-      if (!firebaseUser || !cloudSyncReady || applyingCloudState || !firebaseFirestoreSdk) return;
-      if (stableSerialize(syncState()) === lastSyncedState) return;
+      if (applyingCloudState) return;
+      markLocalDirty();
+      saveLocalState();
+      if (!firebaseUser || !cloudSyncReady || resolvingConflict || !firebaseFirestoreSdk) return;
+      if (!syncMeta.dirty && stableSerialize(syncState()) === lastSyncedState) return;
       if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
       setSyncStatus("Đang đồng bộ…");
       const uid = firebaseUser.uid;
@@ -495,55 +633,100 @@
     }
 
     function save() {
+      markLocalDirty();
       saveLocalState();
       scheduleCloudSave();
     }
 
     async function receiveCloudSnapshot(snapshot, user) {
-      if (firebaseUser?.uid !== user.uid) return;
+      if (firebaseUser?.uid !== user.uid || resolvingConflict) return;
       try {
         if (!snapshot.exists()) {
+          if (snapshot.metadata?.fromCache) {
+            setSyncStatus("Đang kiểm tra dữ liệu máy chủ…");
+            return;
+          }
           cloudSyncReady = true;
           lastSyncedState = null;
+          syncMeta = { uid: user.uid, rev: 0, dirty: true };
+          saveSyncMeta();
           setSyncStatus("Đang tải dữ liệu lên Firebase…");
           scheduleCloudSave();
           return;
         }
 
+        if (snapshot.metadata?.hasPendingWrites) return;
+
         const data = snapshot.data();
-        if (!Array.isArray(data.habits)) throw new Error("Dữ liệu users/{uid} không chứa danh sách habits hợp lệ.");
-        const remoteState = {
-          habits: data.habits,
-          globalRest: data.globalRest && typeof data.globalRest === "object" && !Array.isArray(data.globalRest) ? data.globalRest : {},
-          careerStartKey: isDateKey(data.careerStartKey) ? data.careerStartKey : null,
-          careerResetHistory: normalizeCareerResetHistory(data.careerResetHistory)
-        };
+        const remoteState = parseRemoteState(data);
+        const remoteRev = Number.isFinite(Number(data.syncRev)) ? Number(data.syncRev) : 0;
         const remoteSignature = stableSerialize(remoteState);
         const localSignature = stableSerialize(syncState());
         const firstSnapshot = !cloudSyncReady;
-        
-        cloudSyncReady = true;
-        lastSyncedState = remoteSignature;
 
-        if ((firstSnapshot || data.writerId !== syncClientId) && remoteSignature !== localSignature) {
-          applyingCloudState = true;
-          try {
-            H = remoteState.habits;
-            globalRest = remoteState.globalRest;
-            careerStartKey = remoteState.careerStartKey;
-            careerResetHistory = remoteState.careerResetHistory;
-            saveLocalState();
-            render();
-          } finally {
-            applyingCloudState = false;
+        if (firstSnapshot) {
+          if (remoteSignature === localSignature) {
+            cloudSyncReady = true;
+            lastSyncedState = remoteSignature;
+            syncMeta = { uid: user.uid, rev: remoteRev, dirty: false };
+            saveSyncMeta();
+            setSyncStatus("");
+            return;
           }
-          toast(firstSnapshot ? "Đã tải dữ liệu từ Firebase" : "Đã cập nhật từ thiết bị khác");
+          if (syncMeta.dirty && syncMeta.uid === user.uid && syncMeta.rev === remoteRev) {
+            cloudSyncReady = true;
+            lastSyncedState = remoteSignature;
+            scheduleCloudSave();
+            return;
+          }
+          if (syncMeta.dirty) {
+            await resolveSyncConflict(remoteState, remoteSignature, remoteRev, user);
+            return;
+          }
+          cloudSyncReady = true;
+          applyRemoteState(remoteState, remoteSignature, remoteRev, user.uid, "Đã tải dữ liệu từ Firebase");
+          setSyncStatus("");
+          return;
+        }
+
+        if (data.writerId === syncClientId && remoteRev <= syncMeta.rev) {
+          syncMeta = { uid: user.uid, rev: Math.max(syncMeta.rev, remoteRev), dirty: false };
+          saveSyncMeta();
+          lastSyncedState = remoteSignature;
+          setSyncStatus("");
+          return;
+        }
+
+        if (remoteSignature !== localSignature) {
+          if (!syncMeta.dirty) {
+            applyRemoteState(remoteState, remoteSignature, remoteRev, user.uid, "Đã cập nhật từ thiết bị khác");
+          } else if (remoteRev > syncMeta.rev) {
+            await resolveSyncConflict(remoteState, remoteSignature, remoteRev, user);
+            return;
+          }
+        } else {
+          lastSyncedState = remoteSignature;
+          syncMeta = { uid: user.uid, rev: remoteRev, dirty: false };
+          saveSyncMeta();
         }
         setSyncStatus("");
       } catch (error) {
         cloudSyncReady = false;
         showSyncError("Không thể đọc dữ liệu Firestore", error);
       }
+    }
+
+    async function refreshCloudSnapshot() {
+      if (!firebaseUser || !firebaseFirestoreSdk || resolvingConflict) return;
+      try {
+        const user = firebaseUser;
+        const ref = firebaseFirestoreSdk.doc(firestoreDb, "users", user.uid);
+        const snap = typeof firebaseFirestoreSdk.getDocFromServer === "function"
+          ? await firebaseFirestoreSdk.getDocFromServer(ref)
+          : await firebaseFirestoreSdk.getDoc(ref);
+        if (firebaseUser?.uid !== user.uid) return;
+        await receiveCloudSnapshot(snap, user);
+      } catch { /* offline or server unreachable; listener remains active */ }
     }
 
     function handleAuthStateChange(user) {
@@ -609,6 +792,25 @@
         setSyncStatus("");
       }
     }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (cloudSaveTimer && firebaseUser && cloudSyncReady && syncMeta.dirty) void flushCloudSave(firebaseUser.uid);
+      } else if (firebaseUser) {
+        void refreshCloudSnapshot().then(() => {
+          if (syncMeta.dirty && cloudSyncReady) void flushCloudSave(firebaseUser.uid);
+        });
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      if (cloudSaveTimer && firebaseUser && cloudSyncReady && syncMeta.dirty) void flushCloudSave(firebaseUser.uid);
+    });
+    window.addEventListener("online", () => {
+      if (firebaseUser) {
+        void refreshCloudSnapshot().then(() => {
+          if (syncMeta.dirty && cloudSyncReady) void flushCloudSave(firebaseUser.uid);
+        });
+      }
+    });
     if (needsStateMigration) save();
 
     // ---- Theme Sáng / Tối ----

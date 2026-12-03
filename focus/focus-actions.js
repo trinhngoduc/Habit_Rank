@@ -10,37 +10,41 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
 
 const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="switch" aria-checked="${!!pc(k)}" data-a="tog" data-id="${k}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`;
 let pmTab='t';
-function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),q=(f?S.cfg.qf:S.cfg.qb)||[],mx=f?180:60,T=pmTab;
+function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),q=(f?S.cfg.qf:S.cfg.qb)||[],mx=f?180:60,T=pmTab,vol=pc('vol');
  $('#dl').innerHTML=`<form class="fm pmf" id="pform">
- <div class="pmf-h"><span class="pmf-ic">${ic('timer')}</span><h3>Cài đặt Pomodoro</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
- <div class="pmf-tabs">${[['t','Thời gian'],['a','Tự động'],['s','Âm thanh']].map(([i,n])=>`<button type="button" data-a="ptab" data-id="${i}" class="${T===i?'on':''}">${n}</button>`).join('')}</div>
- <div class="pmf-p" data-p="t" ${T==='t'?'':'hidden'}>
-  <div class="pm-seg2"><button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button><button type="button" class="${f?'':'on'}" data-a="pmode" data-id="b">Nghỉ ngơi</button></div>
-  <div class="step"><button type="button" data-a="pstep" data-id="-1" aria-label="Giảm">−</button><label class="sv"><input type="number" name="m" inputmode="numeric" min="1" max="${mx}" value="${val}" required><span>phút</span></label><button type="button" data-a="pstep" data-id="1" aria-label="Tăng">+</button></div>
-  <div class="qk"><div class="qk-h"><span>Thời gian nhanh</span><button type="button" data-a="qadd">${ic('plus')}Lưu số phút này</button></div>
-   ${q.length?`<div class="qk-l">${q.map(m=>`<span class="qc ${m===val?'on':''}"><button type="button" data-a="qpick" data-id="${m}">${m} phút</button><button type="button" class="qx" data-a="qdel" data-id="${m}" aria-label="Xóa ${m} phút">${ic('x')}</button></span>`).join('')}</div>`:'<p class="qk-e">Nhập số phút ở trên rồi bấm “Lưu số phút này”. Lần sau chỉ cần chạm vào là đặt được ngay.</p>'}</div>
-  <div class="gl">
-   <label class="gr"><span><b>Nghỉ dài</b><small>Số phút, 0 = tắt</small></span><input type="number" name="lb" inputmode="numeric" min="0" max="60" value="${pc('lb')}"></label>
-   <label class="gr"><span><b>Nghỉ dài sau mỗi</b><small>Số phiên tập trung</small></span><input type="number" name="ln" inputmode="numeric" min="2" max="12" value="${pc('ln')}"></label>
-   <label class="gr"><span><b>Ghi nhận từ</b><small>Phiên ngắn hơn số phút này không tính, 0 = ghi mọi phiên</small></span><input type="number" name="mr" inputmode="numeric" min="0" max="60" value="${pc('minrec')}"></label>
-   ${swH('recp','Ghi nhận phiên kết thúc sớm','Bấm Kết thúc trước giờ vẫn được ghi nếu đủ số phút tối thiểu')}
+ <div class="pmf-top">
+  <div class="pmf-h"><span class="pmf-ic">${ic('timer')}</span><h3>Cài đặt Pomodoro</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
+  <div class="pmf-tabs">${[['t','Thời gian'],['a','Tự động'],['s','Âm thanh']].map(([i,n])=>`<button type="button" data-a="ptab" data-id="${i}" class="${T===i?'on':''}">${n}</button>`).join('')}</div>
+ </div>
+ <div class="pmf-body">
+  <div class="pmf-p" data-p="t" ${T==='t'?'':'hidden'}>
+   <div class="pm-seg2"><button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button><button type="button" class="${f?'':'on'}" data-a="pmode" data-id="b">Nghỉ ngơi</button></div>
+   <div class="step"><button type="button" data-a="pstep" data-id="-1" aria-label="Giảm">−</button><label class="sv"><input type="number" name="m" inputmode="numeric" min="1" max="${mx}" value="${val}" required><span>phút</span></label><button type="button" data-a="pstep" data-id="1" aria-label="Tăng">+</button></div>
+   <div class="qk"><div class="qk-h"><span>Thời gian nhanh</span><button type="button" data-a="qadd">${ic('plus')}Lưu số phút này</button></div>
+    ${q.length?`<div class="qk-l">${q.map(m=>`<span class="qc ${m===val?'on':''}"><button type="button" data-a="qpick" data-id="${m}">${m} phút</button><button type="button" class="qx" data-a="qdel" data-id="${m}" aria-label="Xóa ${m} phút">${ic('x')}</button></span>`).join('')}</div>`:'<p class="qk-e">Nhập số phút ở trên rồi bấm “Lưu số phút này”. Lần sau chỉ cần chạm vào là đặt được ngay.</p>'}</div>
+   <div class="gl">
+    <label class="gr"><span><b>Nghỉ dài</b><small>Số phút, 0 = tắt</small></span><span class="gr-num"><input type="number" name="lb" inputmode="numeric" min="0" max="60" value="${pc('lb')}"><em>phút</em></span></label>
+    <label class="gr"><span><b>Nghỉ dài sau mỗi</b><small>Số phiên tập trung</small></span><span class="gr-num"><input type="number" name="ln" inputmode="numeric" min="2" max="12" value="${pc('ln')}"><em>phiên</em></span></label>
+    <label class="gr"><span><b>Ghi nhận từ</b><small>Phiên ngắn hơn số này bỏ qua, 0 = ghi hết</small></span><span class="gr-num"><input type="number" name="mr" inputmode="numeric" min="0" max="60" value="${pc('minrec')}"><em>phút</em></span></label>
+    ${swH('recp','Ghi nhận phiên kết thúc sớm','Bấm Kết thúc trước giờ vẫn được ghi nếu đủ số phút tối thiểu')}
+   </div>
   </div>
+  <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
+   ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
+   ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
+  </div></div>
+  <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}><div class="gl">
+   ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
+   ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
+   ${swH('tkf','Tích tắc lúc tập trung','Tiếng đồng hồ giòn, rõ')}
+   ${swH('tkb','Tích tắc lúc nghỉ','Tiếng gõ gỗ trầm, nhẹ nhàng')}
+   <label class="gr vol"><span><b>Âm lượng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+  </div>
+  <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe âm báo nghỉ</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe âm báo tập trung</span></button></div></div>
  </div>
- <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
-  ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
-  ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
- </div></div>
- <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}><div class="gl">
-  ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
-  ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
-  ${swH('tkf','Tích tắc lúc tập trung','Tiếng đồng hồ giòn, rõ')}
-  ${swH('tkb','Tích tắc lúc nghỉ','Tiếng gõ gỗ trầm, nhẹ nhàng')}
-  <label class="gr vol"><span><b>Âm lượng</b></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${pc('vol')}"></label>
- </div>
- <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe âm báo nghỉ</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe âm báo tập trung</span></button></div></div>
  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
  $('#dl').showModal();
- if(T==='t'){const i=$('#pform input[name="m"]');if(i){i.focus();i.select()}}
+ if(T==='t'){const i=$('#pform input[name="m"]');if(i)i.focus()}
 }
 
 async function listEditor(id){const l=id&&S.lists.find(x=>x.id===id),used=S.lists.map(x=>x.c),col=l?l.c:(LCOL.find(c=>!used.includes(c))||LCOL[S.lists.length%LCOL.length]);
@@ -125,7 +129,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.p
  S.cfg.minrec=Math.max(0,Math.min(60,Math.round(+fd.get('mr'))||0));S.cfg.lb=Math.max(0,Math.min(60,Math.round(+fd.get('lb'))||0));S.cfg.ln=Math.max(2,Math.min(12,Math.round(+fd.get('ln'))||4));save();
  const mx=P.mode==='f'?180:60;if(v>=1&&v<=mx&&!await pSetMin(v))return;
  $('#dl').close();renderPomo()});
-document.addEventListener('input',e=>{if(e.target.classList.contains('vol-r')){S.cfg.vol=+e.target.value;save(1)}});
+document.addEventListener('input',e=>{if(e.target.classList.contains('vol-r')){const v=+e.target.value;S.cfg.vol=v;e.target.style.setProperty('--p',v+'%');const lbl=e.target.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%';save(1)}});
 document.addEventListener('change',e=>{if(e.target.classList.contains('vol-r'))tick(false)});
 function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0};
  v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)#(\S+)/g,(m,a,g)=>{o.tags.push(g);return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});

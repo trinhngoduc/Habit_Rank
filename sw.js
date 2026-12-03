@@ -1,5 +1,5 @@
 /* Atomic Rank — service worker: chạy offline, tự cập nhật khi có bản mới */
-const VERSION = "atomic-rank-v8";
+const VERSION = "atomic-rank-v9";
 const CORE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", event => {
