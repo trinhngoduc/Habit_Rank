@@ -1,5 +1,5 @@
 /* focus-sw.js — Service worker: chạy offline + nhận thông báo. Đổi VER khi sửa file để làm mới bộ nhớ đệm. */
-const VER='focus-v11',SHELL=['focus.html','widget.html','focus.css','focus-core.js','focus-ui.js','focus-pickers.js','focus-views.js','focus-actions.js','focus-pomodoro.js','focus-float.js','focus-calendar.js','focus-dnd.js','focus-sync.js','focus-manifest.json','focus-icon.svg','focus-icon-192.png','focus-icon-512.png'];
+const VER='focus-v13',SHELL=['focus.html','widget.html','focus.css','focus-core.js','focus-ui.js','focus-pickers.js','focus-views.js','focus-actions.js','focus-pomodoro.js','focus-float.js','focus-calendar.js','focus-dnd.js','focus-sync.js','focus-manifest.json','focus-icon.svg','focus-icon-192.png','focus-icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('focus-v')&&x!==VER).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 /* Cùng nguồn: lấy mạng trước, lỗi thì dùng bản đã lưu. Khác nguồn (Firebase, Google): để trình duyệt tự xử lý. */

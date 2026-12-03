@@ -820,18 +820,23 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 
 .seg {
   display: inline-flex;
+  align-items: stretch;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 2px;
+  height: 34px;
   flex: none;
 }
 .seg button {
-  padding: 5px 12px;
+  padding: 0 13px;
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--mut);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .seg .on {
   background: var(--card);
@@ -927,22 +932,24 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   align-items: center;
   gap: 2px;
   background: var(--bg);
-  padding: 2px 4px;
-  border-radius: var(--r-md);
+  padding: 4px 6px;
+  border-radius: 13px;
   border: 1px solid var(--line);
 }
-.wk > button {
+.wk > button:not(.nv) {
   flex: 1;
+  min-width: 0;
   display: grid;
-  gap: 1px;
+  gap: 2px;
   justify-items: center;
   color: var(--mut);
   font-size: 10px;
   font-weight: 600;
-  padding: 2px 0;
-  border-radius: 8px;
+  line-height: 1.1;
+  padding: 4px 2px;
+  border-radius: 9px;
 }
-.wk > button:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.wk > button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .wk .n {
   width: 24px;
   height: 24px;
@@ -962,12 +969,24 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .wk .dot {
   width: 4px;
   height: 4px;
+  margin-top: 1px;
   border-radius: 50%;
   background: var(--pri);
   display: block;
 }
 .wk .dot.off { opacity: 0; }
-.wk .nv { flex: none; padding: 6px; }
+.wk .nv {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--mut);
+}
+.wk .nv:hover { color: var(--ink); }
+.wk .nv .ic { width: 15px; height: 15px; }
 
 /* Bố cục chia 2 cột: Trái (Nhiệm vụ) — Phải (Lịch ngày cuộn riêng) */
 .plan-split {
@@ -1434,7 +1453,10 @@ dialog::backdrop { background: rgba(9, 13, 24, .5); backdrop-filter: blur(4px); 
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 10px 16px;
+    padding: 12px 16px;
+  }
+  body.vp .plan-bar {
+    margin-bottom: 10px;
   }
   body.vpd #v {
     flex: 1;
@@ -1550,19 +1572,14 @@ dialog::backdrop { background: rgba(9, 13, 24, .5); backdrop-filter: blur(4px); 
 /* ===== Logo ===== */
 .sb-h .logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
 
-/* ===== Thanh ngày gọn phía trên (1 hàng trên desktop, 2 hàng gọn trên mobile) ===== */
-.wk-wrap { flex: 1 1 100%; width: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* ===== Thanh ngày gọn phía trên (2 hàng cân đối: thanh tuần full-width ở trên, Hôm nay + Ngày/Tháng ở dưới) ===== */
+.wk-wrap { flex: 1 1 100%; width: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .wk-wrap .wk { order: -1; flex: 1 1 100%; width: 100%; min-width: 0; box-sizing: border-box; }
-.wk-wrap .today-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.wk-wrap .today-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .wk-wrap .seg { flex: none; margin-left: auto; }
-.wk-wrap .lm.today { flex: none; margin-bottom: 0; padding: 5px 11px; font-weight: 600; color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
+.wk-wrap .lm.today { flex: none; height: 34px; margin-bottom: 0; padding: 0 12px; border-radius: 9px; font-weight: 600; color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); display: inline-flex; align-items: center; }
 .wk-wrap .lm.today:disabled { color: var(--mut); border-color: var(--line); background: var(--bg); opacity: 1; }
-.today-lbl { flex: 0 1 auto; font-size: 12.5px; color: var(--mut); font-weight: 500; text-transform: capitalize; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 960px) {
-  .wk-wrap { display: grid; grid-template-columns: auto minmax(340px, 1fr) auto; align-items: center; gap: 12px; }
-  .wk-wrap .wk { order: 0; width: 100%; max-width: 560px; justify-self: center; }
-  .wk-wrap .seg { margin-left: 0; }
-}
+.today-lbl { flex: 0 1 auto; font-size: 13px; color: var(--mut); font-weight: 500; text-transform: capitalize; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== Kéo thả ===== */
 .blk { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
