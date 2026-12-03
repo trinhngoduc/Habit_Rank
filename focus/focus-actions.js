@@ -9,7 +9,7 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
 
 const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="switch" aria-checked="${!!pc(k)}" data-a="tog" data-id="${k}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`;
-function openPomoCustom(){const f=P.mode==='f',tk=pc('tk');
+function openPomoCustom(){const f=P.mode==='f';
  $('#dl').innerHTML=`<form class="fm" id="pform"><h3>Cài đặt Pomodoro</h3>
  <div class="fa pm-seg">
   <button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button>
@@ -24,22 +24,32 @@ function openPomoCustom(){const f=P.mode==='f',tk=pc('tk');
  <div class="pm-sec">Âm thanh</div>
  ${swH('snd','Âm báo khi hết giờ')}
  ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
- <div class="tkw"><span>Tiếng đồng hồ tích tắc</span><div class="fa pm-seg tkseg">
-  <button type="button" class="${tk===0?'on':''}" data-a="tkm" data-id="0">Tắt</button>
-  <button type="button" class="${tk===1?'on':''}" data-a="tkm" data-id="1">Lúc tập trung</button>
-  <button type="button" class="${tk===2?'on':''}" data-a="tkm" data-id="2">Cả lúc nghỉ</button>
- </div></div>
+ ${swH('tkf','Tích tắc lúc tập trung','Tiếng đồng hồ giòn, rõ')}
+ ${swH('tkb','Tích tắc lúc nghỉ','Tiếng gõ gỗ trầm, nhẹ nhàng')}
  <label>Âm lượng<input type="range" class="vol-r" min="0" max="100" step="5" value="${pc('vol')}"></label>
+ <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe âm báo nghỉ</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe âm báo tập trung</span></button></div>
  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
  $('#dl').showModal();
  const inp=$('#pform input[name="m"]');if(inp){inp.focus();inp.select()}
 }
 
+async function listEditor(id){const l=id&&S.lists.find(x=>x.id===id),used=S.lists.map(x=>x.c),col=l?l.c:(LCOL.find(c=>!used.includes(c))||LCOL[S.lists.length%LCOL.length]);
+ const r=await uiDialog({icon:'tag',title:l?'Sửa danh sách':'Danh sách mới',msg:l?'':'Đặt tên và chọn màu. Kéo việc vào danh sách ở thanh bên, tên nhóm sẽ tự hiện trước tên việc.',
+  fields:[{name:'n',label:'Tên danh sách',value:l?l.n:'',ph:'Vd: Toán, Anh, Dự án…',req:true,max:30},{name:'c',type:'swatch',label:'Màu',value:col}],ok:l?'Lưu':'Tạo',extra:l&&l.id!=='inbox'?'Xóa danh sách':''});
+ if(!r)return;
+ if(r.__x){const n=S.tasks.filter(t=>t.l===l.id).length;
+  if(!await uiConfirm('Xóa danh sách “'+l.n+'”?',n?n+' việc trong danh sách sẽ được chuyển về Hộp thư.':'Danh sách đang trống.','Xóa','dg'))return;
+  S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);if(flt==='l:'+l.id)flt='all';save();render();toast('Đã xóa danh sách “'+l.n+'”','ok');return}
+ const n=r.n.trim();if(S.lists.some(x=>x.id!==(l&&l.id)&&x.n.toLowerCase()===n.toLowerCase()))return toast('Đã có danh sách tên “'+n+'”','warn');
+ if(l){l.n=n;l.c=r.c;save();render();toast('Đã lưu danh sách','ok')}else{const nid=uid();S.lists.push({id:nid,n,c:r.c});save();A.go('l:'+nid);toast('Đã tạo danh sách “'+n+'”','ok')}}
+function assignList(tid,lid){const t=task(tid),L=S.lists.find(x=>x.id===lid);if(!t||!L)return;
+ if(listOf(t).id===lid)return toast('Việc đã nằm trong “'+L.n+'”','info');
+ t.l=lid;save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
+
 const place=(tid,m)=>{const t=task(tid);if(!t)return;S.blocks.push({id:uid(),tid,day,s:Math.max(0,Math.min(1410,Math.round(m/15)*15)),d:t.est||30,mu:Date.now()});pick=null;save();render()};
 const minOf=(e,el)=>e.clientY-el.getBoundingClientRect().top;
 const A={
-tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]))},
-tkm:(id,b)=>{S.cfg.tk=+id;save(1);$$('.tkseg button').forEach(x=>x.classList.toggle('on',x===b));if(+id)tick()},
+tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false);if(id==='tkb'&&S.cfg[id])tick(true)},
 pskip:()=>pSkip(),
 ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o)d.classList.add('open')},
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
@@ -48,16 +58,14 @@ ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
 go:id=>{if(id==='focus')id='plan';if(SM[id]||id[1]===':'){view='today';flt=id}else view=id;sel=null;$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
 madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
-addl:()=>{const n=prompt('Tên danh sách mới');if(!n||!n.trim())return;const id=uid();S.lists.push({id,n:n.trim(),c:['#ef4444','#f59e0b','#10b981','#8b5cf6','#0ea5e9','#ec4899'][S.lists.length%6]});save();A.go('l:'+id)},
-lmore:()=>{const l=S.lists.find(x=>x.id===flt.slice(2));if(!l)return;const n=prompt('Đổi tên danh sách (để trống để xóa)',l.n);if(n===null)return;
- if(!n.trim()){if(l.id==='inbox')return alert('Không xóa được Hộp thư');S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);flt='all'}else l.n=n.trim();save();render()},
+addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)),
 open:id=>{sel=id;const t=task(id);if(t&&!t.done)pSetTask(id);render()},
 back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;render()},close:()=>$('#dl').close(),
 ck:id=>{const t=task(id);if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false)}else t.done=!t.done;save();render()},
 pri:id=>{task(sel).p=+id;save();render()},sk:id=>{const x=task(sel).sub[+id];x.d=!x.d;save();render()},sd:id=>{task(sel).sub.splice(+id,1);save();render()},
-rmv:()=>{if(!confirm('Xóa việc này?'))return;const id=sel;S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(t=>t.id!==id);S.blocks=S.blocks.filter(b=>b.tid===id);sel=null;save();render()},
-cday:id=>{day=id;render()},cmn:id=>{cm=+id?cm+ +id:0;render()},cmode:id=>{cmode=id;render()},
-play:id=>{$('#dl').open&&$('#dl').close();if(P.run&&P.tid!==id&&!confirm('Đang tập trung việc khác. Chuyển sang việc này?'))return;if(P.run)pStop();
+rmv:async()=>{const id=sel,t=task(id);if(!t)return;if(!await uiConfirm('Xóa việc này?','“'+t.t+'” và các khối giờ của việc này sẽ bị xóa.','Xóa','dg'))return;S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(t=>t.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);sel=null;save();render();toast('Đã xóa việc','ok')},
+cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id;render()},
+play:async id=>{$('#dl').open&&$('#dl').close();if(P.run&&P.tid!==id&&!await uiConfirm('Chuyển sang việc này?','Đồng hồ đang chạy cho việc khác. Phiên hiện tại sẽ được lưu rồi chuyển sang việc này.','Chuyển'))return;if(P.run)pStop();
  P.tid=id;if(P.mode==='b'){P.mode='f';P.left=pTotal()}pStart();if(view!=='plan'){view='plan';sel=null;render()}else if(sel){sel=null;renderDetail();renderPomo()}},
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
@@ -69,16 +77,21 @@ pp:()=>P.run?pPause():pStart(),pstop:()=>pStop(),pmx:()=>$('#pomo').classList.re
 pcustom:()=>openPomoCustom(),
 pmode:id=>{if(P.mode===id)return;if(P.run)pPause();P.mode=id;P.lng=false;P.left=pTotal();P.st=0;pSave();renderPomo();openPomoCustom()},
 sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=>gSync(),
-gset:()=>{const u=prompt('Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec):',S.gs||'');if(u===null)return;const k=prompt('Mật khẩu bạn đặt trong script (biến KEY):',S.gk||'');if(k===null)return;S.gs=u.trim();S.gk=k.trim();save(1);if(S.gs)gSync()},
-rm:async()=>{if(!('Notification' in window))return alert('Trình duyệt chưa hỗ trợ thông báo');if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return;S.cfg.rm=!S.cfg.rm;save();render();
- alert(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy).':'Đã bật nhắc trước 5 phút, nhưng trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.'):'Đã tắt nhắc giờ.')}};
+gset:async()=>{const r=await uiDialog({icon:'link',title:'Google Calendar',msg:'Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec) và mật khẩu bạn đặt trong script (biến KEY). Để trống đường dẫn để tắt đồng bộ.',
+  fields:[{name:'u',label:'Đường dẫn Web app',value:S.gs||'',ph:'https://script.google.com/macros/s/…/exec',type:'url'},{name:'k',label:'Mật khẩu (KEY)',value:S.gk||'',ph:'Mật khẩu trong script',type:'password'}],ok:'Lưu & đồng bộ'});
+ if(!r)return;S.gs=r.u.trim();S.gk=r.k.trim();save(1);if(S.gs)gSync();else toast('Đã tắt đồng bộ Google Calendar','info')},
+rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa hỗ trợ thông báo','warn');
+ if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return toast('Bạn chưa cho phép thông báo trong trình duyệt','warn');
+ S.cfg.rm=!S.cfg.rm;save();render();
+ toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
+prev:id=>chime(id==='b'?CH_BRK:CH_FOC)};
 document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const fd=new FormData(e.target),v=+fd.get('m');
  if(P.mode==='f')S.cfg.f=Math.max(1,Math.min(180,Math.round(v)||S.cfg.f));else S.cfg.b=Math.max(1,Math.min(60,Math.round(v)||bshort()));
  S.cfg.lb=Math.max(0,Math.min(60,Math.round(+fd.get('lb'))||0));S.cfg.ln=Math.max(2,Math.min(12,Math.round(+fd.get('ln'))||4));
  P.left=pTotal();if(P.run)P.end=Date.now()+P.left*1000;else P.st=0;save();pSave();$('#dl').close();renderPomo()});
 document.addEventListener('input',e=>{if(e.target.classList.contains('vol-r')){S.cfg.vol=+e.target.value;save(1)}});
-document.addEventListener('change',e=>{if(e.target.classList.contains('vol-r'))tick()});
+document.addEventListener('change',e=>{if(e.target.classList.contains('vol-r'))tick(false)});
 function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0};
  v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)#(\S+)/g,(m,a,g)=>{o.tags.push(g);return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});
  if(view==='plan')o.due=o.due||day;
@@ -90,8 +103,8 @@ const setF=(t,f,el)=>{const v=el.value;if(f==='tags')t.tags=v.split(/[\s,]+/).ma
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save()}});
 document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();render(true)}});
 document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c)e.dataTransfer.setData('text/plain',c.dataset.drag)});
-const DZ='.wk > button[data-a="day"],.mc';
+const DZ='.wk > button[data-a="day"],.mc,.si[data-list]';
 document.addEventListener('dragover',e=>{const q=e.target.closest('.quad'),w=e.target.closest(DZ);if(q||w||e.target.closest('.tg'))e.preventDefault();$$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});$$('.dnd-over').forEach(x=>{if(x!==w)x.classList.remove('dnd-over')});if(q)q.classList.add('over');if(w)w.classList.add('dnd-over')});
 document.addEventListener('dragleave',e=>{const q=e.target.closest('.quad');if(q&&!q.contains(e.relatedTarget))q.classList.remove('over')});
 document.addEventListener('drop',e=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));const id=e.dataTransfer.getData('text/plain'),t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);if(!t)return;e.preventDefault();
- if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g));else if(w){t.due=w.dataset.id;save();render()}});
+ if(q){const n=+q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;save();render()}else if(g)place(id,minOf(e,g));else if(w&&w.dataset.list)assignList(id,w.dataset.list);else if(w){t.due=w.dataset.id;save();render()}});

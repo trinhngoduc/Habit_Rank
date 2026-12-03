@@ -7,7 +7,7 @@
 let D=null,dsup=0;
 const DSNAP=15,DHOLD=260,DMV=5;
 const dsn=m=>Math.round(m/DSNAP)*DSNAP;
-const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg')}};
+const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('.si[data-list]')}};
 const dclr=()=>$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));
 const hm=m=>pad(m/60|0)+':'+pad(m%60);
 
@@ -27,7 +27,7 @@ function dbegin(){
 function dupd(){
  if(!D||!D.on)return;dclr();const T=dtgt(D.x,D.y);
  if(D.ghost)D.ghost.style.transform=`translate(${D.x+14}px,${D.y+14}px)`;
- const over=T.wk||T.mc||(D.k==='task'?T.q:null);if(over)over.classList.add('dnd-over');
+ const over=T.wk||T.mc||(D.k==='task'?(T.q||T.li):null);if(over)over.classList.add('dnd-over');
  const dy=(D.y-D.y0)+((D.wrap?D.wrap.scrollTop:0)-D.sc0);
  if(D.k==='blk'){
   D.ns=Math.max(0,Math.min(1440-D.d0,dsn(D.s0+dy)));
@@ -66,6 +66,7 @@ function dend(cancel){
   if(T.tg){const r=T.tg.getBoundingClientRect();place(d.id,d.y-r.top);return}
   if(T.wk){t.due=T.wk.dataset.id;ch=true}
   else if(T.mc){t.due=T.mc.dataset.id;ch=true}
+  else if(T.li){assignList(d.id,T.li.dataset.list);return}
   else if(T.q){const n=+T.q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;ch=true}
  }
  if(ch){save();render()}else render(true);

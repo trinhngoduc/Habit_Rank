@@ -2,7 +2,8 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={ab:false,af:false,snd:true,vib:true,tk:0,vol:60,lb:0,ln:4},pc=k=>S.cfg[k]??PD[k];
+const PD={ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60,lb:0,ln:4},pc=k=>S.cfg[k]??PD[k];
+if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
 const bshort=()=>S.cfg.b||(S.cfg.f>=45?10:5),isLong=()=>P.mode==='b'&&!!P.lng&&pc('lb')>0,brk=()=>isLong()?pc('lb'):bshort(),
 pTotal=()=>(P.mode==='f'?S.cfg.f:brk())*60,left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
 let wl=null,ac=null;
@@ -20,19 +21,27 @@ function pEnd(auto=true){const wasF=P.mode==='f';
  if(view==='stats'||view==='today')render()}
 /* Bỏ qua giờ nghỉ: quay lại tập trung, không tự chạy */
 function pSkip(){P.run=false;unlock();P.mode='f';P.lng=false;P.left=pTotal();P.st=0;pSave();renderPomo()}
-function ding(){const msg=P.mode==='f'?'Hết giờ tập trung! Nghỉ một chút nhé.':'Hết giờ nghỉ, quay lại làm việc!',gv=pc('vol')/100;
+/* Âm báo chuyển chế độ: chuông ngân nhẹ có vọng, mỗi chiều một giai điệu để nghe là biết ngay
+   CH_BRK (hết tập trung → nghỉ): đi xuống, êm · CH_FOC (hết nghỉ → tập trung): đi lên, sáng */
+const CH_BRK=[[783.99,0,1.6],[659.25,.26,1.6],[523.25,.52,2.4]],CH_FOC=[[523.25,0,1.2],[659.25,.17,1.2],[783.99,.34,1.2],[1046.5,.54,2]];
+function chime(seq){try{const o=ac||(ac=new AudioContext());if(o.state==='suspended')o.resume();
+ const out=o.createGain(),dl=o.createDelay(),fb=o.createGain(),wet=o.createGain();out.gain.value=.55*pc('vol')/100;
+ dl.delayTime.value=.24;fb.gain.value=.3;wet.gain.value=.32;out.connect(o.destination);out.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(o.destination);
+ seq.forEach(([f,t,d])=>{const t0=o.currentTime+t;[[1,1],[2,.26],[3,.09]].forEach(([m,a])=>{const s=o.createOscillator(),g=o.createGain();s.type='sine';s.frequency.value=f*m;
+  g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.5*a,t0+.014);g.gain.exponentialRampToValueAtTime(.0001,t0+d);s.connect(g);g.connect(out);s.start(t0);s.stop(t0+d+.05)})})}catch(e){}}
+function ding(){const msg=P.mode==='f'?'Hết giờ tập trung! Nghỉ một chút nhé.':'Hết giờ nghỉ, quay lại làm việc!';
  if(pc('vib'))try{navigator.vibrate?.([200,100,200,100,200])}catch(e){}
- if(pc('snd'))try{const o=ac||(ac=new AudioContext());if(o.state==='suspended')o.resume();[0,.25,.5].forEach(t=>{const s=o.createOscillator(),g=o.createGain();s.connect(g);g.connect(o.destination);s.frequency.value=880;g.gain.value=.3*gv;s.start(o.currentTime+t);s.stop(o.currentTime+t+.15)})}catch(e){}
+ if(pc('snd'))chime(P.mode==='f'?CH_BRK:CH_FOC);
  try{if(Notification.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?r.showNotification('Pomodoro',{body:msg,tag:'pomo',icon:'focus-icon-192.png',badge:'focus-icon-192.png'}):new Notification('Pomodoro',{body:msg}))}catch(e){}}
 
-/* Tiếng đồng hồ tích tắc: 2 âm ngắn xen kẽ, mỗi giây một lần */
+/* Tích tắc: lúc tập trung giòn và rõ; lúc nghỉ trầm, mềm như tiếng gõ gỗ để dễ chịu hơn */
 let lastT=-1,tkAlt=0;
-const tickOn=()=>{const k=pc('tk');return P.run&&(k===2||(k===1&&P.mode==='f'))};
-function tick(){try{const o=ac||(ac=new AudioContext());if(o.state==='suspended')o.resume();const t0=o.currentTime,s=o.createOscillator(),g=o.createGain();
- s.type='triangle';s.frequency.value=tkAlt?760:1120;tkAlt^=1;s.connect(g);g.connect(o.destination);
- g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(.45*pc('vol')/100,t0+.003);g.gain.exponentialRampToValueAtTime(.0001,t0+.05);s.start(t0);s.stop(t0+.06)}catch(e){}}
+const tickOn=()=>P.run&&(P.mode==='f'?pc('tkf'):pc('tkb'));
+function tick(soft=P.mode==='b'){try{const o=ac||(ac=new AudioContext());if(o.state==='suspended')o.resume();const t0=o.currentTime,s=o.createOscillator(),g=o.createGain(),v=pc('vol')/100;
+ s.type=soft?'sine':'triangle';s.frequency.value=soft?(tkAlt?392:523):(tkAlt?760:1120);tkAlt^=1;s.connect(g);g.connect(o.destination);
+ g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime((soft?.4:.45)*v,t0+(soft?.006:.003));g.gain.exponentialRampToValueAtTime(.0001,t0+(soft?.14:.05));s.start(t0);s.stop(t0+(soft?.16:.06))}catch(e){}}
 
-const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(x.t)])]});
+const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(lbl(x))])]});
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
 function pSetTask(id){if(P.tid===id)return true;if(P.run)return false;
@@ -69,7 +78,7 @@ const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main"
  </div>`};
 
 function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!P.run&&P.left>=pTotal());
- $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmo"><span class="pmt"></span><span class="nm">${t?esc(t.t):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
+ $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmo"><span class="pmt"></span><span class="nm">${t?esc(lbl(t)):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
  $$('.pk-play').forEach(b=>b.classList.toggle('on',P.run&&b.dataset.id===P.tid));
  tickPomo()}

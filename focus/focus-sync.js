@@ -8,10 +8,10 @@ async function cloudInit(){try{const b='https://www.gstatic.com/firebasejs/13.4.
 const ref=()=>fb.F.doc(fb.db,'focus',user.uid),push=()=>fb.F.setDoc(ref(),{json:JSON.stringify(S),upd:S.upd});
 async function pull(){try{const r=await fb.F.getDoc(ref()),d=r.exists()?JSON.parse(r.data().json):null;if(d&&d.upd>S.upd){S=norm(d);localStorage.setItem(KEY,JSON.stringify(S));render()}else await push();status('Đã đồng bộ','cloudCheck')}catch(e){status('Lỗi Firestore','cloudOff')}}
 function cloudSave(){if(!user||!fb)return;clearTimeout(saveT);saveT=setTimeout(()=>push().then(()=>status('Đã đồng bộ','cloudCheck')).catch(()=>status('Lỗi đồng bộ','cloudOff')),1500)}
-async function cloudBtn(){if(!fb)return;try{if(user){if(confirm('Đăng xuất khỏi đồng bộ?'))await fb.Au.signOut(fb.auth)}else{const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await fb.Au.signInWithPopup(fb.auth,p)}}catch(e){}}
+async function cloudBtn(){if(!fb)return;try{if(user){if(await uiConfirm('Đăng xuất khỏi đồng bộ?','Dữ liệu vẫn còn trên máy này, chỉ ngừng đồng bộ lên đám mây.','Đăng xuất'))await fb.Au.signOut(fb.auth)}else{const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await fb.Au.signInWithPopup(fb.auth,p)}}catch(e){if(e&&e.code&&!/popup-closed|cancelled-popup/.test(e.code))toast('Không đăng nhập được ('+e.code.replace('auth/','')+')','err',4800)}}
 
 $('#dt').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
-navigator.serviceWorker?.register('focus-sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync()},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync()},3e5);
+navigator.serviceWorker?.register('focus-sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync(true)},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync(true)},3e5);
 
 /* Cài đặt như một ứng dụng (PWA) */
 let dip=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
@@ -19,5 +19,5 @@ let dip=null;const standalone=()=>matchMedia('(display-mode: standalone)').match
 const instBtn=()=>{const b=$('#inst');if(b)b.hidden=standalone()||!(dip||isIOS)};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;instBtn()});
 addEventListener('appinstalled',()=>{dip=null;instBtn()});
-A.install=async()=>{if(dip){dip.prompt();try{await dip.userChoice}catch(e){}dip=null;instBtn()}else alert('Trên iPhone/iPad: bấm nút Chia sẻ (hình vuông có mũi tên) rồi chọn “Thêm vào MH chính”.')};
+A.install=async()=>{if(dip){dip.prompt();try{await dip.userChoice}catch(e){}dip=null;instBtn()}else uiDialog({icon:'info',title:'Cài đặt trên iPhone / iPad',msg:'Bấm nút Chia sẻ (hình vuông có mũi tên) ở thanh công cụ Safari, rồi chọn “Thêm vào MH chính”.',cancel:false,ok:'Đã hiểu'})};
 instBtn();

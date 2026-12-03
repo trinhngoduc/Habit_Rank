@@ -42,6 +42,12 @@ const ICO={
   chevronRight:'<path d="m9 18 6-6-6-6"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   skip:'<polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  alert:'<path d="m10.29 3.86-8.18 14.14A2 2 0 0 0 3.84 21h16.32a2 2 0 0 0 1.73-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+  tag:'<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.2"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.7-1.7"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 17.5h.01"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>',
   check:'<path d="m5 12 5 5 9-9"/>'
 };
@@ -56,7 +62,7 @@ const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
 let view='plan',flt='all',sel=null,cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
-let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(gSync,4000)}};
+let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
 const imp=t=>t.imp===undefined?(t.p||0)>=2:t.imp,urg=t=>t.u===true||t.u===false?t.u:!!(t.due&&t.due<=dstr(2)),quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
@@ -73,3 +79,8 @@ function pass(t){if(t.done)return false;
  if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);if(flt.startsWith('t:'))return(t.tags||[]).includes(flt.slice(2));return true}
 const cnt=f=>{const o=flt;flt=f;const n=S.tasks.filter(pass).length;flt=o;return n||''};
 const title=()=>view!=='today'?TT[view]||'Lịch':SM[flt]?SM[flt][1]:flt.startsWith('l:')?(S.lists.find(x=>x.id===flt.slice(2))||{n:''}).n:'#'+flt.slice(2);
+
+/* Nhóm / danh sách: tên nhóm hiện có màu riêng trước tên việc ("Toán: Làm bài tập") */
+const LCOL=['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#14b8a6','#0ea5e9','#4466f2','#8b5cf6','#d946ef','#ec4899','#64748b'];
+const lbl=t=>{const L=listOf(t);return L.id==='inbox'?t.t:L.n+': '+t.t};
+const chip=L=>L.id==='inbox'?'':`<span class="lt" style="--lc:${L.c}">${esc(L.n)}</span>`;
