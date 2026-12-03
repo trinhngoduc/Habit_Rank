@@ -491,7 +491,9 @@ function openWidgetWindow(requestedSize) {
     const loadedUrl = widgetWindow.webContents.getURL();
     if (loadedUrl.startsWith('http') && !fallbackTriggered) {
       try {
-        const isWidget = await widgetWindow.webContents.executeJavaScript('Boolean(window.__FOCUS_WIDGET__)');
+        const isWidget = await widgetWindow.webContents.executeJavaScript(
+          'Boolean(window.__FOCUS_WIDGET__ && document.querySelector("style") && document.querySelector(".card"))'
+        );
         if (!isWidget) {
           fallbackTriggered = true;
           loadLocalWidget(widgetWindow);
@@ -528,7 +530,9 @@ function openWidgetWindow(requestedSize) {
   if (APP_CFG.widgetUrl) {
     const remoteUrl = new URL(APP_CFG.widgetUrl);
     remoteUrl.searchParams.set('size', currentWidgetSize);
-    widgetWindow.loadURL(remoteUrl.toString()).catch(() => {
+    widgetWindow.loadURL(remoteUrl.toString(), {
+      extraHeaders: 'pragma: no-cache\nCache-Control: no-cache',
+    }).catch(() => {
       if (!fallbackTriggered) {
         fallbackTriggered = true;
         loadLocalWidget(widgetWindow);
