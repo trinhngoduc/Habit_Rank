@@ -1750,16 +1750,16 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 
 /* nút phát tròn, rõ hơn */
 .pk-play { width: 30px; height: 30px; border-radius: 50%; color: var(--pri); background: color-mix(in srgb, var(--pri) 12%, transparent); }
-.pk-play .ic { width: 16px; height: 16px; margin-left: 1px; }
+.pk-play .ic { width: 16px; height: 16px; margin: 0; }
 .pk-play:hover, .pk-play.on { background: var(--pri); color: #fff; }
 .pk-more { opacity: 0; }
 .row:hover .pk-more, .pk-more:focus-visible { opacity: 1; }
 @media (hover: none) { .pk-more { opacity: 1; } }
 .pk-more .ic { width: 15px; height: 15px; }
 .ring.mini { width: 44px; height: 44px; }
-.pp-ic .ic { width: 17px; height: 17px; margin-left: 1px; }
+.pp-ic .ic { width: 17px; height: 17px; margin: 0; }
 .pp-go .ic { width: 14px; height: 14px; }
-.pm-mini .pp .ic { width: 17px; height: 17px; margin-left: 1px; }
+.pm-mini .pp .ic { width: 17px; height: 17px; margin: 0; }
 .btn-ic .ic, .fa button .ic { width: 15px; height: 15px; }
 
 /* hiệu ứng khi tích hoàn thành */
@@ -1833,3 +1833,9 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 .hs-x .ic { width: 14px; height: 14px; }
 @media (hover: none) { .hs-x { opacity: 1; } }
 .more-b { width: 100%; margin-top: 10px; padding: 9px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--pri); background: var(--hl); }
+
+/* Các nút tròn trên dòng việc: cùng cỡ, thẳng hàng */
+.pk { width: 30px; height: 30px; border-radius: 50%; }
+.pk .ic { width: 15px; height: 15px; }
+.pk-play .ic { width: 16px; height: 16px; }
+.pp-ib .ic { width: 15px; height: 15px; }
