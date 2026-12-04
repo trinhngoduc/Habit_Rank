@@ -42,17 +42,14 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  const mxHtml=`<div class="mx">${[1,2,3,4].map(q=>{const ql=allActive.filter(t=>quad(t)===q);
   const items=ql.map(t=>{const L=listOf(t),late=t.due&&t.due<td,on=sel===t.id&&selPane==='m';
    return `<div class="mq-row ${on?'sel':''}" draggable="true" data-drag="${t.id}" data-a="open" data-id="${t.id}"><button class="mq-ck" data-a="ck" data-id="${t.id}" aria-label="Xong"></button><span class="mq-t">${chip(L)}${esc(t.t)}</span><span class="mq-meta">${t.due?`<em class="${late?'late':''}">${dueTxt(t.due)}</em>`:''}</span></div>${on?bubble(t):''}`}).join('');
-  return `<section class="card quad" data-q="${q}" style="--c:var(${mc[q]})"><div class="mq-h"><span class="mq-num">${QN[q][0]}</span><h3>${QN[q][1]}</h3><span class="mq-cnt">${ql.length||''}</span><button class="mq-plus" data-a="madd" data-id="${q}" title="Thêm việc vào ô này">${ic('plus')}</button></div><div class="mq-add" data-qa="${q}"><input autocomplete="off" class="mq-inp" data-q="${q}" placeholder="Nhập tên việc, nhấn Enter…"></div><div class="mq-list">${items||'<div class="mq-empty">Chưa có nhiệm vụ</div>'}</div></section>`}).join('')}</div>`;
+  return `<section class="card quad ${mquad&&mquad!==q?'m-hide':''}" data-q="${q}" style="--c:var(${mc[q]})"><div class="mq-h"><span class="mq-num">${QN[q][0]}</span><h3>${QN[q][1]}</h3><span class="mq-cnt">${ql.length||''}</span><button class="mq-plus" data-a="madd" data-id="${q}" title="Thêm việc vào ô này">${ic('plus')}</button></div><div class="mq-add" data-qa="${q}"><input autocomplete="off" class="mq-inp" data-q="${q}" placeholder="Nhập tên việc, nhấn Enter…"></div><div class="mq-list">${items||'<div class="mq-empty">Chưa có nhiệm vụ</div>'}</div></section>`}).join('')}</div>`;
+ const ls=visibleLists();
+ const mListsHtml=`<div class="m-lists"><button type="button" class="m-li ${flt==='all'?'on':''}" data-a="tflt" data-id="all">Tất cả</button>${ls.map(x=>`<button type="button" class="m-li ${flt==='l:'+x.id?'on':''}" style="--lc:${x.c}" data-a="tflt" data-id="l:${x.id}" data-list="${x.id}"><i style="background:${x.c}"></i><span>${esc(x.n)}</span></button>`).join('')}<button type="button" class="m-li add-l" data-a="addl">${ic('plus')}<span>Danh sách</span></button></div>`;
+ const mqFltHtml=`<div class="mq-mflt"><button type="button" class="${mquad===0?'on':''}" data-a="mqf" data-id="0">Tất cả</button>${[1,2,3,4].map(q=>`<button type="button" class="q${q} ${mquad===q?'on':''}" data-a="mqf" data-id="${q}">${QN[q][0]} · ${q===1?'Cao':q===2?'Vừa':q===3?'Thấp':'Không'}</button>`).join('')}</div>`;
  return `<div class="nv-wrap">
-  <div class="nv-mbar">
-   <div class="nv-mscope">${scopeIcon}<span class="nv-mname">${scopeTitle}</span>${cl?`<button type="button" class="nv-mic" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button><button type="button" class="nv-mic" data-a="tflt" data-id="all" aria-label="Về tất cả nhiệm vụ">${ic('x')}</button>`:''}</div>
-   <div class="seg" role="tablist" aria-label="Chế độ xem nhiệm vụ">
-    <button type="button" role="tab" aria-selected="${tmode==='list'}" class="${tmode==='list'?'on':''}" data-a="tmode" data-id="list">${ic('subtasks')}<span>Danh sách</span></button>
-    <button type="button" role="tab" aria-selected="${tmode==='matrix'}" class="${tmode==='matrix'?'on':''}" data-a="tmode" data-id="matrix">${ic('grid')}<span>Ma trận</span></button>
-   </div>
-  </div>
   <div class="nv-split">
-   <section class="nv-left ${tmode==='list'?'m-on':''}">
+   <section class="nv-left ${tmode!=='matrix'?'m-on':''}">
+    ${mListsHtml}
     <div class="nv-lh">
      <div class="nv-scope">${scopeIcon}<h2>${scopeTitle}</h2><div class="nv-meta">${scopeMeta}</div></div>
      <div class="nv-acts">${cl?`<button type="button" class="lm" data-a="lmore">${ic('edit')}<span>Sửa</span></button><button type="button" class="lm" data-a="tflt" data-id="all">${ic('x')}<span>Tất cả</span></button>`:''}</div>
@@ -61,6 +58,7 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
     <div class="nv-lscroll">${listHtml}${doneHtml}</div>
    </section>
    <section class="nv-right ${tmode==='matrix'?'m-on':''}">
+    ${mqFltHtml}
     <div class="nv-rh">
      <div class="nv-scope"><span class="nv-scope-ic">${ic('grid')}</span><h3>Ma trận</h3><div class="nv-meta"><span>${allActive.length} việc</span></div></div>
     </div>
@@ -99,15 +97,21 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const done=S.tasks.filter(t=>t.done&&t.due===day).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
+ const fullLbl=d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
+ const taskCnt=todo.length+over.length;
  return `<div class="plan-bar">
   <div class="wk-wrap">
-   <div class="today-info"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl">${d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+   <div class="today-info"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl"><b class="lbl-full">${fullLbl}</b><b class="lbl-short">${dayLbl}</b></span></div>
    <div class="wk"><button class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button>${wk}<button class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
    <div class="seg"><button data-a="cmode" data-id="d" class="on">Ngày</button><button data-a="cmode" data-id="m">Tháng</button></div>
   </div>
  </div>
+ <div class="plan-mtabs" role="tablist">
+  <button type="button" role="tab" aria-selected="${ptab==='tl'}" class="${ptab==='tl'?'on':''}" data-a="plsub" data-id="tl">Lịch trình</button>
+  <button type="button" role="tab" aria-selected="${ptab==='tasks'}" class="${ptab==='tasks'?'on':''}" data-a="plsub" data-id="tasks">Việc hôm nay${taskCnt?` (${taskCnt})`:''}</button>
+ </div>
  <div class="plan-split">
-  <section class="plan-left">
+  <section class="plan-left ${ptab==='tasks'?'m-on':''}">
    <div class="plan-lh">
     <h4>Nhiệm vụ · ${day===td?'Hôm nay':dayLbl}</h4>
     <span class="cnt-b">${todo.length}</span>
@@ -120,7 +124,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
     ${done.length?`<details class="done-wrap" ${done.some(t=>t.id===sel)?'open':''}><summary class="grp">Đã xong · ${done.length}</summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
    </div>
   </section>
-  <section class="plan-right">
+  <section class="plan-right ${ptab==='tl'?'m-on':''}">
    <div class="plan-rh">
     <h4>Lịch · ${day===td?'Hôm nay':dayLbl}</h4>
     ${bs.length?`<button class="lm" data-a="gday">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
@@ -135,6 +139,8 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
   </section>
  </div>
  <section id="plan-pomo" class="plan-pomo"></section>`},
+
+pomo(){return `<div class="pm-view">${pmFull(true)}</div>`},
 
 stats(){
  const day0=o=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+o);return d},DAY=864e5,sumR=(a,b)=>S.log.filter(l=>l.ts>=a&&l.ts<b).reduce((x,l)=>x+l.m,0);
@@ -203,7 +209,7 @@ function renderNav(){
  ${ls.length?ls.map(x=>{const on=view==='today'&&flt==='l:'+x.id;return `<div class="si-w"><button class="si li ${on?'on':''}" style="--lc:${x.c}" data-a="go" data-id="l:${x.id}" data-list="${x.id}"><i><span class="ldot" style="background:${x.c}"></span></i><span>${esc(x.n)}</span>${cnt('l:'+x.id)?`<em>${cnt('l:'+x.id)}</em>`:''}</button><button class="si-e" data-a="ledit" data-id="${x.id}" title="Sửa danh sách" aria-label="Sửa danh sách ${esc(x.n)}">${ic('more')}</button></div>`}).join(''):'<p class="sb-hint">Bấm + để tạo danh sách theo môn học hoặc dự án.</p>'}
  ${ls.length?'<p class="sb-hint">Kéo việc vào danh sách để phân loại</p>':''}
  <a class="si hl ic-habit" href="../"><i>${ic('flame')}</i><span>Chuyển sang Habit</span><em>${ic('arrowUpRight')}</em></a>`;
- $$('#bt button').forEach(b=>b.classList.toggle('on',b.dataset.id===view||(view==='today'&&b.dataset.id==='all')))}
+ $$('#bt button').forEach(b=>{const id=b.dataset.id,on=id==='plan'?view==='plan':id==='tasks'?(view==='today'&&tmode!=='matrix'):id==='matrix'?(view==='today'&&tmode==='matrix'):id==='pomo'?view==='pomo':view==='stats';b.classList.toggle('on',on)})}
 
 function renderDetail(){render()}
 
@@ -211,26 +217,34 @@ let _tlS=null;
 let _fb=0;
 function render(skip){
  const ae=document.activeElement,fk=ae&&ae.closest&&ae.closest('.dbub')?(ae.dataset.f?`[data-f="${ae.dataset.f}"]`:ae.id?'#'+ae.id:''):'',ss=fk?ae.selectionStart:0,se=fk?ae.selectionEnd:0;
- const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav');
+ const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists');
  if(tw)_tlS=tw.scrollTop;
- const lsc=ls?ls.scrollTop:null,sbc=sbn?sbn.scrollTop:null;
+ const lsc=ls?ls.scrollTop:null,sbc=sbn?sbn.scrollTop:null,mlc=ml?ml.scrollLeft:null;
  renderNav();
  $('#ttl').textContent=title();
+ const mh=$('#mhd-r');
+ if(mh){
+  mh.innerHTML=view==='pomo'?`<button type="button" class="mhd-b" data-a="pcustom" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>`:
+   (view==='today'&&tmode!=='matrix'&&flt.startsWith('l:'))?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:
+   (view==='plan'&&cmode==='d'&&ptab==='tl'&&S.blocks.some(b=>b.day===day))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
+ }
  $('#v').innerHTML=(V[view]||V.plan)();
  const rb=$('#rmb');rb.innerHTML=S.cfg.rm?ic('bell'):ic('bellOff');rb.classList.toggle('on',!!S.cfg.rm);
  document.body.classList.toggle('vp',view==='plan');
  document.body.classList.toggle('vpd',view==='plan'&&cmode==='d');
  document.body.classList.toggle('vt',view==='today');
  document.body.classList.toggle('vtm',view==='today'&&tmode==='matrix');
+ document.body.classList.toggle('vpo',view==='pomo');
  document.body.classList.toggle('has-sel',!!sel);
  document.body.classList.toggle('vs',view==='stats');
- const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav');
+ const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav'),ml2=$('.m-lists');
  if(tw2){
   if(_tlS!==null)tw2.scrollTop=_tlS;
   else{const n=new Date(),m=n.getHours()*60+n.getMinutes();tw2.scrollTop=Math.max(0,m-120)}
  }
  if(ls2&&lsc!==null)ls2.scrollTop=lsc;
  if(sbn2&&sbc!==null)sbn2.scrollTop=sbc;
+ if(ml2&&mlc!==null)ml2.scrollLeft=mlc;
  renderPomo();
  /* Việc đang mở mà không có trong màn hình hiện tại → chuyển sang "Nhiệm vụ" để bong bóng hiện ra */
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}

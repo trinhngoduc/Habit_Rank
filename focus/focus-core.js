@@ -70,7 +70,7 @@ let syncMeta=loadSyncMeta();
 const saveSyncMeta=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(syncMeta))}catch{}};
 const markSyncDirty=()=>{if(!syncMeta.dirty){syncMeta.dirty=true;saveSyncMeta()}};
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
-let view='plan',flt='all',tmode='list',sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
+let view='plan',flt='all',tmode='list',ptab='tl',mquad=0,sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
 let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
@@ -85,7 +85,7 @@ const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Q
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
 const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'/'+d.slice(5,7);
-const TT={plan:'Lịch',today:'Nhiệm vụ',matrix:'Nhiệm vụ',stats:'Thống kê'};
+const TT={plan:'Lịch',today:'Nhiệm vụ',matrix:'Ma trận',pomo:'Tập trung',stats:'Thống kê'};
 const SM={all:['layers','Nhiệm vụ']};
 const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'];
 const NO_LIST={id:'inbox',n:'Không gắn danh sách',c:'#94a3b8'};
@@ -97,7 +97,7 @@ function pass(t){if(t.done)return false;
  if(flt==='all')return true;
  if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);return true}
 const cnt=f=>{const o=flt;flt=f;const n=S.tasks.filter(pass).length;flt=o;return n||''};
-const title=()=>{if(view!=='today')return TT[view]||'Lịch';if(flt.startsWith('l:')){const cl=visibleLists().find(x=>x.id===flt.slice(2));if(cl)return cl.n}return 'Nhiệm vụ'};
+const title=()=>{if(view!=='today')return TT[view]||'Lịch';if(innerWidth<900&&tmode==='matrix')return 'Ma trận';if(flt.startsWith('l:')){const cl=visibleLists().find(x=>x.id===flt.slice(2));if(cl)return cl.n}return 'Nhiệm vụ'};
 
 /* Nhóm / danh sách: tên nhóm hiện có màu riêng trước tên việc ("Toán: Làm bài tập") */
 const LCOL=['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#14b8a6','#0ea5e9','#4466f2','#8b5cf6','#d946ef','#ec4899','#64748b'];

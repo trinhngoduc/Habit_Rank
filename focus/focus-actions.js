@@ -82,9 +82,11 @@ ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.ope
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
  if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
  const t=task(sel);if(!t)return;setF(t,k,{value:id});save();render()},
-go:id=>{if(id==='focus')id='plan';if(id==='matrix'){view='today';flt='all';tmode='matrix'}else if(id==='tasks'||id==='all'||id.startsWith('l:')){view='today';flt=id==='tasks'?'all':id}else view=id;sel=null;selPane='l';$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
+go:id=>{if(id==='focus')id='plan';if(id==='matrix'){view='today';tmode='matrix'}else if(id==='tasks'){view='today';tmode='list'}else if(id==='all'||id.startsWith('l:')){view='today';tmode='list';flt=id}else view=id;sel=null;selPane='l';$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 tmode:id=>{tmode=id==='matrix'?'matrix':'list';sel=null;selPane=tmode==='matrix'?'m':'l';render()},
 tflt:id=>{flt=id||'all';if(sel&&selPane==='l')sel=null;render()},
+plsub:id=>{ptab=id==='tasks'?'tasks':'tl';render()},
+mqf:id=>{mquad=+id||0;render()},
 menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
 madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
 addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)),
@@ -105,13 +107,13 @@ play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)r
  else if(dirty){if(!await uiConfirm('Chuyển sang việc này?','Phiên của việc khác đang dở sẽ được dừng (ghi nhận theo quy tắc) rồi chuyển sang việc này.','Chuyển'))return;if(P.run)pPause();pStop()}
  P.tid=id;if(P.mode==='b'){P.mode='f';P.lng=false;P.left=pTotal()}
  pStart();render()},
-sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
+sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';ptab='tl';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
 slot:(id,b,e)=>{if(pick)place(pick,minOf(e,b))},blk:id=>openBlock(id),
 bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
-pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),
+pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
 pcustom:()=>openPomoCustom(),
 pmode:async id=>{if(P.mode===id)return;if((P.run||left()<pTotal())&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.left=pTotal();P.st=0;pSave();renderPomo();openPomoCustom('t')},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},

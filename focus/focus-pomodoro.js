@@ -72,8 +72,8 @@ function pSetTask(id){if(P.tid===id)return true;if(P.run||left()<pTotal())return
  P.tid=id;P.left=pTotal();P.st=0;pSave();return true}
 
 const qchips=()=>{const q=(P.mode==='f'?S.cfg.qf:S.cfg.qb)||[],cur=P.mode==='f'?S.cfg.f:bshort();return q.length?`<div class="pm-q">${q.map(m=>`<button data-a="qpick" data-id="${m}" class="${m===cur?'on':''}">${m} phút</button>`).join('')}</div>`:''};
-const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${P.mode==='b'?'brk':''}">
-  <button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${isDesktop()?`<button class="pm-pip ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}
+const pmFull=(inline=false)=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
+  ${inline?'':`<button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${isDesktop()?`<button class="pm-pip ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}`}
   <div class="pm-top">
     <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':isLong()?'NGHỈ DÀI':'NGHỈ NGƠI'}</span>
     ${ptDd('pm-dd',false)}
@@ -88,6 +88,7 @@ const pmFull=()=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full
     ${!P.run&&dirty?`<button class="pm-btn-ghost" data-a="pstop">Kết thúc</button>`:''}
     ${P.mode==='b'?`<button class="pm-btn-ghost" data-a="pskip">Bỏ qua</button>`:''}
   </div>
+  ${inline?`<button type="button" class="pm-cfg-b" data-a="pcustom">${ic('settings')}<span>Tùy chỉnh thời gian & âm thanh</span></button>`:''}
 </div>`};
 
 const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main">
@@ -104,8 +105,9 @@ const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main"
  </div>`};
 
 function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!P.run&&P.left>=pTotal());
- $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmo"><span class="pmt"></span><span class="nm">${t?esc(lbl(t)):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
+ $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmtap"><span class="pmt"></span><span class="nm">${t?esc(lbl(t)):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
+ const pmv=$('#v .pm-view');if(pmv)pmv.innerHTML=pmFull(true);
  $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});
  pipRender();tickPomo()}
 function tickPomo(){pipTick();const l=left(),T=pTotal(),s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>x.textContent=s);
