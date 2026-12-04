@@ -70,29 +70,39 @@ let syncMeta=loadSyncMeta();
 const saveSyncMeta=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(syncMeta))}catch{}};
 const markSyncDirty=()=>{if(!syncMeta.dirty){syncMeta.dirty=true;saveSyncMeta()}};
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
-let view='plan',flt='all',sel=null,cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
+let view='plan',flt='all',tmode='list',sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
 let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
-const imp=t=>t.imp===undefined?(t.p||0)>=2:t.imp,urg=t=>t.u===true||t.u===false?t.u:!!(t.due&&t.due<=dstr(2)),quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
+const QP=[0,3,2,1,0];
+const imp=t=>t.imp===undefined?(t.p||0)>=2:!!t.imp;
+const urg=t=>t.u===true||t.u===false?t.u:((t.p||0)===3||(t.p||0)===1);
+const quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
+const priOf=t=>(t.imp!==undefined||t.u===true||t.u===false)?QP[quad(t)]:Math.max(0,Math.min(3,+t.p||0));
+const applyPri=(t,p)=>{p=Math.max(0,Math.min(3,+p||0));t.p=p;t.imp=p>=2;t.u=p===3||p===1;return t};
+const applyQuad=(t,q)=>{q=Math.max(1,Math.min(4,+q||4));t.imp=q<=2;t.u=q===1||q===3;t.p=QP[q];return t};
 const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Quan trọng'],3:['III','Khẩn cấp & Không quan trọng'],4:['IV','Không khẩn cấp & Không quan trọng']};
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
 const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'/'+d.slice(5,7);
-const TT={plan:'Lịch',matrix:'Ma trận Eisenhower',stats:'Thống kê'};
-const SM={all:['layers','Tất cả']};
-const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'],listOf=t=>S.lists.find(l=>l.id===t.l)||S.lists[0],tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
-const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(b.p||0)-(a.p||0)||(a.tm||'').localeCompare(b.tm||'');
+const TT={plan:'Lịch',today:'Nhiệm vụ',matrix:'Nhiệm vụ',stats:'Thống kê'};
+const SM={all:['layers','Nhiệm vụ']};
+const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'];
+const NO_LIST={id:'inbox',n:'Không gắn danh sách',c:'#94a3b8'};
+const visibleLists=()=>S.lists.filter(l=>l.id!=='inbox');
+const listOf=t=>S.lists.find(l=>l.id===t.l&&l.id!=='inbox')||NO_LIST;
+const tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
+const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(priOf(b)-priOf(a))||(a.tm||'').localeCompare(b.tm||'');
 function pass(t){if(t.done)return false;
  if(flt==='all')return true;
- if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);if(flt.startsWith('t:'))return(t.tags||[]).includes(flt.slice(2));return true}
+ if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);return true}
 const cnt=f=>{const o=flt;flt=f;const n=S.tasks.filter(pass).length;flt=o;return n||''};
-const title=()=>view!=='today'?TT[view]||'Lịch':SM[flt]?SM[flt][1]:flt.startsWith('l:')?(S.lists.find(x=>x.id===flt.slice(2))||{n:''}).n:'#'+flt.slice(2);
+const title=()=>{if(view!=='today')return TT[view]||'Lịch';if(flt.startsWith('l:')){const cl=visibleLists().find(x=>x.id===flt.slice(2));if(cl)return cl.n}return 'Nhiệm vụ'};
 
 /* Nhóm / danh sách: tên nhóm hiện có màu riêng trước tên việc ("Toán: Làm bài tập") */
 const LCOL=['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#14b8a6','#0ea5e9','#4466f2','#8b5cf6','#d946ef','#ec4899','#64748b'];
 const lbl=t=>{const L=listOf(t);return L.id==='inbox'?t.t:L.n+': '+t.t};
-const chip=L=>L.id==='inbox'?'':`<span class="lt" style="--lc:${L.c}">${esc(L.n)}</span>`;
+const chip=L=>!L||L.id==='inbox'?'':`<span class="lt" style="--lc:${L.c}">${esc(L.n)}</span>`;
 
 const tfm=m=>pad(m/60|0)+':'+pad(m%60);
 const DOW=['CN','T2','T3','T4','T5','T6','T7'];

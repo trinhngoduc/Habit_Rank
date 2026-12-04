@@ -7,7 +7,7 @@
 let D=null,dsup=0;
 const DSNAP=15,DHOLD=260,DMV=5;
 const dsn=m=>Math.round(m/DSNAP)*DSNAP;
-const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('.si[data-list]')}};
+const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('[data-list]')}};
 const dclr=()=>$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));
 const hm=m=>pad(m/60|0)+':'+pad(m%60);
 
@@ -67,7 +67,7 @@ function dend(cancel){
   if(T.wk){t.due=T.wk.dataset.id;ch=true}
   else if(T.mc){t.due=T.mc.dataset.id;ch=true}
   else if(T.li){assignList(d.id,T.li.dataset.list);return}
-  else if(T.q){const n=+T.q.dataset.q;t.imp=n<=2;t.u=n===1||n===3;ch=true}
+  else if(T.q){applyQuad(t,+T.q.dataset.q);ch=true}
  }
  if(ch){save();render()}else render(true);
 }

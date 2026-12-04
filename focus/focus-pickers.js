@@ -57,8 +57,8 @@ function cmOpen(tid,x,y,anchor){const t=task(tid);if(!t)return;cmT=tid;const q=q
   <div class="cm-q">${q.slice(0,2).concat(q[3]).map(x=>`<button type="button" class="${t.due===x.k?'on':''}" data-k="due" data-v="${x.k}"><b>${x.n}</b><small>${x.w}</small></button>`).join('')}<button type="button" data-k="pick">${ic('calendar')}<b>Chọn…</b></button></div>
   ${t.due?it('nodue','x','Bỏ hạn'):''}
   <div class="cm-s">Ưu tiên</div>
-  <div class="cm-pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" class="p${i} ${(t.p||0)===i?'on':''}" data-k="pri" data-v="${i}">${i?ic('flag'):''}${n}</button>`).join('')}</div>
-  ${S.lists.length>1?`<div class="cm-s">Danh sách</div><div class="cm-ls">${S.lists.map(l=>`<button type="button" class="${listOf(t).id===l.id?'on':''}" style="--lc:${l.c}" data-k="list" data-v="${l.id}"><i></i>${esc(l.n)}</button>`).join('')}</div>`:''}
+  <div class="cm-pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" class="p${i} ${priOf(t)===i?'on':''}" data-k="pri" data-v="${i}">${i?ic('flag'):''}${n}</button>`).join('')}</div>
+  ${visibleLists().length?`<div class="cm-s">Danh sách</div><div class="cm-ls"><button type="button" class="${listOf(t).id==='inbox'?'on':''}" style="--lc:#94a3b8" data-k="list" data-v="inbox"><i></i>Không có</button>${visibleLists().map(l=>`<button type="button" class="${listOf(t).id===l.id?'on':''}" style="--lc:${l.c}" data-k="list" data-v="${l.id}"><i></i>${esc(l.n)}</button>`).join('')}</div>`:''}
   <div class="cm-sep"></div>
   ${it('done',t.done?'repeat':'checkCircle',t.done?'Mở lại việc':'Đánh dấu hoàn thành')}${it('dup','copy','Nhân bản')}${it('del','trash','Xóa việc','dg')}`;
  const el=popOpen(html,{anchor,x,y,cls:'cmk'});
@@ -68,7 +68,7 @@ function cmOpen(tid,x,y,anchor){const t=task(tid);if(!t)return;cmT=tid;const q=q
   if(k==='open')A.open(t.id);else if(k==='play')A.play(t.id);else if(k==='sched')A.sched(t.id);
   else if(k==='due'){t.due=v;save();render();toast('Đã đặt hạn: '+dueTxt(v),'ok')}
   else if(k==='nodue'){t.due='';save();render()}
-  else if(k==='pri'){t.p=+v;save();render()}
+  else if(k==='pri'){applyPri(t,+v);save();render()}
   else if(k==='list')assignList(t.id,v);
   else if(k==='done')A.ck(t.id,null);
   else if(k==='dup'){const n=JSON.parse(JSON.stringify(t));n.id=uid();n.t=t.t+' (bản sao)';n.done=false;(n.sub||[]).forEach(x=>x.d=false);S.tasks.push(n);save();render();toast('Đã nhân bản việc','ok')}
