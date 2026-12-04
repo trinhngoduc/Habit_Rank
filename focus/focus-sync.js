@@ -244,7 +244,16 @@ async function cloudBtn(){
   }
  }catch(e){
   status(user?(user.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập','cloud');
-  if(e&&e.code&&!/popup-closed|cancelled-popup/.test(e.code))toast('Không đăng nhập được ('+e.code.replace('auth/','')+')','err',4800);
+  if(e?.code==='auth/unauthorized-domain'){
+   const host=location.hostname||location.origin;
+   void uiDialog({
+    icon:'alert',kind:'warn',title:'Tên miền chưa được cấp phép đăng nhập',
+    msg:`Firebase dự án "${CFG?.projectId||''}" chưa cho phép đăng nhập Google từ tên miền "${host}".\n\nHãy vào Firebase Console → Authentication → Settings → Authorized domains và thêm "${host}" vào danh sách (hoặc mở app qua URL AI Studio đã cấp phép).`,
+    cancel:false,ok:'Đã hiểu'
+   });
+  }else if(e&&e.code&&!/popup-closed|cancelled-popup/.test(e.code)){
+   toast('Không đăng nhập được ('+e.code.replace('auth/','')+')','err',4800);
+  }
  }
 }
 
@@ -324,6 +333,9 @@ A.deskupd=()=>{if(window.FocusDesktop?.checkForUpdates)void window.FocusDesktop.
     btn.disabled=false;btn.textContent='Thử đăng nhập lại bằng Google';
     if(e&&e.code&&/popup-closed|cancelled-popup/.test(e.code)){
      subEl.textContent='Bạn đã đóng cửa sổ chọn tài khoản. Bấm nút trên để thử lại.';
+    }else if(e?.code==='auth/unauthorized-domain'){
+     const host=location.hostname||location.origin;
+     subEl.textContent=`Tên miền "${host}" chưa có trong Authorized domains của Firebase (${CFG?.projectId||''}). Hãy thêm "${host}" trong Firebase Console → Authentication → Settings → Authorized domains.`;
     }else{
      subEl.textContent='Lỗi: '+(e?.code?e.code.replace('auth/',''):e?.message||'Không đăng nhập được');
     }

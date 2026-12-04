@@ -444,7 +444,7 @@
     }
 
     function firebaseErrorMessage(error) {
-      if (error?.code === "auth/unauthorized-domain") return "Thêm domain hiện tại vào Authentication > Settings > Authorized domains.";
+      if (error?.code === "auth/unauthorized-domain") return `Thêm domain "${location.hostname}" vào Authentication > Settings > Authorized domains (${firebaseConfig?.projectId || "Firebase"}).`;
       if (error?.code === "auth/operation-not-allowed" || error?.code === "auth/configuration-not-found") return "Bật Google trong Firebase Console > Authentication > Sign-in method.";
       if (error?.code === "permission-denied" || error?.code === "firestore/permission-denied") return "Firestore từ chối quyền. Kiểm tra Security Rules.";
       return error?.message || "Lỗi Firebase không xác định.";
