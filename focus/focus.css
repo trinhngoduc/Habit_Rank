@@ -2067,3 +2067,14 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
 .pm-pip:hover, .pm-pip.on { background: var(--hl); color: var(--pri); }
 .pm-pip .ic { width: 19px; height: 19px; }
 .pp-ib.on { color: var(--pri); background: var(--hl); }
+
+/* Cầu nối đăng nhập Google từ trình duyệt cho Focus Desktop */
+.desk-auth { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 20px; background: rgba(12, 17, 32, .52); backdrop-filter: blur(5px); }
+.desk-auth-c { width: min(92vw, 400px); padding: 24px; border-radius: 20px; border: 1px solid var(--line-2); background: var(--elev); color: var(--ink); box-shadow: 0 24px 64px rgba(10, 15, 35, .28); text-align: center; }
+.desk-auth-h { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+.desk-auth-h h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.desk-auth-c p { margin: 0 0 16px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.desk-auth-b { width: 100%; padding: 11px 16px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+.desk-auth-b:disabled { opacity: .65; cursor: wait; }
+.desk-auth-s { margin: 12px 0 0 !important; font-size: 12px !important; color: var(--mut) !important; }
+

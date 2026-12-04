@@ -114,16 +114,21 @@ async function pull(){
   return true;
  }catch(e){syncReady=false;status('Lỗi Firestore','cloudOff');return false}
 }
-async function cloudInit(){
- try{
-  const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
-  const app=A_.initializeApp(CFG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
-  Au.onAuthStateChanged(fb.auth,u=>{
-   user=u;syncReady=false;clearTimeout(saveT);saveT=0;unlisten();
-   status(u?(u.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập',u?'cloud':'cloud');
-   if(u)pull().then(ok=>{if(ok)listen()});
-  });
- }catch(e){status('Ngoại tuyến','cloudOff')}
+let fbPromise=null;
+function cloudInit(){
+ if(fbPromise)return fbPromise;
+ fbPromise=(async()=>{
+  try{
+   const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+   const app=A_.initializeApp(CFG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
+   Au.onAuthStateChanged(fb.auth,u=>{
+    user=u;syncReady=false;clearTimeout(saveT);saveT=0;unlisten();
+    status(u?(u.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập',u?'cloud':'cloud');
+    if(u)pull().then(ok=>{if(ok)listen()});
+   });
+  }catch(e){status('Ngoại tuyến','cloudOff')}
+ })();
+ return fbPromise;
 }
 /* Đồng bộ thời gian thực: nghe thay đổi từ thiết bị / tab khác, không cần tải lại trang */
 let unsub=null,rtT=0;
@@ -154,6 +159,7 @@ function applyRemote(d,remoteRev=syncMeta.rev){
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render();remind()}}catch(_){}}});
 function cloudSave(){if(!user||!fb||!syncReady||resolvingConflict)return;clearTimeout(saveT);saveT=setTimeout(()=>{void push()},900)}
 async function cloudBtn(){
+ if(!fb)await cloudInit();
  if(!fb)return;
  try{
   if(user){
@@ -161,10 +167,25 @@ async function cloudBtn(){
     if(syncReady&&syncMeta.dirty&&!(await push()))return;
     unlisten();syncReady=false;await fb.Au.signOut(fb.auth);
    }
+  }else if(window.FocusDesktop?.signInWithGoogle){
+   status('Chờ trình duyệt...','cloud');
+   const r=await window.FocusDesktop.signInWithGoogle();
+   if(!r||!r.ok){
+    status('Đăng nhập','cloud');
+    if(!r?.cancelled){
+     toast(r?.error==='auth/timeout'?'Hết thời gian chờ đăng nhập từ trình duyệt.':'Không đăng nhập được ('+(r?.error||'thử lại')+')','err',4800);
+    }
+    return;
+   }
+   const cred=fb.Au.GoogleAuthProvider.credential(r.idToken||null,r.accessToken||null);
+   await fb.Au.signInWithCredential(fb.auth,cred);
   }else{
    const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await fb.Au.signInWithPopup(fb.auth,p);
   }
- }catch(e){if(e&&e.code&&!/popup-closed|cancelled-popup/.test(e.code))toast('Không đăng nhập được ('+e.code.replace('auth/','')+')','err',4800)}
+ }catch(e){
+  status(user?(user.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập','cloud');
+  if(e&&e.code&&!/popup-closed|cancelled-popup/.test(e.code))toast('Không đăng nhập được ('+e.code.replace('auth/','')+')','err',4800);
+ }
 }
 
 const setDt=()=>{$('#dt').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})};setDt();
@@ -192,6 +213,64 @@ A.install=async()=>{if(dip){dip.prompt();try{await dip.userChoice}catch(e){}dip=
 instBtn();
 {const du=$('#deskUpd');if(du)du.hidden=!window.FocusDesktop?.isDesktop}
 A.deskupd=()=>{if(window.FocusDesktop?.checkForUpdates)void window.FocusDesktop.checkForUpdates();else location.reload()};
+
+/* Cầu nối đăng nhập Google qua trình duyệt thật cho Focus Desktop */
+{
+ const qp=new URLSearchParams(location.search);
+ const port=Number(qp.get('port')),nonce=qp.get('nonce');
+ if(qp.get('desktop_auth')==='1'&&Number.isInteger(port)&&port>=1024&&port<=65535&&nonce&&!window.FocusDesktop?.isDesktop){
+  const box=document.createElement('div');
+  box.className='desk-auth';
+  box.innerHTML=`<div class="desk-auth-c">
+   <div class="desk-auth-h"><img src="focus-icon.svg" alt="" width="34" height="34"><h2>Đăng nhập Focus Desktop</h2></div>
+   <p id="deskAuthMsg">Bấm nút bên dưới để đăng nhập Google bằng trình duyệt này, sau đó ứng dụng Focus trên máy tính sẽ tự động đồng bộ.</p>
+   <button type="button" class="desk-auth-b" id="deskAuthBtn">Đăng nhập bằng Google</button>
+   <p class="desk-auth-s" id="deskAuthSub">Google yêu cầu đăng nhập qua trình duyệt chuẩn (Chrome / Edge) để bảo mật.</p>
+  </div>`;
+  document.body.appendChild(box);
+  const btn=$('#deskAuthBtn'),msgEl=$('#deskAuthMsg'),subEl=$('#deskAuthSub');
+  const sendTokens=async payload=>{
+   const cbUrl=`http://127.0.0.1:${port}/auth-callback`;
+   try{
+    const resp=await fetch(cbUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(resp.ok)return true;
+   }catch(_){}
+   const f=document.createElement('form');
+   f.method='POST';f.action=cbUrl;f.style.display='none';
+   for(const [k,v] of Object.entries(payload)){
+    const inp=document.createElement('input');inp.type='hidden';inp.name=k;inp.value=String(v??'');f.appendChild(inp);
+   }
+   document.body.appendChild(f);f.submit();return 'form';
+  };
+  btn.addEventListener('click',async()=>{
+   btn.disabled=true;btn.textContent='Đang mở Google...';
+   try{
+    await cloudInit();
+    if(!fb)throw new Error('Không kết nối được Firebase.');
+    const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    const res=await fb.Au.signInWithPopup(fb.auth,p);
+    const cred=fb.Au.GoogleAuthProvider.credentialFromResult(res);
+    if(!cred||(!cred.idToken&&!cred.accessToken))throw new Error('Không lấy được mã xác thực Google.');
+    btn.textContent='Đang chuyển về Focus Desktop...';
+    const sent=await sendTokens({nonce,idToken:cred.idToken||'',accessToken:cred.accessToken||''});
+    if(sent===true){
+     msgEl.textContent='Đăng nhập thành công! Bạn có thể đóng tab này và quay lại ứng dụng Focus Desktop.';
+     subEl.textContent='Phiên đăng nhập đã được chuyển sang ứng dụng.';
+     btn.hidden=true;
+     history.replaceState(null,'',location.pathname);
+     setTimeout(()=>{try{window.close()}catch(_){}},1200);
+    }
+   }catch(e){
+    btn.disabled=false;btn.textContent='Thử đăng nhập lại bằng Google';
+    if(e&&e.code&&/popup-closed|cancelled-popup/.test(e.code)){
+     subEl.textContent='Bạn đã đóng cửa sổ chọn tài khoản. Bấm nút trên để thử lại.';
+    }else{
+     subEl.textContent='Lỗi: '+(e?.code?e.code.replace('auth/',''):e?.message||'Không đăng nhập được');
+    }
+   }
+  });
+ }
+}
 
 /* Mở app từ nút trên thông báo khi trang đã đóng */
 {const q=new URLSearchParams(location.search).get('pomo');if(q){history.replaceState(null,'',location.pathname);setTimeout(()=>pomoCmd(q),900)}}

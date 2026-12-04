@@ -1,6 +1,8 @@
 'use strict';
 
 const fs = require('fs');
+const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const {
   app,
@@ -54,6 +56,8 @@ let lastTrayMenuSig = '';
 let updaterInitialized = false;
 let updateCheckInFlight = false;
 let interactiveUpdateCheck = false;
+let activeAuthCancel = null;
+const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -243,8 +247,10 @@ function setupWindowOpenRules(wc, parentWin) {
     return { action: 'deny' };
   });
 
-  wc.on('did-create-window', (childWin) => {
-    childWin.webContents.setUserAgent(CLEAN_UA);
+  wc.on('did-create-window', (childWin, details) => {
+    const targetUrl = details?.url || '';
+    const isGoogle = /accounts\.google\.com|\/__\/auth\//i.test(targetUrl);
+    childWin.webContents.setUserAgent(isGoogle ? FIREFOX_UA : CLEAN_UA);
     setupWindowOpenRules(childWin.webContents, childWin);
   });
 }
@@ -829,17 +835,171 @@ async function checkForUpdates(interactive = true) {
   }
 }
 
+function signInWithGoogleExternal() {
+  if (activeAuthCancel) {
+    activeAuthCancel('replaced');
+    activeAuthCancel = null;
+  }
+
+  let authBaseUrl = APP_CFG.appUrl || '';
+  if (!authBaseUrl && mainWindow && !mainWindow.isDestroyed()) {
+    const cur = mainWindow.webContents.getURL();
+    if (/^https?:/i.test(cur)) authBaseUrl = cur;
+  }
+  if (!authBaseUrl) {
+    return Promise.resolve({ ok: false, error: 'Chưa cấu hình URL web Focus.' });
+  }
+
+  return new Promise((resolve) => {
+    const nonce = crypto.randomBytes(24).toString('hex');
+    let settled = false;
+    let timeoutId = null;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      activeAuthCancel = null;
+      try {
+        server.close();
+      } catch {
+        // Ignore close error
+      }
+      resolve(result);
+    };
+
+    activeAuthCancel = (reason) => finish({ ok: false, cancelled: true, error: reason || 'cancelled' });
+
+    const server = http.createServer((req, res) => {
+      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/auth-callback') {
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 65536) {
+            req.destroy();
+          }
+        });
+        req.on('end', () => {
+          try {
+            const ct = String(req.headers['content-type'] || '');
+            const isForm = ct.includes('application/x-www-form-urlencoded');
+            let payload = {};
+            if (isForm) {
+              const params = new URLSearchParams(body);
+              payload = {
+                nonce: params.get('nonce'),
+                idToken: params.get('idToken'),
+                accessToken: params.get('accessToken'),
+                error: params.get('error'),
+              };
+            } else {
+              payload = JSON.parse(body || '{}');
+            }
+
+            if (payload.nonce !== nonce) {
+              res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({ ok: false, error: 'invalid_nonce' }));
+              return;
+            }
+
+            if (payload.error) {
+              res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+              res.end('<!doctype html><meta charset="utf-8"><title>Focus</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0"><div style="text-align:center"><h2>Đăng nhập chưa hoàn tất</h2><p>Bạn có thể đóng tab này và thử lại trong Focus Desktop.</p></div></body>');
+              finish({ ok: false, error: String(payload.error) });
+              return;
+            }
+
+            if (!payload.idToken && !payload.accessToken) {
+              res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({ ok: false, error: 'missing_tokens' }));
+              return;
+            }
+
+            if (isForm) {
+              res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+              res.end('<!doctype html><meta charset="utf-8"><title>Đăng nhập thành công</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc;color:#151a26"><div style="text-align:center;padding:24px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.08)"><h2>Đăng nhập Focus thành công!</h2><p>Bạn có thể đóng tab này và quay lại ứng dụng Focus Desktop.</p></div><script>setTimeout(()=>window.close(),1200)</script></body>');
+            } else {
+              res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({ ok: true }));
+            }
+
+            showMainWindow();
+            finish({
+              ok: true,
+              idToken: payload.idToken || '',
+              accessToken: payload.accessToken || '',
+            });
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, error: 'bad_request' }));
+          }
+        });
+        return;
+      }
+
+      res.writeHead(404);
+      res.end('Not found');
+    });
+
+    server.on('error', (err) => finish({ ok: false, error: err?.message || 'server_error' }));
+
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const port = addr && typeof addr === 'object' ? addr.port : 0;
+      if (!port) {
+        finish({ ok: false, error: 'port_error' });
+        return;
+      }
+      const target = new URL(authBaseUrl);
+      target.searchParams.set('desktop_auth', '1');
+      target.searchParams.set('port', String(port));
+      target.searchParams.set('nonce', nonce);
+      shell.openExternal(target.toString()).catch((err) => {
+        finish({ ok: false, error: err?.message || 'open_browser_failed' });
+      });
+    });
+
+    timeoutId = setTimeout(() => {
+      finish({ ok: false, error: 'auth/timeout' });
+    }, 180000);
+  });
+}
+
 app.on('second-instance', () => {
   showMainWindow();
 });
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (activeAuthCancel) activeAuthCancel('quit');
 });
 
 app.whenReady().then(() => {
   const persistentSes = session.fromPartition(PARTITION);
   persistentSes.setUserAgent(CLEAN_UA);
+  persistentSes.webRequest.onBeforeSendHeaders(
+    { urls: ['https://accounts.google.com/*', 'https://accounts.youtube.com/*'] },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders };
+      for (const key of Object.keys(headers)) {
+        if (/^sec-ch-ua/i.test(key)) delete headers[key];
+        if (/^user-agent$/i.test(key)) headers[key] = FIREFOX_UA;
+      }
+      callback({ requestHeaders: headers });
+    }
+  );
 
   createMainWindow();
   createTray();
@@ -867,6 +1027,7 @@ app.whenReady().then(() => {
   ipcMain.handle('focus:reload-fresh', () => clearWebCacheAndReload());
   ipcMain.handle('focus:check-updates', () => checkForUpdates(true));
   ipcMain.handle('focus:get-version', () => app.getVersion());
+  ipcMain.handle('focus:google-signin', () => signInWithGoogleExternal());
 
   ipcMain.on('focus:timer-state', (_event, payload) => {
     if (!payload || typeof payload !== 'object') return;

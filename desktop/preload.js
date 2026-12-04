@@ -23,4 +23,5 @@ contextBridge.exposeInMainWorld('FocusDesktop', {
   reloadFresh: () => ipcRenderer.invoke('focus:reload-fresh'),
   checkForUpdates: () => ipcRenderer.invoke('focus:check-updates'),
   getAppVersion: () => ipcRenderer.invoke('focus:get-version'),
+  signInWithGoogle: () => ipcRenderer.invoke('focus:google-signin'),
 });
