@@ -31,7 +31,7 @@ cd desktop
 npm run build
 ```
 
-File cài đặt (`Focus-1.0.0-x64.exe` NSIS) và bản chạy ngay (`portable`) sẽ nằm trong thư mục `desktop/dist/`.
+File cài đặt (`Focus-Setup-1.0.0-x64.exe` NSIS) và bản chạy ngay (`Focus-Portable-1.0.0-x64.exe`) sẽ nằm trong thư mục `desktop/dist/`.
 
 ## 4. Nút Cập nhật tích hợp sẵn trong app
 

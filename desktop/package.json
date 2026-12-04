@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Focus Desktop - Windows wrapper for Focus web app with TickTick-style Mini Focus Widget",
+  "author": "trinhngoduc",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -21,7 +22,6 @@
   "build": {
     "appId": "com.focus.desktop",
     "productName": "Focus",
-    "artifactName": "Focus-${version}-${arch}.${ext}",
     "publish": [
       {
         "provider": "github",
@@ -57,10 +57,14 @@
       "icon": "assets/icon.ico"
     },
     "nsis": {
+      "artifactName": "Focus-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "Focus-Portable-${version}-${arch}.${ext}"
     }
   }
 }
