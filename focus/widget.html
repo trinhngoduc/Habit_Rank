@@ -615,7 +615,7 @@
             <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
               <circle class="ring-track" cx="30" cy="30" r="24"/>
               <circle class="ring-fill" id="ringFill" cx="30" cy="30" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/>
-              <circle class="ring-dot" id="ringDot" cx="30" cy="6" r="2.7"/>
+              <circle class="ring-dot" id="ringDot" cx="54" cy="30" r="2.7"/>
             </svg>
             <button class="pp-btn" id="stdPp" type="button" title="Bắt đầu / Tạm dừng"></button>
           </div>
@@ -971,8 +971,9 @@
 
     ringFill.style.strokeDasharray = CIRC.toFixed(2);
     ringFill.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
+    ringFill.style.opacity = ratio > 0.001 ? '1' : '0';
 
-    const angle = ratio * Math.PI * 2 - Math.PI / 2;
+    const angle = ratio * Math.PI * 2;
     ringDot.setAttribute('cx', (30 + 24 * Math.cos(angle)).toFixed(2));
     ringDot.setAttribute('cy', (30 + 24 * Math.sin(angle)).toFixed(2));
     miniFill.style.width = `${(ratio * 100).toFixed(1)}%`;

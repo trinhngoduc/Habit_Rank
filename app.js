@@ -761,15 +761,26 @@
     async function initializeFirebase() {
       const button = $("syncBtn");
       try {
-        const cfgRes = await fetch("/api/firebase-config", { cache: "no-store" });
-        const cfgPayload = cfgRes.ok ? await cfgRes.json() : null;
-        if (!cfgPayload?.configured || !cfgPayload.config?.apiKey) {
+        let loadedConfig = null;
+        try {
+          const cfgRes = await fetch("/api/firebase-config", { cache: "no-store" });
+          const cfgPayload = cfgRes.ok ? await cfgRes.json() : null;
+          if (cfgPayload?.configured && cfgPayload.config?.apiKey) loadedConfig = cfgPayload.config;
+        } catch {}
+        if (!loadedConfig) {
+          try {
+            const fileRes = await fetch("./firebase-applet-config.json", { cache: "no-store" });
+            const filePayload = fileRes.ok ? await fileRes.json() : null;
+            if (filePayload?.apiKey) loadedConfig = filePayload;
+          } catch {}
+        }
+        if (!loadedConfig?.apiKey) {
           button.disabled = true;
           updateSyncButton(null);
           setSyncStatus("");
           return;
         }
-        firebaseConfig = cfgPayload.config;
+        firebaseConfig = loadedConfig;
         const version = "13.4.0";
         const [appSdk, authSdk, firestoreSdk] = await Promise.all([
           import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),

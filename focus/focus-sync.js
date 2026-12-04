@@ -132,7 +132,7 @@ async function pull(){
   return true;
  }catch(e){reportFirestoreError(e,'get',user?'focus/'+user.uid:'focus');syncReady=false;status('Lỗi Firestore','cloudOff');return false}
 }
-let fbPromise=null;
+let fbPromise=null,lastCloudErr='';
 async function testFirestoreConnection(){
  if(!fb)return;
  try{
@@ -143,14 +143,33 @@ async function testFirestoreConnection(){
   }
  }
 }
+async function loadFocusFirebaseConfig(){
+ try{
+  const r=await fetch('/api/firebase-config',{cache:'no-store'});
+  if(r.ok){
+   const d=await r.json();
+   if(d?.configured&&d.config?.apiKey)return d.config;
+  }
+ }catch(_){}
+ for(const p of ['../firebase-applet-config.json','/firebase-applet-config.json']){
+  try{
+   const r=await fetch(p,{cache:'no-store'});
+   if(r.ok){
+    const d=await r.json();
+    if(d?.apiKey)return d;
+   }
+  }catch(_){}
+ }
+ return null;
+}
 function cloudInit(){
  if(fbPromise)return fbPromise;
  fbPromise=(async()=>{
+  lastCloudErr='';
   try{
    if(!CFG){
-    const r=await fetch('/api/firebase-config',{cache:'no-store'}),d=r.ok?await r.json():null;
-    if(!d?.configured||!d.config?.apiKey){status('Ngoại tuyến','cloudOff');return}
-    CFG=d.config;
+    CFG=await loadFocusFirebaseConfig();
+    if(!CFG?.apiKey){lastCloudErr='Chưa tìm thấy cấu hình Firebase.';status('Ngoại tuyến','cloudOff');return}
    }
    const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
    const app=A_.initializeApp(CFG);
@@ -162,7 +181,12 @@ function cloudInit(){
     status(u?(u.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập',u?'cloud':'cloud');
     if(u)pull().then(ok=>{if(ok)listen()});
    });
-  }catch(e){fb=null;status('Ngoại tuyến','cloudOff')}
+  }catch(e){
+   fb=null;
+   lastCloudErr=e?.message||String(e||'');
+   console.error('Firebase init failed:',e);
+   status('Ngoại tuyến','cloudOff');
+  }
  })();
  return fbPromise;
 }
@@ -196,7 +220,7 @@ addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON
 function cloudSave(){if(!user||!fb||!syncReady||resolvingConflict)return;clearTimeout(saveT);saveT=setTimeout(()=>{void push()},900)}
 async function cloudBtn(){
  if(!fb){fbPromise=null;await cloudInit();}
- if(!fb){toast('Chưa kết nối được dịch vụ đồng bộ Firebase. Dữ liệu vẫn đang lưu trên máy.','warn',4500);return}
+ if(!fb){toast(lastCloudErr?'Chưa kết nối được Firebase ('+lastCloudErr+')':'Chưa kết nối được dịch vụ đồng bộ Firebase. Dữ liệu vẫn đang lưu trên máy.','warn',4800);return}
  try{
   if(user){
    if(await uiConfirm('Đăng xuất khỏi đồng bộ?','Dữ liệu vẫn còn trên máy này, chỉ ngừng đồng bộ lên đám mây.','Đăng xuất')){

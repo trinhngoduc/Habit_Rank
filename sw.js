@@ -1,5 +1,5 @@
 /* Atomic Rank — service worker: chạy offline, tự cập nhật khi có bản mới */
-const VERSION = "atomic-rank-v9";
+const VERSION = "atomic-rank-v10";
 const CORE = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", event => {
@@ -22,8 +22,8 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Chỉ xử lý file cùng nguồn; Firebase / Google đi thẳng mạng
-  if (url.origin !== location.origin || url.pathname.includes("/__/")) return;
+  // Chỉ xử lý file cùng nguồn; Firebase / Google / API đi thẳng mạng
+  if (url.origin !== location.origin || url.pathname.includes("/__/") || url.pathname.startsWith("/api/")) return;
 
   // Ưu tiên mạng (để luôn có bản mới), mất mạng thì dùng bản đã lưu
   event.respondWith(
