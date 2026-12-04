@@ -119,6 +119,11 @@ function cloudInit(){
  if(fbPromise)return fbPromise;
  fbPromise=(async()=>{
   try{
+   if(!CFG){
+    const r=await fetch('/api/firebase-config'),d=r.ok?await r.json():null;
+    if(!d?.configured||!d.config?.apiKey){status('Ngoại tuyến','cloudOff');return}
+    CFG=d.config;
+   }
    const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
    const app=A_.initializeApp(CFG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
    Au.onAuthStateChanged(fb.auth,u=>{

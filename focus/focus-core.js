@@ -62,7 +62,7 @@ const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none"
 const dd=o=>{const cur=o.opts.find(x=>String(x[0])===String(o.val)),lb=cur&&cur[0]!==''?cur[1]:(o.ph||(cur?cur[1]:''));
  return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
-const KEY='focus-v1',SYNC_KEY=KEY+'-sync',CFG={apiKey:"AIzaSyBFntSvtaBMoy-XH60ZoL6NSpMMnv8wrro",authDomain:"habit-2ae11.firebaseapp.com",projectId:"habit-2ae11",storageBucket:"habit-2ae11.firebasestorage.app",messagingSenderId:"1041846308380",appId:"1:1041846308380:web:5b9889dffa1365542419d9"};
+const KEY='focus-v1',SYNC_KEY=KEY+'-sync';let CFG=null;
 const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s});
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return{uid:typeof r?.uid==='string'?r.uid:null,rev:Number.isFinite(r?.rev)?r.rev:0,dirty:!!r?.dirty}}catch{return{uid:null,rev:0,dirty:false}}};

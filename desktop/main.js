@@ -29,8 +29,9 @@ const PARTITION = 'persist:focus-main';
 const GITHUB_REPO_URL = 'https://github.com/trinhngoduc/Habit_Rank';
 const REMOTE_PKG_URL = 'https://raw.githubusercontent.com/trinhngoduc/Habit_Rank/main/desktop/package.json';
 const WIDGET_SIZES = {
-  std: { width: 230, height: 126 },
-  mini: { width: 148, height: 54 },
+  mini: { width: 176, height: 78 },
+  std: { width: 266, height: 158 },
+  expanded: { width: 344, height: 420 },
 };
 
 // Prevent Chromium from throttling Pomodoro timers when main window is hidden in Tray
@@ -42,6 +43,9 @@ let widgetWindow = null;
 let tray = null;
 let isQuitting = false;
 let currentWidgetSize = 'std';
+let currentWidgetDims = { ...WIDGET_SIZES.std };
+let currentWidgetLocked = false;
+let currentWidgetCorner = null;
 let latestTimerState = {
   mode: 'f',
   run: false,
@@ -129,16 +133,36 @@ function getWidgetStateFile() {
   return path.join(app.getPath('userData'), 'widget-state.json');
 }
 
+function normalizeWidgetSize(sizeOrOpts) {
+  if (sizeOrOpts && typeof sizeOrOpts === 'object') {
+    const size = WIDGET_SIZES[sizeOrOpts.size] ? sizeOrOpts.size : (currentWidgetSize || 'std');
+    const base = WIDGET_SIZES[size] || WIDGET_SIZES.std;
+    const width = Number.isFinite(Number(sizeOrOpts.width))
+      ? Math.max(150, Math.min(540, Math.round(Number(sizeOrOpts.width))))
+      : base.width;
+    const height = Number.isFinite(Number(sizeOrOpts.height))
+      ? Math.max(68, Math.min(700, Math.round(Number(sizeOrOpts.height))))
+      : base.height;
+    return { size, width, height };
+  }
+  const size = WIDGET_SIZES[sizeOrOpts] ? sizeOrOpts : 'std';
+  return { size, ...WIDGET_SIZES[size] };
+}
+
 function loadWidgetState() {
   try {
     const raw = JSON.parse(fs.readFileSync(getWidgetStateFile(), 'utf8'));
+    const size = WIDGET_SIZES[raw?.size] ? raw.size : 'std';
+    const corner = ['tl', 'tr', 'bl', 'br'].includes(raw?.corner) ? raw.corner : null;
     return {
       x: Number.isFinite(raw?.x) ? Math.round(raw.x) : null,
       y: Number.isFinite(raw?.y) ? Math.round(raw.y) : null,
-      size: raw?.size === 'mini' ? 'mini' : 'std',
+      size,
+      locked: Boolean(raw?.locked),
+      corner,
     };
   } catch {
-    return { x: null, y: null, size: 'std' };
+    return { x: null, y: null, size: 'std', locked: false, corner: null };
   }
 }
 
@@ -152,30 +176,57 @@ function saveWidgetState(partial) {
   }
 }
 
-function clampWidgetPosition(x, y, width, height) {
+function getTargetDisplay(x, y, width, height) {
   const displays = screen.getAllDisplays();
-  if (!displays.length) return { x: 40, y: 40 };
-
+  if (!displays.length) return null;
   if (Number.isFinite(x) && Number.isFinite(y)) {
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const inside = displays.find((d) => {
+      const b = d.bounds;
+      return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
+    });
+    if (inside) return inside;
     const matching = displays.find((d) => {
       const wa = d.workArea;
       const overlapX = Math.min(x + width, wa.x + wa.width) - Math.max(x, wa.x);
       const overlapY = Math.min(y + height, wa.y + wa.height) - Math.max(y, wa.y);
-      return overlapX >= Math.min(80, width * 0.5) && overlapY >= Math.min(40, height * 0.5);
+      return overlapX >= Math.min(60, width * 0.4) && overlapY >= Math.min(30, height * 0.4);
     });
-    if (matching) {
-      const wa = matching.workArea;
-      return {
-        x: Math.max(wa.x, Math.min(x, wa.x + wa.width - width)),
-        y: Math.max(wa.y, Math.min(y, wa.y + wa.height - height)),
-      };
-    }
+    if (matching) return matching;
+  }
+  return screen.getPrimaryDisplay();
+}
+
+function clampWidgetPosition(x, y, width, height) {
+  const display = getTargetDisplay(x, y, width, height);
+  if (!display) return { x: 40, y: 40 };
+  const wa = display.workArea;
+
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    return {
+      x: Math.max(wa.x, Math.min(Math.round(x), wa.x + wa.width - width)),
+      y: Math.max(wa.y, Math.min(Math.round(y), wa.y + wa.height - height)),
+    };
   }
 
-  const primary = screen.getPrimaryDisplay().workArea;
   return {
-    x: primary.x + Math.max(12, primary.width - width - 24),
-    y: primary.y + Math.max(12, primary.height - height - 24),
+    x: wa.x + Math.max(4, wa.width - width - 6),
+    y: wa.y + Math.max(4, wa.height - height - 6),
+  };
+}
+
+function computeCornerPosition(corner, width, height, refBounds) {
+  const display = refBounds
+    ? getTargetDisplay(refBounds.x, refBounds.y, refBounds.width, refBounds.height)
+    : screen.getPrimaryDisplay();
+  const wa = display ? display.workArea : { x: 0, y: 0, width: 1280, height: 720 };
+  const edge = 2;
+  const isRight = corner === 'tr' || corner === 'br';
+  const isBottom = corner === 'bl' || corner === 'br';
+  return {
+    x: isRight ? Math.max(wa.x, wa.x + wa.width - width - edge) : wa.x + edge,
+    y: isBottom ? Math.max(wa.y, wa.y + wa.height - height - edge) : wa.y + edge,
   };
 }
 
@@ -474,13 +525,18 @@ function loadWidgetSource(win) {
 
 function openWidgetWindow(requestedSize) {
   const saved = loadWidgetState();
-  const targetSize = requestedSize === 'mini' || requestedSize === 'std'
-    ? requestedSize
-    : saved.size;
-  currentWidgetSize = targetSize;
+  const target = normalizeWidgetSize(
+    requestedSize && (typeof requestedSize === 'object' || WIDGET_SIZES[requestedSize])
+      ? requestedSize
+      : saved.size
+  );
+  currentWidgetSize = target.size;
+  currentWidgetDims = { width: target.width, height: target.height };
+  currentWidgetLocked = Boolean(saved.locked);
+  currentWidgetCorner = saved.corner || null;
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
-    setWidgetWindowSize(targetSize);
+    setWidgetWindowSize(target);
     widgetWindow.show();
     widgetWindow.setAlwaysOnTop(true, 'screen-saver');
     sendToMain('widgetOpened');
@@ -488,14 +544,15 @@ function openWidgetWindow(requestedSize) {
     return true;
   }
 
-  const dims = WIDGET_SIZES[targetSize] || WIDGET_SIZES.std;
-  const pos = clampWidgetPosition(saved.x, saved.y, dims.width, dims.height);
+  const pos = currentWidgetCorner
+    ? computeCornerPosition(currentWidgetCorner, target.width, target.height)
+    : clampWidgetPosition(saved.x, saved.y, target.width, target.height);
 
   widgetWindow = new BrowserWindow({
     x: pos.x,
     y: pos.y,
-    width: dims.width,
-    height: dims.height,
+    width: target.width,
+    height: target.height,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -524,12 +581,19 @@ function openWidgetWindow(requestedSize) {
     // Ignore unsupported platform option
   }
 
+  const syncInitialToWidget = () => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    widgetWindow.webContents.send('focus:widget-size', currentWidgetSize);
+    widgetWindow.webContents.send('focus:widget-locked', currentWidgetLocked);
+    widgetWindow.webContents.send('focus:widget-corner', currentWidgetCorner);
+    widgetWindow.webContents.send('focus:timer-state', latestTimerState);
+  };
+
   widgetWindow.once('ready-to-show', () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
     widgetWindow.showInactive();
     widgetWindow.setAlwaysOnTop(true, 'screen-saver');
-    widgetWindow.webContents.send('focus:widget-size', currentWidgetSize);
-    widgetWindow.webContents.send('focus:timer-state', latestTimerState);
+    syncInitialToWidget();
   });
 
   widgetWindow.webContents.on('did-fail-load', (_e, errorCode, _desc, _url, isMainFrame) => {
@@ -558,8 +622,7 @@ function openWidgetWindow(requestedSize) {
         return;
       }
     }
-    widgetWindow.webContents.send('focus:widget-size', currentWidgetSize);
-    widgetWindow.webContents.send('focus:timer-state', latestTimerState);
+    syncInitialToWidget();
   });
 
   let moveTimer = null;
@@ -569,7 +632,7 @@ function openWidgetWindow(requestedSize) {
     moveTimer = setTimeout(() => {
       if (!widgetWindow || widgetWindow.isDestroyed()) return;
       const [wx, wy] = widgetWindow.getPosition();
-      saveWidgetState({ x: wx, y: wy, size: currentWidgetSize });
+      saveWidgetState({ x: wx, y: wy, size: currentWidgetSize, corner: currentWidgetCorner });
     }, 180);
   });
 
@@ -594,28 +657,92 @@ function closeWidgetWindow() {
   return true;
 }
 
-function setWidgetWindowSize(size) {
-  const nextSize = size === 'mini' ? 'mini' : 'std';
-  currentWidgetSize = nextSize;
-  const dims = WIDGET_SIZES[nextSize];
+function setWidgetWindowSize(sizeOrOpts) {
+  const next = normalizeWidgetSize(sizeOrOpts);
+  currentWidgetSize = next.size;
+  currentWidgetDims = { width: next.width, height: next.height };
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
-    const bounds = widgetWindow.getBounds();
-    const pos = clampWidgetPosition(bounds.x, bounds.y, dims.width, dims.height);
+    const oldBounds = widgetWindow.getBounds();
+    const display = getTargetDisplay(oldBounds.x, oldBounds.y, oldBounds.width, oldBounds.height);
+    const wa = display ? display.workArea : { x: 0, y: 0, width: 1280, height: 720 };
+
+    let targetX;
+    let targetY;
+    if (currentWidgetCorner) {
+      const cornerPos = computeCornerPosition(currentWidgetCorner, next.width, next.height, oldBounds);
+      targetX = cornerPos.x;
+      targetY = cornerPos.y;
+    } else {
+      const cx = oldBounds.x + oldBounds.width / 2;
+      const cy = oldBounds.y + oldBounds.height / 2;
+      const anchorRight = cx > wa.x + wa.width / 2;
+      const anchorBottom = cy > wa.y + wa.height / 2;
+      targetX = anchorRight ? oldBounds.x + oldBounds.width - next.width : oldBounds.x;
+      targetY = anchorBottom ? oldBounds.y + oldBounds.height - next.height : oldBounds.y;
+    }
+
+    const pos = clampWidgetPosition(targetX, targetY, next.width, next.height);
     widgetWindow.setResizable(true);
+    widgetWindow.setMinimumSize(1, 1);
+    widgetWindow.setMaximumSize(2000, 2000);
     widgetWindow.setBounds({
       x: pos.x,
       y: pos.y,
-      width: dims.width,
-      height: dims.height,
+      width: next.width,
+      height: next.height,
     });
     widgetWindow.setResizable(false);
-    widgetWindow.webContents.send('focus:widget-size', nextSize);
-    saveWidgetState({ x: pos.x, y: pos.y, size: nextSize });
+    widgetWindow.webContents.send('focus:widget-size', next.size);
+    saveWidgetState({ x: pos.x, y: pos.y, size: next.size });
   } else {
-    saveWidgetState({ size: nextSize });
+    saveWidgetState({ size: next.size });
   }
   return true;
+}
+
+function setWidgetLockedState(locked) {
+  currentWidgetLocked = Boolean(locked);
+  saveWidgetState({ locked: currentWidgetLocked });
+  if (widgetWindow && !widgetWindow.isDestroyed()) {
+    widgetWindow.webContents.send('focus:widget-locked', currentWidgetLocked);
+  }
+  return currentWidgetLocked;
+}
+
+function snapWidgetToCorner(corner) {
+  const validCorner = ['tl', 'tr', 'bl', 'br'].includes(corner) ? corner : null;
+  currentWidgetCorner = validCorner;
+  if (!validCorner) {
+    saveWidgetState({ corner: null });
+    if (widgetWindow && !widgetWindow.isDestroyed()) {
+      widgetWindow.webContents.send('focus:widget-corner', null);
+    }
+    return false;
+  }
+
+  if (widgetWindow && !widgetWindow.isDestroyed()) {
+    const bounds = widgetWindow.getBounds();
+    const pos = computeCornerPosition(validCorner, bounds.width, bounds.height, bounds);
+    widgetWindow.setPosition(pos.x, pos.y);
+    saveWidgetState({ x: pos.x, y: pos.y, corner: validCorner });
+    widgetWindow.webContents.send('focus:widget-corner', validCorner);
+  } else {
+    saveWidgetState({ corner: validCorner });
+  }
+  return true;
+}
+
+function moveWidgetWindowBy(dx, dy) {
+  if (currentWidgetLocked || !widgetWindow || widgetWindow.isDestroyed()) return;
+  const rx = Math.round(Number(dx) || 0);
+  const ry = Math.round(Number(dy) || 0);
+  if (!rx && !ry) return;
+  const bounds = widgetWindow.getBounds();
+  const pos = clampWidgetPosition(bounds.x + rx, bounds.y + ry, bounds.width, bounds.height);
+  currentWidgetCorner = null;
+  widgetWindow.setPosition(pos.x, pos.y);
+  widgetWindow.webContents.send('focus:widget-corner', null);
 }
 
 function getDialogParent() {
@@ -1019,15 +1146,24 @@ app.whenReady().then(() => {
 
   ipcMain.handle('focus:open-widget', (_event, size) => openWidgetWindow(size));
   ipcMain.handle('focus:close-widget', () => closeWidgetWindow());
-  ipcMain.handle('focus:set-widget-size', (_event, size) => setWidgetWindowSize(size));
+  ipcMain.handle('focus:set-widget-size', (_event, sizeOrOpts) => setWidgetWindowSize(sizeOrOpts));
+  ipcMain.handle('focus:set-widget-locked', (_event, locked) => setWidgetLockedState(locked));
+  ipcMain.handle('focus:snap-widget', (_event, corner) => snapWidgetToCorner(corner));
   ipcMain.handle('focus:get-state', () => ({
     state: latestTimerState,
     size: currentWidgetSize,
+    locked: currentWidgetLocked,
+    corner: currentWidgetCorner,
   }));
   ipcMain.handle('focus:reload-fresh', () => clearWebCacheAndReload());
   ipcMain.handle('focus:check-updates', () => checkForUpdates(true));
   ipcMain.handle('focus:get-version', () => app.getVersion());
   ipcMain.handle('focus:google-signin', () => signInWithGoogleExternal());
+
+  ipcMain.on('focus:move-widget', (_event, delta) => {
+    if (!delta || typeof delta !== 'object') return;
+    moveWidgetWindowBy(delta.dx, delta.dy);
+  });
 
   ipcMain.on('focus:timer-state', (_event, payload) => {
     if (!payload || typeof payload !== 'object') return;
@@ -1044,7 +1180,7 @@ app.whenReady().then(() => {
       sendToMain('openMain');
     } else if (cmd === 'close') {
       closeWidgetWindow();
-    } else if (cmd === 'toggle' || cmd === 'skip') {
+    } else if (typeof cmd === 'string' || (cmd && typeof cmd === 'object')) {
       sendToMain(cmd);
     }
   });
