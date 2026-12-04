@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "UserHabitsState": {
+      "title": "UserHabitsState",
+      "description": "Atomic Rank habit tracker state synchronized per authenticated user.",
+      "type": "object",
+      "properties": {
+        "habits": {
+          "type": "array",
+          "description": "List of user habits and daily logs."
+        },
+        "globalRest": {
+          "type": "object",
+          "description": "Map of rest/freeze date keys."
+        },
+        "careerStartKey": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD career start date key."
+        },
+        "careerResetHistory": {
+          "type": "array",
+          "description": "Recent career reset snapshots."
+        },
+        "syncRev": {
+          "type": "number",
+          "description": "Monotonic sync revision counter."
+        },
+        "writerId": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client writer identifier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last sync."
+        }
+      },
+      "required": [
+        "habits",
+        "globalRest",
+        "careerStartKey",
+        "careerResetHistory",
+        "syncRev",
+        "writerId",
+        "updatedAt"
+      ]
+    },
+    "FocusState": {
+      "title": "FocusState",
+      "description": "Focus tasks, schedule blocks, Pomodoro logs, and settings per authenticated user.",
+      "type": "object",
+      "properties": {
+        "json": {
+          "type": "string",
+          "maxLength": 900000,
+          "description": "Serialized Focus state JSON payload."
+        },
+        "upd": {
+          "type": "number",
+          "description": "Client update timestamp in milliseconds."
+        },
+        "rev": {
+          "type": "number",
+          "description": "Monotonic sync revision counter."
+        },
+        "writer": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client writer identifier."
+        }
+      },
+      "required": [
+        "json",
+        "upd",
+        "rev",
+        "writer"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserHabitsState" },
+      "description": "Per-user Atomic Rank habit data document."
+    },
+    "/focus/{userId}": {
+      "schema": { "$ref": "#/entities/FocusState" },
+      "description": "Per-user Focus planner and Pomodoro sync document."
+    }
+  }
+}

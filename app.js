@@ -237,14 +237,7 @@
     const SK = "atomic-rank-v5";
     const LEGACY_SK = "atomic-rank-v4";
     const TK = "atomic-rank-theme";
-    const firebaseConfig = {
-      apiKey: "AIzaSyBFntSvtaBMoy-XH60ZoL6NSpMMnv8wrro",
-      authDomain: "habit-2ae11.firebaseapp.com",
-      projectId: "habit-2ae11",
-      storageBucket: "habit-2ae11.firebasestorage.app",
-      messagingSenderId: "1041846308380",
-      appId: "1:1041846308380:web:5b9889dffa1365542419d9"
-    };
+    let firebaseConfig = null;
 
     const seed = (o, r) => Object.fromEntries(o.map((x, i) => [key(add(today, x)), { rank: r ? r[i] : null }]));
 
@@ -768,6 +761,15 @@
     async function initializeFirebase() {
       const button = $("syncBtn");
       try {
+        const cfgRes = await fetch("/api/firebase-config", { cache: "no-store" });
+        const cfgPayload = cfgRes.ok ? await cfgRes.json() : null;
+        if (!cfgPayload?.configured || !cfgPayload.config?.apiKey) {
+          button.disabled = true;
+          updateSyncButton(null);
+          setSyncStatus("");
+          return;
+        }
+        firebaseConfig = cfgPayload.config;
         const version = "13.4.0";
         const [appSdk, authSdk, firestoreSdk] = await Promise.all([
           import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),
@@ -778,7 +780,16 @@
         firebaseFirestoreSdk = firestoreSdk;
         const app = appSdk.initializeApp(firebaseConfig);
         firebaseAuth = authSdk.getAuth(app);
-        firestoreDb = firestoreSdk.getFirestore(app);
+        firestoreDb = firebaseConfig.firestoreDatabaseId
+          ? firestoreSdk.getFirestore(app, firebaseConfig.firestoreDatabaseId)
+          : firestoreSdk.getFirestore(app);
+        if (typeof firestoreSdk.getDocFromServer === "function") {
+          void firestoreSdk.getDocFromServer(firestoreSdk.doc(firestoreDb, "test", "connection")).catch(err => {
+            if (err instanceof Error && err.message.includes("the client is offline")) {
+              console.error("Please check your Firebase configuration.");
+            }
+          });
+        }
         googleProvider = new authSdk.GoogleAuthProvider();
         googleProvider.setCustomParameters({ prompt: "select_account" });
         authOriginAllowed = location.protocol === "https:" || (location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(location.hostname));

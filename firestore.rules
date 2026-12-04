@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId
+        && isValidId(userId);
+    }
+
+    function isValidUserDoc(data) {
+      return data.keys().hasAll([
+          'habits',
+          'globalRest',
+          'careerStartKey',
+          'careerResetHistory',
+          'syncRev',
+          'writerId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'habits',
+          'globalRest',
+          'careerStartKey',
+          'careerResetHistory',
+          'syncRev',
+          'writerId',
+          'updatedAt'
+        ])
+        && data.habits is list
+        && data.habits.size() <= 200
+        && data.globalRest is map
+        && (data.careerStartKey == null || (data.careerStartKey is string && data.careerStartKey.size() == 10))
+        && data.careerResetHistory is list
+        && data.careerResetHistory.size() <= 10
+        && data.syncRev is int
+        && data.syncRev >= 1
+        && data.writerId is string
+        && data.writerId.size() <= 100
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidFocusDoc(data) {
+      return data.keys().hasAll(['json', 'upd', 'rev', 'writer'])
+        && data.keys().hasOnly(['json', 'upd', 'rev', 'writer'])
+        && data.json is string
+        && data.json.size() <= 900000
+        && (data.upd is int || data.upd is float)
+        && data.upd >= 0
+        && data.rev is int
+        && data.rev >= 1
+        && data.writer is string
+        && data.writer.size() <= 100;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId);
+      allow create: if isVerifiedOwner(userId) && isValidUserDoc(incoming());
+      allow update: if isSignedIn()
+        && isValidUserDoc(incoming())
+        && isVerifiedOwner(userId)
+        && incoming().syncRev > existing().syncRev
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'habits',
+          'globalRest',
+          'careerStartKey',
+          'careerResetHistory',
+          'syncRev',
+          'writerId',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId);
+    }
+
+    match /focus/{userId} {
+      allow get: if isVerifiedOwner(userId);
+      allow create: if isVerifiedOwner(userId) && isValidFocusDoc(incoming());
+      allow update: if isSignedIn()
+        && isValidFocusDoc(incoming())
+        && isVerifiedOwner(userId)
+        && incoming().rev > existing().rev
+        && incoming().diff(existing()).affectedKeys().hasOnly(['json', 'upd', 'rev', 'writer']);
+      allow delete: if isVerifiedOwner(userId);
+    }
+  }
+}

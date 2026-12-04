@@ -29,9 +29,8 @@ const PARTITION = 'persist:focus-main';
 const GITHUB_REPO_URL = 'https://github.com/trinhngoduc/Habit_Rank';
 const REMOTE_PKG_URL = 'https://raw.githubusercontent.com/trinhngoduc/Habit_Rank/main/desktop/package.json';
 const WIDGET_SIZES = {
-  mini: { width: 176, height: 78 },
-  std: { width: 266, height: 158 },
-  expanded: { width: 344, height: 420 },
+  mini: { width: 182, height: 74 },
+  std: { width: 264, height: 154 },
 };
 
 // Prevent Chromium from throttling Pomodoro timers when main window is hidden in Tray
@@ -44,8 +43,9 @@ let tray = null;
 let isQuitting = false;
 let currentWidgetSize = 'std';
 let currentWidgetDims = { ...WIDGET_SIZES.std };
-let currentWidgetLocked = false;
-let currentWidgetCorner = null;
+let currentWidgetBubble = false;
+let currentBubbleAnchor = { dir: 'down', align: 'right' };
+let preBubbleBounds = null;
 let latestTimerState = {
   mode: 'f',
   run: false,
@@ -153,16 +153,13 @@ function loadWidgetState() {
   try {
     const raw = JSON.parse(fs.readFileSync(getWidgetStateFile(), 'utf8'));
     const size = WIDGET_SIZES[raw?.size] ? raw.size : 'std';
-    const corner = ['tl', 'tr', 'bl', 'br'].includes(raw?.corner) ? raw.corner : null;
     return {
       x: Number.isFinite(raw?.x) ? Math.round(raw.x) : null,
       y: Number.isFinite(raw?.y) ? Math.round(raw.y) : null,
       size,
-      locked: Boolean(raw?.locked),
-      corner,
     };
   } catch {
-    return { x: null, y: null, size: 'std', locked: false, corner: null };
+    return { x: null, y: null, size: 'std' };
   }
 }
 
@@ -188,22 +185,44 @@ function getTargetDisplay(x, y, width, height) {
     });
     if (inside) return inside;
     const matching = displays.find((d) => {
-      const wa = d.workArea;
-      const overlapX = Math.min(x + width, wa.x + wa.width) - Math.max(x, wa.x);
-      const overlapY = Math.min(y + height, wa.y + wa.height) - Math.max(y, wa.y);
-      return overlapX >= Math.min(60, width * 0.4) && overlapY >= Math.min(30, height * 0.4);
+      const b = d.bounds;
+      const overlapX = Math.min(x + width, b.x + b.width) - Math.max(x, b.x);
+      const overlapY = Math.min(y + height, b.y + b.height) - Math.max(y, b.y);
+      return overlapX > 0 && overlapY > 0;
     });
     if (matching) return matching;
+    let nearest = displays[0];
+    let bestDist = Infinity;
+    for (const d of displays) {
+      const b = d.bounds;
+      const nx = Math.max(b.x, Math.min(cx, b.x + b.width));
+      const ny = Math.max(b.y, Math.min(cy, b.y + b.height));
+      const dist = (cx - nx) ** 2 + (cy - ny) ** 2;
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = d;
+      }
+    }
+    return nearest;
   }
   return screen.getPrimaryDisplay();
 }
 
-function clampWidgetPosition(x, y, width, height) {
+function clampWidgetPosition(x, y, width, height, allowEdge = true) {
   const display = getTargetDisplay(x, y, width, height);
   if (!display) return { x: 40, y: 40 };
   const wa = display.workArea;
+  const b = display.bounds;
 
   if (Number.isFinite(x) && Number.isFinite(y)) {
+    if (allowEdge) {
+      const keepX = Math.min(44, Math.max(24, Math.round(width * 0.3)));
+      const keepY = Math.min(34, Math.max(20, Math.round(height * 0.45)));
+      return {
+        x: Math.max(b.x - (width - keepX), Math.min(Math.round(x), b.x + b.width - keepX)),
+        y: Math.max(b.y - (height - keepY), Math.min(Math.round(y), b.y + b.height - keepY)),
+      };
+    }
     return {
       x: Math.max(wa.x, Math.min(Math.round(x), wa.x + wa.width - width)),
       y: Math.max(wa.y, Math.min(Math.round(y), wa.y + wa.height - height)),
@@ -213,20 +232,6 @@ function clampWidgetPosition(x, y, width, height) {
   return {
     x: wa.x + Math.max(4, wa.width - width - 6),
     y: wa.y + Math.max(4, wa.height - height - 6),
-  };
-}
-
-function computeCornerPosition(corner, width, height, refBounds) {
-  const display = refBounds
-    ? getTargetDisplay(refBounds.x, refBounds.y, refBounds.width, refBounds.height)
-    : screen.getPrimaryDisplay();
-  const wa = display ? display.workArea : { x: 0, y: 0, width: 1280, height: 720 };
-  const edge = 2;
-  const isRight = corner === 'tr' || corner === 'br';
-  const isBottom = corner === 'bl' || corner === 'br';
-  return {
-    x: isRight ? Math.max(wa.x, wa.x + wa.width - width - edge) : wa.x + edge,
-    y: isBottom ? Math.max(wa.y, wa.y + wa.height - height - edge) : wa.y + edge,
   };
 }
 
@@ -532,8 +537,7 @@ function openWidgetWindow(requestedSize) {
   );
   currentWidgetSize = target.size;
   currentWidgetDims = { width: target.width, height: target.height };
-  currentWidgetLocked = Boolean(saved.locked);
-  currentWidgetCorner = saved.corner || null;
+  currentWidgetBubble = false;
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
     setWidgetWindowSize(target);
@@ -544,9 +548,7 @@ function openWidgetWindow(requestedSize) {
     return true;
   }
 
-  const pos = currentWidgetCorner
-    ? computeCornerPosition(currentWidgetCorner, target.width, target.height)
-    : clampWidgetPosition(saved.x, saved.y, target.width, target.height);
+  const pos = clampWidgetPosition(saved.x, saved.y, target.width, target.height, true);
 
   widgetWindow = new BrowserWindow({
     x: pos.x,
@@ -584,8 +586,8 @@ function openWidgetWindow(requestedSize) {
   const syncInitialToWidget = () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
     widgetWindow.webContents.send('focus:widget-size', currentWidgetSize);
-    widgetWindow.webContents.send('focus:widget-locked', currentWidgetLocked);
-    widgetWindow.webContents.send('focus:widget-corner', currentWidgetCorner);
+    widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
+    widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
     widgetWindow.webContents.send('focus:timer-state', latestTimerState);
   };
 
@@ -631,14 +633,17 @@ function openWidgetWindow(requestedSize) {
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       if (!widgetWindow || widgetWindow.isDestroyed()) return;
+      if (currentWidgetBubble) return;
       const [wx, wy] = widgetWindow.getPosition();
-      saveWidgetState({ x: wx, y: wy, size: currentWidgetSize, corner: currentWidgetCorner });
+      saveWidgetState({ x: wx, y: wy, size: currentWidgetSize });
     }, 180);
   });
 
   widgetWindow.on('closed', () => {
     clearTimeout(moveTimer);
     widgetWindow = null;
+    currentWidgetBubble = false;
+    preBubbleBounds = null;
     sendToMain('widgetClosed');
     updateTrayDisplay(true);
   });
@@ -659,8 +664,11 @@ function closeWidgetWindow() {
 
 function setWidgetWindowSize(sizeOrOpts) {
   const next = normalizeWidgetSize(sizeOrOpts);
+  const wasBubble = currentWidgetBubble;
+  const isBubble = Boolean(sizeOrOpts && typeof sizeOrOpts === 'object' && sizeOrOpts.bubble);
   currentWidgetSize = next.size;
   currentWidgetDims = { width: next.width, height: next.height };
+  currentWidgetBubble = isBubble;
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
     const oldBounds = widgetWindow.getBounds();
@@ -669,20 +677,49 @@ function setWidgetWindowSize(sizeOrOpts) {
 
     let targetX;
     let targetY;
-    if (currentWidgetCorner) {
-      const cornerPos = computeCornerPosition(currentWidgetCorner, next.width, next.height, oldBounds);
-      targetX = cornerPos.x;
-      targetY = cornerPos.y;
-    } else {
+
+    if (!wasBubble && !isBubble) {
+      preBubbleBounds = null;
+      // Anchor bottom-right on mini <-> std toggle so the toggle button stays at the exact same screen pixel
+      targetX = oldBounds.x + oldBounds.width - next.width;
+      targetY = oldBounds.y + oldBounds.height - next.height;
+    } else if (!wasBubble && isBubble) {
+      preBubbleBounds = { ...oldBounds };
       const cx = oldBounds.x + oldBounds.width / 2;
       const cy = oldBounds.y + oldBounds.height / 2;
-      const anchorRight = cx > wa.x + wa.width / 2;
-      const anchorBottom = cy > wa.y + wa.height / 2;
-      targetX = anchorRight ? oldBounds.x + oldBounds.width - next.width : oldBounds.x;
-      targetY = anchorBottom ? oldBounds.y + oldBounds.height - next.height : oldBounds.y;
+      const spaceBelow = (wa.y + wa.height) - oldBounds.y;
+      const spaceAbove = (oldBounds.y + oldBounds.height) - wa.y;
+      const preferUp = cy > wa.y + wa.height / 2 || (spaceBelow < next.height && spaceAbove >= spaceBelow);
+      const preferRight = cx > wa.x + wa.width / 2 || (oldBounds.x + next.width > wa.x + wa.width);
+      currentBubbleAnchor = {
+        dir: preferUp ? 'up' : 'down',
+        align: preferRight ? 'right' : 'left',
+      };
+      targetX = currentBubbleAnchor.align === 'right'
+        ? oldBounds.x + oldBounds.width - next.width
+        : oldBounds.x;
+      targetY = currentBubbleAnchor.dir === 'up'
+        ? oldBounds.y + oldBounds.height - next.height
+        : oldBounds.y;
+    } else if (wasBubble && !isBubble) {
+      const ref = preBubbleBounds || oldBounds;
+      preBubbleBounds = null;
+      targetX = currentBubbleAnchor.align === 'right'
+        ? ref.x + ref.width - next.width
+        : ref.x;
+      targetY = currentBubbleAnchor.dir === 'up'
+        ? ref.y + ref.height - next.height
+        : ref.y;
+    } else {
+      targetX = currentBubbleAnchor.align === 'right'
+        ? oldBounds.x + oldBounds.width - next.width
+        : oldBounds.x;
+      targetY = currentBubbleAnchor.dir === 'up'
+        ? oldBounds.y + oldBounds.height - next.height
+        : oldBounds.y;
     }
 
-    const pos = clampWidgetPosition(targetX, targetY, next.width, next.height);
+    const pos = clampWidgetPosition(targetX, targetY, next.width, next.height, !isBubble);
     widgetWindow.setResizable(true);
     widgetWindow.setMinimumSize(1, 1);
     widgetWindow.setMaximumSize(2000, 2000);
@@ -694,55 +731,27 @@ function setWidgetWindowSize(sizeOrOpts) {
     });
     widgetWindow.setResizable(false);
     widgetWindow.webContents.send('focus:widget-size', next.size);
-    saveWidgetState({ x: pos.x, y: pos.y, size: next.size });
+    widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
+    widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
+    if (!isBubble) {
+      saveWidgetState({ x: pos.x, y: pos.y, size: next.size });
+    }
   } else {
+    preBubbleBounds = null;
     saveWidgetState({ size: next.size });
   }
   return true;
 }
 
-function setWidgetLockedState(locked) {
-  currentWidgetLocked = Boolean(locked);
-  saveWidgetState({ locked: currentWidgetLocked });
-  if (widgetWindow && !widgetWindow.isDestroyed()) {
-    widgetWindow.webContents.send('focus:widget-locked', currentWidgetLocked);
-  }
-  return currentWidgetLocked;
-}
-
-function snapWidgetToCorner(corner) {
-  const validCorner = ['tl', 'tr', 'bl', 'br'].includes(corner) ? corner : null;
-  currentWidgetCorner = validCorner;
-  if (!validCorner) {
-    saveWidgetState({ corner: null });
-    if (widgetWindow && !widgetWindow.isDestroyed()) {
-      widgetWindow.webContents.send('focus:widget-corner', null);
-    }
-    return false;
-  }
-
-  if (widgetWindow && !widgetWindow.isDestroyed()) {
-    const bounds = widgetWindow.getBounds();
-    const pos = computeCornerPosition(validCorner, bounds.width, bounds.height, bounds);
-    widgetWindow.setPosition(pos.x, pos.y);
-    saveWidgetState({ x: pos.x, y: pos.y, corner: validCorner });
-    widgetWindow.webContents.send('focus:widget-corner', validCorner);
-  } else {
-    saveWidgetState({ corner: validCorner });
-  }
-  return true;
-}
-
 function moveWidgetWindowBy(dx, dy) {
-  if (currentWidgetLocked || !widgetWindow || widgetWindow.isDestroyed()) return;
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
   const rx = Math.round(Number(dx) || 0);
   const ry = Math.round(Number(dy) || 0);
   if (!rx && !ry) return;
+  if (currentWidgetBubble) preBubbleBounds = null;
   const bounds = widgetWindow.getBounds();
-  const pos = clampWidgetPosition(bounds.x + rx, bounds.y + ry, bounds.width, bounds.height);
-  currentWidgetCorner = null;
+  const pos = clampWidgetPosition(bounds.x + rx, bounds.y + ry, bounds.width, bounds.height, !currentWidgetBubble);
   widgetWindow.setPosition(pos.x, pos.y);
-  widgetWindow.webContents.send('focus:widget-corner', null);
 }
 
 function getDialogParent() {
@@ -1147,13 +1156,11 @@ app.whenReady().then(() => {
   ipcMain.handle('focus:open-widget', (_event, size) => openWidgetWindow(size));
   ipcMain.handle('focus:close-widget', () => closeWidgetWindow());
   ipcMain.handle('focus:set-widget-size', (_event, sizeOrOpts) => setWidgetWindowSize(sizeOrOpts));
-  ipcMain.handle('focus:set-widget-locked', (_event, locked) => setWidgetLockedState(locked));
-  ipcMain.handle('focus:snap-widget', (_event, corner) => snapWidgetToCorner(corner));
   ipcMain.handle('focus:get-state', () => ({
     state: latestTimerState,
     size: currentWidgetSize,
-    locked: currentWidgetLocked,
-    corner: currentWidgetCorner,
+    dir: currentBubbleAnchor.dir,
+    align: currentBubbleAnchor.align,
   }));
   ipcMain.handle('focus:reload-fresh', () => clearWebCacheAndReload());
   ipcMain.handle('focus:check-updates', () => checkForUpdates(true));

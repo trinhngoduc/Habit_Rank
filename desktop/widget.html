@@ -3,1584 +3,1112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="focus-widget" content="1">
 <title>Focus Widget</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
-:root{
-  --bg:#ffffff;
-  --fg:#151a26;
-  --mut:#64748b;
-  --soft:#f1f4fa;
-  --soft-h:#e5eaf5;
-  --line:rgba(21,26,38,.09);
-  --ring-bg:rgba(21,26,38,.09);
-  --c:#4466f2;
-  --c-soft:rgba(68,102,242,.13);
-  --danger:#ef4444;
-  --danger-soft:rgba(239,68,68,.12);
-  --shadow:0 4px 11px rgba(15,23,42,.16),0 1px 3px rgba(15,23,42,.08);
-  --mini-shadow:0 3px 9px rgba(15,23,42,.16),0 1px 2px rgba(15,23,42,.08);
-  --bd:rgba(21,26,38,.09);
-}
-@media(prefers-color-scheme:dark){
   :root{
-    --bg:#181e2c;
-    --fg:#eef2fa;
-    --mut:#94a3b8;
-    --soft:#232b3e;
-    --soft-h:#2c364e;
-    --line:rgba(255,255,255,.1);
-    --ring-bg:rgba(255,255,255,.11);
-    --danger:#f87171;
-    --danger-soft:rgba(248,113,113,.15);
-    --shadow:0 4px 11px rgba(0,0,0,.42),0 1px 3px rgba(0,0,0,.28);
-    --mini-shadow:0 3px 9px rgba(0,0,0,.42),0 1px 2px rgba(0,0,0,.28);
-    --bd:rgba(255,255,255,.11);
+    --bg:#ffffff;
+    --surface:#f4f6fb;
+    --ink:#151a26;
+    --muted:#64748b;
+    --line:rgba(15,23,42,.09);
+    --accent:#4466f2;
+    --accent-soft:rgba(68,102,242,.12);
+    --break:#0d9488;
+    --break-soft:rgba(13,148,136,.12);
+    --shadow:0 4px 10px rgba(15,23,42,.15), 0 1px 3px rgba(15,23,42,.08);
+    --shadow-mini:0 3px 9px rgba(15,23,42,.14), 0 1px 2px rgba(15,23,42,.07);
   }
-}
-html,body{
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  background:transparent;
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  color:var(--fg);
-}
-body.brk{
-  --c:#10b981;
-  --c-soft:rgba(16,185,129,.15);
-}
-.wrap{
-  width:100%;
-  height:100%;
-  padding:14px 15px 18px;
-}
-body.mini .wrap{
-  padding:11px 12px 15px;
-}
-.card{
-  width:100%;
-  height:100%;
-  background:var(--bg);
-  border:1px solid var(--bd);
-  border-radius:16px;
-  box-shadow:var(--shadow);
-  -webkit-app-region:drag;
-  overflow:hidden;
-  position:relative;
-}
-body.locked .card{
-  -webkit-app-region:no-drag;
-}
-body.mini .card{
-  border-radius:14px;
-  box-shadow:var(--mini-shadow);
-}
-button,input,textarea{
-  -webkit-app-region:no-drag;
-  font:inherit;
-  color:inherit;
-}
-button{
-  border:0;
-  background:transparent;
-  cursor:pointer;
-  display:inline-grid;
-  place-items:center;
-  transition:background .15s ease,transform .12s ease,color .15s ease,border-color .15s ease;
-}
-button:active{transform:scale(.94)}
-button:focus-visible,input:focus-visible{
-  outline:2px solid var(--c);
-  outline-offset:1px;
-}
-.ic{width:14px;height:14px;display:block;flex:none}
-[hidden]{display:none !important}
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#181e2c;
+      --surface:#21293b;
+      --ink:#eef2fa;
+      --muted:#9aa7bf;
+      --line:rgba(255,255,255,.11);
+      --accent:#6c8cff;
+      --accent-soft:rgba(108,140,255,.18);
+      --break:#2dd4bf;
+      --break-soft:rgba(45,212,191,.18);
+      --shadow:0 4px 12px rgba(0,0,0,.44), 0 1px 3px rgba(0,0,0,.26);
+      --shadow-mini:0 3px 10px rgba(0,0,0,.40), 0 1px 2px rgba(0,0,0,.22);
+    }
+  }
 
-/* ---------- Mode Visibility ---------- */
-.std,.mini-v,.exp-v{display:none;height:100%}
-body:not(.mini):not(.expanded) .std{display:flex}
-body.mini .mini-v{display:flex}
-body.expanded .exp-v{display:flex}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+  html,body{
+    width:100%;height:100%;
+    overflow:hidden;
+    background:transparent;
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    user-select:none;
+  }
 
-/* ---------- Standard Mode (window 266x158 -> card 236x126) ---------- */
-.std{
-  flex-direction:column;
-  justify-content:space-between;
-  padding:9px 11px 7px;
-}
-.std-top{
-  display:flex;
-  align-items:center;
-  gap:11px;
-  min-width:0;
-}
-.ring-btn{
-  position:relative;
-  width:54px;
-  height:54px;
-  flex:none;
-  border-radius:50%;
-}
-.ring-btn > svg{
-  width:54px;
-  height:54px;
-  transform:rotate(-90deg);
-  display:block;
-}
-.ring-btn > svg circle{
-  fill:none;
-  stroke-width:4.4;
-}
-.ring-btn .r-bg{stroke:var(--ring-bg)}
-.ring-btn .r-fg{
-  stroke:var(--c);
-  stroke-linecap:round;
-  transition:stroke-dashoffset .35s linear,stroke .2s ease;
-}
-.ring-core{
-  position:absolute;
-  inset:7px;
-  border-radius:50%;
-  background:var(--c-soft);
-  color:var(--c);
-  display:grid;
-  place-items:center;
-  transition:background .15s ease,color .15s ease;
-}
-.ring-btn:hover .ring-core{
-  background:var(--c);
-  color:#fff;
-}
-.ring-core .ic{width:17px;height:17px}
-.std-info{
-  flex:1;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-}
-.task-trigger{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  min-width:0;
-  width:100%;
-  padding:2px 5px;
-  margin-left:-5px;
-  border-radius:7px;
-  text-align:left;
-}
-.task-trigger:hover{background:var(--soft)}
-.dot{
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:var(--mut);
-  flex:none;
-  opacity:.55;
-}
-body.run .dot{
-  background:var(--c);
-  opacity:1;
-  box-shadow:0 0 0 3px var(--c-soft);
-}
-.task-lbl{
-  flex:1;
-  min-width:0;
-  font-size:11.5px;
-  font-weight:600;
-  color:var(--mut);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-body.brk .task-lbl{color:var(--c)}
-.task-sub-cnt{
-  flex:none;
-  font-size:10px;
-  font-weight:700;
-  color:var(--mut);
-  font-variant-numeric:tabular-nums;
-}
-.task-chev{
-  flex:none;
-  width:11px;
-  height:11px;
-  color:var(--mut);
-  opacity:.75;
-}
-.time-big{
-  font-size:29px;
-  font-weight:800;
-  letter-spacing:-.03em;
-  line-height:1.05;
-  font-variant-numeric:tabular-nums;
-}
-.std-foot{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:4px;
-  padding-top:6px;
-  border-top:1px solid var(--line);
-}
-.stats{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  min-width:0;
-}
-.stat{
-  display:flex;
-  flex-direction:column;
-  line-height:1.1;
-}
-.stat span{
-  font-size:9px;
-  color:var(--mut);
-  font-weight:600;
-}
-.stat b{
-  font-size:11px;
-  font-weight:700;
-  font-variant-numeric:tabular-nums;
-}
-.acts{
-  display:flex;
-  align-items:center;
-  gap:1px;
-  flex:none;
-}
-.ib{
-  width:22px;
-  height:22px;
-  border-radius:7px;
-  color:var(--mut);
-}
-.ib:hover{
-  background:var(--soft);
-  color:var(--fg);
-}
-.ib.on{
-  background:var(--c-soft);
-  color:var(--c);
-}
-.ib.close:hover,.ib.danger:hover{
-  background:var(--danger-soft);
-  color:var(--danger);
-}
-.ib .ic{width:13px;height:13px}
+  .wrap{
+    position:relative;
+    width:100%;
+    height:100%;
+    padding:12px 14px 16px;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+  }
+  body.dir-up .wrap{flex-direction:column-reverse}
+  body.align-left .wrap{align-items:flex-start}
+  body.align-right .wrap{align-items:flex-end}
 
-/* ---------- Mini Mode (window 176x78 -> card 152x52) ---------- */
-.mini-v{
-  padding:0 7px 2px 6px;
-  align-items:center;
-  justify-content:space-between;
-  gap:4px;
-}
-.mini-hit{
-  flex:1;
-  min-width:0;
-  height:100%;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  padding:0 5px;
-  border-radius:10px;
-  cursor:pointer;
-  -webkit-app-region:no-drag;
-}
-.mini-hit:hover{background:var(--soft)}
-body.locked .mini-hit{cursor:pointer}
-.mini-time{
-  font-size:16.5px;
-  font-weight:800;
-  letter-spacing:-.02em;
-  font-variant-numeric:tabular-nums;
-}
-.mini-acts{
-  display:flex;
-  align-items:center;
-  gap:3px;
-  flex:none;
-}
-.mini-pp{
-  width:25px;
-  height:25px;
-  border-radius:8px;
-  background:var(--c-soft);
-  color:var(--c);
-}
-.mini-pp:hover{
-  background:var(--c);
-  color:#fff;
-}
-.mini-pp .ic{width:13px;height:13px}
-.mini-exp{
-  width:22px;
-  height:22px;
-  border-radius:7px;
-  color:var(--mut);
-}
-.mini-exp:hover{
-  background:var(--soft);
-  color:var(--fg);
-}
-.mini-bar{
-  position:absolute;
-  left:0;
-  right:0;
-  bottom:0;
-  height:3px;
-  background:var(--ring-bg);
-}
-.mini-bar i{
-  display:block;
-  height:100%;
-  width:0%;
-  background:var(--c);
-  transition:width .35s linear,background .2s ease;
-}
+  .card{
+    position:relative;
+    width:236px;
+    height:126px;
+    flex:none;
+    border-radius:16px;
+    background:var(--bg);
+    border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    -webkit-app-region:drag;
+  }
+  body.mini .card{
+    width:154px;
+    height:46px;
+    border-radius:14px;
+    box-shadow:var(--shadow-mini);
+    -webkit-app-region:no-drag;
+  }
+  .card.is-break{
+    --accent:var(--break);
+    --accent-soft:var(--break-soft);
+  }
 
-/* ---------- Expanded Mode (window 344x420 -> card 314x388) ---------- */
-.exp-v{
-  flex-direction:column;
-  padding:9px 12px 9px;
-  gap:8px;
-}
-.exp-hdr{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:6px;
-  flex:none;
-}
-.exp-mode-grp{
-  display:inline-flex;
-  align-items:center;
-  gap:2px;
-  padding:2px;
-  border-radius:8px;
-  background:var(--soft);
-  -webkit-app-region:no-drag;
-}
-.exp-mode-btn{
-  padding:3px 8px;
-  border-radius:6px;
-  font-size:10.5px;
-  font-weight:700;
-  color:var(--mut);
-  white-space:nowrap;
-}
-.exp-mode-btn.on{
-  background:var(--bg);
-  color:var(--c);
-  box-shadow:0 1px 2px rgba(15,23,42,.08);
-}
-.exp-tools{
-  display:flex;
-  align-items:center;
-  gap:2px;
-  flex:none;
-}
+  .no-drag,button,input{
+    -webkit-app-region:no-drag;
+  }
 
-/* Corner snap bar */
-.corner-bar{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:6px;
-  padding:5px 8px;
-  border-radius:9px;
-  background:var(--soft);
-  font-size:10.5px;
-  color:var(--mut);
-  flex:none;
-}
-.corner-bar span{font-weight:600}
-.corner-btns{
-  display:flex;
-  align-items:center;
-  gap:3px;
-}
-.cbtn{
-  width:24px;
-  height:22px;
-  border-radius:6px;
-  background:var(--bg);
-  color:var(--mut);
-  font-size:11px;
-  font-weight:700;
-  border:1px solid var(--bd);
-}
-.cbtn:hover{color:var(--fg)}
-.cbtn.on{
-  background:var(--c);
-  border-color:var(--c);
-  color:#fff;
-}
+  /* Fixed bottom-right expand/collapse button in exact same spot for both std & mini */
+  .size-btn{
+    position:absolute;
+    right:10px;
+    bottom:10px;
+    z-index:4;
+    width:24px;
+    height:24px;
+    border:0;
+    border-radius:7px;
+    background:transparent;
+    color:var(--muted);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:background .15s,color .15s,transform .12s;
+  }
+  .size-btn:hover{background:var(--accent-soft);color:var(--accent)}
+  .size-btn:active{transform:scale(.92)}
+  .size-btn svg{width:13px;height:13px}
+  body.mini .size-btn .ico-shrink{display:none}
+  body:not(.mini) .size-btn .ico-expand{display:none}
 
-/* Timer hero inside Expanded */
-.exp-timer{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  flex:none;
-}
-.exp-timer .ring-btn{
-  width:48px;
-  height:48px;
-}
-.exp-timer .ring-btn > svg{
-  width:48px;
-  height:48px;
-}
-.exp-timer .ring-core{inset:6px}
-.exp-timer .ring-core .ic{width:15px;height:15px}
-.exp-time-col{
-  flex:1;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:1px;
-}
-.exp-time{
-  font-size:27px;
-  font-weight:800;
-  letter-spacing:-.03em;
-  line-height:1.05;
-  font-variant-numeric:tabular-nums;
-}
-.exp-subline{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  font-size:10.5px;
-  color:var(--mut);
-  font-weight:600;
-}
-.exp-step{
-  display:inline-flex;
-  align-items:center;
-  gap:3px;
-  flex:none;
-  background:var(--soft);
-  padding:3px;
-  border-radius:9px;
-}
-.step-b{
-  width:23px;
-  height:23px;
-  border-radius:6px;
-  background:var(--bg);
-  color:var(--fg);
-  font-size:13px;
-  font-weight:700;
-  line-height:1;
-}
-.step-b:hover{background:var(--soft-h)}
-.step-v{
-  min-width:28px;
-  text-align:center;
-  font-size:11px;
-  font-weight:700;
-  font-variant-numeric:tabular-nums;
-}
+  /* ---------- Standard View ---------- */
+  .std-view{
+    width:100%;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+  }
+  body.mini .std-view{display:none}
 
-/* Quick minute chips & action buttons */
-.exp-qchips{
-  display:flex;
-  align-items:center;
-  gap:4px;
-  flex-wrap:wrap;
-  flex:none;
-}
-.qchip{
-  padding:3px 7px;
-  border-radius:6px;
-  background:var(--soft);
-  color:var(--mut);
-  font-size:10.5px;
-  font-weight:700;
-  font-variant-numeric:tabular-nums;
-}
-.qchip:hover{color:var(--fg);background:var(--soft-h)}
-.qchip.on{
-  background:var(--c-soft);
-  color:var(--c);
-}
+  .std-top{
+    display:flex;
+    align-items:center;
+    gap:11px;
+    padding:12px 12px 6px;
+  }
 
-.exp-acts{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  flex:none;
-}
-.btn-pri,.btn-sec,.btn-dng{
-  height:29px;
-  padding:0 11px;
-  border-radius:8px;
-  font-size:11.5px;
-  font-weight:700;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:5px;
-  white-space:nowrap;
-}
-.btn-pri{
-  flex:1;
-  background:var(--c);
-  color:#fff;
-}
-.btn-pri:hover{filter:brightness(1.07)}
-.btn-sec{
-  background:var(--soft);
-  color:var(--fg);
-}
-.btn-sec:hover{background:var(--soft-h)}
-.btn-dng{
-  background:var(--danger-soft);
-  color:var(--danger);
-}
-.btn-dng:hover{filter:brightness(.96)}
+  .ring-wrap{
+    position:relative;
+    width:56px;
+    height:56px;
+    flex:none;
+    display:grid;
+    place-items:center;
+  }
+  .ring-wrap svg.ring-svg{
+    width:56px;
+    height:56px;
+    transform:rotate(-90deg);
+  }
+  .ring-track{fill:none;stroke:var(--line);stroke-width:4.5}
+  .ring-fill{
+    fill:none;
+    stroke:var(--accent);
+    stroke-width:4.5;
+    stroke-linecap:round;
+    transition:stroke-dashoffset .45s linear,stroke .2s;
+  }
+  .ring-dot{
+    fill:var(--accent);
+    transition:cx .45s linear,cy .45s linear,fill .2s;
+  }
+  .pp-btn{
+    position:absolute;
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    border:0;
+    background:var(--accent-soft);
+    color:var(--accent);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:transform .12s,background .15s,color .15s;
+  }
+  .pp-btn:hover{background:var(--accent);color:#fff}
+  .pp-btn:active{transform:scale(.92)}
+  .pp-btn svg{width:13px;height:13px}
 
-/* Inline confirmation banner */
-.confirm-box{
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  padding:7px 9px;
-  border-radius:9px;
-  background:var(--soft);
-  border:1px solid var(--line);
-  flex:none;
-}
-.confirm-box p{
-  font-size:11px;
-  line-height:1.35;
-  color:var(--fg);
-  font-weight:500;
-}
-.confirm-btns{
-  display:flex;
-  align-items:center;
-  gap:5px;
-}
-.confirm-btns button{
-  flex:1;
-  height:25px;
-  padding:0 8px;
-  border-radius:7px;
-  font-size:11px;
-  font-weight:700;
-}
+  .std-info{
+    flex:1;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
 
-/* Task block + Subtasks / Task Switcher */
-.task-card{
-  flex:1;
-  min-height:0;
-  display:flex;
-  flex-direction:column;
-  border-top:1px solid var(--line);
-  padding-top:7px;
-  gap:6px;
-}
-.task-head{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  flex:none;
-}
-.task-main-btn{
-  flex:1;
-  min-width:0;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  padding:4px 6px;
-  margin-left:-6px;
-  border-radius:8px;
-  text-align:left;
-}
-.task-main-btn:hover{background:var(--soft)}
-.task-main-btn .task-chev{
-  transition:transform .15s ease;
-}
-.task-main-btn.open .task-chev{
-  transform:rotate(180deg);
-}
-.task-col-dot{
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:var(--c);
-  flex:none;
-}
-.task-name-wrap{
-  flex:1;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:1px;
-}
-.task-name{
-  font-size:12px;
-  font-weight:700;
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-.task-meta{
-  font-size:10px;
-  color:var(--mut);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  font-variant-numeric:tabular-nums;
-}
-.tab-btn{
-  height:24px;
-  padding:0 8px;
-  border-radius:7px;
-  background:var(--soft);
-  color:var(--mut);
-  font-size:10.5px;
-  font-weight:700;
-  flex:none;
-  white-space:nowrap;
-}
-.tab-btn:hover{color:var(--fg)}
-.tab-btn.on{
-  background:var(--c-soft);
-  color:var(--c);
-}
+  .task-trigger{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    width:100%;
+    min-width:0;
+    padding:3px 5px;
+    margin-left:-5px;
+    border:0;
+    border-radius:7px;
+    background:transparent;
+    color:var(--muted);
+    font:600 11.5px/1.25 inherit;
+    text-align:left;
+    cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .task-trigger:hover,
+  body.bubble-open .task-trigger{
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .t-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--accent);
+    flex:none;
+  }
+  .t-name{
+    flex:1;
+    min-width:0;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .t-cnt{
+    flex:none;
+    font-size:10px;
+    font-weight:700;
+    color:var(--accent);
+    font-variant-numeric:tabular-nums;
+  }
+  .t-chev{
+    width:11px;
+    height:11px;
+    flex:none;
+    opacity:.65;
+    transition:transform .15s ease;
+  }
+  body.bubble-open .t-chev{transform:rotate(180deg)}
 
-.task-note{
-  font-size:10.5px;
-  line-height:1.35;
-  color:var(--mut);
-  padding:0 2px;
-  display:-webkit-box;
-  -webkit-line-clamp:2;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
-  flex:none;
-}
+  .time-row{
+    display:flex;
+    align-items:baseline;
+    gap:6px;
+  }
+  .time{
+    font-size:29px;
+    font-weight:800;
+    line-height:1.05;
+    letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;
+    color:var(--ink);
+  }
+  .mode-tag{
+    font-size:10px;
+    font-weight:700;
+    color:var(--break);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+  }
 
-.panel-scroll{
-  flex:1;
-  min-height:0;
-  overflow-y:auto;
-  display:flex;
-  flex-direction:column;
-  gap:3px;
-  padding-right:2px;
-  -webkit-app-region:no-drag;
-}
-.panel-scroll::-webkit-scrollbar{width:4px}
-.panel-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+  .std-foot{
+    margin:0 10px 0 12px;
+    padding:7px 28px 10px 0;
+    border-top:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:4px;
+  }
+  .stats{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+  }
+  .stat{
+    display:flex;
+    flex-direction:column;
+    line-height:1.15;
+  }
+  .stat-k{font-size:9.5px;font-weight:600;color:var(--muted)}
+  .stat-v{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
 
-.sub-row{
-  width:100%;
-  display:flex;
-  align-items:flex-start;
-  gap:7px;
-  padding:5px 6px;
-  border-radius:7px;
-  text-align:left;
-  font-size:11.5px;
-  line-height:1.3;
-}
-.sub-row:hover{background:var(--soft)}
-.sub-chk{
-  width:14px;
-  height:14px;
-  margin-top:1px;
-  border-radius:4px;
-  border:1.5px solid var(--mut);
-  display:grid;
-  place-items:center;
-  flex:none;
-  font-size:9.5px;
-  font-weight:800;
-  color:#fff;
-  transition:background .12s ease,border-color .12s ease;
-}
-.sub-row.done .sub-chk{
-  background:var(--c);
-  border-color:var(--c);
-}
-.sub-txt{
-  flex:1;
-  min-width:0;
-  word-break:break-word;
-}
-.sub-row.done .sub-txt{
-  text-decoration:line-through;
-  color:var(--mut);
-}
+  .actions{
+    display:flex;
+    align-items:center;
+    gap:2px;
+  }
+  .ibtn{
+    width:24px;
+    height:24px;
+    border-radius:7px;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .ibtn:hover{background:var(--accent-soft);color:var(--accent)}
+  .ibtn.danger:hover{background:rgba(239,68,68,.12);color:#ef4444}
+  .ibtn svg{width:13px;height:13px}
 
-.sw-row{
-  width:100%;
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:5px 7px;
-  border-radius:7px;
-  text-align:left;
-  font-size:11.5px;
-}
-.sw-row:hover{background:var(--soft)}
-.sw-row.on{
-  background:var(--c-soft);
-  color:var(--c);
-  font-weight:700;
-}
-.sw-dot{
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  flex:none;
-}
-.sw-lbl{
-  flex:1;
-  min-width:0;
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-.sw-cnt{
-  flex:none;
-  font-size:10px;
-  color:var(--mut);
-  font-variant-numeric:tabular-nums;
-}
+  /* ---------- Mini View ---------- */
+  .mini-view{
+    display:none;
+    position:relative;
+    width:100%;
+    height:100%;
+  }
+  body.mini .mini-view{display:block}
 
-.empty-txt{
-  font-size:11px;
-  color:var(--mut);
-  padding:8px 2px;
-  line-height:1.4;
-}
+  .mini-hit{
+    position:absolute;
+    inset:0 66px 3px 0;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:0 4px 0 11px;
+    cursor:pointer;
+    border-radius:14px 0 0 14px;
+    transition:background .15s;
+  }
+  .mini-hit:hover,
+  body.bubble-open.mini .mini-hit{
+    background:var(--surface);
+  }
+  .mini-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--accent);
+    flex:none;
+  }
+  .card.is-run .mini-dot{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{
+    0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.45;transform:scale(.82)}
+  }
+  .mini-time{
+    font-size:15.5px;
+    font-weight:800;
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+    color:var(--ink);
+  }
+  .mini-chev{
+    width:10px;
+    height:10px;
+    color:var(--muted);
+    opacity:.7;
+    flex:none;
+    transition:transform .15s ease;
+  }
+  body.bubble-open.mini .mini-chev{transform:rotate(180deg);color:var(--accent);opacity:1}
 
-.sub-add{
-  display:flex;
-  align-items:center;
-  gap:5px;
-  flex:none;
-}
-.sub-add input{
-  flex:1;
-  min-width:0;
-  height:27px;
-  border:1px solid var(--line);
-  background:var(--soft);
-  border-radius:7px;
-  padding:0 8px;
-  font-size:11.5px;
-  outline:none;
-}
-.sub-add input:focus{
-  background:var(--bg);
-  border-color:var(--c);
-}
-.sub-add button{
-  height:27px;
-  padding:0 9px;
-  border-radius:7px;
-  background:var(--c);
-  color:#fff;
-  font-size:11px;
-  font-weight:700;
-  flex:none;
-}
-.sub-add button:hover{filter:brightness(1.07)}
+  .mini-pp{
+    position:absolute;
+    right:37px;
+    bottom:10px;
+    width:24px;
+    height:24px;
+    border-radius:50%;
+    border:0;
+    background:var(--accent-soft);
+    color:var(--accent);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:background .15s,color .15s,transform .12s;
+  }
+  .mini-pp:hover{background:var(--accent);color:#fff}
+  .mini-pp:active{transform:scale(.9)}
+  .mini-pp svg{width:11px;height:11px}
 
-.exp-foot{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding-top:5px;
-  border-top:1px solid var(--line);
-  font-size:10.5px;
-  color:var(--mut);
-  font-variant-numeric:tabular-nums;
-  flex:none;
-}
-.exp-foot b{color:var(--fg)}
+  .mini-bar{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    height:3px;
+    background:var(--line);
+    overflow:hidden;
+  }
+  .mini-fill{
+    height:100%;
+    width:0%;
+    background:var(--accent);
+    transition:width .45s linear,background .2s;
+  }
+
+  /* ---------- Clean Dropdown Bubble ---------- */
+  .bubble{
+    display:none;
+    width:236px;
+    flex:none;
+    margin-top:8px;
+    border-radius:14px;
+    background:var(--bg);
+    border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    flex-direction:column;
+  }
+  body.dir-up .bubble{
+    margin-top:0;
+    margin-bottom:8px;
+  }
+  body.bubble-open .bubble{
+    display:flex;
+  }
+
+  .bub-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:8px;
+    padding:10px 11px 8px;
+    border-bottom:1px solid var(--line);
+    -webkit-app-region:drag;
+  }
+  .bub-info{
+    flex:1;
+    min-width:0;
+  }
+  .bub-title{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12.5px;
+    font-weight:700;
+    line-height:1.3;
+    color:var(--ink);
+  }
+  .bub-title-text{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .bub-meta{
+    margin-top:2px;
+    font-size:10.5px;
+    font-weight:500;
+    color:var(--muted);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .bub-note{
+    padding:6px 11px 0;
+    font-size:11px;
+    line-height:1.35;
+    color:var(--muted);
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+
+  .bub-acts{
+    display:flex;
+    align-items:center;
+    gap:2px;
+    flex:none;
+  }
+  .bub-link{
+    height:22px;
+    padding:0 6px;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    color:var(--accent);
+    font:600 10.5px/1 inherit;
+    cursor:pointer;
+    transition:background .15s;
+  }
+  .bub-link:hover{background:var(--accent-soft)}
+  .bub-close{
+    width:22px;
+    height:22px;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    color:var(--muted);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+  }
+  .bub-close:hover{background:var(--surface);color:var(--ink)}
+  .bub-close svg{width:12px;height:12px}
+
+  .bub-list{
+    max-height:148px;
+    overflow-y:auto;
+    padding:6px 8px;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .bub-list::-webkit-scrollbar{width:4px}
+  .bub-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+
+  .sub-item,
+  .pick-item{
+    width:100%;
+    border:0;
+    border-radius:8px;
+    background:transparent;
+    color:var(--ink);
+    padding:5px 6px;
+    display:flex;
+    align-items:flex-start;
+    gap:7px;
+    text-align:left;
+    font:500 11.5px/1.35 inherit;
+    cursor:pointer;
+    transition:background .12s;
+  }
+  .sub-item:hover,
+  .pick-item:hover{background:var(--surface)}
+  .pick-item.is-cur{background:var(--accent-soft);font-weight:700}
+
+  .chk{
+    width:14px;
+    height:14px;
+    margin-top:1px;
+    border-radius:4px;
+    border:1.5px solid var(--muted);
+    display:grid;
+    place-items:center;
+    flex:none;
+    color:#fff;
+    transition:all .15s;
+  }
+  .sub-item.is-done .chk{
+    background:var(--accent);
+    border-color:var(--accent);
+  }
+  .sub-txt{
+    flex:1;
+    min-width:0;
+    word-break:break-word;
+  }
+  .sub-item.is-done .sub-txt{
+    color:var(--muted);
+    text-decoration:line-through;
+  }
+
+  .pick-dot{
+    width:7px;
+    height:7px;
+    margin-top:4px;
+    border-radius:50%;
+    flex:none;
+  }
+  .pick-txt{
+    flex:1;
+    min-width:0;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .pick-cnt{
+    flex:none;
+    font-size:10px;
+    font-weight:600;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+
+  .bub-empty{
+    padding:10px 8px;
+    text-align:center;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  .sub-add{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    padding:6px 8px 8px;
+    border-top:1px solid var(--line);
+  }
+  .sub-inp{
+    flex:1;
+    min-width:0;
+    height:26px;
+    padding:0 8px;
+    border-radius:7px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    font:500 11.5px/1 inherit;
+    outline:none;
+  }
+  .sub-inp:focus{border-color:var(--accent)}
+  .sub-inp::placeholder{color:var(--muted)}
+  .sub-go{
+    width:26px;
+    height:26px;
+    border:0;
+    border-radius:7px;
+    background:var(--accent);
+    color:#fff;
+    font:700 14px/1 inherit;
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    flex:none;
+  }
+  .sub-go:hover{filter:brightness(1.06)}
+
+  [hidden]{display:none!important}
 </style>
 </head>
-<body>
-<div class="wrap">
-  <div class="card">
-    <!-- Standard View -->
-    <div class="std">
-      <div class="std-top">
-        <button class="ring-btn" id="stdPp" type="button" title="Bắt đầu / Tạm dừng" aria-label="Bắt đầu hoặc tạm dừng">
-          <svg viewBox="0 0 56 56" aria-hidden="true">
-            <circle class="r-bg" cx="28" cy="28" r="23"></circle>
-            <circle class="r-fg" id="ringFg" cx="28" cy="28" r="23" stroke-dasharray="144.51" stroke-dashoffset="144.51"></circle>
-          </svg>
-          <span class="ring-core" id="stdPpIc"></span>
-        </button>
-        <div class="std-info">
-          <button class="task-trigger" id="stdTaskBtn" type="button" title="Bấm để xem việc con và chi tiết">
-            <span class="dot" aria-hidden="true"></span>
-            <span class="task-lbl" id="taskLbl">Tập trung</span>
-            <span class="task-sub-cnt" id="stdSubCnt" hidden></span>
-            <svg class="task-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div class="time-big" id="stdTime">25:00</div>
-        </div>
-      </div>
-      <div class="std-foot">
-        <div class="stats">
-          <div class="stat"><span>Hôm nay</span><b id="todayMin">0p</b></div>
-          <div class="stat"><span>Phiên</span><b id="todayCnt">0</b></div>
-        </div>
-        <div class="acts">
-          <button class="ib danger" id="stdStopBtn" type="button" title="Kết thúc / Dừng phiên" aria-label="Kết thúc phiên" hidden>
-            <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.2"/></svg>
-          </button>
-          <button class="ib" id="skipBtn" type="button" title="Bỏ qua nghỉ" aria-label="Bỏ qua nghỉ" hidden>
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 6 14.6 12 5.6 18Z" fill="currentColor" stroke-linejoin="round"/><path d="M19 5.8v12.4"/></svg>
-          </button>
-          <button class="ib" id="toExpBtn" type="button" title="Mở thẻ chi tiết" aria-label="Mở thẻ chi tiết">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-          </button>
-          <button class="ib" id="toMiniBtn" type="button" title="Thu gọn siêu nhỏ" aria-label="Thu gọn siêu nhỏ">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-          </button>
-          <button class="ib" id="openBtn" type="button" title="Mở app chính" aria-label="Mở app chính">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          </button>
-          <button class="ib close" id="closeBtn" type="button" title="Đóng đồng hồ nổi" aria-label="Đóng đồng hồ nổi">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      </div>
-    </div>
+<body class="dir-down align-right">
+  <div class="wrap" id="wrap">
+    <div class="card" id="card">
+      <!-- Standard Card -->
+      <div class="std-view">
+        <div class="std-top">
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+              <circle class="ring-track" cx="30" cy="30" r="24"/>
+              <circle class="ring-fill" id="ringFill" cx="30" cy="30" r="24" stroke-dasharray="150.8" stroke-dashoffset="0"/>
+              <circle class="ring-dot" id="ringDot" cx="30" cy="6" r="2.7"/>
+            </svg>
+            <button class="pp-btn" id="stdPp" type="button" title="Bắt đầu / Tạm dừng"></button>
+          </div>
 
-    <!-- Mini View -->
-    <div class="mini-v">
-      <div class="mini-hit" id="miniHit" role="button" tabindex="0" title="Bấm để mở thẻ chi tiết · Kéo để di chuyển" aria-label="Bấm để mở thẻ chi tiết">
-        <span class="dot" aria-hidden="true"></span>
-        <span class="mini-time" id="miniTime">25:00</span>
-      </div>
-      <div class="mini-acts">
-        <button class="mini-pp" id="miniPp" type="button" title="Bắt đầu / Tạm dừng" aria-label="Bắt đầu hoặc tạm dừng"></button>
-        <button class="mini-exp" id="toStdBtn" type="button" title="Mở rộng cỡ chuẩn" aria-label="Mở rộng cỡ chuẩn">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-        </button>
-      </div>
-      <div class="mini-bar"><i id="miniBar"></i></div>
-    </div>
-
-    <!-- Expanded Detail View -->
-    <div class="exp-v">
-      <div class="exp-hdr">
-        <div class="exp-mode-grp" role="tablist" aria-label="Chế độ đồng hồ">
-          <button class="exp-mode-btn on" id="modeFocBtn" type="button" role="tab">Tập trung</button>
-          <button class="exp-mode-btn" id="modeBrkBtn" type="button" role="tab">Nghỉ ngơi</button>
-        </div>
-        <div class="exp-tools">
-          <button class="ib" id="cornerToggleBtn" type="button" title="Ghim góc màn hình" aria-label="Ghim góc màn hình">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M3 9h18"/></svg>
-          </button>
-          <button class="ib" id="lockBtn" type="button" title="Khóa / Mở khóa vị trí kéo" aria-label="Khóa vị trí">
-            <svg class="ic" id="lockIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-          </button>
-          <button class="ib" id="expToStdBtn" type="button" title="Thu về cỡ chuẩn" aria-label="Thu về cỡ chuẩn">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-          </button>
-          <button class="ib" id="expToMiniBtn" type="button" title="Thu gọn siêu nhỏ" aria-label="Thu gọn siêu nhỏ">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-          </button>
-          <button class="ib" id="expOpenBtn" type="button" title="Mở app chính" aria-label="Mở app chính">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          </button>
-          <button class="ib close" id="expCloseBtn" type="button" title="Đóng đồng hồ nổi" aria-label="Đóng đồng hồ nổi">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="corner-bar" id="cornerBar" hidden>
-        <span>Ghim góc màn hình</span>
-        <div class="corner-btns">
-          <button class="cbtn" type="button" data-corner="tl" title="Góc trên bên trái">↖</button>
-          <button class="cbtn" type="button" data-corner="tr" title="Góc trên bên phải">↗</button>
-          <button class="cbtn" type="button" data-corner="bl" title="Góc dưới bên trái">↙</button>
-          <button class="cbtn" type="button" data-corner="br" title="Góc dưới bên phải">↘</button>
-        </div>
-      </div>
-
-      <div class="exp-timer">
-        <button class="ring-btn" id="expPp" type="button" title="Bắt đầu / Tạm dừng" aria-label="Bắt đầu hoặc tạm dừng">
-          <svg viewBox="0 0 56 56" aria-hidden="true">
-            <circle class="r-bg" cx="28" cy="28" r="23"></circle>
-            <circle class="r-fg" id="expRingFg" cx="28" cy="28" r="23" stroke-dasharray="144.51" stroke-dashoffset="144.51"></circle>
-          </svg>
-          <span class="ring-core" id="expPpIc"></span>
-        </button>
-        <div class="exp-time-col">
-          <div class="exp-time" id="expTime">25:00</div>
-          <div class="exp-subline">
-            <span class="dot" aria-hidden="true"></span>
-            <span id="expStatusLbl">Sẵn sàng</span>
+          <div class="std-info">
+            <button class="task-trigger" id="stdTaskBtn" type="button" title="Xem & tick việc con">
+              <span class="t-dot" id="stdDot"></span>
+              <span class="t-name" id="stdTaskName">Chưa chọn việc</span>
+              <span class="t-cnt" id="stdSubCnt" hidden></span>
+              <svg class="t-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="time-row">
+              <div class="time" id="stdTime">25:00</div>
+              <span class="mode-tag" id="stdModeTag" hidden>Nghỉ</span>
+            </div>
           </div>
         </div>
-        <div class="exp-step" aria-label="Chỉnh nhanh thời gian">
-          <button class="step-b" id="minDownBtn" type="button" title="Giảm phút" aria-label="Giảm phút">−</button>
-          <span class="step-v" id="stepMinLbl">25p</span>
-          <button class="step-b" id="minUpBtn" type="button" title="Tăng phút" aria-label="Tăng phút">+</button>
+
+        <div class="std-foot">
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-k">Hôm nay</span>
+              <span class="stat-v" id="todayMin">0p</span>
+            </div>
+            <div class="stat">
+              <span class="stat-k">Phiên</span>
+              <span class="stat-v" id="todayCnt">0</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="ibtn" id="skipBtn" type="button" title="Bỏ qua giờ nghỉ" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </button>
+            <button class="ibtn" id="openBtn" type="button" title="Mở app chính">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </button>
+            <button class="ibtn danger" id="closeBtn" type="button" title="Đóng đồng hồ nổi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="exp-qchips" id="quickChips" hidden></div>
-
-      <div class="exp-acts">
-        <button class="btn-pri" id="expMainPp" type="button">Bắt đầu</button>
-        <button class="btn-dng" id="expStopBtn" type="button" hidden>Kết thúc</button>
-        <button class="btn-sec" id="expSkipBtn" type="button" hidden>Bỏ qua</button>
-      </div>
-
-      <div class="confirm-box" id="confirmBox" hidden>
-        <p id="confirmMsg"></p>
-        <div class="confirm-btns">
-          <button class="btn-sec" id="confirmCancel" type="button">Hủy</button>
-          <button class="btn-dng" id="confirmDiscard" type="button" hidden>Bỏ phiên</button>
-          <button class="btn-pri" id="confirmOk" type="button">Đồng ý</button>
+      <!-- Mini Card -->
+      <div class="mini-view">
+        <div class="mini-hit" id="miniHit" title="Bấm để xem chi tiết & việc con · Kéo để di chuyển">
+          <span class="mini-dot" id="miniDot"></span>
+          <span class="mini-time" id="miniTime">25:00</span>
+          <svg class="mini-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
+        <button class="mini-pp" id="miniPp" type="button" title="Bắt đầu / Tạm dừng"></button>
+        <div class="mini-bar"><div class="mini-fill" id="miniFill"></div></div>
       </div>
 
-      <div class="task-card">
-        <div class="task-head">
-          <button class="task-main-btn open" id="expTaskBtn" type="button" title="Bấm để mở hoặc thu gọn việc con">
-            <span class="task-col-dot" id="expTaskDot"></span>
-            <span class="task-name-wrap">
-              <span class="task-name" id="expTaskName">Chưa chọn việc</span>
-              <span class="task-meta" id="expTaskMeta" hidden></span>
-            </span>
-            <svg class="task-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <!-- Fixed 1-spot Expand/Collapse button -->
+      <button class="size-btn" id="sizeToggleBtn" type="button" title="Thu nhỏ / Mở rộng">
+        <svg class="ico-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <svg class="ico-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+    </div>
+
+    <!-- Clean Dropdown Bubble -->
+    <div class="bubble" id="bubble">
+      <div class="bub-head">
+        <div class="bub-info">
+          <div class="bub-title">
+            <span class="t-dot" id="bubDot"></span>
+            <span class="bub-title-text" id="bubTitle">Chưa chọn việc</span>
+          </div>
+          <div class="bub-meta" id="bubMeta" hidden></div>
+        </div>
+        <div class="bub-acts">
+          <button class="bub-link" id="bubSwitchBtn" type="button">Đổi việc</button>
+          <button class="bub-close" id="bubCloseBtn" type="button" title="Đóng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
           </button>
-          <button class="tab-btn on" id="tabSubBtn" type="button">Việc con</button>
-          <button class="tab-btn" id="tabTasksBtn" type="button">Đổi việc</button>
-        </div>
-
-        <p class="task-note" id="expTaskNote" hidden></p>
-
-        <div id="subPane" style="display:flex;flex-direction:column;gap:6px;flex:1;min-height:0">
-          <div class="panel-scroll" id="subList"></div>
-          <form class="sub-add" id="subAddForm" hidden>
-            <input id="subAddInput" type="text" maxlength="120" placeholder="Thêm việc con mới..." autocomplete="off">
-            <button type="submit">Thêm</button>
-          </form>
-        </div>
-
-        <div id="tasksPane" style="display:flex;flex-direction:column;gap:6px;flex:1;min-height:0" hidden>
-          <div class="panel-scroll" id="tasksList"></div>
         </div>
       </div>
 
-      <div class="exp-foot">
-        <span>Hôm nay: <b id="expTodayMin">0p</b></span>
-        <span>Hoàn thành: <b id="expTodayCnt">0 phiên</b></span>
+      <div class="bub-note" id="bubNote" hidden></div>
+
+      <div id="bubSubView">
+        <div class="bub-list" id="subList"></div>
+        <form class="sub-add" id="subAddForm">
+          <input class="sub-inp" id="subInp" type="text" placeholder="+ Thêm việc con..." maxlength="120" autocomplete="off">
+          <button class="sub-go" type="submit" title="Thêm">+</button>
+        </form>
+      </div>
+
+      <div id="bubPickView" hidden>
+        <div class="bub-list" id="pickList"></div>
       </div>
     </div>
   </div>
-</div>
 
 <script>
-window.__FOCUS_WIDGET__ = true;
-(function () {
-  const PLAY_IC = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 6.2 18 12 8 17.8Z"/></svg>';
-  const PAUSE_IC = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.4"/></svg>';
-  const LOCKED_IC = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
-  const UNLOCKED_IC = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>';
-  const CIRC = 2 * Math.PI * 23;
+(() => {
+  'use strict';
+  window.__FOCUS_WIDGET__ = true;
 
-  const els = {
-    stdTime: document.getElementById('stdTime'),
-    miniTime: document.getElementById('miniTime'),
-    expTime: document.getElementById('expTime'),
-    taskLbl: document.getElementById('taskLbl'),
-    stdSubCnt: document.getElementById('stdSubCnt'),
-    todayMin: document.getElementById('todayMin'),
-    todayCnt: document.getElementById('todayCnt'),
-    expTodayMin: document.getElementById('expTodayMin'),
-    expTodayCnt: document.getElementById('expTodayCnt'),
-    ringFg: document.getElementById('ringFg'),
-    expRingFg: document.getElementById('expRingFg'),
-    miniBar: document.getElementById('miniBar'),
-    stdPpIc: document.getElementById('stdPpIc'),
-    expPpIc: document.getElementById('expPpIc'),
-    miniPp: document.getElementById('miniPp'),
-    expMainPp: document.getElementById('expMainPp'),
-    skipBtn: document.getElementById('skipBtn'),
-    stdStopBtn: document.getElementById('stdStopBtn'),
-    expStopBtn: document.getElementById('expStopBtn'),
-    expSkipBtn: document.getElementById('expSkipBtn'),
-    modeFocBtn: document.getElementById('modeFocBtn'),
-    modeBrkBtn: document.getElementById('modeBrkBtn'),
-    expStatusLbl: document.getElementById('expStatusLbl'),
-    stepMinLbl: document.getElementById('stepMinLbl'),
-    quickChips: document.getElementById('quickChips'),
-    expTaskDot: document.getElementById('expTaskDot'),
-    expTaskName: document.getElementById('expTaskName'),
-    expTaskMeta: document.getElementById('expTaskMeta'),
-    expTaskNote: document.getElementById('expTaskNote'),
-    tabSubBtn: document.getElementById('tabSubBtn'),
-    tabTasksBtn: document.getElementById('tabTasksBtn'),
-    subPane: document.getElementById('subPane'),
-    tasksPane: document.getElementById('tasksPane'),
-    subList: document.getElementById('subList'),
-    tasksList: document.getElementById('tasksList'),
-    subAddForm: document.getElementById('subAddForm'),
-    subAddInput: document.getElementById('subAddInput'),
-    confirmBox: document.getElementById('confirmBox'),
-    confirmMsg: document.getElementById('confirmMsg'),
-    confirmCancel: document.getElementById('confirmCancel'),
-    confirmDiscard: document.getElementById('confirmDiscard'),
-    confirmOk: document.getElementById('confirmOk'),
-    cornerBar: document.getElementById('cornerBar'),
-    cornerToggleBtn: document.getElementById('cornerToggleBtn'),
-    lockBtn: document.getElementById('lockBtn'),
-    lockIc: document.getElementById('lockIc'),
+  const CIRC = 2 * Math.PI * 24;
+  const BASE_DIMS = {
+    mini: { width: 182, height: 74 },
+    std: { width: 264, height: 154 },
   };
+  const PLAY_ICO = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="7,4 20,12 7,20"/></svg>';
+  const PAUSE_ICO = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+  const CHECK_ICO = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
-  let curSize = 'std';
-  let isLocked = false;
-  let curCorner = null;
-  let expTab = 'sub'; // 'sub' | 'tasks'
-  let subOpen = true;
-  let cornerOpen = false;
-  let pendingConfirm = null;
-  let lastSubSig = '';
-  let lastTasksSig = '';
-  let lastQuickSig = '';
+  const api = window.FocusDesktop;
+  const $ = (id) => document.getElementById(id);
 
-  let state = {
+  const cardEl = $('card');
+  const ringFill = $('ringFill');
+  const ringDot = $('ringDot');
+  const stdPp = $('stdPp');
+  const stdTaskBtn = $('stdTaskBtn');
+  const stdDot = $('stdDot');
+  const stdTaskName = $('stdTaskName');
+  const stdSubCnt = $('stdSubCnt');
+  const stdTime = $('stdTime');
+  const stdModeTag = $('stdModeTag');
+  const todayMinEl = $('todayMin');
+  const todayCntEl = $('todayCnt');
+  const skipBtn = $('skipBtn');
+  const openBtn = $('openBtn');
+  const closeBtn = $('closeBtn');
+  const sizeToggleBtn = $('sizeToggleBtn');
+
+  const miniHit = $('miniHit');
+  const miniDot = $('miniDot');
+  const miniTime = $('miniTime');
+  const miniPp = $('miniPp');
+  const miniFill = $('miniFill');
+
+  const bubbleEl = $('bubble');
+  const bubDot = $('bubDot');
+  const bubTitle = $('bubTitle');
+  const bubMeta = $('bubMeta');
+  const bubNote = $('bubNote');
+  const bubSwitchBtn = $('bubSwitchBtn');
+  const bubCloseBtn = $('bubCloseBtn');
+  const bubSubView = $('bubSubView');
+  const bubPickView = $('bubPickView');
+  const subList = $('subList');
+  const subAddForm = $('subAddForm');
+  const subInp = $('subInp');
+  const pickList = $('pickList');
+
+  const qs = new URLSearchParams(location.search);
+  let curMode = qs.get('size') === 'mini' ? 'mini' : 'std';
+  let curDir = 'down';
+  let curAlign = 'right';
+  let bubbleOpen = false;
+  let bubbleTab = 'sub';
+  let curState = {
     mode: 'f',
     run: false,
     left: 25 * 60,
     total: 25 * 60,
-    dirty: false,
-    focusMin: 25,
-    breakMin: 5,
-    quickMins: [],
-    minrec: 5,
-    recp: true,
-    tid: '',
+    tid: null,
     task: '',
     taskTitle: '',
     listName: '',
     listColor: '',
     note: '',
     dueText: '',
-    est: 0,
     subtasks: [],
     tasks: [],
     todayMin: 0,
     todayCount: 0,
     isLong: false,
   };
+  let lastSubSig = '';
+  let lastPickSig = '';
+  let lastSentKey = '';
+  let syncRaf = 0;
 
-  const pad = n => String(Math.max(0, Math.floor(n))).padStart(2, '0');
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const send = cmd => window.FocusDesktop?.sendCommand?.(cmd);
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
 
-  function applySize(size, notifyMain = false) {
-    const next = size === 'mini' || size === 'expanded' ? size : 'std';
-    curSize = next;
-    document.body.classList.toggle('mini', next === 'mini');
-    document.body.classList.toggle('expanded', next === 'expanded');
-    if (next !== 'expanded') {
-      pendingConfirm = null;
-      renderConfirm();
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${m}:${r}`;
+  }
+
+  function send(cmd) {
+    if (api?.sendCommand) api.sendCommand(cmd);
+  }
+
+  function applyBodyClasses() {
+    document.body.classList.toggle('mini', curMode === 'mini');
+    document.body.classList.toggle('bubble-open', bubbleOpen);
+    document.body.classList.toggle('dir-up', curDir === 'up');
+    document.body.classList.toggle('dir-down', curDir !== 'up');
+    document.body.classList.toggle('align-left', curAlign === 'left');
+    document.body.classList.toggle('align-right', curAlign !== 'left');
+    sizeToggleBtn.title = curMode === 'mini' ? 'Mở rộng' : 'Thu nhỏ';
+  }
+
+  function syncWindowSizeNow() {
+    if (!api?.setWidgetSize) return;
+    const base = BASE_DIMS[curMode] || BASE_DIMS.std;
+    let width = base.width;
+    let height = base.height;
+    if (bubbleOpen) {
+      const bubH = bubbleEl.offsetHeight || 110;
+      width = 264;
+      height = Math.min(410, base.height + 8 + bubH);
     }
-    if (notifyMain) {
-      window.FocusDesktop?.setWidgetSize?.(next);
-    }
+    const key = `${curMode}|${width}|${height}|${bubbleOpen ? 1 : 0}`;
+    if (key === lastSentKey) return;
+    lastSentKey = key;
+    api.setWidgetSize({ size: curMode, width, height, bubble: bubbleOpen });
   }
 
-  function applyLocked(locked) {
-    isLocked = Boolean(locked);
-    document.body.classList.toggle('locked', isLocked);
-    els.lockBtn.classList.toggle('on', isLocked);
-    els.lockIc.innerHTML = isLocked ? LOCKED_IC : UNLOCKED_IC;
-    els.lockBtn.title = isLocked ? 'Đang khóa kéo (bấm để mở khóa)' : 'Khóa vị trí kéo đồng hồ';
+  function scheduleSizeSync() {
+    cancelAnimationFrame(syncRaf);
+    syncRaf = requestAnimationFrame(() => syncWindowSizeNow());
   }
 
-  function applyCorner(corner) {
-    curCorner = ['tl', 'tr', 'bl', 'br'].includes(corner) ? corner : null;
-    document.querySelectorAll('[data-corner]').forEach(btn => {
-      btn.classList.toggle('on', btn.dataset.corner === curCorner);
-    });
+  function setBubbleOpen(nextOpen, focusTab) {
+    bubbleOpen = Boolean(nextOpen);
+    if (focusTab) bubbleTab = focusTab;
+    else if (bubbleOpen) bubbleTab = 'sub';
+    applyBodyClasses();
+    renderBubble();
+    scheduleSizeSync();
   }
 
-  function openExpanded(tab) {
-    if (tab === 'sub' || tab === 'tasks') expTab = tab;
-    if (expTab === 'sub') subOpen = true;
-    applySize('expanded', true);
-    renderPanels();
-  }
+  function renderSubtasks() {
+    const subs = Array.isArray(curState.subtasks) ? curState.subtasks : [];
+    const hasTask = Boolean(curState.tid);
+    subAddForm.hidden = !hasTask;
 
-  function renderConfirm() {
-    if (!pendingConfirm) {
-      els.confirmBox.hidden = true;
+    const sig = JSON.stringify({ tid: curState.tid || '', subs });
+    if (sig === lastSubSig) return;
+    lastSubSig = sig;
+
+    if (!hasTask) {
+      subList.innerHTML = '<div class="bub-empty">Chưa chọn nhiệm vụ. Bấm "Đổi việc" để chọn.</div>';
       return;
     }
-    els.confirmBox.hidden = false;
-    els.confirmMsg.textContent = pendingConfirm.msg;
-    els.confirmOk.textContent = pendingConfirm.okText || 'Đồng ý';
-    els.confirmOk.className = pendingConfirm.okClass || 'btn-pri';
-    if (pendingConfirm.discardText) {
-      els.confirmDiscard.hidden = false;
-      els.confirmDiscard.textContent = pendingConfirm.discardText;
-    } else {
-      els.confirmDiscard.hidden = true;
+    if (!subs.length) {
+      subList.innerHTML = '<div class="bub-empty">Chưa có việc con nào.</div>';
+      return;
     }
+    subList.innerHTML = subs.map((s, idx) => (
+      `<button class="sub-item${s.d ? ' is-done' : ''}" type="button" data-idx="${idx}">` +
+      `<span class="chk">${s.d ? CHECK_ICO : ''}</span>` +
+      `<span class="sub-txt">${esc(s.t)}</span>` +
+      `</button>`
+    )).join('');
   }
 
-  function renderPanels() {
-    els.tabSubBtn.classList.toggle('on', expTab === 'sub');
-    els.tabTasksBtn.classList.toggle('on', expTab === 'tasks');
+  function renderTaskPicker() {
+    const tasks = Array.isArray(curState.tasks) ? curState.tasks : [];
+    const sig = JSON.stringify({ tid: curState.tid || '', tasks });
+    if (sig === lastPickSig) return;
+    lastPickSig = sig;
 
-    const subs = Array.isArray(state.subtasks) ? state.subtasks : [];
-    const doneCnt = subs.filter(x => x.d).length;
-    els.tabSubBtn.textContent = subs.length ? `Việc con (${doneCnt}/${subs.length})` : 'Việc con';
-
-    const showSubPane = expTab === 'sub' && subOpen;
-    const showTasksPane = expTab === 'tasks';
-    document.getElementById('expTaskBtn').classList.toggle('open', showSubPane);
-    els.subPane.hidden = !showSubPane;
-    els.tasksPane.hidden = !showTasksPane;
-    els.expTaskNote.hidden = !(showSubPane && state.note);
-    if (state.note) els.expTaskNote.textContent = state.note;
-
-    if (showSubPane) {
-      const subSig = JSON.stringify([state.tid, subs]);
-      if (subSig !== lastSubSig) {
-        lastSubSig = subSig;
-        if (!state.tid) {
-          els.subList.innerHTML = '<div class="empty-txt">Chưa chọn nhiệm vụ. Bấm “Đổi việc” để chọn việc tập trung.</div>';
-          els.subAddForm.hidden = true;
-        } else {
-          els.subAddForm.hidden = false;
-          if (!subs.length) {
-            els.subList.innerHTML = '<div class="empty-txt">Chưa có việc con nào. Nhập bên dưới để thêm nhanh.</div>';
-          } else {
-            els.subList.innerHTML = subs.map(s => `
-              <button type="button" class="sub-row ${s.d ? 'done' : ''}" data-sub-idx="${s.idx}">
-                <span class="sub-chk">${s.d ? '✓' : ''}</span>
-                <span class="sub-txt">${esc(s.t)}</span>
-              </button>
-            `).join('');
-          }
-        }
-      }
+    if (!tasks.length) {
+      pickList.innerHTML = '<div class="bub-empty">Không có nhiệm vụ nào đang chờ.</div>';
+      return;
     }
-
-    if (showTasksPane) {
-      const tasks = Array.isArray(state.tasks) ? state.tasks : [];
-      const tasksSig = JSON.stringify([state.tid, tasks]);
-      if (tasksSig !== lastTasksSig) {
-        lastTasksSig = tasksSig;
-        if (!tasks.length) {
-          els.tasksList.innerHTML = '<div class="empty-txt">Không có nhiệm vụ nào chưa hoàn thành.</div>';
-        } else {
-          els.tasksList.innerHTML = tasks.map(t => {
-            const isCur = t.id === state.tid;
-            const dotColor = t.color || 'var(--c)';
-            const cnt = t.subTotal ? `${t.subDone}/${t.subTotal}` : '';
-            return `
-              <button type="button" class="sw-row ${isCur ? 'on' : ''}" data-sw-id="${esc(t.id)}">
-                <span class="sw-dot" style="background:${esc(dotColor)}"></span>
-                <span class="sw-lbl">${esc(t.label)}</span>
-                ${cnt ? `<span class="sw-cnt">${cnt}</span>` : ''}
-              </button>
-            `;
-          }).join('');
-        }
-      }
-    }
+    pickList.innerHTML = tasks.map((t) => {
+      const isCur = t.id === curState.tid;
+      const cnt = t.subTotal > 0 ? `<span class="pick-cnt">${t.subDone}/${t.subTotal}</span>` : '';
+      return (
+        `<button class="pick-item${isCur ? ' is-cur' : ''}" type="button" data-tid="${esc(t.id)}">` +
+        `<span class="pick-dot" style="background:${esc(t.color || 'var(--accent)')}"></span>` +
+        `<span class="pick-txt">${esc(t.label || t.title || '')}</span>` +
+        cnt +
+        `</button>`
+      );
+    }).join('');
   }
 
-  function render(next) {
-    if (next && typeof next === 'object') {
-      state = { ...state, ...next };
-    }
-    const isBreak = state.mode === 'b';
-    const isRun = !!state.run;
-    const total = Math.max(1, Number(state.total) || 1500);
-    const left = Math.max(0, Math.min(total, Number(state.left) || 0));
-    const dirty = typeof state.dirty === 'boolean' ? state.dirty : (isRun || left < total);
-    const timeStr = pad(left / 60) + ':' + pad(left % 60);
-    const progress = 1 - left / total;
+  function renderBubble() {
+    if (!bubbleOpen) return;
 
-    document.body.classList.toggle('brk', isBreak);
-    document.body.classList.toggle('run', isRun);
+    const dotColor = curState.listColor || 'var(--accent)';
+    bubDot.style.background = dotColor;
+    bubTitle.textContent = curState.taskTitle || curState.task || 'Chưa chọn việc';
 
-    els.stdTime.textContent = timeStr;
-    els.miniTime.textContent = timeStr;
-    els.expTime.textContent = timeStr;
-
-    const statusText = isBreak
-      ? (state.isLong ? 'Nghỉ dài' : 'Nghỉ ngơi')
-      : (state.task || 'Tập trung');
-    els.taskLbl.textContent = statusText;
-    els.taskLbl.title = statusText;
-
-    const subs = Array.isArray(state.subtasks) ? state.subtasks : [];
-    const subDone = subs.filter(x => x.d).length;
-    if (!isBreak && subs.length) {
-      els.stdSubCnt.hidden = false;
-      els.stdSubCnt.textContent = `${subDone}/${subs.length}`;
-    } else {
-      els.stdSubCnt.hidden = true;
-    }
-
-    const minStr = (Number(state.todayMin) || 0) + 'p';
-    const cntNum = Number(state.todayCount) || 0;
-    els.todayMin.textContent = minStr;
-    els.todayCnt.textContent = String(cntNum);
-    els.expTodayMin.textContent = minStr;
-    els.expTodayCnt.textContent = cntNum + ' phiên';
-
-    const offset = (CIRC * (1 - progress)).toFixed(2);
-    els.ringFg.style.strokeDasharray = CIRC.toFixed(2);
-    els.ringFg.style.strokeDashoffset = offset;
-    els.expRingFg.style.strokeDasharray = CIRC.toFixed(2);
-    els.expRingFg.style.strokeDashoffset = offset;
-    els.miniBar.style.width = (progress * 100).toFixed(1) + '%';
-
-    const icon = isRun ? PAUSE_IC : PLAY_IC;
-    els.stdPpIc.innerHTML = icon;
-    els.expPpIc.innerHTML = icon;
-    els.miniPp.innerHTML = icon;
-
-    els.expMainPp.textContent = isRun ? 'Tạm dừng' : (dirty ? 'Tiếp tục' : (isBreak ? 'Bắt đầu nghỉ' : 'Bắt đầu'));
-    els.skipBtn.hidden = !isBreak;
-    els.expSkipBtn.hidden = !isBreak;
-    els.stdStopBtn.hidden = !dirty;
-    els.expStopBtn.hidden = !dirty;
-
-    els.modeFocBtn.classList.toggle('on', !isBreak);
-    els.modeBrkBtn.classList.toggle('on', isBreak);
-    els.expStatusLbl.textContent = isBreak
-      ? (state.isLong ? 'Nghỉ dài' : 'Nghỉ ngơi')
-      : (isRun ? 'Đang tập trung' : (dirty ? 'Đang tạm dừng' : 'Sẵn sàng'));
-
-    const curMins = isBreak ? (Number(state.breakMin) || 5) : (Number(state.focusMin) || 25);
-    els.stepMinLbl.textContent = curMins + 'p';
-
-    const qm = Array.isArray(state.quickMins) ? state.quickMins : [];
-    if (qm.length && !dirty) {
-      els.quickChips.hidden = false;
-      const qSig = JSON.stringify([curMins, qm]);
-      if (qSig !== lastQuickSig) {
-        lastQuickSig = qSig;
-        els.quickChips.innerHTML = qm.map(m =>
-          `<button type="button" class="qchip ${m === curMins ? 'on' : ''}" data-qmin="${m}">${m}p</button>`
-        ).join('');
-      }
-    } else {
-      els.quickChips.hidden = true;
-    }
-
-    els.expTaskDot.style.background = state.listColor || 'var(--c)';
-    els.expTaskName.textContent = state.taskTitle || state.task || 'Chưa chọn nhiệm vụ';
     const metaParts = [];
-    if (state.listName) metaParts.push(state.listName);
-    if (state.dueText) metaParts.push(state.dueText);
-    if (state.est) metaParts.push('~' + state.est + 'p');
-    if (subs.length) metaParts.push(`${subDone}/${subs.length} việc con`);
-    if (metaParts.length) {
-      els.expTaskMeta.hidden = false;
-      els.expTaskMeta.textContent = metaParts.join(' · ');
+    if (curMode === 'mini') {
+      metaParts.push(`Hôm nay ${Math.round(Number(curState.todayMin) || 0)}p`);
+      metaParts.push(`${Math.round(Number(curState.todayCount) || 0)} phiên`);
+    }
+    if (curState.listName) metaParts.push(curState.listName);
+    if (curState.dueText) metaParts.push(curState.dueText);
+    bubMeta.textContent = metaParts.join(' · ');
+    bubMeta.hidden = metaParts.length === 0;
+
+    const noteStr = String(curState.note || '').trim();
+    bubNote.textContent = noteStr;
+    bubNote.hidden = !noteStr || bubbleTab !== 'sub';
+
+    const isPick = bubbleTab === 'pick';
+    bubSubView.hidden = isPick;
+    bubPickView.hidden = !isPick;
+    bubSwitchBtn.textContent = isPick ? 'Việc con' : 'Đổi việc';
+
+    if (isPick) renderTaskPicker();
+    else renderSubtasks();
+
+    scheduleSizeSync();
+  }
+
+  function render() {
+    const isBreak = curState.mode === 'b';
+    const total = Math.max(1, Number(curState.total) || 1);
+    const left = Math.max(0, Math.min(total, Number(curState.left) || 0));
+    const ratio = (total - left) / total;
+    const isRun = Boolean(curState.run);
+    const dotColor = isBreak ? 'var(--break)' : (curState.listColor || 'var(--accent)');
+
+    cardEl.classList.toggle('is-break', isBreak);
+    cardEl.classList.toggle('is-run', isRun);
+
+    const timeStr = fmtTime(left);
+    stdTime.textContent = timeStr;
+    miniTime.textContent = timeStr;
+
+    stdModeTag.hidden = !isBreak;
+    stdModeTag.textContent = curState.isLong ? 'Nghỉ dài' : 'Nghỉ';
+    skipBtn.hidden = !isBreak;
+
+    stdDot.style.background = dotColor;
+    miniDot.style.background = dotColor;
+
+    stdTaskName.textContent = curState.taskTitle || curState.task || (isBreak ? 'Giờ nghỉ ngơi' : 'Chưa chọn việc');
+
+    const subs = Array.isArray(curState.subtasks) ? curState.subtasks : [];
+    if (subs.length) {
+      const done = subs.filter((s) => s.d).length;
+      stdSubCnt.textContent = `${done}/${subs.length}`;
+      stdSubCnt.hidden = false;
     } else {
-      els.expTaskMeta.hidden = true;
+      stdSubCnt.hidden = true;
     }
 
-    renderPanels();
-    renderConfirm();
+    todayMinEl.textContent = `${Math.round(Number(curState.todayMin) || 0)}p`;
+    todayCntEl.textContent = String(Math.round(Number(curState.todayCount) || 0));
+
+    const ico = isRun ? PAUSE_ICO : PLAY_ICO;
+    stdPp.innerHTML = ico;
+    miniPp.innerHTML = ico;
+
+    ringFill.style.strokeDasharray = CIRC.toFixed(2);
+    ringFill.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
+
+    const angle = ratio * Math.PI * 2 - Math.PI / 2;
+    ringDot.setAttribute('cx', (30 + 24 * Math.cos(angle)).toFixed(2));
+    ringDot.setAttribute('cy', (30 + 24 * Math.sin(angle)).toFixed(2));
+    miniFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+
+    if (bubbleOpen) renderBubble();
   }
 
-  function askStop() {
-    if (state.mode === 'b') {
-      send({ type: 'stopSession', save: false });
-      return;
-    }
-    const elapsedMin = Math.round((Math.max(1, Number(state.total) || 1500) - Math.max(0, Number(state.left) || 0)) / 60);
-    const minrec = Number(state.minrec) || 0;
-    const canSave = elapsedMin >= 1 && elapsedMin >= minrec && !!state.recp;
-    const msg = elapsedMin < 1
-      ? 'Mới bắt đầu nên chưa đủ 1 phút để ghi nhận. Dừng và đặt lại đồng hồ?'
-      : elapsedMin < minrec
-        ? `Mới tập trung ${elapsedMin} phút (dưới mức tối thiểu ${minrec} phút). Dừng và bỏ phiên này?`
-        : !state.recp
-          ? 'Cài đặt hiện tại không lưu phiên kết thúc sớm. Dừng phiên này?'
-          : `Đã tập trung ${elapsedMin} phút. Lưu phiên vào thống kê và dừng lại?`;
-    pendingConfirm = {
-      msg,
-      okText: canSave ? 'Lưu & dừng' : 'Dừng, bỏ phiên',
-      okClass: canSave ? 'btn-pri' : 'btn-dng',
-      onOk: () => send({ type: 'stopSession', save: canSave }),
-    };
-    renderConfirm();
-  }
+  // Controls
+  stdPp.addEventListener('click', () => send('toggle'));
+  miniPp.addEventListener('click', () => send('toggle'));
+  skipBtn.addEventListener('click', () => send('skip'));
+  openBtn.addEventListener('click', () => send('openMain'));
+  closeBtn.addEventListener('click', () => send('close'));
 
-  function switchTaskInteractive(tid) {
-    if (!tid || tid === state.tid) {
-      expTab = 'sub';
-      subOpen = true;
-      renderPanels();
-      return;
-    }
-    const total = Math.max(1, Number(state.total) || 1500);
-    const left = Math.max(0, Math.min(total, Number(state.left) || 0));
-    const dirty = typeof state.dirty === 'boolean' ? state.dirty : (state.run || left < total);
-    if (!dirty) {
-      send({ type: 'switchTask', tid, force: false });
-      expTab = 'sub';
-      subOpen = true;
-      renderPanels();
-      return;
-    }
-    const target = (state.tasks || []).find(t => t.id === tid);
-    const label = target ? target.label : 'nhiệm vụ mới';
-    pendingConfirm = {
-      msg: `Đang có phiên dở. Bạn muốn lưu phiên cũ hay bỏ để chuyển sang “${label}”?`,
-      okText: 'Lưu & chuyển',
-      okClass: 'btn-pri',
-      discardText: 'Bỏ phiên cũ',
-      onOk: () => {
-        send({ type: 'switchTask', tid, force: true, savePrev: true });
-        expTab = 'sub';
-        subOpen = true;
-      },
-      onDiscard: () => {
-        send({ type: 'switchTask', tid, force: true, savePrev: false });
-        expTab = 'sub';
-        subOpen = true;
-      },
-    };
-    renderConfirm();
-  }
-
-  function switchModeInteractive(nextMode) {
-    if (nextMode === state.mode) return;
-    const total = Math.max(1, Number(state.total) || 1500);
-    const left = Math.max(0, Math.min(total, Number(state.left) || 0));
-    const dirty = typeof state.dirty === 'boolean' ? state.dirty : (state.run || left < total);
-    if (!dirty) {
-      send({ type: 'setMode', mode: nextMode, force: false });
-      return;
-    }
-    pendingConfirm = {
-      msg: 'Phiên hiện tại đang chạy dở sẽ được đặt lại khi đổi chế độ. Tiếp tục?',
-      okText: 'Đổi chế độ',
-      okClass: 'btn-dng',
-      onOk: () => send({ type: 'setMode', mode: nextMode, force: true }),
-    };
-    renderConfirm();
-  }
-
-  /* ---------- Event Bindings ---------- */
-  document.getElementById('stdPp').addEventListener('click', () => send('toggle'));
-  document.getElementById('miniPp').addEventListener('click', () => send('toggle'));
-  document.getElementById('expPp').addEventListener('click', () => send('toggle'));
-  document.getElementById('expMainPp').addEventListener('click', () => send('toggle'));
-
-  document.getElementById('skipBtn').addEventListener('click', () => send('skip'));
-  document.getElementById('expSkipBtn').addEventListener('click', () => send('skip'));
-
-  document.getElementById('stdStopBtn').addEventListener('click', () => {
-    openExpanded('sub');
-    askStop();
-  });
-  document.getElementById('expStopBtn').addEventListener('click', askStop);
-
-  document.getElementById('openBtn').addEventListener('click', () => send('openMain'));
-  document.getElementById('expOpenBtn').addEventListener('click', () => send('openMain'));
-  document.getElementById('closeBtn').addEventListener('click', () => window.FocusDesktop?.closeWidget?.() || send('close'));
-  document.getElementById('expCloseBtn').addEventListener('click', () => window.FocusDesktop?.closeWidget?.() || send('close'));
-
-  document.getElementById('toMiniBtn').addEventListener('click', () => applySize('mini', true));
-  document.getElementById('expToMiniBtn').addEventListener('click', () => applySize('mini', true));
-  document.getElementById('toStdBtn').addEventListener('click', () => applySize('std', true));
-  document.getElementById('expToStdBtn').addEventListener('click', () => applySize('std', true));
-  document.getElementById('toExpBtn').addEventListener('click', () => openExpanded('sub'));
-  document.getElementById('stdTaskBtn').addEventListener('click', () => openExpanded('sub'));
-
-  /* Mini area: drag if moved > 4px, click-in-place expands directly to detailed card */
-  (function setupMiniHit() {
-    const hit = document.getElementById('miniHit');
-    let tracking = false;
-    let moved = false;
-    let startX = 0, startY = 0, lastX = 0, lastY = 0;
-
-    hit.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
-      tracking = true;
-      moved = false;
-      startX = lastX = e.screenX;
-      startY = lastY = e.screenY;
-      hit.setPointerCapture?.(e.pointerId);
-    });
-
-    hit.addEventListener('pointermove', e => {
-      if (!tracking) return;
-      const totalDist = Math.hypot(e.screenX - startX, e.screenY - startY);
-      if (!moved && totalDist > 4) moved = true;
-      if (moved && !isLocked) {
-        const dx = e.screenX - lastX;
-        const dy = e.screenY - lastY;
-        if (dx || dy) {
-          window.FocusDesktop?.moveWidgetBy?.(dx, dy);
-          lastX = e.screenX;
-          lastY = e.screenY;
-        }
-      }
-    });
-
-    const endTrack = e => {
-      if (!tracking) return;
-      tracking = false;
-      hit.releasePointerCapture?.(e.pointerId);
-      if (!moved) {
-        openExpanded('sub');
-      }
-    };
-    hit.addEventListener('pointerup', endTrack);
-    hit.addEventListener('pointercancel', () => { tracking = false; });
-    hit.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openExpanded('sub');
-      }
-    });
-  })();
-
-  els.modeFocBtn.addEventListener('click', () => switchModeInteractive('f'));
-  els.modeBrkBtn.addEventListener('click', () => switchModeInteractive('b'));
-
-  document.getElementById('minDownBtn').addEventListener('click', () => {
-    const step = state.mode === 'f' ? 5 : 1;
-    const cur = state.mode === 'f' ? (Number(state.focusMin) || 25) : (Number(state.breakMin) || 5);
-    send({ type: 'setMinutes', mode: state.mode, minutes: Math.max(1, cur - step) });
-  });
-  document.getElementById('minUpBtn').addEventListener('click', () => {
-    const step = state.mode === 'f' ? 5 : 1;
-    const mx = state.mode === 'f' ? 180 : 60;
-    const cur = state.mode === 'f' ? (Number(state.focusMin) || 25) : (Number(state.breakMin) || 5);
-    send({ type: 'setMinutes', mode: state.mode, minutes: Math.min(mx, cur + step) });
+  stdTaskBtn.addEventListener('click', () => {
+    setBubbleOpen(!bubbleOpen);
   });
 
-  els.quickChips.addEventListener('click', e => {
-    const b = e.target.closest('[data-qmin]');
-    if (!b) return;
-    send({ type: 'setMinutes', mode: state.mode, minutes: Number(b.dataset.qmin) });
+  sizeToggleBtn.addEventListener('click', () => {
+    curMode = curMode === 'mini' ? 'std' : 'mini';
+    applyBodyClasses();
+    if (bubbleOpen) renderBubble();
+    syncWindowSizeNow();
   });
 
-  document.getElementById('expTaskBtn').addEventListener('click', () => {
-    if (expTab !== 'sub') {
-      expTab = 'sub';
-      subOpen = true;
-    } else {
-      subOpen = !subOpen;
-    }
-    renderPanels();
+  bubCloseBtn.addEventListener('click', () => setBubbleOpen(false));
+  bubSwitchBtn.addEventListener('click', () => {
+    bubbleTab = bubbleTab === 'pick' ? 'sub' : 'pick';
+    renderBubble();
   });
 
-  els.tabSubBtn.addEventListener('click', () => {
-    expTab = 'sub';
-    subOpen = true;
-    renderPanels();
-  });
-  els.tabTasksBtn.addEventListener('click', () => {
-    expTab = 'tasks';
-    renderPanels();
+  subList.addEventListener('click', (e) => {
+    const btn = e.target.closest('.sub-item');
+    if (!btn || !curState.tid) return;
+    const idx = Number(btn.dataset.idx);
+    if (!Number.isInteger(idx)) return;
+    send({ type: 'toggleSubtask', tid: curState.tid, idx });
   });
 
-  els.subList.addEventListener('click', e => {
-    const row = e.target.closest('[data-sub-idx]');
-    if (!row) return;
-    send({ type: 'toggleSubtask', tid: state.tid, idx: Number(row.dataset.subIdx) });
-  });
-
-  els.subAddForm.addEventListener('submit', e => {
+  subAddForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const txt = els.subAddInput.value.trim();
-    if (!txt || !state.tid) return;
-    send({ type: 'addSubtask', tid: state.tid, text: txt });
-    els.subAddInput.value = '';
-    els.subAddInput.focus();
+    const text = subInp.value.trim();
+    if (!text || !curState.tid) return;
+    send({ type: 'addSubtask', tid: curState.tid, text });
+    subInp.value = '';
+    subInp.focus();
   });
 
-  els.tasksList.addEventListener('click', e => {
-    const row = e.target.closest('[data-sw-id]');
-    if (!row) return;
-    switchTaskInteractive(row.dataset.swId);
+  pickList.addEventListener('click', (e) => {
+    const btn = e.target.closest('.pick-item');
+    if (!btn) return;
+    const tid = btn.dataset.tid;
+    if (!tid) return;
+    send({ type: 'switchTask', tid, force: true });
+    bubbleTab = 'sub';
+    renderBubble();
   });
 
-  els.confirmCancel.addEventListener('click', () => {
-    pendingConfirm = null;
-    renderConfirm();
+  // Mini hit: drag (>4px) moves window, tap/click (<=4px) toggles bubble
+  let dragState = null;
+  miniHit.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragState = {
+      id: e.pointerId,
+      startX: e.screenX,
+      startY: e.screenY,
+      lastX: e.screenX,
+      lastY: e.screenY,
+      moved: false,
+    };
+    try { miniHit.setPointerCapture(e.pointerId); } catch {}
   });
-  els.confirmOk.addEventListener('click', () => {
-    const fn = pendingConfirm?.onOk;
-    pendingConfirm = null;
-    renderConfirm();
-    fn?.();
+  miniHit.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.id) return;
+    const totalDist = Math.hypot(e.screenX - dragState.startX, e.screenY - dragState.startY);
+    if (totalDist > 4) dragState.moved = true;
+    if (dragState.moved && api?.moveWidgetBy) {
+      const dx = e.screenX - dragState.lastX;
+      const dy = e.screenY - dragState.lastY;
+      if (dx || dy) api.moveWidgetBy(dx, dy);
+    }
+    dragState.lastX = e.screenX;
+    dragState.lastY = e.screenY;
   });
-  els.confirmDiscard.addEventListener('click', () => {
-    const fn = pendingConfirm?.onDiscard;
-    pendingConfirm = null;
-    renderConfirm();
-    fn?.();
+  const endMiniPointer = (e) => {
+    if (!dragState || e.pointerId !== dragState.id) return;
+    const wasMoved = dragState.moved;
+    dragState = null;
+    try { miniHit.releasePointerCapture(e.pointerId); } catch {}
+    if (!wasMoved) setBubbleOpen(!bubbleOpen);
+  };
+  miniHit.addEventListener('pointerup', endMiniPointer);
+  miniHit.addEventListener('pointercancel', (e) => {
+    if (dragState && e.pointerId === dragState.id) dragState = null;
   });
 
-  els.cornerToggleBtn.addEventListener('click', () => {
-    cornerOpen = !cornerOpen;
-    els.cornerBar.hidden = !cornerOpen;
-    els.cornerToggleBtn.classList.toggle('on', cornerOpen);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && bubbleOpen) setBubbleOpen(false);
   });
 
-  els.cornerBar.addEventListener('click', e => {
-    const b = e.target.closest('[data-corner]');
-    if (!b) return;
-    const corner = b.dataset.corner;
-    applyCorner(corner);
-    window.FocusDesktop?.snapWidget?.(corner);
-  });
-
-  els.lockBtn.addEventListener('click', () => {
-    const next = !isLocked;
-    applyLocked(next);
-    window.FocusDesktop?.setWidgetLocked?.(next);
-  });
-
-  const qSize = new URLSearchParams(location.search).get('size');
-  if (qSize === 'mini' || qSize === 'std' || qSize === 'expanded') applySize(qSize);
-
+  applyBodyClasses();
   render();
 
-  if (window.FocusDesktop) {
-    window.FocusDesktop.onTimerState?.(render);
-    window.FocusDesktop.onWidgetSize?.(s => applySize(s, false));
-    window.FocusDesktop.onWidgetLocked?.(applyLocked);
-    window.FocusDesktop.onWidgetCorner?.(applyCorner);
-    window.FocusDesktop.getInitialState?.().then(init => {
+  if (api) {
+    api.onTimerState?.((state) => {
+      if (state && typeof state === 'object') {
+        curState = { ...curState, ...state };
+        render();
+      }
+    });
+    api.onWidgetSize?.((size) => {
+      if (size === 'mini' || size === 'std') {
+        curMode = size;
+        applyBodyClasses();
+      }
+    });
+    api.onWidgetDir?.((dir) => {
+      if (dir === 'up' || dir === 'down') {
+        curDir = dir;
+        applyBodyClasses();
+      }
+    });
+    api.onWidgetAlign?.((align) => {
+      if (align === 'left' || align === 'right') {
+        curAlign = align;
+        applyBodyClasses();
+      }
+    });
+    api.getInitialState?.().then((init) => {
       if (!init) return;
-      if (init.size) applySize(init.size, false);
-      if (typeof init.locked === 'boolean') applyLocked(init.locked);
-      if (init.corner !== undefined) applyCorner(init.corner);
-      if (init.state) render(init.state);
+      if (init.size === 'mini' || init.size === 'std') curMode = init.size;
+      if (init.dir === 'up' || init.dir === 'down') curDir = init.dir;
+      if (init.align === 'left' || init.align === 'right') curAlign = init.align;
+      if (init.state && typeof init.state === 'object') curState = { ...curState, ...init.state };
+      applyBodyClasses();
+      render();
     }).catch(() => {});
   }
 })();

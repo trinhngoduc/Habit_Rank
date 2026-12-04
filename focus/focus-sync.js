@@ -7,6 +7,24 @@ const status=(m,k='cloud')=>{const el=$('#sync');if(el)el.innerHTML=ic(k)+`<span
 const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||Object.keys(s.cfg||{}).length>1||(s.cfg&&s.cfg.f!==25)));
 const syncComparable=s=>{const c={...norm(s)};delete c.upd;return JSON.stringify(c)};
 const ref=()=>fb.F.doc(fb.db,'focus',user.uid);
+function reportFirestoreError(error,operationType,path){
+ const u=fb?.auth?.currentUser;
+ const errInfo={
+  error:error instanceof Error?error.message:String(error),
+  authInfo:{
+   userId:u?.uid||null,
+   email:u?.email||null,
+   emailVerified:u?.emailVerified??null,
+   isAnonymous:u?.isAnonymous??null,
+   tenantId:u?.tenantId||null,
+   providerInfo:(u?.providerData||[]).map(p=>({providerId:p.providerId,email:p.email}))
+  },
+  operationType,
+  path
+ };
+ console.error('Firestore Error: ',JSON.stringify(errInfo));
+ return errInfo;
+}
 function applyRemoteData(d,remoteRev,msg='Đã đồng bộ'){
  S=norm(d);localStorage.setItem(KEY,JSON.stringify(S));
  syncMeta={uid:user?.uid||null,rev:remoteRev,dirty:false};saveSyncMeta();
@@ -75,7 +93,7 @@ async function push(){
   syncMeta={uid,rev:res?.rev??syncMeta.rev+1,dirty:false};saveSyncMeta();
   status('Đã đồng bộ','cloudCheck');
   return true;
- }catch(e){status('Lỗi đồng bộ','cloudOff');return false}
+ }catch(e){reportFirestoreError(e,'write',user?'focus/'+user.uid:'focus');status('Lỗi đồng bộ','cloudOff');return false}
 }
 async function pull(){
  if(!user||!fb||resolvingConflict)return false;
@@ -112,26 +130,39 @@ async function pull(){
   }
   await resolveFocusConflict(d,remoteRev);
   return true;
- }catch(e){syncReady=false;status('Lỗi Firestore','cloudOff');return false}
+ }catch(e){reportFirestoreError(e,'get',user?'focus/'+user.uid:'focus');syncReady=false;status('Lỗi Firestore','cloudOff');return false}
 }
 let fbPromise=null;
+async function testFirestoreConnection(){
+ if(!fb)return;
+ try{
+  await fb.F.getDocFromServer(fb.F.doc(fb.db,'test','connection'));
+ }catch(error){
+  if(error instanceof Error&&error.message.includes('the client is offline')){
+   console.error('Please check your Firebase configuration.');
+  }
+ }
+}
 function cloudInit(){
  if(fbPromise)return fbPromise;
  fbPromise=(async()=>{
   try{
    if(!CFG){
-    const r=await fetch('/api/firebase-config'),d=r.ok?await r.json():null;
+    const r=await fetch('/api/firebase-config',{cache:'no-store'}),d=r.ok?await r.json():null;
     if(!d?.configured||!d.config?.apiKey){status('Ngoại tuyến','cloudOff');return}
     CFG=d.config;
    }
    const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
-   const app=A_.initializeApp(CFG);fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};
+   const app=A_.initializeApp(CFG);
+   const db=CFG.firestoreDatabaseId?F.getFirestore(app,CFG.firestoreDatabaseId):F.getFirestore(app);
+   fb={Au,F,auth:Au.getAuth(app),db};
+   void testFirestoreConnection();
    Au.onAuthStateChanged(fb.auth,u=>{
     user=u;syncReady=false;clearTimeout(saveT);saveT=0;unlisten();
     status(u?(u.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập',u?'cloud':'cloud');
     if(u)pull().then(ok=>{if(ok)listen()});
    });
-  }catch(e){status('Ngoại tuyến','cloudOff')}
+  }catch(e){fb=null;status('Ngoại tuyến','cloudOff')}
  })();
  return fbPromise;
 }
@@ -153,7 +184,7 @@ function listen(){
    if(!syncMeta.dirty)applyRemote(d,remoteRev);
    else void resolveFocusConflict(d,remoteRev);
   }
- },()=>status('Mất kết nối','cloudOff'));
+ },err=>{reportFirestoreError(err,'get',user?'focus/'+user.uid:'focus');status('Mất kết nối','cloudOff')});
 }
 function unlisten(){if(unsub){unsub();unsub=null}}
 function applyRemote(d,remoteRev=syncMeta.rev){
@@ -164,8 +195,8 @@ function applyRemote(d,remoteRev=syncMeta.rev){
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render();remind()}}catch(_){}}});
 function cloudSave(){if(!user||!fb||!syncReady||resolvingConflict)return;clearTimeout(saveT);saveT=setTimeout(()=>{void push()},900)}
 async function cloudBtn(){
- if(!fb)await cloudInit();
- if(!fb)return;
+ if(!fb){fbPromise=null;await cloudInit();}
+ if(!fb){toast('Chưa kết nối được dịch vụ đồng bộ Firebase. Dữ liệu vẫn đang lưu trên máy.','warn',4500);return}
  try{
   if(user){
    if(await uiConfirm('Đăng xuất khỏi đồng bộ?','Dữ liệu vẫn còn trên máy này, chỉ ngừng đồng bộ lên đám mây.','Đăng xuất')){
