@@ -1,0 +1,310 @@
+:root {
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light;
+      --bg: #EDF0F3;
+      --card: #FFFFFF;
+      --ink: #17222D;
+      --mut: #64748B;
+      --line: #DCE3EA;
+      --empty: #E6EBF0;
+      --ok: #12A37F;
+      --fire: #FF6A2B;
+      --freeze: #0EA5E9;
+      --freezebg: #E0F2FE;
+      --warn: #FFF1E8;
+      --warnt: #9A3F12;
+      --r1: #B87333;
+      --r2: #8FA3B8;
+      --r3: #F2B705;
+      --r4: #00B4D8;
+      --r5: #E6192E;
+      --r6: #FF6B00;
+      --main-max: 560px;
+      --main-pad: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme=light]) {
+        color-scheme: dark;
+        --bg: #0D131A;
+        --card: #161F29;
+        --ink: #EEF3F8;
+        --mut: #8FA0B2;
+        --line: #263340;
+        --empty: #202D3A;
+        --freezebg: #0C2D42;
+        --warn: #382115;
+        --warnt: #FFB48A;
+      }
+    }
+
+    :root[data-theme=dark] {
+      color-scheme: dark;
+      --bg: #0D131A;
+      --card: #161F29;
+      --ink: #EEF3F8;
+      --mut: #8FA0B2;
+      --line: #263340;
+      --empty: #202D3A;
+      --freezebg: #0C2D42;
+      --warn: #382115;
+      --warnt: #FFB48A;
+    }
+
+    html {
+      height: 100%;
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 14.5px/1.35 "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+      min-height: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    main {
+      max-width: var(--main-max);
+      margin: 0 auto;
+      padding: 12px var(--main-pad) 84px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    /* Header & Toolbar */
+    .hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .hdr > div:first-child {
+      min-width: 0;
+    }
+
+    .date {
+      color: var(--mut);
+      font-size: 12px;
+      margin: 0;
+      text-transform: capitalize;
+    }
+
+    h1 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+      line-height: 1.15;
+    }
+
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .settings-menu {
+      position: relative;
+    }
+
+    .settings-trigger {
+      list-style: none;
+      border-radius: 50%;
+    }
+
+    .settings-trigger::-webkit-details-marker {
+      display: none;
+    }
+
+    .settings-menu[open] > .settings-trigger {
+      background: var(--empty);
+      border-color: var(--mut);
+    }
+
+    .settings-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 25;
+      display: flex;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      box-shadow: 0 8px 24px #0002;
+    }
+
+    .settings-action {
+      all: unset;
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1.5px solid var(--line);
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .settings-action:hover {
+      background: var(--empty);
+      transform: scale(1.05);
+    }
+
+    .settings-action.on {
+      border-color: var(--freeze);
+      background: var(--freezebg);
+      color: var(--freeze);
+    }
+
+    .settings-action:active {
+      transform: scale(0.94);
+    }
+
+    .settings-popover #globalFreezeTxt {
+      display: inline;
+    }
+
+    .sync-status {
+      margin: -2px 2px 7px;
+      color: var(--mut);
+      font-size: 11px;
+      text-align: right;
+    }
+
+    #syncStatus {
+      display: none !important;
+    }
+
+    .sync-status:empty {
+      display: none;
+    }
+
+    .sync-status.error {
+      color: var(--warnt);
+    }
+
+    @media (max-width: 400px) {
+      .tools {
+        width: 100%;
+      }
+
+      #globalFreezeTxt {
+        display: none;
+      }
+    }
+
+    .tbtn {
+      all: unset;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: transform 0.15s, border-color 0.2s, background 0.2s;
+    }
+
+    .tbtn.sq {
+      width: 32px;
+      padding: 0;
+      font-size: 14px;
+    }
+
+    /* Nút Đồng bộ dùng SVG, căn giữa tuyệt đối */
+    #syncBtn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sync-icon,
+    .sync-spinner {
+      display: block;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .sync-spinner {
+      animation: atomicSyncSpin 0.7s linear infinite;
+    }
+
+    #syncBtn.syncing {
+      min-width: 40px;
+      cursor: progress;
+      opacity: 0.9;
+    }
+
+    #syncBtn.syncing::before,
+    #syncBtn.syncing::after {
+      content: none !important;
+      display: none !important;
+    }
+
+    @keyframes atomicSyncSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sync-spinner {
+        animation-duration: 1.4s;
+      }
+    }
+
+    .tbtn.on {
+      background: var(--freezebg);
+      border-color: var(--freeze);
+      color: var(--freeze);
+    }
+
+    .tbtn:active {
+      transform: scale(0.94);
+    }
+

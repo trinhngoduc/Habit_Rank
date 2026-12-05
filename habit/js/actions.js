@@ -1,0 +1,1153 @@
+import {
+  RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES,
+  FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, today, tk, mondayOf,
+  bonusTxt, flameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
+} from "./core.js";
+import { sh } from "./svg.js";
+import {
+  habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
+  isFrozen, weekStats, isDue, getFreezeCountThisWeek, canFreeze,
+  canGlobalRest, calc, calcCareer, bestRank
+} from "./logic.js";
+import {
+  toast, burst, uiConfirm, updateModalScrollLock, renderRankGallery,
+  holdThenSettle, showPromotion, closePromotion
+} from "./ui.js";
+import { scheduleCloudSave, save } from "./sync.js";
+import { render, renderStats } from "./views.js";
+
+// ---- Logic Ghi Log & Hiệu Ứng ----
+export function setLog(h, k, rank) {
+  const l = h.logs[k];
+  if (l && !l.frozen && !l.skipped && (h.type === "simple" || l.rank === rank)) {
+    delete h.logs[k];
+    scheduleCloudSave();
+    return false;
+  }
+  h.logs[k] = { rank: h.type === "ranked" ? rank : null, frozen: false, skipped: false };
+  if (k === tk) holdThenSettle(h.id);
+  scheduleCloudSave();
+  return true;
+}
+
+export function celebrate(h, k, rect, pb, pc, prevInfo) {
+  const l = h.logs[k];
+  const s = calc(h);
+  const eq = s.cur, pe = pc;
+  const rk = h.type === "ranked";
+  const career = calcCareer();
+  const curInfo = career.info;
+  burst(rect, rk ? `var(--r${l.rank})` : "#12A37F");
+  const dueNow = store.habits.filter(x => isDue(x, today) || isDone(x, tk));
+  if (prevInfo && curInfo.lv > prevInfo.lv) {
+    const promoted = curInfo.title !== prevInfo.title;
+    showPromotion(curInfo, promoted, career.xp);
+  } else if (rk && l.rank > pb && pb > 0) {
+    toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
+  } else if (flameTier(eq) > flameTier(pe) && flameTier(eq) >= 2) {
+    const ft = flameTier(eq);
+    toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
+  } else if (k === tk && dueNow.length && dueNow.some(x => isDone(x, tk)) && dueNow.every(x => isDone(x, tk) || isFrozen(x, tk) || isSkipped(x, tk))) {
+    toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
+  }
+}
+
+// ---- Bảng chọn Quân công (bottom sheet) ----
+export function openRankSheet(h, k, rect) {
+  store.sheetCtx = { id: h.id, k, rect };
+  const crit = Array.isArray(h.criteria) ? h.criteria : [];
+  const done = isDone(h, k);
+  const cur = done ? (h.logs[k].rank || 0) : 0;
+  $("rsDate").textContent = k === tk ? "Hôm nay" : `Ngày ${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`;
+  $("rsTitle").textContent = `${h.icon || "✨"} ${h.name}`;
+  $("rsList").innerHTML = RANKS.map((r, i) => {
+    const c = String(crit[i] || "").trim();
+    return `<button class="rs-row${cur === i + 1 ? " on" : ""}" type="button" data-rsr="${i + 1}">
+      ${sh(i + 1)}
+      <span class="rs-txt"><b>${r}</b><small class="${c ? "" : "empty"}">${c ? escapeHtml(c) : "Chưa đặt nhiệm vụ cho mức này"}</small></span>
+      <em>+${RANK_XP[i]}</em>
+    </button>`;
+  }).join("");
+  $("rsClear").hidden = !done;
+  $("rsNote").hidden = crit.some(c => String(c || "").trim());
+  $("rankSheet").hidden = false;
+  updateModalScrollLock();
+}
+
+export function closeRankSheet() {
+  $("rankSheet").hidden = true;
+  store.sheetCtx = null;
+  updateModalScrollLock();
+}
+
+// ---- Kéo thả thói quen (Drag & Drop) ----
+function updatePlaceholder() {
+  if (!store.dragState || !store.dragState.isDragging) return;
+  const ph = document.getElementById("drag-placeholder");
+  if (!ph) return;
+
+  const cardCenterY = store.dragState.rect.top + store.dragState.deltaY + store.dragState.rect.height / 2;
+  const cards = Array.from($("list").querySelectorAll(".habit-card:not(.is-dragging):not(.off-today)"));
+  let target = null;
+  let after = false;
+
+  for (const c of cards) {
+    const cRect = c.getBoundingClientRect();
+    const cCenter = cRect.top + cRect.height / 2;
+    if (cardCenterY > cCenter) {
+      target = c;
+      after = true;
+    } else {
+      if (!target) {
+        target = c;
+        after = false;
+      }
+      break;
+    }
+  }
+
+  if (!target && cards.length) {
+    target = cards[cards.length - 1];
+    after = true;
+  }
+
+  if (target) {
+    if (after) target.after(ph);
+    else target.before(ph);
+  }
+}
+
+function startDrag() {
+  const { card, rect } = store.dragState;
+  const ph = document.createElement("div");
+  ph.id = "drag-placeholder";
+  ph.style.height = `${rect.height}px`;
+  ph.style.marginBottom = getComputedStyle(card).marginBottom;
+  ph.style.borderRadius = getComputedStyle(card).borderRadius;
+  ph.style.background = "var(--bg)";
+  ph.style.border = "1.5px dashed var(--line)";
+  card.before(ph);
+
+  card.style.position = "fixed";
+  card.style.top = `${rect.top}px`;
+  card.style.left = `${rect.left}px`;
+  card.style.width = `${rect.width}px`;
+  card.style.zIndex = "1000";
+  card.style.pointerEvents = "none";
+  card.style.opacity = "0.95";
+  card.style.boxShadow = "0 10px 30px rgba(0,0,0,0.25)";
+  card.style.transform = "scale(1.02)";
+  card.style.transition = "none";
+  card.classList.add("is-dragging");
+
+  document.body.classList.add("is-dragging-active");
+  if (navigator.vibrate) navigator.vibrate(18);
+
+  store.dragState.scrollTimer = setInterval(() => {
+    if (!store.dragState || !store.dragState.isDragging) return;
+    const y = store.dragState.lastY, edge = 90, vh = window.innerHeight;
+    let dy = 0;
+    if (y < edge) dy = -Math.ceil((edge - y) / 6);
+    else if (y > vh - edge) dy = Math.ceil((y - (vh - edge)) / 6);
+    if (dy) {
+      window.scrollBy(0, dy);
+      updatePlaceholder();
+    }
+  }, 16);
+}
+
+function finishDrag() {
+  const { card } = store.dragState;
+  clearInterval(store.dragState.scrollTimer);
+  const ph = document.getElementById("drag-placeholder");
+
+  if (ph) {
+    ph.before(card);
+    ph.remove();
+  }
+
+  card.style.position = "";
+  card.style.top = "";
+  card.style.left = "";
+  card.style.width = "";
+  card.style.zIndex = "";
+  card.style.pointerEvents = "";
+  card.style.opacity = "";
+  card.style.boxShadow = "";
+  card.style.transform = "";
+  card.style.transition = "";
+  card.classList.remove("is-dragging");
+
+  document.body.classList.remove("is-dragging-active");
+
+  const habits = store.habits;
+  const ids = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)")).map(c => c.dataset.habitId);
+  const dragId = card.dataset.habitId;
+  const at = ids.indexOf(dragId);
+  const from = habits.findIndex(h => h.id === dragId);
+  if (from >= 0 && at >= 0) {
+    const [moved] = habits.splice(from, 1);
+    let to = ids[at + 1] ? habits.findIndex(h => h.id === ids[at + 1]) : -1;
+    if (to < 0 && ids[at - 1]) {
+      const p = habits.findIndex(h => h.id === ids[at - 1]);
+      to = p < 0 ? -1 : p + 1;
+    }
+    habits.splice(to < 0 ? habits.length : to, 0, moved);
+  }
+
+  render();
+  scheduleCloudSave();
+  toast("Đã di chuyển thói quen");
+}
+
+// ---- Modals (Reset / Help / Gallery / Add / Edit) ----
+function renderDiff(id, val) {
+  $(id).querySelectorAll(".opt").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === val));
+}
+
+function buildCritInputs(container, values = []) {
+  container.innerHTML = RANKS.map((r, i) => `
+    <div class="crit-item">
+      <span>${r}</span>
+      <input type="text" data-ci="${i}" value="${values[i] || ""}" placeholder="vd: ${(i + 1) * 10}p">
+    </div>`).join("");
+}
+
+function renderResetHistory() {
+  const history = $("resetHistory");
+  history.replaceChildren();
+  if (!store.careerResetHistory.length) {
+    const empty = document.createElement("p");
+    empty.className = "reset-empty";
+    empty.textContent = "Chưa có lần reset nào.";
+    history.append(empty);
+    return;
+  }
+
+  [...store.careerResetHistory].reverse().forEach(entry => {
+    const row = document.createElement("div");
+    row.className = `reset-entry${entry.undoneAt ? " is-undone" : ""}`;
+
+    const copy = document.createElement("div");
+    copy.className = "reset-entry-copy";
+    const title = document.createElement("strong");
+    title.textContent = `Cấp ${entry.fromLevel} · ${entry.fromTitle}`;
+    const date = document.createElement("span");
+    date.textContent = `${new Date(entry.at).toLocaleString("vi-VN")} · Bắt đầu lại ${new Date(`${entry.startKey}T00:00:00`).toLocaleDateString("vi-VN")}`;
+    copy.append(title, date);
+
+    const undo = document.createElement("button");
+    undo.className = "tbtn reset-undo";
+    undo.type = "button";
+    undo.textContent = entry.undoneAt ? "Đã hoàn tác" : "Hoàn tác";
+    undo.disabled = !!entry.undoneAt;
+    undo.setAttribute("aria-label", `Hoàn tác lần reset cấp ${entry.fromLevel}`);
+    undo.onclick = () => undoCareerReset(entry.id);
+
+    row.append(copy, undo);
+    history.append(row);
+  });
+}
+
+function openResetModal() {
+  renderResetHistory();
+  $("resetModal").hidden = false;
+  updateModalScrollLock();
+  requestAnimationFrame(() => $("closeReset").focus());
+}
+
+function closeResetModal() {
+  $("resetModal").hidden = true;
+  updateModalScrollLock();
+  $("settingsBtn").focus();
+}
+
+async function resetCareerProgress() {
+  const career = calcCareer();
+  const firstConfirm = await uiConfirm(
+    `Bạn có chắc muốn reset từ Cấp ${career.info.lv} · ${career.info.full} về cấp thấp nhất không?\n\nThói quen và toàn bộ nhật ký sẽ được giữ nguyên.`,
+    { title: "Reset quân hàm", icon: "↻", okText: "Tiếp tục", danger: true }
+  );
+  if (!firstConfirm) return;
+
+  const secondConfirm = await uiConfirm(
+    "Quân công và Điểm kỷ luật sẽ bắt đầu tính lại từ hôm nay, các thói quen bạn tích từ bây giờ sẽ được tính. Bạn có chắc chắn muốn tiếp tục?",
+    { title: "Xác nhận lần cuối", icon: "⚠️", okText: "Reset ngay", danger: true }
+  );
+  if (!secondConfirm) return;
+
+  const at = Date.now();
+  const startKey = tk;
+  store.careerResetHistory = normalizeCareerResetHistory([...store.careerResetHistory, {
+    id: `${at}-${Math.random().toString(36).slice(2, 8)}`,
+    at,
+    startKey,
+    previousStartKey: store.careerStartKey,
+    fromLevel: career.info.lv,
+    fromTitle: career.info.full,
+    fromXp: career.xp,
+    fromMerit: career.merit,
+    undoneAt: null
+  }]);
+  store.careerStartKey = startKey;
+  save();
+  render();
+  renderResetHistory();
+  toast("Đã reset quân hàm về cấp thấp nhất");
+}
+
+async function undoCareerReset(id) {
+  const index = store.careerResetHistory.findIndex(entry => entry.id === id);
+  if (index < 0 || store.careerResetHistory[index].undoneAt) return;
+
+  const laterActiveResets = store.careerResetHistory.slice(index + 1).filter(entry => !entry.undoneAt).length;
+  const message = laterActiveResets
+    ? `Hoàn tác lần reset này cũng vô hiệu hóa ${laterActiveResets} lần reset mới hơn. Thói quen và nhật ký vẫn được giữ nguyên. Tiếp tục?`
+    : "Hoàn tác lần reset này và khôi phục mốc quân hàm trước đó? Thói quen và nhật ký vẫn được giữ nguyên.";
+  if (!(await uiConfirm(message, { title: "Hoàn tác reset", icon: "↩️", okText: "Hoàn tác" }))) return;
+
+  const undoneAt = Date.now();
+  store.careerStartKey = store.careerResetHistory[index].previousStartKey;
+  store.careerResetHistory = store.careerResetHistory.map((entry, entryIndex) =>
+    entryIndex >= index && !entry.undoneAt ? { ...entry, undoneAt } : entry
+  );
+  save();
+  render();
+  renderResetHistory();
+  toast(laterActiveResets ? "Đã hoàn tác lần reset và các lần sau đó" : "Đã hoàn tác lần reset");
+}
+
+let helpReturnFocus = null;
+function openHelpModal() {
+  const { merit } = calcCareer();
+  const curTier = merit >= 85 ? "flow" : merit >= 60 ? "steady" : merit >= 35 ? "rusted" : "accused";
+  $("helpTiers").querySelectorAll(".help-row").forEach(row => {
+    row.classList.toggle("active", row.dataset.tier === curTier);
+  });
+  helpReturnFocus = $("settingsMenu").contains(document.activeElement)
+    ? $("settingsBtn")
+    : document.activeElement;
+  $("helpModal").hidden = false;
+  updateModalScrollLock();
+  requestAnimationFrame(() => $("closeHelp").focus());
+}
+
+function closeHelpModal() {
+  $("helpModal").hidden = true;
+  updateModalScrollLock();
+  const target = helpReturnFocus;
+  helpReturnFocus = null;
+  if (target instanceof HTMLElement && target.isConnected) target.focus();
+  else $("helpBtn").focus();
+}
+
+let rankGalleryReturnFocus = null;
+function openRankGalleryModal() {
+  renderRankGallery();
+  rankGalleryReturnFocus = document.activeElement;
+  $("rankGalleryModal").hidden = false;
+  updateModalScrollLock();
+  requestAnimationFrame(() => $("closeRankGallery").focus());
+}
+
+function closeRankGalleryModal() {
+  $("rankGalleryModal").hidden = true;
+  updateModalScrollLock();
+  const target = rankGalleryReturnFocus;
+  rankGalleryReturnFocus = null;
+  if (target instanceof HTMLElement && target.isConnected) target.focus();
+}
+
+function renderDaySelector(containerId, selectedDays) {
+  $(containerId).innerHTML = DAYS.map((label, day) => `
+    <button type="button" class="day-btn${selectedDays.includes(day) ? " on" : ""}" data-day="${day}" aria-pressed="${selectedDays.includes(day)}">
+      ${label}
+    </button>
+  `).join("");
+}
+
+function renderSched(p, mode, n) {
+  $(p + "Sched").querySelectorAll("[data-sm]").forEach(b => b.classList.toggle("on", b.dataset.sm === mode));
+  $(p + "DaysWrap").hidden = mode === "weekly";
+  $(p + "WeeklyWrap").hidden = mode !== "weekly";
+  $(p + "WeeklyN").querySelectorAll("[data-wn]").forEach(b => b.classList.toggle("on", Number(b.dataset.wn) === n));
+}
+
+function renderSlot(p, v) {
+  $(p + "Slot").querySelectorAll("[data-sl]").forEach(b => b.classList.toggle("on", b.dataset.sl === v));
+}
+
+function openAddModal() {
+  store.newMode = "days"; store.newWeekly = 3; store.newSlot = "";
+  $("addTime").value = "";
+  renderSched("add", store.newMode, store.newWeekly);
+  renderSlot("add", store.newSlot);
+  $("nm").value = "";
+  $("startDate").max = tk;
+  $("startDate").value = tk;
+  $("addIconInput").value = "";
+  store.nt = "simple";
+  store.newDays = [...ALL_DAYS];
+  renderDaySelector("addDaysSelector", store.newDays);
+  $("types").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === store.nt));
+  $("addCritWrap").hidden = true;
+  store.newDiff = 1;
+  renderDiff("addDiff", store.newDiff);
+  $("addDiffWrap").hidden = false;
+  buildCritInputs($("addCritGrid"));
+  $("addModal").hidden = false;
+  updateModalScrollLock();
+  requestAnimationFrame(() => $("nm").focus());
+}
+
+function closeAddModal() {
+  $("addModal").hidden = true;
+  updateModalScrollLock();
+  $("addbtn").focus();
+}
+
+function addHabit() {
+  const v = $("nm").value.trim();
+  if (!v) return $("nm").focus();
+  const startDate = $("startDate").value || tk;
+  if (startDate > tk) {
+    toast("Ngày bắt đầu không thể ở tương lai");
+    return $("startDate").focus();
+  }
+  const criteria = Array.from($("addCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
+  store.habits.push({
+    id: "h" + Date.now(),
+    createdAt: tk,
+    startDate,
+    icon: $("addIconInput").value.trim() || "✨",
+    days: store.newMode === "weekly" || store.newDays.length === ALL_DAYS.length ? [] : [...store.newDays],
+    weekly: store.newMode === "weekly" ? store.newWeekly : 0,
+    slot: store.newSlot,
+    time: $("addTime").value || "",
+    name: v,
+    type: store.nt,
+    criteria,
+    difficulty: store.nt === "simple" ? store.newDiff : 1,
+    logs: {}
+  });
+  closeAddModal();
+  render();
+  scheduleCloudSave();
+  toast("Đã thêm thói quen mới");
+}
+
+function openEditModal(h) {
+  store.editingId = h.id;
+  $("editIconInput").value = h.icon || "✨";
+  store.editDays = Array.isArray(h.days)
+    ? [...new Set(h.days.filter(day => Number.isInteger(day) && day >= 0 && day < DAYS.length))]
+    : [];
+  if (!store.editDays.length) store.editDays = [...ALL_DAYS];
+  store.editDays.sort((a, b) => a - b);
+  renderDaySelector("editDaysSelector", store.editDays);
+  store.editMode = isWeekly(h) ? "weekly" : "days";
+  store.editWeekly = isWeekly(h) ? h.weekly : 3;
+  renderSched("edit", store.editMode, store.editWeekly);
+  store.editSlot = slotOf(h);
+  renderSlot("edit", store.editSlot);
+  $("editTime").value = h.time || "";
+  store.editType = h.type || "simple";
+  $("editNm").value = h.name;
+  $("editStartDate").max = tk;
+  $("editStartDate").value = habitStartKey(h);
+  $("editTypes").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === store.editType));
+  $("editCritWrap").hidden = store.editType !== "ranked";
+  store.editDiff = h.difficulty || 1;
+  renderDiff("editDiff", store.editDiff);
+  $("editDiffWrap").hidden = store.editType === "ranked";
+  buildCritInputs($("editCritGrid"), h.criteria || []);
+  $("editModal").hidden = false;
+  updateModalScrollLock();
+  $("editNm").focus();
+}
+
+// ---- Nhắc giờ (Notifications & Reminders) ----
+const notifSupported = () => "Notification" in window && "serviceWorker" in navigator;
+const notifOn = () => notifSupported() && localStorage.getItem(NOTIF_KEY) === "1" && Notification.permission === "granted";
+const canTrigger = () => notifSupported() && "showTrigger" in Notification.prototype && typeof TimestampTrigger !== "undefined";
+
+function reminderPlan() {
+  const out = [], now = Date.now();
+  for (let i = 0; i < 3; i++) {
+    const d = add(today, i), k = key(d);
+    if (store.globalRest[k]) continue;
+    store.habits.forEach(h => {
+      if (!h.time || k < habitStartKey(h)) return;
+      if (isWeekly(h)) {
+        if (isSkipped(h, k)) return;
+        const ws = weekStats(h, d);
+        if (ws.target > 0 && ws.count >= ws.target) return;
+      } else if (!isScheduled(h, d) || isFrozen(h, k) || isSkipped(h, k)) return;
+      if (i === 0 && isDone(h, tk)) return;
+      const [hh, mm] = h.time.split(":").map(Number);
+      const ts = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0).getTime();
+      if (ts <= now + 3000) return;
+      out.push({
+        tag: `hr:${h.id}:${k}`, ts,
+        title: `${h.icon || "✨"} ${h.name}`,
+        body: h.type === "ranked" ? "Đến giờ rồi, chọn mức Quân công hôm nay nhé." : "Đến giờ rồi, tick thôi!"
+      });
+    });
+  }
+  return out;
+}
+
+async function clearReminders(reg) {
+  store.inAppTimers.forEach(clearTimeout);
+  store.inAppTimers = [];
+  try {
+    const list = await reg.getNotifications({ includeTriggered: true });
+    list.filter(n => (n.tag || "").startsWith("hr:")).forEach(n => n.close());
+  } catch { /* trình duyệt không hỗ trợ includeTriggered */ }
+}
+
+async function syncReminders() {
+  if (!notifOn()) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return;
+  await clearReminders(reg);
+  const plan = reminderPlan();
+  const opts = p => ({ tag: p.tag, body: p.body, icon: "icon-192.png", badge: "icon-192.png", data: { url: "./index.html" } });
+  if (canTrigger()) {
+    for (const p of plan) {
+      try { await reg.showNotification(p.title, { ...opts(p), showTrigger: new TimestampTrigger(p.ts) }); } catch { /* bỏ qua */ }
+    }
+  } else {
+    plan.filter(p => p.ts - Date.now() < 12 * 3600e3).forEach(p => {
+      store.inAppTimers.push(setTimeout(() => reg.showNotification(p.title, opts(p)).catch(() => {}), p.ts - Date.now()));
+    });
+  }
+}
+
+export function scheduleReminders() {
+  clearTimeout(store.reminderT);
+  store.reminderT = setTimeout(() => { syncReminders().catch(() => {}); }, 800);
+}
+
+function updateNotifBtn() {
+  const on = notifOn();
+  const b = $("notifBtn");
+  b.classList.toggle("on", on);
+  b.title = on ? "Nhắc giờ: đang bật (bấm để tắt)" : "Bật nhắc giờ cho thói quen";
+  b.setAttribute("aria-pressed", on);
+}
+
+// ---- Gắn toàn bộ Event Listeners ----
+export function initActions() {
+  // Drag & drop
+  $("list").addEventListener("pointerdown", e => {
+    if (store.onlyDone) return;
+    const handle = e.target.closest("[data-drag-handle]");
+    const cardEl = handle?.closest(".habit-card");
+    if (!cardEl || cardEl.classList.contains("off-today") || e.target.closest("button") || e.target.closest("details")) return;
+    if (!e.isPrimary || e.button !== 0) return;
+
+    const rect = cardEl.getBoundingClientRect();
+    const state = {
+      card: cardEl,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      rect,
+      isDragging: false,
+      offsetY: e.clientY - rect.top,
+      deltaY: 0,
+      timer: null,
+      lastY: e.clientY
+    };
+
+    state.timer = setTimeout(() => {
+      if (store.dragState !== state) return;
+      state.isDragging = true;
+      startDrag();
+    }, e.pointerType === "touch" ? 280 : 200);
+
+    store.dragState = state;
+  });
+
+  document.addEventListener("pointermove", e => {
+    if (!store.dragState || e.pointerId !== store.dragState.pointerId) return;
+    if (!store.dragState.isDragging) {
+      if (Math.hypot(e.clientX - store.dragState.startX, e.clientY - store.dragState.startY) > 8) {
+        clearTimeout(store.dragState.timer);
+        store.dragState = null;
+      }
+      return;
+    }
+    e.preventDefault();
+    store.dragState.deltaY = e.clientY - store.dragState.startY;
+    store.dragState.card.style.transform = `scale(1.02) translateY(${store.dragState.deltaY}px)`;
+    store.dragState.lastY = e.clientY;
+    updatePlaceholder();
+  });
+
+  document.addEventListener("touchmove", e => {
+    if (store.dragState && store.dragState.isDragging && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  $("list").addEventListener("contextmenu", e => {
+    if (e.target.closest("[data-drag-handle]")) e.preventDefault();
+  });
+
+  document.addEventListener("pointerup", e => {
+    if (!store.dragState || e.pointerId !== store.dragState.pointerId) return;
+    if (store.dragState.isDragging) finishDrag();
+    else clearTimeout(store.dragState.timer);
+    store.dragState = null;
+  });
+
+  document.addEventListener("pointercancel", e => {
+    if (!store.dragState || e.pointerId !== store.dragState.pointerId) return;
+    if (store.dragState.isDragging) finishDrag();
+    else clearTimeout(store.dragState.timer);
+    store.dragState = null;
+  });
+
+  document.addEventListener("click", e => {
+    if (e.target.closest(".habit-menu") || e.target.closest(".rank-menu") || e.target.closest(".settings-menu")) return;
+    document.querySelectorAll(".habit-menu[open], .rank-menu[open], .settings-menu[open]").forEach(menu => menu.removeAttribute("open"));
+    if (!e.target.closest(".week-rank-popup") && !e.target.closest("[data-k]")) {
+      let changed = false;
+      Object.keys(store.wkSel).forEach(id => {
+        if (store.wkSel[id]) {
+          store.wkSel[id] = null;
+          store.wkPos[id] = null;
+          changed = true;
+        }
+      });
+      if (changed) render();
+    }
+  });
+
+  // Rank Sheet
+  $("rsClose").onclick = closeRankSheet;
+  $("rankSheet").addEventListener("click", e => {
+    if (e.target === $("rankSheet")) return closeRankSheet();
+    const b = e.target.closest("button");
+    if (!b || !store.sheetCtx) return;
+    const h = store.habits.find(x => x.id === store.sheetCtx.id);
+    if (!h) return closeRankSheet();
+    const { k, rect } = store.sheetCtx;
+    if (b.id === "rsClear") {
+      delete h.logs[k];
+      scheduleCloudSave();
+      closeRankSheet();
+      render();
+      return;
+    }
+    if (!b.dataset.rsr) return;
+    const pb = bestRank(h), pc = calc(h).cur, prevInfo = calcCareer().info;
+    const ok = setLog(h, k, +b.dataset.rsr);
+    closeRankSheet();
+    if (ok !== null) store.last = h.id + k;
+    if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
+    render();
+  });
+
+  // Today list clicks
+  $("list").addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t || t.disabled) return;
+    if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
+    const habits = store.habits;
+    const idx = habits.findIndex(x => x.id === t.dataset.h);
+    if (idx === -1) return;
+    const h = habits[idx];
+    const rk = h.type === "ranked";
+    const rect = t.getBoundingClientRect();
+
+    if (t.dataset.rankopen) { openRankSheet(h, tk, rect); return; }
+
+    if (t.dataset.move) {
+      const cards = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)"));
+      const currentCard = t.closest(".habit-card");
+      const currentIndex = cards.indexOf(currentCard);
+      const direction = t.dataset.move === "up" ? -1 : 1;
+      const neighbor = cards[currentIndex + direction];
+      const neighborId = neighbor?.dataset.habitId;
+      const neighborHabit = habits.find(item => item.id === neighborId);
+      if (!neighborHabit || isDone(h, tk) !== isDone(neighborHabit, tk)) return;
+
+      const neighborIndex = habits.findIndex(item => item.id === neighborId);
+      [habits[idx], habits[neighborIndex]] = [habits[neighborIndex], habits[idx]];
+      render();
+      scheduleCloudSave();
+      toast(`Đã di chuyển thói quen ${direction < 0 ? "lên" : "xuống"}`);
+      return;
+    }
+
+    if (t.dataset.del) {
+      t.closest(".habit-menu")?.removeAttribute("open");
+      toast(`Xóa thói quen "${h.name}"?`, "🗑️ Xóa", () => {
+        const curIdx = habits.findIndex(x => x.id === h.id);
+        if (curIdx === -1) return;
+        const removed = habits.splice(curIdx, 1)[0];
+        render();
+        scheduleCloudSave();
+        toast(`Đã xóa "${removed.name}"`, "Hoàn tác", () => {
+          habits.splice(Math.min(curIdx, habits.length), 0, removed);
+          render();
+          scheduleCloudSave();
+          toast(`Đã khôi phục "${removed.name}"`);
+        }, 5000);
+      }, 8000);
+      return;
+    }
+
+    if (t.dataset.edit) {
+      t.closest(".habit-menu")?.removeAttribute("open");
+      toast(`Đang mở chỉnh sửa "${h.name}"`);
+      openEditModal(h);
+      return;
+    }
+
+    if (t.dataset.skip) {
+      t.closest(".habit-menu")?.removeAttribute("open");
+      if (isSkipped(h, tk)) {
+        delete h.logs[tk];
+        toast("Đã hủy bỏ qua hôm nay");
+      } else {
+        h.logs[tk] = { rank: null, frozen: false, skipped: true };
+        holdThenSettle(h.id);
+        const ws = weekStats(h, today);
+        const mon = mondayOf(today);
+        let availAfter = 0;
+        const todayOffset = (today.getDay() + 6) % 7;
+        for (let i = todayOffset + 1; i < 7; i++) {
+          const dk = key(add(mon, i));
+          if (!store.globalRest[dk] && !isSkipped(h, dk)) availAfter++;
+        }
+        const needed = Math.max(0, ws.target - ws.count);
+        if (needed > availAfter) {
+          toast(`⏭️ Đã bỏ qua hôm nay — Lưu ý: tuần này chỉ còn ${availAfter} ngày khả dụng cho ${needed} lần còn lại!`, undefined, undefined, 4500);
+        } else {
+          toast(`⏭️ Đã bỏ qua hôm nay (tuần này ${ws.count}/${ws.target} lần)`);
+        }
+      }
+      scheduleCloudSave();
+      render();
+      return;
+    }
+
+    if (t.dataset.frz) {
+      t.closest(".habit-menu")?.removeAttribute("open");
+      if (isSelfFrozen(h, tk)) {
+        delete h.logs[tk];
+        toast("Đã hủy nghỉ, chuỗi tiếp tục!");
+      } else {
+        const check = canFreeze(h, tk);
+        if (!check.ok) {
+          toast(check.msg, undefined, undefined, 4000);
+          return;
+        }
+        h.logs[tk] = { rank: null, frozen: true, skipped: false };
+        const left = Math.max(0, MAX_FREEZES_PER_WEEK - getFreezeCountThisWeek(h));
+        toast(`❄️ Đã nghỉ hôm nay (còn ${left} vé tuần này) — Lưu ý: buổi tiếp theo không thể nghỉ liên tiếp!`, undefined, undefined, 4200);
+      }
+      scheduleCloudSave();
+      render();
+      return;
+    }
+
+    if (t.dataset.clear) {
+      delete h.logs[tk];
+      scheduleCloudSave();
+      t.closest("details").removeAttribute("open");
+      render();
+      return;
+    }
+
+    const pb = bestRank(h);
+    const pc = calc(h).cur;
+    const prevInfo = calcCareer().info;
+    let k = tk;
+    let ok = null;
+
+    if (t.dataset.r) {
+      k = tk;
+      ok = setLog(h, k, +t.dataset.r);
+      t.closest("details").removeAttribute("open");
+    } else if (t.dataset.wkrank) {
+      const [wkK, rStr] = t.dataset.wkrank.split(":");
+      k = wkK;
+      ok = setLog(h, k, +rStr);
+      store.wkSel[h.id] = null;
+      store.wkPos[h.id] = null;
+    } else if (t.dataset.wkclose) {
+      store.wkSel[h.id] = null;
+      store.wkPos[h.id] = null;
+      render();
+      return;
+    } else if (t.dataset.wkclear) {
+      const wkK = store.wkSel[h.id];
+      if (wkK) delete h.logs[wkK];
+      if (wkK) scheduleCloudSave();
+      store.wkSel[h.id] = null;
+      store.wkPos[h.id] = null;
+      render();
+      return;
+    } else if (t.dataset.big) {
+      k = tk;
+      ok = setLog(h, k, 1);
+    } else if (t.dataset.k) {
+      k = t.dataset.k;
+      if (!rk) {
+        ok = setLog(h, k);
+      } else {
+        if (k < tk) {
+          openRankSheet(h, k, rect);
+          return;
+        } else if (!isDone(h, k)) {
+          ok = setLog(h, k, 1);
+        } else {
+          ok = setLog(h, k, h.logs[k].rank);
+        }
+      }
+    }
+
+    if (ok !== null) store.last = h.id + k;
+    if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
+    render();
+  });
+
+  // Stats tab clicks
+  $("stats").addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!t || t.disabled) return;
+    if (t.dataset.statmo) {
+      store.statMo = Math.min(0, store.statMo + Number(t.dataset.statmo));
+      renderStats();
+      return;
+    }
+    if (t.dataset.statopen) {
+      store.statOpen = store.statOpen === t.dataset.h ? null : t.dataset.h;
+      renderStats();
+      return;
+    }
+    const h = store.habits.find(x => x.id === t.dataset.h);
+    if (!h) return;
+
+    if (t.dataset.hmk) {
+      const k = t.dataset.hmk;
+      store.hmSel[h.id] = store.hmSel[h.id] === k ? null : k;
+      renderStats();
+      return;
+    }
+    if (t.dataset.hmclose) {
+      store.hmSel[h.id] = null;
+      renderStats();
+      return;
+    }
+    if (t.dataset.hmclear) {
+      const k = t.dataset.hmclear;
+      delete h.logs[k];
+      store.hmSel[h.id] = null;
+      scheduleCloudSave();
+      render();
+      return;
+    }
+    if (t.dataset.hmskip) {
+      const k = t.dataset.hmskip;
+      if (isSkipped(h, k)) {
+        delete h.logs[k];
+        toast("Đã hủy bỏ qua");
+      } else {
+        h.logs[k] = { rank: null, frozen: false, skipped: true };
+        toast("⏭️ Đã đánh dấu bỏ qua");
+      }
+      store.hmSel[h.id] = null;
+      scheduleCloudSave();
+      render();
+      return;
+    }
+    if (t.dataset.hmtoggle) {
+      const k = t.dataset.hmtoggle;
+      const pb = bestRank(h), pc = calc(h).cur;
+      const prevInfo = calcCareer().info;
+      const ok = setLog(h, k, 1);
+      store.hmSel[h.id] = null;
+      if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
+      render();
+      return;
+    }
+    if (t.dataset.hmfrz) {
+      const k = t.dataset.hmfrz;
+      if (isSelfFrozen(h, k)) {
+        delete h.logs[k];
+        toast("Đã hủy ngày nghỉ");
+      } else {
+        const check = canFreeze(h, k);
+        if (!check.ok) {
+          toast(check.msg, undefined, undefined, 4000);
+          return;
+        }
+        h.logs[k] = { rank: null, frozen: true, skipped: false };
+        toast("❄️ Đã đánh dấu ngày nghỉ — Lưu ý không nghỉ 2 buổi liên tiếp!", undefined, undefined, 3800);
+      }
+      scheduleCloudSave();
+      store.hmSel[h.id] = null;
+      render();
+      return;
+    }
+    if (t.dataset.hmrank) {
+      const [k, rStr] = t.dataset.hmrank.split(":");
+      const pb = bestRank(h), pc = calc(h).cur;
+      const prevInfo = calcCareer().info;
+      const ok = setLog(h, k, +rStr);
+      store.hmSel[h.id] = null;
+      if (ok) celebrate(h, k, t.getBoundingClientRect(), pb, pc, prevInfo);
+      render();
+    }
+  });
+
+  // Global freeze & Done filter
+  $("globalFreezeBtn").onclick = () => {
+    if (store.globalRest[tk]) {
+      delete store.globalRest[tk];
+      toast("Đã kết thúc ngày nghỉ");
+    } else {
+      const chk = canGlobalRest();
+      if (!chk.ok) {
+        toast(chk.msg, undefined, undefined, 4200);
+        return;
+      }
+      store.globalRest[tk] = true;
+      toast("❄️ Đã bật nghỉ hôm nay — Lưu ý: ngày mai cần quay lại, không thể nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
+    }
+    render();
+    scheduleCloudSave();
+  };
+
+  $("todoFilterBtn").onclick = () => {
+    store.onlyDone = !store.onlyDone;
+    render();
+  };
+
+  // Tooltip touches
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-tip]");
+    if (t) toast(t.dataset.tip, undefined, undefined, 4200);
+  });
+
+  // Difficulty buttons
+  $("addDiff").addEventListener("click", e => {
+    const b = e.target.closest("[data-d]");
+    if (!b) return;
+    store.newDiff = Number(b.dataset.d);
+    renderDiff("addDiff", store.newDiff);
+  });
+  $("editDiff").addEventListener("click", e => {
+    const b = e.target.closest("[data-d]");
+    if (!b) return;
+    store.editDiff = Number(b.dataset.d);
+    renderDiff("editDiff", store.editDiff);
+  });
+
+  // Reset / Help / Rank gallery / Hero / Settings
+  $("resetBtn").onclick = openResetModal;
+  $("closeReset").onclick = closeResetModal;
+  $("resetModal").addEventListener("click", e => {
+    if (e.target === $("resetModal")) closeResetModal();
+  });
+  $("doCareerReset").onclick = resetCareerProgress;
+
+  $("helpBtn").onclick = openHelpModal;
+  $("closeHelp").onclick = closeHelpModal;
+  $("helpModal").addEventListener("click", e => {
+    if (e.target === $("helpModal")) closeHelpModal();
+  });
+
+  $("closeRankGallery").onclick = closeRankGalleryModal;
+  $("rankGalleryModal").addEventListener("click", e => {
+    if (e.target === $("rankGalleryModal")) closeRankGalleryModal();
+  });
+
+  $("hero").addEventListener("click", e => {
+    const medalBtn = e.target.closest("[data-medal]");
+    if (medalBtn) { toast(medalBtn.dataset.medal, undefined, undefined, 4200); return; }
+    if (e.target.closest("[data-open-help]")) openHelpModal();
+    if (e.target.closest("[data-open-gallery]")) openRankGalleryModal();
+  });
+  $("settingsMenu").addEventListener("click", e => {
+    if (!e.target.closest("button")) return;
+    $("settingsMenu").open = false;
+    $("settingsBtn").focus();
+  });
+
+  // Global Escape handler for modals & sheet
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if ($("settingsMenu").open) {
+      $("settingsMenu").open = false;
+      $("settingsBtn").focus();
+    }
+    if (!$("helpModal").hidden) closeHelpModal();
+    if (!$("rankGalleryModal").hidden) closeRankGalleryModal();
+    if (!$("promoModal").hidden) closePromotion();
+    if (!$("resetModal").hidden) closeResetModal();
+    if (!$("rankSheet").hidden) closeRankSheet();
+  });
+
+  // Day selector
+  document.body.addEventListener("click", e => {
+    if (!(e.target instanceof Element)) return;
+    const button = e.target.closest(".day-btn");
+    if (!button) return;
+    const day = Number(button.dataset.day);
+    if (!Number.isInteger(day) || day < 0 || day >= DAYS.length) return;
+
+    const isEdit = !!button.closest("#editModal");
+    const selectedDays = isEdit ? store.editDays : store.newDays;
+    if (selectedDays.includes(day) && selectedDays.length === 1) {
+      toast("Phải chọn ít nhất 1 ngày hoạt động");
+      return;
+    }
+
+    const updatedDays = selectedDays.includes(day)
+      ? selectedDays.filter(value => value !== day)
+      : [...selectedDays, day].sort((a, b) => a - b);
+    if (isEdit) {
+      store.editDays = updatedDays;
+      renderDaySelector("editDaysSelector", store.editDays);
+    } else {
+      store.newDays = updatedDays;
+      renderDaySelector("addDaysSelector", store.newDays);
+    }
+  });
+
+  // Schedule & Time slots for add/edit
+  ["add", "edit"].forEach(p => {
+    $(p + "Time").addEventListener("change", () => {
+      const v = $(p + "Time").value;
+      if (!v) return;
+      const sl = slotOfTime(v);
+      if (p === "add") store.newSlot = sl; else store.editSlot = sl;
+      renderSlot(p, sl);
+    });
+    $(p + "Modal").addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.timeclear !== undefined) {
+        $(p + "Time").value = "";
+      } else if (b.dataset.sl !== undefined) {
+        if (p === "add") store.newSlot = b.dataset.sl; else store.editSlot = b.dataset.sl;
+        renderSlot(p, b.dataset.sl);
+      } else if (b.dataset.sm) {
+        if (p === "add") store.newMode = b.dataset.sm; else store.editMode = b.dataset.sm;
+        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly);
+      } else if (b.dataset.wn) {
+        if (p === "add") store.newWeekly = Number(b.dataset.wn); else store.editWeekly = Number(b.dataset.wn);
+        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly);
+      }
+    });
+  });
+
+  // Add modal
+  $("addbtn").onclick = openAddModal;
+  $("closeAdd").onclick = closeAddModal;
+  $("addModal").addEventListener("click", e => {
+    if (e.target === $("addModal")) { closeAddModal(); return; }
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.t) {
+      store.nt = b.dataset.t;
+      $("types").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
+      $("addCritWrap").hidden = store.nt !== "ranked";
+      $("addDiffWrap").hidden = store.nt === "ranked";
+    } else if (b.id === "save") {
+      addHabit();
+    }
+  });
+  $("nm").addEventListener("keydown", e => { if (e.key === "Enter") addHabit(); });
+
+  // Edit modal
+  $("closeEdit").onclick = () => { $("editModal").hidden = true; updateModalScrollLock(); };
+  $("editModal").addEventListener("click", e => {
+    if (e.target === $("editModal")) { $("editModal").hidden = true; updateModalScrollLock(); }
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.t) {
+      store.editType = b.dataset.t;
+      $("editTypes").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
+      $("editCritWrap").hidden = store.editType !== "ranked";
+      $("editDiffWrap").hidden = store.editType === "ranked";
+    }
+  });
+  $("saveEdit").onclick = () => {
+    const h = store.habits.find(x => x.id === store.editingId);
+    if (!h) return;
+    const v = $("editNm").value.trim();
+    if (!v) return $("editNm").focus();
+    const startDate = $("editStartDate").value;
+    if (!startDate) {
+      toast("Vui lòng chọn ngày bắt đầu");
+      return $("editStartDate").focus();
+    }
+    if (startDate > tk) {
+      toast("Ngày bắt đầu không thể ở tương lai");
+      return $("editStartDate").focus();
+    }
+    h.name = v;
+    h.icon = $("editIconInput").value.trim() || "✨";
+    h.days = store.editMode === "weekly" || store.editDays.length === ALL_DAYS.length ? [] : [...store.editDays];
+    h.weekly = store.editMode === "weekly" ? store.editWeekly : 0;
+    h.slot = store.editSlot;
+    h.time = $("editTime").value || "";
+    h.type = store.editType;
+    h.difficulty = store.editType === "simple" ? store.editDiff : 1;
+    h.startDate = startDate;
+    h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
+    if (store.editType === "ranked") {
+      Object.values(h.logs).forEach(l => { if (!l.frozen && !l.skipped && !l.rank) l.rank = 1; });
+    }
+    $("editModal").hidden = true;
+    updateModalScrollLock();
+    render();
+    scheduleCloudSave();
+    toast("Đã lưu thay đổi");
+  };
+
+  // Notifications
+  $("notifBtn").onclick = async () => {
+    $("settingsMenu").open = false;
+    if (!notifSupported()) return toast("Trình duyệt này chưa hỗ trợ thông báo");
+    if (notifOn()) {
+      localStorage.setItem(NOTIF_KEY, "0");
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await clearReminders(reg);
+      updateNotifBtn();
+      return toast("Đã tắt nhắc giờ");
+    }
+    let perm = Notification.permission;
+    if (perm === "default") perm = await Notification.requestPermission();
+    if (perm !== "granted") return toast("Chưa được cho phép thông báo. Hãy bật trong cài đặt trang web.", undefined, undefined, 6000);
+    localStorage.setItem(NOTIF_KEY, "1");
+    updateNotifBtn();
+    scheduleReminders();
+    toast(canTrigger()
+      ? "Đã bật nhắc giờ (hẹn giờ ngay trên máy) ⏰"
+      : "Đã bật nhắc giờ. Trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.", undefined, undefined, 7000);
+  };
+  updateNotifBtn();
+
+  // PWA Install
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); store.deferredInstall = e; });
+  window.addEventListener("appinstalled", () => { store.deferredInstall = null; toast("Đã cài đặt ứng dụng 🎉"); });
+  $("installBtn").onclick = async () => {
+    $("settingsMenu").open = false;
+    if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return toast("Ứng dụng đã được cài đặt rồi");
+    if (store.deferredInstall) {
+      store.deferredInstall.prompt();
+      await store.deferredInstall.userChoice.catch(() => {});
+      store.deferredInstall = null;
+      return;
+    }
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    toast(ios ? "Safari: bấm nút Chia sẻ rồi chọn “Thêm vào Màn hình chính”" : "Chrome: bấm ⋮ rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”", undefined, undefined, 7000);
+  };
+}
