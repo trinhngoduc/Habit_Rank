@@ -233,10 +233,10 @@ document.addEventListener('drop',e=>{
 /* Tắt gợi ý tự điền của trình duyệt ở mọi ô nhập */
 document.addEventListener('focusin',e=>{const t=e.target;if((t.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit)$/.test(t.type))||t.tagName==='TEXTAREA'){t.setAttribute('autocomplete','off');t.setAttribute('autocorrect','off');t.setAttribute('autocapitalize','off')}});
 
-/* Tương tác thanh timeline 24h (rê chuột, bàn phím, chạm điện thoại) */
+/* Tương tác thanh timeline 24h & cột Xu hướng (rê chuột, bàn phím, chạm điện thoại) */
 function tl24RenderInfo(el,mode){
  if(!el)return '';
- const tm=esc(el.dataset.tm||''),dur=esc(el.dataset.dur||'');
+ const tm=esc(el.dataset.tm||''),dur=esc(el.dataset.dur||''),sess=+(el.dataset.sess||0);
  if(el.classList.contains('tl24-seg')){
   const c=esc(el.dataset.c||'#4466f2'),nm=esc(el.dataset.nm||''),ln=esc(el.dataset.ln||'');
   const title=(ln?`<em class="tl24-ln" style="--lc:${c}">${ln}:</em> `:'')+nm;
@@ -246,13 +246,13 @@ function tl24RenderInfo(el,mode){
  let items=[];try{items=JSON.parse(el.dataset.items||'[]')}catch(_){}
  if(mode==='tip'){
   const shown=items.slice(0,4),more=items.length-shown.length;
-  return `<div class="tl24-tip-hd"><b>${tm}</b><b class="tl24-tip-tot">${dur}</b></div><div class="tl24-tip-ls">${shown.map(x=>`<div><i style="background:${esc(x.c)}"></i><span>${x.ln?esc(x.ln)+': ':''}${esc(x.nm)}</span><b>${esc(x.dur)}</b></div>`).join('')}${more>0?`<small>+${more} việc khác</small>`:''}</div>`;
+  return `<div class="tl24-tip-hd"><b>${tm}</b><b class="tl24-tip-tot">${dur}${sess?` · ${sess} phiên`:''}</b></div><div class="tl24-tip-ls">${shown.map(x=>`<div><i style="background:${esc(x.c)}"></i><span>${x.ln?esc(x.ln)+': ':''}${esc(x.nm)}</span><b>${esc(x.dur)}</b></div>`).join('')}${more>0?`<small>+${more} việc khác</small>`:''}</div>`;
  }
  const summary=items.slice(0,3).map(x=>`${x.ln?esc(x.ln)+': ':''}${esc(x.nm)} (${esc(x.dur)})`).join(' · ')+(items.length>3?` (+${items.length-3})`:'');
- return `<i class="tl24-sw" style="background:${esc(el.dataset.c||'#4466f2')}"></i><span class="tl24-dnm">${summary}</span><span class="tl24-dtm">${tm}</span><b class="tl24-ddur">${dur}</b>`;
+ return `<i class="tl24-sw" style="background:${esc(el.dataset.c||'#4466f2')}"></i><span class="tl24-dnm">${summary}</span><span class="tl24-dtm">${tm}${sess?` · ${sess} phiên`:''}</span><b class="tl24-ddur">${dur}</b>`;
 }
 function tl24Inspect(el,showTip){
- const wrap=el?.closest('.tl24');if(!wrap)return;
+ const wrap=el?.closest('.tl24, .tr-wrap');if(!wrap)return;
  const det=wrap.querySelector('.tl24-detail'),tip=wrap.querySelector('.tl24-tip');
  if(det)det.innerHTML=tl24RenderInfo(el,'det');
  if(tip&&showTip){
@@ -264,44 +264,80 @@ function tl24Inspect(el,showTip){
 }
 function tl24Reset(wrap){
  if(!wrap)return;
- const tip=wrap.querySelector('.tl24-tip'),det=wrap.querySelector('.tl24-detail'),pin=wrap.querySelector('.tl24-seg.on, .tl24-col.on');
+ const tip=wrap.querySelector('.tl24-tip'),det=wrap.querySelector('.tl24-detail'),pin=wrap.querySelector('.tl24-seg.on, .tl24-col.on, .tr-bar.on');
  if(tip)tip.hidden=true;
- if(det)det.innerHTML=pin?tl24RenderInfo(pin,'det'):'<span class="tl24-hint">Rê chuột hoặc chạm vào khung giờ để xem tên việc, giờ chi tiết và số phút</span>';
+ if(det)det.innerHTML=pin?tl24RenderInfo(pin,'det'):`<span class="tl24-hint">${wrap.classList.contains('tr-wrap')?'Rê chuột hoặc chạm vào cột có dữ liệu để xem chi tiết':'Rê chuột hoặc chạm vào khung giờ để xem tên việc, giờ chi tiết và số phút'}</span>`;
 }
+function ygShow(cell){
+ const card=cell?.closest('.yg-card'),info=card?.querySelector('.yg-info');if(!info)return;
+ info.innerHTML=`<b>${esc(cell.dataset.qd||'')}</b> · <em>${esc(cell.dataset.qm||'0p')}</em>`;
+}
+function ygReset(card){
+ const info=card?.querySelector('.yg-info'),pin=card?.querySelector('.yg-c.on');if(!info)return;
+ if(pin)info.innerHTML=`<b>${esc(pin.dataset.qd||'')}</b> · <em>${esc(pin.dataset.qm||'0p')}</em>`;
+ else info.textContent='Rê chuột hoặc chạm vào ô ngày để xem chi tiết';
+}
+const TL_SEL='.tl24-seg, .tl24-col[data-tm], .tr-bar[data-tm]';
 document.addEventListener('pointerover',e=>{
  if(e.pointerType==='touch')return;
- const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
- if(el)tl24Inspect(el,true);
+ const el=e.target.closest(TL_SEL);
+ if(el){tl24Inspect(el,true);return}
+ const yc=e.target.closest('.yg-c[data-qd]');
+ if(yc)ygShow(yc);
 });
 document.addEventListener('pointerout',e=>{
  if(e.pointerType==='touch')return;
- const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
- if(!el)return;
- const nxt=e.relatedTarget?.closest?.('.tl24-seg, .tl24-col[data-tm]');
- if(nxt&&nxt.closest('.tl24')===el.closest('.tl24'))return;
- tl24Reset(el.closest('.tl24'));
+ const el=e.target.closest(TL_SEL);
+ if(el){
+  const nxt=e.relatedTarget?.closest?.(TL_SEL);
+  if(nxt&&nxt.closest('.tl24, .tr-wrap')===el.closest('.tl24, .tr-wrap'))return;
+  tl24Reset(el.closest('.tl24, .tr-wrap'));return;
+ }
+ const yc=e.target.closest('.yg-c[data-qd]');
+ if(yc){
+  const nxt=e.relatedTarget?.closest?.('.yg-c[data-qd]');
+  if(nxt&&nxt.closest('.yg-card')===yc.closest('.yg-card'))return;
+  ygReset(yc.closest('.yg-card'));
+ }
 });
 document.addEventListener('focusin',e=>{
- const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
- if(el)tl24Inspect(el,true);
+ const el=e.target.closest(TL_SEL);
+ if(el){tl24Inspect(el,true);return}
+ const yc=e.target.closest('.yg-c[data-qd]');
+ if(yc)ygShow(yc);
 });
 document.addEventListener('focusout',e=>{
- const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
- if(!el)return;
- const nxt=e.relatedTarget?.closest?.('.tl24-seg, .tl24-col[data-tm]');
- if(nxt&&nxt.closest('.tl24')===el.closest('.tl24'))return;
- tl24Reset(el.closest('.tl24'));
+ const el=e.target.closest(TL_SEL);
+ if(el){
+  const nxt=e.relatedTarget?.closest?.(TL_SEL);
+  if(nxt&&nxt.closest('.tl24, .tr-wrap')===el.closest('.tl24, .tr-wrap'))return;
+  tl24Reset(el.closest('.tl24, .tr-wrap'));return;
+ }
+ const yc=e.target.closest('.yg-c[data-qd]');
+ if(yc){
+  const nxt=e.relatedTarget?.closest?.('.yg-c[data-qd]');
+  if(nxt&&nxt.closest('.yg-card')===yc.closest('.yg-card'))return;
+  ygReset(yc.closest('.yg-card'));
+ }
 });
 document.addEventListener('click',e=>{
- const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ const el=e.target.closest(TL_SEL);
  if(el){
-  const wrap=el.closest('.tl24'),was=el.classList.contains('on');
-  wrap.querySelectorAll('.tl24-seg.on, .tl24-col.on').forEach(x=>x.classList.remove('on'));
+  const wrap=el.closest('.tl24, .tr-wrap'),was=el.classList.contains('on');
+  wrap.querySelectorAll('.tl24-seg.on, .tl24-col.on, .tr-bar.on').forEach(x=>x.classList.remove('on'));
   if(!was){el.classList.add('on');tl24Inspect(el,false)}
   else tl24Reset(wrap);
   const tip=wrap.querySelector('.tl24-tip');if(tip&&was)tip.hidden=true;
   return;
  }
- if(!e.target.closest('.tl24'))$$('.tl24-tip').forEach(x=>x.hidden=true);
+ const yc=e.target.closest('.yg-c[data-qd]');
+ if(yc){
+  const card=yc.closest('.yg-card'),was=yc.classList.contains('on');
+  card.querySelectorAll('.yg-c.on').forEach(x=>x.classList.remove('on'));
+  if(!was){yc.classList.add('on');ygShow(yc)}
+  else ygReset(card);
+  return;
+ }
+ if(!e.target.closest('.tl24, .tr-wrap'))$$('.tl24-tip').forEach(x=>x.hidden=true);
 });
 

@@ -167,12 +167,52 @@ stats(){
  const tlColMap=new Map(tlItems.map(x=>[x.k,x]));
  const C=2*Math.PI*46;let off=0;
  const donut=tot?gs.map(g=>{const len=g.m/tot*C,gap=gs.length>1?Math.min(3,len*.3):0,s=`<circle cx="60" cy="60" r="46" fill="none" stroke="${g.col}" stroke-width="14" stroke-dasharray="${Math.max(len-gap,.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`;off+=len;return s}).join(''):'';
- /* --- Xu hướng --- */
- let tb=[],tl,nd=1;
- if(ST.tr==='w'){const d=day0(ST.toff*7-((n0.getDay()+6)%7));tb=[...Array(7)].map((_,i)=>{const s=+d+i*DAY;return {l:DOW[new Date(s).getDay()],m:sumR(s,s+DAY),f:s>Date.now()}});tl=ST.toff===0?'Tuần này':d.getDate()+'/'+(d.getMonth()+1)+' – '+new Date(+d+6*DAY).getDate()+'/'+(new Date(+d+6*DAY).getMonth()+1);nd=ST.toff===0?(n0.getDay()+6)%7+1:7}
- else if(ST.tr==='m'){const f=new Date(n0.getFullYear(),n0.getMonth()+ST.toff,1),dn=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();tb=[...Array(dn)].map((_,i)=>{const s=+new Date(f.getFullYear(),f.getMonth(),i+1);return {l:(i+1)%5===1||i===dn-1?String(i+1):'',m:sumR(s,s+DAY),f:s>Date.now()}});tl=ST.toff===0?'Tháng này':'Tháng '+(f.getMonth()+1)+', '+f.getFullYear();nd=ST.toff===0?n0.getDate():dn}
- else{const y=n0.getFullYear()+ST.toff;tb=[...Array(12)].map((_,i)=>{const s=+new Date(y,i,1),e=+new Date(y,i+1,1);return {l:'T'+(i+1),m:sumR(s,e),f:s>Date.now()}});tl=ST.toff===0?'Năm nay':'Năm '+y;nd=ST.toff===0?Math.max(1,Math.ceil((Date.now()-+new Date(y,0,1))/DAY)):365}
+ /* --- Bảng màu chung cho toàn bộ thống kê --- */
+ const allTm=new Map();
+ S.log.forEach(l=>{const t=l.tid&&task(l.tid),L=t?listOf(t):null,tk=l.tid||l.n||'_';
+  if(tlColMap.has(tk)){allTm.set(tk,tlColMap.get(tk));return}
+  const cur=allTm.get(tk)||{k:tk,nm:t?t.t:(l.n||'Không gắn việc'),L,col:L&&L.id!=='inbox'?L.c:null,m:0};
+  cur.m+=l.m;allTm.set(tk,cur)});
+ let palIdx=tlItems.length;
+ allTm.forEach(x=>{if(!x.col){x.col=PAL[palIdx%PAL.length];palIdx++}});
+ const mkB=(s,e,l,short,full)=>{
+  const logs=S.log.filter(x=>x.ts>=s&&x.ts<e),m=logs.reduce((acc,x)=>acc+x.m,0),map=new Map();
+  logs.forEach(x=>{const tk=x.tid||x.n||'_',ti=allTm.get(tk)||{nm:x.n||'Không gắn việc',L:null,col:'#4466f2'};
+   const cur=map.get(tk)||{nm:ti.nm,ln:ti.L&&ti.L.id!=='inbox'?ti.L.n:'',c:ti.col,m:0};cur.m+=x.m;map.set(tk,cur)});
+  const items=[...map.values()].sort((a,b)=>b.m-a.m).map(x=>({nm:x.nm,ln:x.ln,c:x.c,m:x.m,dur:fmt(Math.max(1,Math.round(x.m)))}));
+  return {l,short,full,m,sess:logs.length,f:s>Date.now(),items};
+ };
+ /* --- Xu hướng (Tuần / Tháng / Năm) --- */
+ let tb=[],tl,nd=1,prevTt=0;
+ if(ST.tr==='w'){
+  const d=day0(ST.toff*7-((n0.getDay()+6)%7));
+  tb=[...Array(7)].map((_,i)=>{const s=+d+i*DAY,dt=new Date(s),dw=DOW[dt.getDay()],dm=dt.getDate()+'/'+(dt.getMonth()+1);return mkB(s,s+DAY,dw,dw+' · '+dm,fmtDate(ds(dt)))});
+  tl=ST.toff===0?'Tuần này':d.getDate()+'/'+(d.getMonth()+1)+' – '+new Date(+d+6*DAY).getDate()+'/'+(new Date(+d+6*DAY).getMonth()+1);
+  nd=ST.toff===0?(n0.getDay()+6)%7+1:7;
+  prevTt=sumR(+d-7*DAY,+d);
+ }else if(ST.tr==='m'){
+  const f=new Date(n0.getFullYear(),n0.getMonth()+ST.toff,1),dn=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();
+  tb=[...Array(dn)].map((_,i)=>{const dt=new Date(f.getFullYear(),f.getMonth(),i+1),s=+dt,dm=(i+1)+'/'+(f.getMonth()+1);return mkB(s,s+DAY,(i+1)%5===1||i===dn-1?String(i+1):'',dm,fmtDate(ds(dt)))});
+  tl=ST.toff===0?'Tháng này':'Tháng '+(f.getMonth()+1)+', '+f.getFullYear();
+  nd=ST.toff===0?n0.getDate():dn;
+  prevTt=sumR(+new Date(f.getFullYear(),f.getMonth()-1,1),+f);
+ }else{
+  const y=n0.getFullYear()+ST.toff;
+  tb=[...Array(12)].map((_,i)=>{const s=+new Date(y,i,1),e=+new Date(y,i+1,1);return mkB(s,e,'T'+(i+1),'Tháng '+(i+1),'Tháng '+(i+1)+', '+y)});
+  tl=ST.toff===0?'Năm nay':'Năm '+y;
+  nd=ST.toff===0?Math.max(1,Math.ceil((Date.now()-+new Date(y,0,1))/DAY)):365;
+  prevTt=sumR(+new Date(y-1,0,1),+new Date(y,0,1));
+ }
  const tt=tb.reduce((x,y)=>x+y.m,0),tmx=Math.max(1,...tb.map(x=>x.m));
+ const trSess=tb.reduce((x,y)=>x+y.sess,0),trAvail=tb.filter(x=>!x.f).length||tb.length,trAct=tb.filter(x=>x.m>=1).length;
+ const trBest=tb.reduce((p,x)=>x.m>(p?.m||0)?x:p,null),trDiff=tt-prevTt;
+ const trDiffSub=prevTt>=1?(trDiff>0?'+'+fmt(trDiff)+' vs kỳ trước':trDiff<0?'−'+fmt(-trDiff)+' vs kỳ trước':'Bằng kỳ trước'):(tt>=1?'Kỳ trước: 0p':'');
+ const trFoot=[
+  ['Tổng thời gian',tt>=1?fmt(tt):'0p',trDiffSub],
+  ['TB / ngày',tt>=1?fmt(tt/nd):'0p',nd+' ngày'],
+  ['Cao nhất',trBest&&trBest.m>=1?fmt(trBest.m):'0p',trBest&&trBest.m>=1?trBest.short:''],
+  [ST.tr==='y'?'Tháng hoạt động':'Ngày hoạt động',trAct+'/'+trAvail,trSess+' phiên']
+ ];
  /* --- Khung giờ trong khoảng đang xem: thanh timeline 24h theo màu việc --- */
  const hr=Array(24).fill(0),hrMap=Array.from({length:24},()=>new Map()),tod=[0,0,0,0];
  const todOf=h=>h>=5&&h<12?0:h<18&&h>=12?1:h<22&&h>=18?2:3;
@@ -223,8 +263,32 @@ stats(){
   <div class="tl24-tod">${todMeta.map(([n,rg,m])=>`<div class="tl24-tod-i ${m>=1?'':'zero'}"><div class="tl24-tod-top"><span>${n}</span><small>${rg}</small></div><b>${m>=1?fmt(Math.round(m)):'0p'}</b><i class="tl24-tod-bar"><s style="width:${m>=1?Math.max(6,m/todMax*100).toFixed(1):0}%"></s></i></div>`).join('')}</div>
   ${legShown.length?`<div class="tl24-leg">${legShown.map(x=>`<span class="tl24-li"><i style="background:${x.col}"></i><span>${x.L&&x.L.id!=='inbox'?`<em>${esc(x.L.n)}:</em> `:''}${esc(x.nm)}</span><b>${fmt(x.m)}</b></span>`).join('')}${legMore>0?`<span class="tl24-more">+${legMore} việc khác</span>`:''}</div>`:''}`;
  /* --- Cả năm --- */
- const ym={};S.log.forEach(l=>{const q=ds(new Date(l.ts));ym[q]=(ym[q]||0)+l.m});const t0=new Date();t0.setDate(t0.getDate()-364);t0.setDate(t0.getDate()-((t0.getDay()+6)%7));let yt=0,yc='';
- for(let i=0;i<371;i++){const d=new Date(t0);d.setDate(t0.getDate()+i);const q=ds(d),m=ym[q]||0;yt+=m;yc+=`<i title="${q}: ${fmt(m)}" style="--a:${q>dstr()?0:m>=120?1:m>=60?.75:m>=30?.5:m>0?.3:.1}"></i>`}
+ const tdStr=dstr(),ym={};S.log.forEach(l=>{const q=ds(new Date(l.ts));ym[q]=(ym[q]||0)+l.m});
+ const t0=new Date();t0.setDate(t0.getDate()-364);t0.setDate(t0.getDate()-((t0.getDay()+6)%7));
+ let yt=0,yrDays=0,yrBestM=0,yrBestD='',yc='',ymHdr='',lastLblW=-9,runStreak=0,bestStreak=0;
+ for(let w=0;w<53;w++){
+  let lblW='';
+  for(let r=0;r<7;r++){
+   const d=new Date(t0);d.setDate(t0.getDate()+w*7+r);const q=ds(d),m=ym[q]||0,fut=q>tdStr;
+   if(!fut){
+    yt+=m;
+    if(m>=1){yrDays++;runStreak++;if(runStreak>bestStreak)bestStreak=runStreak;if(m>yrBestM){yrBestM=m;yrBestD=q}}
+    else runStreak=0;
+   }
+   if(!lblW&&(d.getDate()===1||(w===0&&r===0))&&w-lastLblW>=4){lblW='T'+(d.getMonth()+1);lastLblW=w}
+   yc+=fut?'<span class="yg-c fut" aria-hidden="true"></span>':`<button type="button" class="yg-c ${m>=120?'l4':m>=60?'l3':m>=30?'l2':m>=1?'l1':''}" data-qd="${esc(fmtDate(q))}" data-qm="${m>=1?fmt(Math.round(m)):'0p'}" aria-label="${esc(fmtDate(q)+': '+(m>=1?fmt(Math.round(m)):'0p'))}"></button>`;
+  }
+  ymHdr+=`<span>${lblW}</span>`;
+ }
+ let curStreak=0;const sdCheck=toD(tdStr);if((ym[tdStr]||0)<1)sdCheck.setDate(sdCheck.getDate()-1);
+ while((ym[ds(sdCheck)]||0)>=1){curStreak++;sdCheck.setDate(sdCheck.getDate()-1)}
+ const yrHead=`<span class="tl24-peak">${yt>=1?`Tổng <b>${fmt(yt)}</b> · ${yrDays} ngày`:'Chưa có dữ liệu'}</span>`;
+ const yrFoot=[
+  ['Ngày tập trung',yrDays+' ngày','365 ngày qua'],
+  ['Ngày cao nhất',yrBestM?fmt(Math.round(yrBestM)):'0p',yrBestD?yrBestD.slice(8)+'/'+yrBestD.slice(5,7):''],
+  ['Chuỗi hiện tại',curStreak+' ngày','Liên tiếp'],
+  ['Kỷ lục chuỗi',bestStreak+' ngày','Trong năm']
+ ];
  /* --- Lịch sử --- */
  const hs=[...S.log].sort((x,y)=>y.ts-x.ts),shown=hs.slice(0,ST.hn),gd=[];
  shown.forEach(l=>{const k=ds(new Date(l.ts)),g=gd.length&&gd[gd.length-1].k===k?gd[gd.length-1]:(gd.push({k,a:[],m:0}),gd[gd.length-1]);g.a.push(l);g.m+=l.m});
@@ -238,12 +302,26 @@ stats(){
   <div class="st-body"><div class="dn-col"><div class="dn-w"><svg viewBox="0 0 120 120" class="dn"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="14"/>${donut}</svg><div class="dn-c">${tot?`<b>${fmt(tot)}</b><small>${ent.length} phiên</small>`:'<small>Chưa có dữ liệu</small>'}</div></div></div><div class="rk-col">
   <div class="st-hd sub"><h5>Xếp hạng tập trung</h5>${tab('sgrp',ST.grp,[['t','Theo việc'],['l','Theo danh sách']])}</div>
   ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div></div></div>
- <div class="card st-c"><div class="st-hd"><h4>Xu hướng</h4>${nav('stoff',tl)}</div>
-  ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
-  <div class="bars ${ST.tr==='m'?'dense':''}">${tb.map(x=>`<div class="${x.f?'fut':''}" style="--h:${x.m/tmx}">${x.m&&ST.tr!=='m'?`<em>${fmt(x.m)}</em>`:''}<i title="${fmt(x.m)}"></i><span>${x.l}</span></div>`).join('')}</div>
-  <div class="st-avg"><span>Trung bình mỗi ngày</span><b>${fmt(tt/nd)}</b></div></div>
  <div class="card st-c tl24-card"><div class="st-hd"><h4>Khung giờ tập trung · ${lb.toLowerCase()}</h4>${peakHtml}</div>${tl24Html}</div>
- <div class="card st-c"><h4>Cả năm · ${fmt(yt)}</h4><div class="yg">${yc}</div></div>
+ <div class="card st-c tr-card"><div class="st-hd"><h4>Xu hướng</h4>${nav('stoff',tl)}</div>
+  ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
+  <div class="tr-wrap">
+   <div class="bars tr-bars ${ST.tr==='m'?'dense':''}">${tb.map(x=>{const isPk=trBest&&x===trBest&&x.m>=1,pct=x.m>=1?Math.max(4,x.m/tmx*100):0,topC=x.items[0]?.c||'#4466f2';
+    return `<button type="button" class="tr-bar ${x.f?'fut':''} ${x.m>=1?'has':''} ${isPk?'peak':''}" ${x.m>=1?`data-tm="${esc(x.full)}" data-dur="${esc(fmt(x.m))}" data-sess="${x.sess}" data-c="${topC}" data-items="${esc(JSON.stringify(x.items.map(it=>({nm:it.nm,ln:it.ln,c:it.c,dur:it.dur}))))}"`:''} aria-label="${esc(x.full+': '+(x.m>=1?fmt(x.m):'0p'))}">${x.m>=1&&ST.tr!=='m'?`<em>${fmt(x.m)}</em>`:''}<span class="tr-col"><span class="tr-stk ${x.m>=1?'':'zero'}" style="height:${pct.toFixed(2)}%">${x.items.length?x.items.map(it=>`<i style="--sc:${it.c};flex-grow:${Math.max(1,it.m).toFixed(2)}"></i>`).join(''):'<i></i>'}</span></span><span>${x.l}</span></button>`}).join('')}</div>
+   <div class="tl24-tip" hidden></div>
+   <div class="tl24-detail tr-detail"><span class="tl24-hint">Rê chuột hoặc chạm vào cột có dữ liệu để xem chi tiết</span></div>
+  </div>
+  <div class="tl24-tod tr-stats">${trFoot.map(([n,val,sub])=>`<div class="tl24-tod-i ${val==='0p'||val.startsWith('0/')?'zero':''}"><div class="tl24-tod-top"><span>${n}</span>${sub?`<small>${sub}</small>`:''}</div><b>${val}</b></div>`).join('')}</div></div>
+ <div class="card st-c yg-card"><div class="st-hd"><h4>Cả năm</h4>${yrHead}</div>
+  <div class="yg-box">
+   <div class="yg-months"><span></span>${ymHdr}</div>
+   <div class="yg-main">
+    <div class="yg-days"><span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span></div>
+    <div class="yg">${yc}</div>
+   </div>
+   <div class="yg-bar"><span class="yg-info">Rê chuột hoặc chạm vào ô ngày để xem chi tiết</span><div class="yg-scale"><span>Ít</span><i class="yg-c"></i><i class="yg-c l1"></i><i class="yg-c l2"></i><i class="yg-c l3"></i><i class="yg-c l4"></i><span>Nhiều</span></div></div>
+  </div>
+  <div class="tl24-tod yg-stats">${yrFoot.map(([n,val,sub])=>`<div class="tl24-tod-i ${val==='0p'||val==='0 ngày'?'zero':''}"><div class="tl24-tod-top"><span>${n}</span>${sub?`<small>${sub}</small>`:''}</div><b>${val}</b></div>`).join('')}</div></div>
  <div class="card st-c"><div class="st-hd"><h4>Lịch sử tập trung</h4><button class="lm" data-a="pcustom">${ic('settings')}<span>Quy tắc ghi nhận</span></button></div>
   <p class="hint rule">Phiên ngắn hơn ${pc('minrec')} phút${pc('recp')?'':' hoặc kết thúc sớm'} không được ghi nhận. Phiên chạy trọn thời gian luôn được ghi.</p>
   ${gd.map(g=>`<div class="hs-g"><span>${fmtDate(g.k)}</span><i>${fmt(g.m)}</i></div>${g.a.map(hrow).join('')}`).join('')||'<p class="hint">Chưa có phiên tập trung nào.</p>'}
