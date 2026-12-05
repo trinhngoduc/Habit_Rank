@@ -181,8 +181,8 @@ export function renderHelpPoints() {
       </div>
     </div>
     <div class="help-box" style="margin-bottom:10px">
-      <b>★ Sao bậc &amp; ❄️ Nghỉ / ⏭️ Bỏ qua</b>
-      <p>Số sao ở giữa thẻ quân hàm là <b>Bậc</b> trong danh hiệu hiện tại. Ô có bông tuyết là ngày nghỉ (tối đa ${MAX_FREEZES_PER_WEEK} ngày/tuần, không nghỉ 2 buổi liên tiếp — sẽ có cảnh báo sau 1 ngày nghỉ). Với thói quen theo tuần (không cố định ngày), bấm <b>⏭️ Bỏ qua</b> để tạm gác hôm nay.</p>
+      <b>★ Sao bậc &amp; ❄️ Nghỉ / Bỏ qua</b>
+      <p>Số sao ở giữa thẻ quân hàm là <b>Bậc</b> trong danh hiệu hiện tại. Ô có bông tuyết là ngày nghỉ (tối đa ${MAX_FREEZES_PER_WEEK} ngày/tuần, không nghỉ 2 buổi liên tiếp — thẻ sẽ chuyển sang cảnh báo đỏ nếu bạn nghỉ hoặc bỏ lỡ). Với thói quen theo tuần (không cố định ngày), bấm <b>Bỏ qua</b> để tạm gác hôm nay.</p>
     </div>`;
 }
 

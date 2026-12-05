@@ -1,6 +1,6 @@
 import {
   RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES,
-  FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, today, tk, mondayOf,
+  FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, today, tk, yesterday, yk, mondayOf,
   bonusTxt, flameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
 } from "./core.js";
 import { sh } from "./svg.js";
@@ -58,7 +58,7 @@ export function openRankSheet(h, k, rect) {
   const crit = Array.isArray(h.criteria) ? h.criteria : [];
   const done = isDone(h, k);
   const cur = done ? (h.logs[k].rank || 0) : 0;
-  $("rsDate").textContent = k === tk ? "Hôm nay" : `Ngày ${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`;
+  $("rsDate").textContent = k === tk ? "Hôm nay" : k === yk ? "Hôm qua" : `Ngày ${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}`;
   $("rsTitle").textContent = `${h.icon || "✨"} ${h.name}`;
   $("rsList").innerHTML = RANKS.map((r, i) => {
     const c = String(crit[i] || "").trim();
@@ -649,171 +649,199 @@ export function initActions() {
     render();
   });
 
-  // Today list clicks
-  $("list").addEventListener("click", e => {
-    const t = e.target.closest("button");
-    if (!t || t.disabled) return;
-    if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
-    const habits = store.habits;
-    const idx = habits.findIndex(x => x.id === t.dataset.h);
-    if (idx === -1) return;
-    const h = habits[idx];
-    const rk = h.type === "ranked";
-    const rect = t.getBoundingClientRect();
+  // Card list clicks (shared for Hôm nay & Hôm qua)
+  function bindHabitListActions(container, targetDate) {
+    const targetKey = key(targetDate);
+    const isTodayList = targetKey === tk;
+    const dayWord = isTodayList ? "hôm nay" : "hôm qua";
 
-    if (t.dataset.rankopen) { openRankSheet(h, tk, rect); return; }
-
-    if (t.dataset.move) {
-      const cards = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)"));
-      const currentCard = t.closest(".habit-card");
-      const currentIndex = cards.indexOf(currentCard);
-      const direction = t.dataset.move === "up" ? -1 : 1;
-      const neighbor = cards[currentIndex + direction];
-      const neighborId = neighbor?.dataset.habitId;
-      const neighborHabit = habits.find(item => item.id === neighborId);
-      if (!neighborHabit || isDone(h, tk) !== isDone(neighborHabit, tk)) return;
-
-      const neighborIndex = habits.findIndex(item => item.id === neighborId);
-      [habits[idx], habits[neighborIndex]] = [habits[neighborIndex], habits[idx]];
-      render();
-      scheduleCloudSave();
-      toast(`Đã di chuyển thói quen ${direction < 0 ? "lên" : "xuống"}`);
-      return;
-    }
-
-    if (t.dataset.del) {
-      t.closest(".habit-menu")?.removeAttribute("open");
-      toast(`Xóa thói quen "${h.name}"?`, "🗑️ Xóa", () => {
-        const curIdx = habits.findIndex(x => x.id === h.id);
-        if (curIdx === -1) return;
-        const removed = habits.splice(curIdx, 1)[0];
+    container.addEventListener("click", e => {
+      const t = e.target.closest("button");
+      if (!t || t.disabled) return;
+      if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
+      if (t.dataset.yestofftoggle) { store.showOffYest = !store.showOffYest; render(); return; }
+      if (t.dataset.yestglobal) {
+        if (store.globalRest[yk]) {
+          delete store.globalRest[yk];
+          toast("Đã hủy nghỉ cả ngày hôm qua");
+        } else {
+          const chk = canGlobalRest(yesterday);
+          if (!chk.ok) {
+            toast(chk.msg, undefined, undefined, 4200);
+            return;
+          }
+          store.globalRest[yk] = true;
+          toast("❄️ Đã bật nghỉ cả ngày hôm qua — hôm nay nhớ hoàn thành để không nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
+        }
         render();
         scheduleCloudSave();
-        toast(`Đã xóa "${removed.name}"`, "Hoàn tác", () => {
-          habits.splice(Math.min(curIdx, habits.length), 0, removed);
+        return;
+      }
+
+      const habits = store.habits;
+      const idx = habits.findIndex(x => x.id === t.dataset.h);
+      if (idx === -1) return;
+      const h = habits[idx];
+      const rk = h.type === "ranked";
+      const rect = t.getBoundingClientRect();
+
+      if (t.dataset.rankopen) { openRankSheet(h, targetKey, rect); return; }
+
+      if (t.dataset.move) {
+        const cards = Array.from(container.querySelectorAll(".habit-card:not(.off-today)"));
+        const currentCard = t.closest(".habit-card");
+        const currentIndex = cards.indexOf(currentCard);
+        const direction = t.dataset.move === "up" ? -1 : 1;
+        const neighbor = cards[currentIndex + direction];
+        const neighborId = neighbor?.dataset.habitId;
+        const neighborHabit = habits.find(item => item.id === neighborId);
+        if (!neighborHabit || isDone(h, targetKey) !== isDone(neighborHabit, targetKey)) return;
+
+        const neighborIndex = habits.findIndex(item => item.id === neighborId);
+        [habits[idx], habits[neighborIndex]] = [habits[neighborIndex], habits[idx]];
+        render();
+        scheduleCloudSave();
+        toast(`Đã di chuyển thói quen ${direction < 0 ? "lên" : "xuống"}`);
+        return;
+      }
+
+      if (t.dataset.del) {
+        t.closest(".habit-menu")?.removeAttribute("open");
+        toast(`Xóa thói quen "${h.name}"?`, "🗑️ Xóa", () => {
+          const curIdx = habits.findIndex(x => x.id === h.id);
+          if (curIdx === -1) return;
+          const removed = habits.splice(curIdx, 1)[0];
           render();
           scheduleCloudSave();
-          toast(`Đã khôi phục "${removed.name}"`);
-        }, 5000);
-      }, 8000);
-      return;
-    }
+          toast(`Đã xóa "${removed.name}"`, "Hoàn tác", () => {
+            habits.splice(Math.min(curIdx, habits.length), 0, removed);
+            render();
+            scheduleCloudSave();
+            toast(`Đã khôi phục "${removed.name}"`);
+          }, 5000);
+        }, 8000);
+        return;
+      }
 
-    if (t.dataset.edit) {
-      t.closest(".habit-menu")?.removeAttribute("open");
-      toast(`Đang mở chỉnh sửa "${h.name}"`);
-      openEditModal(h);
-      return;
-    }
+      if (t.dataset.edit) {
+        t.closest(".habit-menu")?.removeAttribute("open");
+        toast(`Đang mở chỉnh sửa "${h.name}"`);
+        openEditModal(h);
+        return;
+      }
 
-    if (t.dataset.skip) {
-      t.closest(".habit-menu")?.removeAttribute("open");
-      if (isSkipped(h, tk)) {
-        delete h.logs[tk];
-        toast("Đã hủy bỏ qua hôm nay");
-      } else {
-        h.logs[tk] = { rank: null, frozen: false, skipped: true };
-        holdThenSettle(h.id);
-        const ws = weekStats(h, today);
-        const mon = mondayOf(today);
-        let availAfter = 0;
-        const todayOffset = (today.getDay() + 6) % 7;
-        for (let i = todayOffset + 1; i < 7; i++) {
-          const dk = key(add(mon, i));
-          if (!store.globalRest[dk] && !isSkipped(h, dk)) availAfter++;
-        }
-        const needed = Math.max(0, ws.target - ws.count);
-        if (needed > availAfter) {
-          toast(`⏭️ Đã bỏ qua hôm nay — Lưu ý: tuần này chỉ còn ${availAfter} ngày khả dụng cho ${needed} lần còn lại!`, undefined, undefined, 4500);
+      if (t.dataset.skip) {
+        t.closest(".habit-menu")?.removeAttribute("open");
+        if (isSkipped(h, targetKey)) {
+          delete h.logs[targetKey];
+          toast(`Đã hủy bỏ qua ${dayWord}`);
         } else {
-          toast(`⏭️ Đã bỏ qua hôm nay (tuần này ${ws.count}/${ws.target} lần)`);
+          h.logs[targetKey] = { rank: null, frozen: false, skipped: true };
+          if (isTodayList) holdThenSettle(h.id);
+          const ws = weekStats(h, targetDate);
+          const mon = mondayOf(targetDate);
+          let availAfter = 0;
+          const targetOffset = (targetDate.getDay() + 6) % 7;
+          for (let i = targetOffset + 1; i < 7; i++) {
+            const dk = key(add(mon, i));
+            if (!store.globalRest[dk] && !isSkipped(h, dk)) availAfter++;
+          }
+          const needed = Math.max(0, ws.target - ws.count);
+          if (needed > availAfter) {
+            toast(`Đã bỏ qua ${dayWord} — Lưu ý: tuần này chỉ còn ${availAfter} ngày khả dụng cho ${needed} lần còn lại!`, undefined, undefined, 4500);
+          } else {
+            toast(`Đã bỏ qua ${dayWord} (tuần này ${ws.count}/${ws.target} lần)`);
+          }
         }
+        scheduleCloudSave();
+        render();
+        return;
       }
-      scheduleCloudSave();
-      render();
-      return;
-    }
 
-    if (t.dataset.frz) {
-      t.closest(".habit-menu")?.removeAttribute("open");
-      if (isSelfFrozen(h, tk)) {
-        delete h.logs[tk];
-        toast("Đã hủy nghỉ, chuỗi tiếp tục!");
-      } else {
-        const check = canFreeze(h, tk);
-        if (!check.ok) {
-          toast(check.msg, undefined, undefined, 4000);
-          return;
-        }
-        h.logs[tk] = { rank: null, frozen: true, skipped: false };
-        const left = Math.max(0, MAX_FREEZES_PER_WEEK - getFreezeCountThisWeek(h));
-        toast(`❄️ Đã nghỉ hôm nay (còn ${left} vé tuần này) — Lưu ý: buổi tiếp theo không thể nghỉ liên tiếp!`, undefined, undefined, 4200);
-      }
-      scheduleCloudSave();
-      render();
-      return;
-    }
-
-    if (t.dataset.clear) {
-      delete h.logs[tk];
-      scheduleCloudSave();
-      t.closest("details").removeAttribute("open");
-      render();
-      return;
-    }
-
-    const pb = bestRank(h);
-    const pc = calc(h).cur;
-    const prevInfo = calcCareer().info;
-    let k = tk;
-    let ok = null;
-
-    if (t.dataset.r) {
-      k = tk;
-      ok = setLog(h, k, +t.dataset.r);
-      t.closest("details").removeAttribute("open");
-    } else if (t.dataset.wkrank) {
-      const [wkK, rStr] = t.dataset.wkrank.split(":");
-      k = wkK;
-      ok = setLog(h, k, +rStr);
-      store.wkSel[h.id] = null;
-      store.wkPos[h.id] = null;
-    } else if (t.dataset.wkclose) {
-      store.wkSel[h.id] = null;
-      store.wkPos[h.id] = null;
-      render();
-      return;
-    } else if (t.dataset.wkclear) {
-      const wkK = store.wkSel[h.id];
-      if (wkK) delete h.logs[wkK];
-      if (wkK) scheduleCloudSave();
-      store.wkSel[h.id] = null;
-      store.wkPos[h.id] = null;
-      render();
-      return;
-    } else if (t.dataset.big) {
-      k = tk;
-      ok = setLog(h, k, 1);
-    } else if (t.dataset.k) {
-      k = t.dataset.k;
-      if (!rk) {
-        ok = setLog(h, k);
-      } else {
-        if (k < tk) {
-          openRankSheet(h, k, rect);
-          return;
-        } else if (!isDone(h, k)) {
-          ok = setLog(h, k, 1);
+      if (t.dataset.frz) {
+        t.closest(".habit-menu")?.removeAttribute("open");
+        if (isSelfFrozen(h, targetKey)) {
+          delete h.logs[targetKey];
+          toast("Đã hủy nghỉ, chuỗi tiếp tục!");
         } else {
-          ok = setLog(h, k, h.logs[k].rank);
+          const check = canFreeze(h, targetKey);
+          if (!check.ok) {
+            toast(check.msg, undefined, undefined, 4000);
+            return;
+          }
+          h.logs[targetKey] = { rank: null, frozen: true, skipped: false };
+          const left = Math.max(0, MAX_FREEZES_PER_WEEK - getFreezeCountThisWeek(h, targetDate));
+          toast(`❄️ Đã nghỉ ${dayWord} (còn ${left} lượt tuần này) — Lưu ý không nghỉ 2 buổi liên tiếp!`, undefined, undefined, 4200);
+        }
+        scheduleCloudSave();
+        render();
+        return;
+      }
+
+      if (t.dataset.clear) {
+        delete h.logs[targetKey];
+        scheduleCloudSave();
+        t.closest("details")?.removeAttribute("open");
+        render();
+        return;
+      }
+
+      const pb = bestRank(h);
+      const pc = calc(h).cur;
+      const prevInfo = calcCareer().info;
+      let k = targetKey;
+      let ok = null;
+
+      if (t.dataset.r) {
+        k = targetKey;
+        ok = setLog(h, k, +t.dataset.r);
+        t.closest("details")?.removeAttribute("open");
+      } else if (t.dataset.wkrank) {
+        const [wkK, rStr] = t.dataset.wkrank.split(":");
+        k = wkK;
+        ok = setLog(h, k, +rStr);
+        store.wkSel[h.id] = null;
+        store.wkPos[h.id] = null;
+      } else if (t.dataset.wkclose) {
+        store.wkSel[h.id] = null;
+        store.wkPos[h.id] = null;
+        render();
+        return;
+      } else if (t.dataset.wkclear) {
+        const wkK = store.wkSel[h.id];
+        if (wkK) delete h.logs[wkK];
+        if (wkK) scheduleCloudSave();
+        store.wkSel[h.id] = null;
+        store.wkPos[h.id] = null;
+        render();
+        return;
+      } else if (t.dataset.big) {
+        k = targetKey;
+        ok = setLog(h, k, 1);
+      } else if (t.dataset.k) {
+        k = t.dataset.k;
+        if (!rk) {
+          ok = setLog(h, k);
+        } else {
+          if (k < tk) {
+            openRankSheet(h, k, rect);
+            return;
+          } else if (!isDone(h, k)) {
+            ok = setLog(h, k, 1);
+          } else {
+            ok = setLog(h, k, h.logs[k].rank);
+          }
         }
       }
-    }
 
-    if (ok !== null) store.last = h.id + k;
-    if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
-    render();
-  });
+      if (ok !== null) store.last = h.id + k;
+      if (ok) celebrate(h, k, rect, pb, pc, prevInfo);
+      render();
+    });
+  }
+
+  bindHabitListActions($("list"), today);
+  bindHabitListActions($("yesterdayList"), yesterday);
 
   // Stats tab clicks
   $("stats").addEventListener("click", e => {
@@ -858,7 +886,7 @@ export function initActions() {
         toast("Đã hủy bỏ qua");
       } else {
         h.logs[k] = { rank: null, frozen: false, skipped: true };
-        toast("⏭️ Đã đánh dấu bỏ qua");
+        toast("Đã đánh dấu bỏ qua");
       }
       store.hmSel[h.id] = null;
       scheduleCloudSave();
@@ -911,13 +939,13 @@ export function initActions() {
       delete store.globalRest[tk];
       toast("Đã kết thúc ngày nghỉ");
     } else {
-      const chk = canGlobalRest();
+      const chk = canGlobalRest(today);
       if (!chk.ok) {
         toast(chk.msg, undefined, undefined, 4200);
         return;
       }
       store.globalRest[tk] = true;
-      toast("❄️ Đã bật nghỉ hôm nay — Lưu ý: ngày mai cần quay lại, không thể nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
+      toast("❄️ Đã bật nghỉ cả ngày hôm nay — ngày mai nhớ quay lại để không nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
     }
     render();
     scheduleCloudSave();

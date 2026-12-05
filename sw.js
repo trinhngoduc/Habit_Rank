@@ -1,5 +1,5 @@
 /* Atomic Rank — service worker: chạy offline, tự cập nhật khi có bản mới */
-const VERSION = "atomic-rank-v12";
+const VERSION = "atomic-rank-v13";
 const CORE = [
   "./",
   "index.html",

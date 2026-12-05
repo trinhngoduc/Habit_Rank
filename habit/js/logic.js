@@ -35,9 +35,42 @@ export function isSelfFrozen(h, k) {
   return !!(h.logs?.[k]?.frozen && !isDone(h, k) && !isSkipped(h, k));
 }
 
+function isEffectiveGlobalRest(h, dateObj, k) {
+  if (!store.globalRest[k]) return false;
+  if (isWeekly(h) || isDone(h, k) || isSkipped(h, k)) return false;
+  const startK = habitStartKey(h);
+  if (k < startK || !isScheduled(h, dateObj)) return false;
+
+  const prevK = key(add(dateObj, -1));
+  if (prevK >= startK && (isSelfFrozen(h, prevK) || store.globalRest[prevK])) return false;
+  const prevSchedK = adjacentScheduledKey(h, dateObj, -1);
+  if (prevSchedK && prevSchedK !== prevK && (isSelfFrozen(h, prevSchedK) || store.globalRest[prevSchedK])) return false;
+
+  const nextD = add(dateObj, 1);
+  const nextK = key(nextD);
+  if (nextK <= tk && isSelfFrozen(h, nextK)) return false;
+  const nextSchedK = adjacentScheduledKey(h, dateObj, 1);
+  if (nextSchedK && nextSchedK !== nextK && nextSchedK <= tk && isSelfFrozen(h, nextSchedK)) return false;
+
+  const mon = mondayOf(dateObj);
+  let priorInWeek = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = add(mon, i);
+    const dk = key(d);
+    if (dk >= k) break;
+    if (dk < startK || !isScheduled(h, d) || isDone(h, dk) || isSkipped(h, dk)) continue;
+    if (isSelfFrozen(h, dk) || store.globalRest[dk]) priorInWeek++;
+  }
+  return priorInWeek < MAX_FREEZES_PER_WEEK;
+}
+
 export function isFrozen(h, k) {
   if (isDone(h, k) || isSkipped(h, k)) return false;
-  return !!(h.logs?.[k]?.frozen || store.globalRest[k]);
+  if (h.logs?.[k]?.frozen) return true;
+  if (!store.globalRest[k]) return false;
+  const d = new Date(`${k}T00:00:00`);
+  if (!Number.isFinite(d.getTime())) return false;
+  return isEffectiveGlobalRest(h, d, k);
 }
 
 export function weekStats(h, d) {
@@ -76,31 +109,41 @@ export function adjacentScheduledKey(h, dateObj, dir) {
   return null;
 }
 
-// Vé nghỉ cá nhân mỗi tuần chỉ đếm ngày tự đóng băng của thói quen (không bị Nghỉ toàn cục ăn mất vé)
+// Đếm tổng số ngày nghỉ (tự đóng băng hoặc Nghỉ cả ngày hợp lệ) trong tuần — tối đa 1 ngày/tuần
 export function getFreezeCountThisWeek(h, date = today) {
-  const monday = add(date, -((date.getDay() + 6) % 7));
+  const monday = mondayOf(date);
   let count = 0;
   for (let i = 0; i < 7; i++) {
     const d = add(monday, i);
     const k = key(d);
-    if (k <= tk && !store.globalRest[k] && isSelfFrozen(h, k) && isScheduled(h, d)) count++;
+    if (k <= tk && isScheduled(h, d) && isFrozen(h, k)) count++;
+  }
+  return count;
+}
+
+export function getGlobalRestCountThisWeek(date = today) {
+  const monday = mondayOf(date);
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    const k = key(add(monday, i));
+    if (k <= tk && store.globalRest[k]) count++;
   }
   return count;
 }
 
 export function canFreeze(h, dateStr) {
-  if (isWeekly(h)) return { ok: false, msg: "Thói quen theo tuần không cần đóng băng: dùng nút ⏭️ Bỏ qua nếu hôm nay chưa làm." };
+  if (isWeekly(h)) return { ok: false, msg: "Thói quen theo tuần không cần đóng băng: dùng nút \"Bỏ qua\" nếu hôm nay chưa làm." };
   const d = new Date(`${dateStr}T00:00:00`);
   if (!Number.isFinite(d.getTime())) return { ok: false, msg: "Ngày không hợp lệ." };
   if (dateStr > tk) return { ok: false, msg: "Không thể đóng băng ngày ở tương lai." };
   const startK = habitStartKey(h);
   if (dateStr < startK) return { ok: false, msg: "Ngày này trước ngày bắt đầu của thói quen." };
   if (!isScheduled(h, d)) return { ok: false, msg: "Ngày này không nằm trong lịch hoạt động." };
-  if (store.globalRest[dateStr]) return { ok: false, msg: "Ngày này đang bật Nghỉ toàn cục cho mọi thói quen." };
+  if (store.globalRest[dateStr]) return { ok: false, msg: "Ngày này đang bật Nghỉ cả ngày cho mọi thói quen." };
   if (isDone(h, dateStr)) return { ok: false, msg: "Ngày này đã hoàn thành. Hãy bỏ đánh dấu trước nếu muốn chuyển sang nghỉ." };
 
   if (!isSelfFrozen(h, dateStr) && getFreezeCountThisWeek(h, d) >= MAX_FREEZES_PER_WEEK) {
-    return { ok: false, msg: `Đã hết vé nghỉ tuần này (tối đa ${MAX_FREEZES_PER_WEEK} ngày).` };
+    return { ok: false, msg: `Đã hết lượt nghỉ tuần này (tối đa ${MAX_FREEZES_PER_WEEK} ngày/tuần).` };
   }
 
   const prevD = add(d, -1);
@@ -140,44 +183,72 @@ export function canFreeze(h, dateStr) {
   return { ok: true };
 }
 
-// Nghỉ toàn cục: tối đa 1 ngày, không được nghỉ 2 ngày liên tiếp (tính cả nghỉ riêng từng thói quen)
+// Nghỉ cả ngày: tối đa 1 lần/tuần, không nghỉ 2 ngày liên tiếp, và không áp cho thói quen đã nghỉ hôm trước hoặc đã dùng hết lượt nghỉ tuần
 export function canGlobalRest(date = today) {
   const k = key(date);
+  if (k > tk) return { ok: false, msg: "Không thể nghỉ ngày ở tương lai." };
   const prevK = key(add(date, -1));
   const nextK = key(add(date, 1));
-  if (store.globalRest[prevK]) return { ok: false, msg: "Hôm qua bạn đã nghỉ toàn cục rồi. Không thể nghỉ 2 ngày liên tiếp, hãy quay lại hôm nay nhé!" };
-  if (store.globalRest[nextK]) return { ok: false, msg: "Ngày hôm sau đã là ngày nghỉ toàn cục. Không thể nghỉ 2 ngày liên tiếp." };
+  if (store.globalRest[prevK]) return { ok: false, msg: `Ngày ${formatShortDate(prevK)} đã nghỉ cả ngày rồi — không thể nghỉ 2 ngày liên tiếp.` };
+  if (store.globalRest[nextK]) return { ok: false, msg: `Ngày ${formatShortDate(nextK)} đã nghỉ cả ngày — không thể nghỉ 2 ngày liên tiếp.` };
+  if (!store.globalRest[k] && getGlobalRestCountThisWeek(date) >= MAX_FREEZES_PER_WEEK) {
+    return { ok: false, msg: `Tuần này đã dùng hết ${MAX_FREEZES_PER_WEEK} ngày Nghỉ cả ngày.` };
+  }
 
   for (const h of store.habits) {
-    if (isWeekly(h) || k < habitStartKey(h) || !isScheduled(h, date) || isDone(h, k) || isSkipped(h, k)) continue;
-    if (isSelfFrozen(h, prevK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ hôm qua rồi, hôm nay không thể bật Nghỉ toàn cục (tránh nghỉ 2 ngày liên tiếp).` };
+    const startK = habitStartKey(h);
+    if (isWeekly(h) || k < startK || !isScheduled(h, date) || isDone(h, k) || isSkipped(h, k)) continue;
+    if (prevK >= startK && isFrozen(h, prevK)) {
+      return { ok: false, msg: `"${h.name}" đã nghỉ ${prevK === yk ? "hôm qua" : formatShortDate(prevK)} rồi — không thể bật Nghỉ cả ngày.` };
     }
     const prevSchedK = adjacentScheduledKey(h, date, -1);
-    if (prevSchedK && prevSchedK !== prevK && isSelfFrozen(h, prevSchedK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ buổi trước (${formatShortDate(prevSchedK)}), hôm nay không thể bật Nghỉ toàn cục.` };
+    if (prevSchedK && prevSchedK !== prevK && isFrozen(h, prevSchedK)) {
+      return { ok: false, msg: `"${h.name}" đã nghỉ buổi trước (${formatShortDate(prevSchedK)}) — không thể bật Nghỉ cả ngày.` };
     }
-    if (nextK <= tk && isSelfFrozen(h, nextK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ ngày ${formatShortDate(nextK)}, không thể bật Nghỉ toàn cục liền trước.` };
+    if (nextK <= tk && isFrozen(h, nextK)) {
+      return { ok: false, msg: `"${h.name}" đã nghỉ ngày ${formatShortDate(nextK)} — không thể bật Nghỉ cả ngày liền trước.` };
+    }
+    const nextSchedK = adjacentScheduledKey(h, date, 1);
+    if (nextSchedK && nextSchedK !== nextK && nextSchedK <= tk && isFrozen(h, nextSchedK)) {
+      return { ok: false, msg: `"${h.name}" đã nghỉ buổi sau (${formatShortDate(nextSchedK)}) — không thể bật Nghỉ cả ngày.` };
+    }
+    if (getFreezeCountThisWeek(h, date) >= MAX_FREEZES_PER_WEEK) {
+      return { ok: false, msg: `"${h.name}" đã dùng hết ${MAX_FREEZES_PER_WEEK} ngày nghỉ tuần này — không thể bật Nghỉ cả ngày.` };
     }
   }
   return { ok: true };
 }
 
-// Kiểm tra cảnh báo sau 1 ngày nghỉ để người dùng chủ động hoàn thành hôm nay
+// Cảnh báo khi thói quen đã nghỉ hoặc bỏ lỡ liên tiếp 1+ buổi có lịch trước hôm nay
 export function getCardRestWarning(h) {
   if (isWeekly(h) || store.globalRest[tk]) return null;
-  if (tk < habitStartKey(h) || !isScheduled(h, today)) return null;
-  if (isDone(h, tk) || isFrozen(h, tk) || isSkipped(h, tk)) return null;
   const startK = habitStartKey(h);
-  if (yk >= startK && isFrozen(h, yk)) {
-    return { kind: "yesterday", prevKey: yk };
+  if (tk < startK || !isScheduled(h, today)) return null;
+  if (isDone(h, tk) || isFrozen(h, tk) || isSkipped(h, tk)) return null;
+
+  let count = 0;
+  let freezeDays = 0;
+  let prevFrozen = false;
+  let prevKey = null;
+
+  for (let step = 1; step <= 90; step++) {
+    const d = add(today, -step);
+    const k = key(d);
+    if (k < startK) break;
+    if (!isScheduled(h, d)) continue;
+    if (isDone(h, k) || isSkipped(h, k)) break;
+
+    count++;
+    const fz = isFrozen(h, k);
+    if (fz) freezeDays++;
+    if (count === 1) {
+      prevKey = k;
+      prevFrozen = fz;
+    }
   }
-  const prevSchedK = adjacentScheduledKey(h, today, -1);
-  if (prevSchedK && prevSchedK !== yk && isFrozen(h, prevSchedK)) {
-    return { kind: "prevSched", prevKey: prevSchedK };
-  }
-  return null;
+
+  if (count < 1) return null;
+  return { count, freezeDays, prevFrozen, prevKey };
 }
 
 // Chuỗi của thói quen tại từng ngày đã tick (để tính thưởng lửa)

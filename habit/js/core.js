@@ -1,6 +1,6 @@
 export const RANKS = ["Đồng", "Bạc", "Vàng", "Kim Cương", "Cao Thủ", "Thách Đấu"];
 export const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-export const MAX_FREEZES_PER_WEEK = 2;
+export const MAX_FREEZES_PER_WEEK = 1;
 export const ALL_DAYS = DAYS.map((_, i) => i);
 
 export const $ = id => document.getElementById(id);
@@ -27,7 +27,8 @@ export const nowTime = new Date();
 export const today = new Date(nowTime);
 today.setHours(0, 0, 0, 0);
 export const tk = key(today);
-export const yk = key(add(today, -1));
+export const yesterday = add(today, -1);
+export const yk = key(yesterday);
 export const week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
 export const mondayOf = d => add(d, -((d.getDay() + 6) % 7));
 export const formatShortDate = k => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
@@ -313,6 +314,7 @@ export const store = {
   reminderT: 0,
   inAppTimers: [],
   showOff: false,
+  showOffYest: false,
   statsStale: true,
   prewarmT: 0,
   tab: "today",

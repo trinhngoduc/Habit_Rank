@@ -490,7 +490,7 @@
       transition: background 0.15s, color 0.15s;
     }
 
-    .habit-menu-btn span:first-child {
+    .habit-menu-btn .hm-ic {
       width: 18px;
       text-align: center;
       flex: none;

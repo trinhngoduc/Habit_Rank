@@ -102,6 +102,8 @@ export function ensureRankDefs() {
 }
 
 export const FROST = `<svg class="frost" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.4 2.4M12 2l2.4 2.4M12 22l-2.4-2.4M12 22l2.4-2.4M3.3 7l.9 3.3M3.3 7l3.3-.9M20.7 17l-.9-3.3M20.7 17l-3.3.9M3.3 17l3.3.9M3.3 17l.9-3.3M20.7 7l-3.3-.9M20.7 7l-.9 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+export const WARN_TRIANGLE = `<svg class="warn-tri" viewBox="0 0 36 32" aria-hidden="true"><path d="M15.4 2.6a3 3 0 0 1 5.2 0l13.2 22.8A3 3 0 0 1 31.2 30H4.8a3 3 0 0 1-2.6-4.6Z" fill="#EF4444"/><path d="M18 10.2v9" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="18" cy="23.8" r="1.9" fill="#fff"/></svg>`;
+export const WARN_TRIANGLE_BG = `<svg class="alert-tri-bg" viewBox="0 0 36 32" aria-hidden="true"><path d="M15.4 2.6a3 3 0 0 1 5.2 0l13.2 22.8A3 3 0 0 1 31.2 30H4.8a3 3 0 0 1-2.6-4.6Z" fill="#EF4444"/><path d="M18 10.2v9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/><circle cx="18" cy="23.8" r="1.8" fill="#fff" opacity=".55"/></svg>`;
 export const sh = r => `<svg class="sh${r >= 3 ? " g" + r : ""}" viewBox="0 0 44 48" aria-hidden="true"><use href="#s${r}"/></svg>`;
 export const EMPTY = `<svg class="sh" viewBox="0 0 44 48" aria-hidden="true"><path d="${SH}" fill="none" stroke="var(--mut)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
 

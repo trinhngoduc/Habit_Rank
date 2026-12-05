@@ -53,15 +53,17 @@
     <!-- Navigation Tabs -->
     <div class="tabs">
       <div class="tab-grp" role="tablist">
+        <button class="tab" data-tab="yesterday" role="tab">Hôm qua</button>
         <button class="tab on" data-tab="today" role="tab">Hôm nay</button>
         <button class="tab" data-tab="stats" role="tab">Thống kê</button>
       </div>
       <button class="filter-pill" id="todoFilterBtn" type="button" title="Chỉ hiện thói quen đã hoàn thành hôm nay">Hoàn thành</button>
     </div>
 
-    <!-- Danh sách thói quen hôm nay -->
+    <!-- Danh sách thói quen: Hôm qua / Hôm nay / Thống kê -->
     <div class="pager" id="pager" data-tab="today">
       <div class="pager-track" id="pagerTrack">
+        <div class="pane" id="paneYesterday"><div id="yesterdayList"></div></div>
         <div class="pane" id="paneToday"><div id="list"></div></div>
         <!-- Tab Thống kê Heatmap -->
         <div class="pane" id="paneStats"><div id="stats"></div></div>
@@ -270,8 +272,8 @@
 
       <ul class="help-notes">
         <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
-        <li><b>🎯 Thói quen theo tuần (không cố định ngày):</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Có thể bấm <b>⏭️ Bỏ qua</b> cho 1 ngày nếu chưa định làm mà không bị trừ Điểm kỷ luật. Tuần thiếu chỉ tiêu chỉ tính khi hết Chủ nhật.</li>
-        <li><b>⚠️ Cảnh báo &amp; đóng băng ngày nghỉ (❄️):</b> Tối đa <b>2 ngày nghỉ/tuần</b> cho mỗi thói quen và <b>không được nghỉ 2 buổi liên tiếp</b>. Sau khi nghỉ 1 ngày, app sẽ cảnh báo để bạn kịp hoàn thành buổi tiếp theo.</li>
+        <li><b>🎯 Thói quen theo tuần (không cố định ngày):</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Có thể bấm <b>Bỏ qua</b> cho 1 ngày nếu chưa định làm mà không bị trừ Điểm kỷ luật. Tuần thiếu chỉ tiêu chỉ tính khi hết Chủ nhật.</li>
+        <li><b>⚠️ Cảnh báo &amp; đóng băng ngày nghỉ (❄️):</b> Tối đa <b>1 ngày nghỉ/tuần</b> cho mỗi thói quen (tính cả nghỉ riêng và nghỉ cả ngày) và <b>không được nghỉ 2 buổi liên tiếp</b>. Nếu nghỉ hoặc bỏ lỡ, thẻ sẽ hiện cảnh báo tam giác đỏ cùng số ngày đang nghỉ.</li>
       </ul>
     </div>
   </div>

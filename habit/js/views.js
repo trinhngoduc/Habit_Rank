@@ -1,11 +1,11 @@
 import {
   RANKS, DAYS, RANK_XP, FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
-  SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yk, week,
+  SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yesterday, yk, week,
   formatShortDate, bonusTxt, flameTier, slotOf, titleIndexOf, getLevelAt,
   reduceMotion, store, saveLocalState, requestReminders
 } from "./core.js";
 import {
-  FROST, sh, EMPTY, flameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
+  FROST, WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
@@ -14,18 +14,21 @@ import {
 } from "./logic.js";
 import { applyTitleTheme } from "./ui.js";
 
-// ---- Render Thẻ Thói Quen Hôm Nay ----
-export function card(h) {
+// ---- Render Thẻ Thói Quen (Hôm nay hoặc Hôm qua) ----
+export function card(h, targetDate = today) {
+  const targetKey = key(targetDate);
+  const isTodayCard = targetKey === tk;
   const s = calc(h);
   const rk = h.type === "ranked";
   const weekly = isWeekly(h);
-  const tdDone = isDone(h, tk);
-  const tdSkipped = isSkipped(h, tk);
-  const tdFrz = isFrozen(h, tk);
-  const isFrzToday = isSelfFrozen(h, tk);
-  const frzCheck = canFreeze(h, tk);
-  const canToggleFreeze = isFrzToday || frzCheck.ok;
-  const frzTitle = isFrzToday ? "Bỏ tạm nghỉ" : (canToggleFreeze ? "Nghỉ hôm nay" : frzCheck.msg);
+  const tdDone = isDone(h, targetKey);
+  const tdSkipped = isSkipped(h, targetKey);
+  const tdFrz = isFrozen(h, targetKey);
+  const isFrzTarget = isSelfFrozen(h, targetKey);
+  const frzCheck = canFreeze(h, targetKey);
+  const canToggleFreeze = isFrzTarget || frzCheck.ok;
+  const frzLabel = isTodayCard ? "Nghỉ hôm nay" : "Nghỉ hôm qua";
+  const frzTitle = isFrzTarget ? "Bỏ tạm nghỉ" : (canToggleFreeze ? frzLabel : frzCheck.msg);
   const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
   const safeIcon = escapeHtml(h.icon || "✨");
   const stamp = h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp" title="Rất khó · tương ứng Cao Thủ">CAO THỦ</span>' : "";
@@ -37,7 +40,7 @@ export function card(h) {
     const frz = !done && !skipped && isFrozen(h, k);
     const sched = isScheduled(h, d);
     const ed = k <= tk && sched;
-    const missedYest = k === s.missedKey && sched && s.missed;
+    const missedYest = isTodayCard && k === s.missedKey && sched && s.missed;
     const cls = [
       "day",
       done && "on",
@@ -45,7 +48,7 @@ export function card(h) {
       skipped && "skip",
       ed && "ed",
       !sched && "off-sched",
-      k === tk && "now",
+      k === targetKey && "now",
       missedYest && "missed-yest",
       store.last === h.id + k && "pop"
     ].filter(Boolean).join(" ");
@@ -66,7 +69,8 @@ export function card(h) {
 
   let weekEditor = "";
   const wkK = store.wkSel[h.id];
-  if (rk && wkK) {
+  const showWkPopup = isTodayCard ? store.tab !== "yesterday" : store.tab === "yesterday";
+  if (rk && wkK && showWkPopup) {
     const wkDone = isDone(h, wkK);
     const wkLabel = `${wkK.slice(8, 10)}/${wkK.slice(5, 7)}/${wkK.slice(0, 4)}`;
     const pos = store.wkPos[h.id];
@@ -86,43 +90,55 @@ export function card(h) {
     </div>`;
   }
 
-  const todayLog = h.logs[tk];
-  const activeRank = (todayLog && !todayLog.frozen && !todayLog.skipped) ? todayLog.rank : 0;
+  const targetLog = h.logs?.[targetKey];
+  const activeRank = (targetLog && !targetLog.frozen && !targetLog.skipped) ? targetLog.rank : 0;
   const activeCrit = activeRank && crit[activeRank - 1] ? crit[activeRank - 1] : "";
+  const dayWord = isTodayCard ? "hôm nay" : "hôm qua";
 
   const act = rk
-    ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công hôm nay">${tdDone ? sh(h.logs[tk].rank) : EMPTY}</button>`
-    : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành hôm nay">✓</button>`;
+    ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công ${dayWord}">${tdDone ? sh(targetLog.rank) : EMPTY}</button>`
+    : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành ${dayWord}">✓</button>`;
 
   const eqDays = s.cur;
   const ft = flameTier(eqDays);
-  const wk = weekly ? weekStats(h, today) : null;
-  const wkPill = wk ? `<span class="wk-prog${wk.met ? " met" : ""}" title="Tuần này: ${wk.count}/${wk.target} lần" data-tip="Thói quen không cố định ngày: đã tích ${wk.count}/${wk.target} lần tuần này. Có thể bấm ⏭️ để bỏ qua hôm nay nếu chưa định làm.">${wk.count}/${wk.target}</span>` : "";
+  const wk = weekly ? weekStats(h, targetDate) : null;
+  const wkPill = wk ? `<span class="wk-prog${wk.met ? " met" : ""}" title="Tuần này: ${wk.count}/${wk.target} lần" data-tip="Thói quen không cố định ngày: đã tích ${wk.count}/${wk.target} lần tuần này. Có thể bấm Bỏ qua nếu chưa định làm.">${wk.count}/${wk.target}</span>` : "";
   const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
   const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
   const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
 
-  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !store.globalRest[tk] && !wk?.met
-    ? `<button class="skip-quick-btn" type="button" data-h="${h.id}" data-skip="1" title="Bỏ qua hôm nay (chỉ tính tuần)" aria-label="Bỏ qua hôm nay">⏭️</button>`
+  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !store.globalRest[targetKey] && !wk?.met
+    ? `<button class="skip-btn" type="button" data-h="${h.id}" data-skip="1" title="Bỏ qua ${dayWord} (chỉ tính tuần)" aria-label="Bỏ qua ${dayWord}">Bỏ qua</button>`
     : "";
 
   const menuFirstAction = weekly
-    ? `<button class="habit-menu-btn${tdSkipped ? " on" : ""}" type="button" data-h="${h.id}" data-skip="1"><span>⏭️</span><span>${tdSkipped ? "Hủy bỏ qua" : "Bỏ qua hôm nay"}</span></button>`
-    : `<button class="habit-menu-btn${isFrzToday ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span>❄️</span><span>${isFrzToday ? "Hủy nghỉ" : "Nghỉ hôm nay"}</span></button>`;
+    ? `<button class="habit-menu-btn no-ico${tdSkipped ? " on" : ""}" type="button" data-h="${h.id}" data-skip="1"><span class="hm-lbl">${tdSkipped ? "Hủy bỏ qua" : `Bỏ qua ${dayWord}`}</span></button>`
+    : `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic">❄️</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
 
-  const rw = !store.globalRest[yk] ? getCardRestWarning(h) : null;
+  const rw = isTodayCard ? getCardRestWarning(h) : null;
+  const alertCls = rw ? (rw.count >= 2 ? " has-rest-alert alert-multi" : " has-rest-alert") : "";
+  const alertBgHtml = rw ? `<div class="alert-bg" aria-hidden="true">${WARN_TRIANGLE_BG}</div>` : "";
+  const alertTip = rw
+    ? (rw.prevFrozen
+      ? `Đã nghỉ ${rw.count} ngày liên tiếp (${formatShortDate(rw.prevKey)}) — hoàn thành hôm nay để giữ chuỗi.`
+      : `Đã nghỉ ${rw.count} ngày liên tiếp — hoàn thành hôm nay để giữ nhịp!`)
+    : "";
   const restWarnHtml = rw
-    ? `<div class="card-rest-warn" role="status"><span>⚠️</span><span>${rw.kind === "yesterday" ? "Hôm qua đã nghỉ — hôm nay cần hoàn thành để tránh nghỉ 2 ngày liên tiếp." : `Buổi trước (${formatShortDate(rw.prevKey)}) đã nghỉ — hôm nay không thể nghỉ tiếp.`}</span></div>`
+    ? `<div class="card-rest-alert" role="status" title="${escapeHtml(alertTip)}" data-tip="${escapeHtml(alertTip)}">${WARN_TRIANGLE}<strong>Nghỉ ${rw.count} ngày</strong></div>`
     : "";
 
   const skipBarHtml = tdSkipped
-    ? `<div class="card-skip-bar"><span>⏭️ Đã bỏ qua hôm nay · không trừ điểm kỷ luật</span><button type="button" class="skip-undo-btn" data-h="${h.id}" data-skip="1">Hoàn tác</button></div>`
+    ? `<div class="card-skip-bar"><span>Đã bỏ qua ${dayWord} · không trừ điểm kỷ luật</span><button type="button" class="skip-undo-btn" data-h="${h.id}" data-skip="1">Hoàn tác</button></div>`
     : "";
 
-  return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}" data-habit-id="${h.id}">
+  const dragClass = isTodayCard ? " drag-handle" : "";
+  const dragAttr = isTodayCard ? ' data-drag-handle="1" title="Nhấn giữ để đổi vị trí"' : "";
+
+  return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}${alertCls}" data-habit-id="${h.id}">
+    ${alertBgHtml}
     <div class="top">
-      <div class="ico drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">${safeIcon}</div>
-      <div class="meta drag-handle" data-drag-handle="1" title="Nhấn giữ để đổi vị trí">
+      <div class="ico${dragClass}"${dragAttr}>${safeIcon}</div>
+      <div class="meta${dragClass}"${dragAttr}>
         <div class="name-row">
           <div class="name">${escapeHtml(h.name)}</div>
           ${h.time ? `<span class="time-tag" title="Giờ thực hiện">${h.time}</span>` : ""}
@@ -138,8 +154,8 @@ export function card(h) {
           <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
           <div class="habit-menu-items">
             ${menuFirstAction}
-            <button class="habit-menu-btn" type="button" data-h="${h.id}" data-edit="1"><span>✏️</span><span>Chỉnh sửa</span></button>
-            <button class="habit-menu-btn danger" type="button" data-h="${h.id}" data-del="1"><span>🗑️</span><span>Xóa</span></button>
+            <button class="habit-menu-btn" type="button" data-h="${h.id}" data-edit="1"><span class="hm-ic">✏️</span><span class="hm-lbl">Chỉnh sửa</span></button>
+            <button class="habit-menu-btn danger" type="button" data-h="${h.id}" data-del="1"><span class="hm-ic">🗑️</span><span class="hm-lbl">Xóa</span></button>
           </div>
         </details>
       </div>
@@ -147,7 +163,7 @@ export function card(h) {
     ${restWarnHtml}
     ${skipBarHtml}
     <div class="week">${cells}</div>
-    ${activeCrit ? `<div class="today-criterion"><span>Hôm nay</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
+    ${activeCrit ? `<div class="today-criterion"><span>${isTodayCard ? "Hôm nay" : "Hôm qua"}</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
     ${weekEditor}
   </section>`;
 }
@@ -334,9 +350,9 @@ export function renderStats() {
         const statusTxt = done
           ? (rk ? `Đạt Quân công ${RANKS[h.logs[selK].rank - 1]}` : "Đã hoàn thành")
           : frz
-            ? (store.globalRest[selK] ? "Ngày nghỉ toàn cục (❄️)" : "Đang đóng băng (❄️)")
+            ? (store.globalRest[selK] ? "Nghỉ cả ngày (❄️)" : "Đang đóng băng (❄️)")
             : skipped
-              ? "Đã bỏ qua (⏭️)"
+              ? "Đã bỏ qua"
               : "Chưa hoàn thành";
         const frzChk = canFreeze(h, selK);
         const fzBlocked = !isSelfFrozen(h, selK) && !frzChk.ok;
@@ -348,7 +364,7 @@ export function renderStats() {
           <div class="hme-actions">
             ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : (done ? `<button class="opt" data-h="${h.id}" data-hmclear="${selK}">🗑️ Bỏ đánh dấu</button>` : "")}
             ${weekly
-              ? `<button class="opt${skipped ? " on" : ""}" data-h="${h.id}" data-hmskip="${selK}">⏭️ ${skipped ? "Hủy bỏ qua" : "Bỏ qua"}</button>`
+              ? `<button class="opt${skipped ? " on" : ""}" data-h="${h.id}" data-hmskip="${selK}">${skipped ? "Hủy bỏ qua" : "Bỏ qua"}</button>`
               : `<button class="opt${isSelfFrozen(h, selK) ? " on" : ""}${fzBlocked ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${escapeHtml(fzBlocked ? frzChk.msg : (isSelfFrozen(h, selK) ? "Bỏ nghỉ ngày này" : "Nghỉ ngày này"))}">❄️ ${isSelfFrozen(h, selK) ? "Hủy nghỉ" : "Nghỉ"}</button>`
             }
           </div>
@@ -418,11 +434,22 @@ export function prewarmStats() {
   }, 250);
 }
 
+const PAGER_TABS = ["yesterday", "today", "stats"];
+
+function tabOffset(name, w) {
+  if (name === "yesterday") return 0;
+  if (name === "stats") return -2 * w;
+  return -w;
+}
+
 export function syncPagerH() {
   if (document.body.classList.contains("is-dragging-active")) return;
   const pager = $("pager");
-  const l = $("list").offsetHeight, s = $("stats").offsetHeight;
-  const h = pager.classList.contains("live") ? Math.max(l, s) : (store.tab === "stats" ? s : l);
+  const y = $("yesterdayList").offsetHeight;
+  const l = $("list").offsetHeight;
+  const s = $("stats").offsetHeight;
+  const curH = store.tab === "yesterday" ? y : store.tab === "stats" ? s : l;
+  const h = pager.classList.contains("live") ? Math.max(y, l, s) : curH;
   pager.style.height = h + "px";
 }
 
@@ -453,10 +480,10 @@ function endTabAnim() {
 function animateTab(name, startPx, vel = 0) {
   const pager = $("pager"), track = $("pagerTrack");
   const w = pager.clientWidth || 1;
-  const from = startPx ?? (store.tab === "stats" ? -w : 0);
-  const to = name === "stats" ? -w : 0;
+  const from = startPx ?? tabOffset(store.tab, w);
+  const to = tabOffset(name, w);
   store.tab = name;
-  ensureStats();
+  if (name === "stats") ensureStats();
   pager.classList.add("live");
   syncPagerH();
   applyTabUi();
@@ -483,6 +510,7 @@ export function initPager() {
   const pager = $("pager"), track = $("pagerTrack");
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(syncPagerH);
+    ro.observe($("yesterdayList"));
     ro.observe($("list"));
     ro.observe($("stats"));
   }
@@ -539,7 +567,7 @@ export function initPager() {
       mode = "swipe";
       clearTimeout(tabFallback);
       w = pager.clientWidth || 1;
-      base = store.tab === "stats" ? -w : 0;
+      base = tabOffset(store.tab, w);
       pager.classList.add("live");
       syncPagerH();
       track.style.transition = "none";
@@ -547,8 +575,9 @@ export function initPager() {
     }
     if (mode !== "swipe") return;
     let x = base + dx;
+    const minX = -2 * w;
     if (x > 0) x *= 0.22;
-    if (x < -w) x = -w + (x + w) * 0.22;
+    if (x < minX) x = minX + (x - minX) * 0.22;
     curX = x;
     samples.push({ x, t: e.timeStamp });
     if (samples.length > 6) samples.shift();
@@ -559,11 +588,11 @@ export function initPager() {
     if (mode !== "swipe") { mode = "idle"; return; }
     mode = "idle";
     const moved = curX - base, v = velocity();
-    const dirStats = moved < 0;
-    const flick = Math.abs(v) > 0.4 && Math.abs(moved) > 20 && (v < 0) === dirStats;
+    const step = moved < 0 ? 1 : -1;
+    const flick = Math.abs(v) > 0.4 && Math.abs(moved) > 20 && (v < 0) === (step > 0);
     const go = Math.abs(moved) > w * 0.28 || flick;
-    const valid = (dirStats && store.tab === "today") || (!dirStats && store.tab === "stats");
-    if (go && valid) animateTab(store.tab === "today" ? "stats" : "today", curX, Math.abs(v));
+    const nextIdx = PAGER_TABS.indexOf(store.tab) + step;
+    if (go && nextIdx >= 0 && nextIdx < PAGER_TABS.length) animateTab(PAGER_TABS[nextIdx], curX, Math.abs(v));
     else animateTab(store.tab, curX, Math.abs(v));
   }, { passive: true });
   area.addEventListener("touchcancel", () => {
@@ -596,13 +625,13 @@ export function render() {
   $("hi").textContent = hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
 
   const gFrz = !!store.globalRest[tk];
-  const gChk = canGlobalRest();
+  const gChk = canGlobalRest(today);
   const gBlocked = !gFrz && !gChk.ok;
   $("globalFreezeBtn").classList.toggle("on", gFrz);
   $("globalFreezeBtn").classList.toggle("blocked", gBlocked);
   $("globalFreezeBtn").setAttribute("aria-disabled", String(gBlocked));
-  $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : gBlocked ? gChk.msg : "Đóng băng toàn bộ chuỗi hôm nay";
-  $("globalFreezeBtn").setAttribute("aria-label", gFrz ? "Đang nghỉ" : "Nghỉ hôm nay");
+  $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : gBlocked ? gChk.msg : "Nghỉ cả ngày hôm nay";
+  $("globalFreezeBtn").setAttribute("aria-label", gFrz ? "Đang nghỉ" : "Nghỉ cả ngày hôm nay");
 
   const C = 2 * Math.PI * 22;
   const activeTotal = Math.max(0, scheduledToday.length - frzCount);
@@ -652,11 +681,11 @@ export function render() {
 
   const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
   const todaySubLabel = scheduledToday.length === 0 && n
-    ? (skipCount ? `⏭️ Đã bỏ qua ${skipCount} thói quen hôm nay` : "Không có quân vụ theo lịch")
+    ? (skipCount ? `Đã bỏ qua ${skipCount} thói quen hôm nay` : "Không có quân vụ theo lịch")
     : frzCount
       ? `❄️ ${frzCount} thói quen đang nghỉ`
       : skipCount
-        ? `⏭️ ${skipCount} bỏ qua hôm nay`
+        ? `Bỏ qua ${skipCount} thói quen hôm nay`
         : "Quân vụ hôm nay";
 
   heroEl.innerHTML = `
@@ -715,19 +744,8 @@ export function render() {
     const head = g.s
       ? `<div class="slot-hd${g.s.id === nowSlot ? " now" : ""}"><span>${g.s.ic} ${g.s.nm}</span>${g.s.id === nowSlot ? "<i>Bây giờ</i>" : ""}<em>${g.items.filter(h => isDone(h, tk)).length}/${g.items.length}</em></div>`
       : "";
-    return head + g.items.map(h => card(h)).join("");
+    return head + g.items.map(h => card(h, today)).join("");
   }).join("");
-
-  const hasPendingAfterGlobalRest = store.globalRest[yk] && !store.globalRest[tk] && scheduledToday.some(h => !isWeekly(h) && !isDone(h, tk) && !isFrozen(h, tk) && !isSkipped(h, tk));
-  const globalRestWarnHtml = hasPendingAfterGlobalRest && !store.onlyDone
-    ? `<div class="rest-warn-banner" role="status">
-        <span class="rwb-ico" aria-hidden="true">⚠️</span>
-        <div class="rwb-copy">
-          <b>Hôm qua đã nghỉ 1 ngày</b>
-          <span>Hôm nay không thể nghỉ 2 ngày liên tiếp — hãy hoàn thành các thói quen bên dưới để giữ chuỗi!</span>
-        </div>
-      </div>`
-    : "";
 
   const offToday = store.onlyDone ? [] : habits.filter(h => !isScheduled(h, today) && !isDone(h, tk) && !isSkipped(h, tk));
   const offHtml = offToday.length
@@ -735,17 +753,76 @@ export function render() {
         <button type="button" class="off-toggle" data-offtoggle="1" aria-expanded="${store.showOff}">
           <span>📅 Không có lịch hôm nay</span><em>${offToday.length}</em><i aria-hidden="true">›</i>
         </button>
-        ${store.showOff ? offToday.map(h => card(h).replace('class="card habit-card', 'class="card habit-card off-today')).join("") : ""}
+        ${store.showOff ? offToday.map(h => card(h, today).replace('class="card habit-card', 'class="card habit-card off-today')).join("") : ""}
       </div>`
     : "";
 
   $("list").innerHTML = n
-    ? (globalRestWarnHtml + (visibleHabits.length
+    ? ((visibleHabits.length
       ? cardsHtml
       : scheduledToday.length === 0
         ? (offToday.length ? "" : '<p class="hint">Hôm nay không có thói quen theo lịch.</p>')
         : (store.onlyDone ? '<p class="hint">Chưa có thói quen nào hoàn thành hôm nay. Cố lên!</p>' : '<p class="hint">Tuyệt vời! Bạn đã xong hết các thói quen hôm nay 🎉</p>')) + offHtml)
     : '<p class="hint">Chưa có thói quen nào. Bấm nút bên dưới để tạo mới.</p>';
+
+  // ---- Tab Hôm qua ----
+  const yestScheduled = habits.filter(h => habitStartKey(h) <= yk && isDue(h, yesterday));
+  const yestVisible = habits.filter(h =>
+    (habitStartKey(h) <= yk && (isScheduled(h, yesterday) || isWeekly(h))) ||
+    isDone(h, yk) || isSkipped(h, yk) || isSelfFrozen(h, yk)
+  );
+  const yDone = yestScheduled.filter(h => isDone(h, yk)).length;
+  const yFrz = yestScheduled.filter(h => !isDone(h, yk) && isFrozen(h, yk)).length;
+  const yActiveTotal = Math.max(0, yestScheduled.length - yFrz);
+  const yGlobal = !!store.globalRest[yk];
+  const yGlobalChk = canGlobalRest(yesterday);
+  const yGlobalBlocked = !yGlobal && !yGlobalChk.ok;
+  const yGlobalTitle = yGlobal ? "Hủy nghỉ cả ngày hôm qua" : yGlobalBlocked ? yGlobalChk.msg : "Đóng băng toàn bộ chuỗi hôm qua";
+  const yestDateTxt = yesterday.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
+  const yestStatTxt = yGlobal
+    ? "Đã bật Nghỉ cả ngày hôm qua"
+    : yActiveTotal === 0
+      ? (yFrz ? `❄️ ${yFrz} thói quen nghỉ hôm qua` : "Không có quân vụ theo lịch")
+      : yDone >= yActiveTotal
+        ? `Hoàn thành ${yDone}/${yActiveTotal} 🎉`
+        : `Đã hoàn thành ${yDone}/${yActiveTotal}`;
+
+  const yestHdr = n
+    ? `<section class="card yest-hdr">
+        <div class="yest-copy">
+          <b>Hôm qua · ${yestDateTxt}</b>
+          <span>${yestStatTxt}</span>
+        </div>
+        <button type="button" class="yest-rest-btn${yGlobal ? " on" : ""}${yGlobalBlocked ? " blocked" : ""}" data-yestglobal="1" title="${escapeHtml(yGlobalTitle)}" aria-disabled="${yGlobalBlocked}">${yGlobal ? "❄️ Hủy nghỉ" : "❄️ Nghỉ cả ngày"}</button>
+      </section>`
+    : "";
+
+  const yHasSlots = yestVisible.some(h => slotOf(h));
+  const byYestTime = (a, b) => (a.time || "99:99").localeCompare(b.time || "99:99");
+  const yGroups = yHasSlots
+    ? SLOTS.map(s => ({ s, items: yestVisible.filter(h => slotOf(h) === s.id).sort(byYestTime) })).filter(g => g.items.length)
+    : [{ s: null, items: yestVisible.slice().sort(byYestTime) }];
+  const yCardsHtml = yGroups.map(g => {
+    const head = g.s
+      ? `<div class="slot-hd"><span>${g.s.ic} ${g.s.nm}</span><em>${g.items.filter(h => isDone(h, yk)).length}/${g.items.length}</em></div>`
+      : "";
+    return head + g.items.map(h => card(h, yesterday)).join("");
+  }).join("");
+
+  const offYest = habits.filter(h => !yestVisible.includes(h));
+  const offYestHtml = offYest.length
+    ? `<div class="off-wrap${store.showOffYest ? " open" : ""}">
+        <button type="button" class="off-toggle" data-yestofftoggle="1" aria-expanded="${store.showOffYest}">
+          <span>📅 Không có lịch hôm qua</span><em>${offYest.length}</em><i aria-hidden="true">›</i>
+        </button>
+        ${store.showOffYest ? offYest.map(h => card(h, yesterday).replace('class="card habit-card', 'class="card habit-card off-today')).join("") : ""}
+      </div>`
+    : "";
+
+  $("yesterdayList").innerHTML = n
+    ? (yestHdr + (yestVisible.length ? yCardsHtml : '<p class="hint">Hôm qua không có thói quen theo lịch.</p>') + offYestHtml)
+    : '<p class="hint">Chưa có thói quen nào.</p>';
+
   store.listHintWanted = scheduledToday.length > 0 || visibleHabits.length > 0;
   store.statsStale = true;
   if (store.tab === "stats") ensureStats(); else prewarmStats();
