@@ -14,7 +14,7 @@ async function remind(){if(!('Notification' in window)||Notification.permission!
   const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'focus-icon-192.png',badge:'focus-icon-192.png'};
   if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
 
-let EXT=[],gBusy=false,gT=0;
+let EXT=[],lastExtSig='[]',gBusy=false,gT=0;
 /* Màu Google Calendar theo ô Eisenhower: I Tomato(11) · II Blueberry(9) · III Tangerine(6) · IV Graphite(8) */
 const gtitle=b=>{const t=task(b.tid);return t?lbl(t):'Giờ học'};
 const GC={1:'11',2:'9',3:'6',4:'8'},gcol=b=>{const t=task(b.tid);return GC[t?quad(t):4]};
@@ -29,8 +29,8 @@ async function gSync(quiet){if(!S.gs)return quiet?0:A.gset();if(gBusy)return;gBu
    if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s);b.day=ds(t);b.s=t.getHours()*60+t.getMinutes();b.d=Math.max(15,Math.round((x.e-x.s)/6e4));b.gu=x.u;ch++}return true});
   const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)||b.gc!==gcol(b)||b.gt!==gtitle(b)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:gtitle(b),s:st,e:st+b.d*6e4,c:gcol(b)}});
   if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;b.gc=gcol(b);b.gt=gtitle(b);ch++}})}
-  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));if(ch)save(1);
-  const n=new Date();gcb(pad(n.getHours())+':'+pad(n.getMinutes()));render(true)}
+  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));const nextExtSig=JSON.stringify(EXT);if(ch)save(1);
+  const n=new Date();gcb(pad(n.getHours())+':'+pad(n.getMinutes()));if(ch||nextExtSig!==lastExtSig){lastExtSig=nextExtSig;render('bg')}}
  catch(e){gcb('Lỗi');
   if(quiet)toast('Google Calendar: '+e.message,'err',5200);
   else uiDialog({icon:'alert',kind:'dg',title:'Không đồng bộ được Google Calendar',msg:e.message+'\n\nKiểm tra lại: đường dẫn Web app (kết thúc /exec), mật khẩu (KEY), và đã Deploy với “Who has access: Anyone”.',cancel:false,ok:'Đã hiểu',extra:'Mở cài đặt'}).then(r=>{if(r&&r.__x)A.gset()})}

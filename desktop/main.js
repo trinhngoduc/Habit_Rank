@@ -541,7 +541,8 @@ function openWidgetWindow(requestedSize) {
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
     setWidgetWindowSize(target);
-    widgetWindow.show();
+    widgetWindow.setSkipTaskbar(true);
+    widgetWindow.showInactive();
     widgetWindow.setAlwaysOnTop(true, 'screen-saver');
     sendToMain('widgetOpened');
     updateTrayDisplay(true);
@@ -555,6 +556,7 @@ function openWidgetWindow(requestedSize) {
     y: pos.y,
     width: target.width,
     height: target.height,
+    type: 'toolbar',
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -575,6 +577,7 @@ function openWidgetWindow(requestedSize) {
     },
   });
 
+  widgetWindow.setSkipTaskbar(true);
   widgetWindow.webContents.setUserAgent(CLEAN_UA);
   widgetWindow.setAlwaysOnTop(true, 'screen-saver');
   try {
@@ -593,6 +596,7 @@ function openWidgetWindow(requestedSize) {
 
   widgetWindow.once('ready-to-show', () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    widgetWindow.setSkipTaskbar(true);
     widgetWindow.showInactive();
     widgetWindow.setAlwaysOnTop(true, 'screen-saver');
     syncInitialToWidget();

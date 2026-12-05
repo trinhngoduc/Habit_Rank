@@ -16,7 +16,7 @@ function bubble(t,solo){const sb=t.sub||[],ps=playState(t.id),curL=listOf(t).id,
   <div class="fl"><label>Lặp lại</label>${dd({key:'rep',val:t.rep||'',opts:[['','Không lặp'],['d','Hằng ngày'],['w','Hằng tuần'],['m','Hằng tháng']]})}</div>
   <div class="fl full"><label>Danh sách</label>${dd({key:'l',val:curL==='inbox'?'':curL,ph:'Không có danh sách',opts:[['','Không có danh sách'],...ls.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])]})}</div>
   <div class="fl full"><label>Ưu tiên</label><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${n}</button>`).join('')}</div></div>
-  <div class="fl full"><label>Việc con</label>${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><span>${esc(x.t)}</span><button class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}<input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
+  <div class="fl full"><label>Việc con</label>${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><textarea autocomplete="off" class="sk-inp" rows="1" data-sk="${i}" data-orig="${esc(x.t)}">${esc(x.t)}</textarea><button class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}<input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
   <div class="fl full"><label>Ghi chú</label><textarea data-f="note" rows="3" placeholder="Mô tả…">${esc(t.note||'')}</textarea></div>
  </div>
  <div class="db-f"><button class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button><button data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button></div></div>`}
@@ -36,7 +36,7 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  const scopeMeta=`<span>${l.length} việc</span>`+(over?`<span aria-hidden="true">·</span><span class="late">${over} quá hạn</span>`:'')+(dn.length?`<span aria-hidden="true">·</span><span>${dn.length} đã xong</span>`:'');
  const qphTxt=qph('Thêm việc'+(cl?' vào “'+cl.n+'”':'')+' (vd: nộp bài mai !3)');
  const g={};l.forEach(t=>{const k=!t.due?'Chưa lên lịch':t.due<td?'Quá hạn':dueTxt(t.due);(g[k]=g[k]||[]).push(t)});
- const listHtml=Object.entries(g).map(([k,a])=>`<div class="grp ${k==='Quá hạn'?'late':''}">${k} · ${a.length}</div><div class="lst">${a.map(t=>row(t,false,hideL,'l')).join('')}</div>`).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
+ const listHtml=Object.entries(g).map(([k,a])=>{const sa=sortGroup(a);return `<div class="grp ${k==='Quá hạn'?'late':''}">${k} · ${sa.length}</div><div class="lst" data-grp="${esc(k)}">${sa.map(t=>row(t,false,hideL,'l')).join('')}</div>`}).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
  const doneHtml=dn.length?`<details class="done-wrap" ${dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp">Đã hoàn thành · ${dn.length}</summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
  const mc={1:'--m1',2:'--m2',3:'--m3',4:'--m4'};
  const mxHtml=`<div class="mx">${[1,2,3,4].map(q=>{const ql=allActive.filter(t=>quad(t)===q);
@@ -213,10 +213,26 @@ function renderNav(){
 
 function renderDetail(){render()}
 
-let _tlS=null;
-let _fb=0;
+let _tlS=null,_fb=0,_pendingRender=false;
+const activeViewField=()=>{const a=document.activeElement;return a&&$('#v')?.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog')?a:null};
 function render(skip){
- const ae=document.activeElement,fk=ae&&ae.closest&&ae.closest('.dbub')?(ae.dataset.f?`[data-f="${ae.dataset.f}"]`:ae.id?'#'+ae.id:''):'',ss=fk?ae.selectionStart:0,se=fk?ae.selectionEnd:0;
+ const ae=activeViewField();
+ if(skip==='bg'&&ae){_pendingRender=true;return}
+ _pendingRender=false;
+ let fk='',fVal='',ss=0,se=0;
+ if(ae){
+  if(ae.id==='q')fk='#q';
+  else if(ae.id==='sa')fk='#sa';
+  else if(ae.classList.contains('mq-inp')&&ae.dataset.q)fk=`.mq-inp[data-q="${ae.dataset.q}"]`;
+  else if(ae.closest('.dbub')){
+   if(ae.dataset.f)fk=`.dbub [data-f="${ae.dataset.f}"]`;
+   else if(ae.dataset.sk!==undefined)fk=`.dbub [data-sk="${ae.dataset.sk}"]`;
+   else if(ae.id)fk='.dbub #'+ae.id;
+  }
+  if(fk){fVal=ae.value;try{ss=ae.selectionStart??0;se=ae.selectionEnd??0}catch(_){}}
+ }
+ const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'';
+ const mqDrafts=$$('.mq-add.open').map(w=>({q:w.dataset.qa,v:w.querySelector('.mq-inp')?.value||''}));
  const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists');
  if(tw)_tlS=tw.scrollTop;
  const lsc=ls?ls.scrollTop:null,sbc=sbn?sbn.scrollTop:null,mlc=ml?ml.scrollLeft:null;
@@ -248,5 +264,9 @@ function render(skip){
  renderPomo();
  /* Việc đang mở mà không có trong màn hình hiện tại → chuyển sang "Nhiệm vụ" để bong bóng hiện ra */
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}
- if(fk){const el=$('.dbub '+fk);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(ss,se)}catch(e){}}}
+ if(qDraft&&$('#q'))$('#q').value=qDraft;
+ if(saDraft&&$('#sa'))$('#sa').value=saDraft;
+ mqDrafts.forEach(d=>{const w=$(`.mq-add[data-qa="${d.q}"]`),inp=w?.querySelector('.mq-inp');if(w){w.classList.add('open');if(inp&&d.v)inp.value=d.v}});
+ $$('.sk-inp').forEach(el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'});
+ if(fk){const el=$(fk);if(el){if(fVal&&el.value!==fVal)el.value=fVal;el.focus({preventScroll:true});try{el.setSelectionRange(ss,se)}catch(e){}}}
 }

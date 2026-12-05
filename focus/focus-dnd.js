@@ -7,12 +7,12 @@
 let D=null,dsup=0;
 const DSNAP=15,DHOLD=260,DMV=5;
 const dsn=m=>Math.round(m/DSNAP)*DSNAP;
-const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('[data-list]')}};
-const dclr=()=>$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));
+const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('[data-list]'),rw:e.closest('.row[data-drag]')}};
+const dclr=()=>$$('.dnd-over,.dnd-before,.dnd-after').forEach(x=>x.classList.remove('dnd-over','dnd-before','dnd-after'));
 const hm=m=>pad(m/60|0)+':'+pad(m%60);
 
 function dinit(e,k,id,el){
- D={k,id,el,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pid:e.pointerId,touch:e.pointerType==='touch',on:false,wrap:$('.tl-wrap')};
+ D={k,id,el,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pid:e.pointerId,touch:e.pointerType==='touch',on:false,wrap:$('.tl-wrap'),lst:k==='task'?el.closest('.lst[data-grp]'):null,ins:null};
  D.sc0=D.wrap?D.wrap.scrollTop:0;
  if(k!=='task'){const b=S.blocks.find(x=>x.id===id);if(!b){D=null;return}D.b=b;D.s0=b.s;D.d0=b.d;D.ns=b.s;D.nd=b.d}
  if(k==='top'){dbegin();return}
@@ -37,9 +37,13 @@ function dupd(){
   D.ns=Math.max(0,Math.min(D.s0+D.d0-15,dsn(D.s0+dy)));D.nd=D.s0+D.d0-D.ns;
   D.el.style.top=D.ns+'px';D.el.style.height=Math.max(D.nd,24)+'px';const sm=D.el.querySelector('small');if(sm)sm.textContent=hm(D.ns)+'–'+hm(D.ns+D.nd);
  }else if(D.k==='task'){
-  let g=$('.dnd-guide');
-  if(T.tg){const r=T.tg.getBoundingClientRect(),m=Math.max(0,Math.min(1410,dsn(D.y-r.top)));if(!g){g=document.createElement('div');g.className='dnd-guide';T.tg.appendChild(g)}g.style.top=m+'px';g.dataset.t=hm(m)}
-  else if(g)g.remove();
+  D.ins=null;
+  if(T.tg)tgPreview(T.tg,D.y,D.id);
+  else tgPreviewClear();
+  if(!T.tg&&!over&&T.rw&&D.lst&&T.rw.closest('.lst[data-grp]')===D.lst&&T.rw.dataset.drag!==D.id){
+   const rc=T.rw.getBoundingClientRect(),after=D.y>rc.top+rc.height/2;
+   T.rw.classList.add(after?'dnd-after':'dnd-before');D.ins={dst:T.rw.dataset.drag,after};
+  }
  }
 }
 /* Tự cuộn lịch khi kéo sát mép trên/dưới */
@@ -52,7 +56,7 @@ function dloop(){
 function dabort(){if(!D)return;clearTimeout(D.tm);D=null}
 function dend(cancel){
  const d=D;if(!d)return;clearTimeout(d.tm);D=null;if(!d.on)return;
- document.body.classList.remove('dnd');d.el.classList.remove('dragging');d.el.style.opacity='';d.ghost?.remove();$('.dnd-guide')?.remove();dclr();dsup=Date.now();
+ document.body.classList.remove('dnd');d.el.classList.remove('dragging');d.el.style.opacity='';d.ghost?.remove();tgPreviewClear();dclr();dsup=Date.now();
  if(cancel){render(true);return}
  const T=dtgt(d.x,d.y);let ch=false;
  if(d.k==='blk'){
@@ -68,6 +72,7 @@ function dend(cancel){
   else if(T.mc){t.due=T.mc.dataset.id;ch=true}
   else if(T.li){assignList(d.id,T.li.dataset.list);return}
   else if(T.q){applyQuad(t,+T.q.dataset.q);ch=true}
+  else if(d.ins){reorderInGroup(d.id,d.ins.dst,d.ins.after,d.lst);return}
  }
  if(ch){save();render()}else render(true);
 }

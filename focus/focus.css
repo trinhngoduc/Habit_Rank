@@ -674,14 +674,39 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 
 .sk {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-radius: 8px;
 }
 .sk:hover { background: var(--bg); }
-.sk span { flex: 1; font-size: 13.5px; }
-.sk.dn span { text-decoration: line-through; color: var(--mut); }
+.sk .ck.mini { margin-top: 4px; }
+.sk .x { margin-top: 1px; flex: none; }
+.db-g textarea.sk-inp, .sk-inp {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink);
+  box-shadow: none;
+}
+.db-g textarea.sk-inp:hover, .sk-inp:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.db-g textarea.sk-inp:focus, .sk-inp:focus {
+  background: var(--bg);
+  border-color: var(--pri);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 14%, transparent);
+}
+.sk.dn .sk-inp { text-decoration: line-through; color: var(--mut); }
 
 .fa { display: flex; gap: 8px; }
 .fa button {
@@ -1618,12 +1643,34 @@ dialog::backdrop { background: rgba(9, 13, 24, .5); backdrop-filter: blur(4px); 
 .blk .rzt { position: absolute; left: 0; right: 0; top: 0; height: 10px; cursor: ns-resize; touch-action: none; }
 .blk .rzt::after { content: ""; position: absolute; left: 50%; top: 2px; width: 24px; height: 3px; margin-left: -12px; border-radius: 99px; background: var(--c); opacity: .7; }
 body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
-.row[data-drag] { -webkit-touch-callout: none; }
+.row[data-drag] { position: relative; -webkit-touch-callout: none; }
+.row.dnd-before::before, .row.dnd-after::after {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--pri);
+  pointer-events: none;
+  z-index: 4;
+}
+.row.dnd-before::before { top: -2px; }
+.row.dnd-after::after { bottom: -2px; }
 .dnd-over { outline: 2px solid var(--pri); outline-offset: -2px; background: var(--hl) !important; border-radius: 10px; }
 .quad.dnd-over { outline-offset: -3px; }
 .dnd-ghost { position: fixed; left: 0; top: 0; z-index: 400; max-width: 220px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--pri); box-shadow: var(--sh-lg); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dnd-guide { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--pri); z-index: 7; pointer-events: none; }
 .dnd-guide::after { content: attr(data-t); position: absolute; right: 0; top: -10px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; color: #fff; background: var(--pri); }
+.blk.dnd-preview {
+  left: 0; right: 0;
+  z-index: 9;
+  pointer-events: none;
+  border: 1.5px dashed var(--c, var(--pri));
+  border-left: 3.5px solid var(--c, var(--pri));
+  background: color-mix(in srgb, var(--c, var(--pri)) 22%, var(--card));
+  opacity: .92;
+  box-shadow: var(--sh-md);
+}
 
 /* ===== Cài đặt Pomodoro ===== */
 .pm-sec { margin-top: 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
@@ -2299,7 +2346,7 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   .nv-split {
     flex: 1;
     min-height: 0;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
     gap: 14px;
     align-items: stretch;
   }
@@ -2549,11 +2596,14 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   .mq-empty { padding: 12px 0; }
   .mq-row { min-height: 44px; padding: 8px; }
 
-  /* Tập trung (Pomodoro): trang riêng rộng rãi + thanh nổi gọn khi đang chạy ở tab khác */
+  /* Tập trung (Pomodoro): trang riêng căn giữa rộng rãi + thanh nổi gọn khi đang chạy ở tab khác */
   body.vp .pomo:not(.idle):not(.open) { display: block; }
   body.vpo .pomo:not(.open) { display: none; }
-  .pm-view { min-height: calc(100dvh - 138px); }
-  .pm-full.inline { gap: 18px; padding: 6px 4px 12px; }
+  body.vpo #app { min-height: 100dvh; display: flex; flex-direction: column; }
+  body.vpo main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 10px; }
+  body.vpo #v { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.vpo .pm-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 0 8px; }
+  body.vpo .pm-full.inline { margin: auto 0; align-items: center; justify-content: center; text-align: center; gap: 18px; padding: 8px 4px; }
   .pm-full.inline .ring { width: 228px; height: 228px; }
   .pm-full.inline .ring .pmt { font-size: 46px; }
   .pm-full.inline .pm-q { gap: 6px; }

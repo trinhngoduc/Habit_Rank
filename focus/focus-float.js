@@ -11,19 +11,13 @@ const pnActs=()=>[{action:'next',title:P.mode==='b'?'Bắt đầu nghỉ':'Bắt
 
 function pendClose(){const e=$('#pend');if(e){try{e.hidePopover?.()}catch(_){}e.remove()}
  navigator.serviceWorker?.getRegistration().then(r=>r&&r.getNotifications({tag:'pomo-end'}).then(a=>a.forEach(n=>n.close()))).catch(()=>{})}
-function pendShow(wasF,started){pendClose();const x=pnText(wasF),brk_=P.mode==='b';
- const e=document.createElement('div');e.id='pend';e.className='pend '+(brk_?'brk':'');e.setAttribute('role','alertdialog');e.setAttribute('aria-live','assertive');
- e.innerHTML=`<button class="pend-x" data-a="pendx" aria-label="Đóng thông báo">${ic('x')}</button>
-  <div class="pend-ic">${ic(wasF?'checkCircle':'timer')}</div><h3>${esc(x.t)}</h3>
-  <p>${esc(x.b)}${started?'<br>Đã tự động bắt đầu phiên tiếp theo.':''}</p>
-  <div class="pend-b">${started?'':`<button class="pri big" data-a="pendgo">${ic('play')}<span>${esc(x.go)}</span></button>${brk_?`<button class="skipb" data-a="pendskip">Bỏ qua nghỉ</button>`:''}`}</div>`;
- e.setAttribute('popover','manual');document.body.appendChild(e);try{e.showPopover()}catch(_){e.classList.add('fb')}}
-/* Gọi sau khi đồng hồ tự chuyển chế độ: wasF = vừa hết giờ tập trung */
-async function pNotify(wasF){const x=pnText(wasF),started=P.run;pendShow(wasF,started);
- if((document.hidden||!document.hasFocus())&&'Notification' in window&&Notification.permission==='granted'){
-  const o={body:x.b,tag:'pomo-end',renotify:true,requireInteraction:true,icon:'focus-icon-192.png',badge:'focus-icon-192.png',data:{next:P.mode}};
+/* Hết giờ tập trung / hết nghỉ: bỏ bảng che toàn màn hình, chỉ báo qua chuông + toast nhỏ ở góc dưới */
+async function pNotify(wasF){const x=pnText(wasF),started=P.run;pendClose();
+ toast(`${x.t} ${x.b}${started?' Đã tự động chuyển phiên.':''}`,wasF?'ok':'info',5500);
+ if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){
+  const o={body:x.b,tag:'pomo-end',renotify:true,icon:'focus-icon-192.png',badge:'focus-icon-192.png',data:{next:P.mode}};
   if(!started)o.actions=pnActs();
-  try{const r=await navigator.serviceWorker?.getRegistration();r?await r.showNotification(x.t,o):new Notification(x.t,{body:x.b,requireInteraction:true})}catch(e){}}}
+  try{const r=await navigator.serviceWorker?.getRegistration();r?await r.showNotification(x.t,o):new Notification(x.t,{body:x.b})}catch(e){}}}
 A.pendx=()=>pendClose();
 A.pendgo=()=>{pendClose();if(!P.run)pStart();render()};
 A.pendskip=()=>{pendClose();pSkip();render()};
@@ -88,7 +82,7 @@ function handleWidgetCommand(cmd){
  if(!cmd||typeof cmd!=='object')return;
  if(cmd.type==='toggleSubtask'){
   const t=task(cmd.tid||P.tid),sub=t?.sub?.[Number(cmd.idx)];
-  if(sub){sub.d=!sub.d;save();render()}
+  if(sub){sub.d=!sub.d;sortSubtasks(t);save();render()}
   return;
  }
  if(cmd.type==='addSubtask'){

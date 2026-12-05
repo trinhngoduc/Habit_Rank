@@ -79,8 +79,8 @@ const imp=t=>t.imp===undefined?(t.p||0)>=2:!!t.imp;
 const urg=t=>t.u===true||t.u===false?t.u:((t.p||0)===3||(t.p||0)===1);
 const quad=t=>imp(t)?(urg(t)?1:2):(urg(t)?3:4);
 const priOf=t=>(t.imp!==undefined||t.u===true||t.u===false)?QP[quad(t)]:Math.max(0,Math.min(3,+t.p||0));
-const applyPri=(t,p)=>{p=Math.max(0,Math.min(3,+p||0));t.p=p;t.imp=p>=2;t.u=p===3||p===1;return t};
-const applyQuad=(t,q)=>{q=Math.max(1,Math.min(4,+q||4));t.imp=q<=2;t.u=q===1||q===3;t.p=QP[q];return t};
+const applyPri=(t,p)=>{p=Math.max(0,Math.min(3,+p||0));t.p=p;t.imp=p>=2;t.u=p===3||p===1;delete t.ord;return t};
+const applyQuad=(t,q)=>{q=Math.max(1,Math.min(4,+q||4));t.imp=q<=2;t.u=q===1||q===3;t.p=QP[q];delete t.ord;return t};
 const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Quan trọng'],3:['III','Khẩn cấp & Không quan trọng'],4:['IV','Không khẩn cấp & Không quan trọng']};
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
@@ -93,6 +93,16 @@ const visibleLists=()=>S.lists.filter(l=>l.id!=='inbox');
 const listOf=t=>S.lists.find(l=>l.id===t.l&&l.id!=='inbox')||NO_LIST;
 const tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
 const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(priOf(b)-priOf(a))||(a.tm||'').localeCompare(b.tm||'');
+function sortGroup(arr){
+ const def=(a,b)=>(priOf(b)-priOf(a))||(a.due||'9999').localeCompare(b.due||'9999')||(a.tm||'').localeCompare(b.tm||'');
+ const ord=arr.filter(t=>Number.isFinite(t.ord)).sort((a,b)=>a.ord-b.ord);
+ const fresh=arr.filter(t=>!Number.isFinite(t.ord)).sort(def);
+ if(!ord.length)return fresh;
+ const res=[...ord];
+ for(const t of fresh){const p=priOf(t);let i=res.findIndex(x=>priOf(x)<p);if(i<0)i=res.length;res.splice(i,0,t)}
+ return res;
+}
+function sortSubtasks(t){if(!t||!Array.isArray(t.sub))return;t.sub=[...t.sub.filter(x=>!x.d),...t.sub.filter(x=>x.d)]}
 function pass(t){if(t.done)return false;
  if(flt==='all')return true;
  if(flt.startsWith('l:'))return listOf(t).id===flt.slice(2);return true}

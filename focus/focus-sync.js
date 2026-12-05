@@ -28,7 +28,7 @@ function reportFirestoreError(error,operationType,path){
 function applyRemoteData(d,remoteRev,msg='Đã đồng bộ'){
  S=norm(d);localStorage.setItem(KEY,JSON.stringify(S));
  syncMeta={uid:user?.uid||null,rev:remoteRev,dirty:false};saveSyncMeta();
- render();remind();status(msg,'cloudCheck');
+ render('bg');remind();status(msg,'cloudCheck');
 }
 async function resolveFocusConflict(d,remoteRev){
  if(resolvingConflict||!user)return false;
@@ -120,7 +120,7 @@ async function pull(){
    return true;
   }
   if(!syncMeta.dirty||!hasFocusData(S)){
-   applyRemoteData(d,remoteRev);
+   applyRemote(d,remoteRev);
    syncReady=true;
    return true;
   }
@@ -214,9 +214,10 @@ function unlisten(){if(unsub){unsub();unsub=null}}
 function applyRemote(d,remoteRev=syncMeta.rev){
  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog');
  if(typing){clearTimeout(rtT);rtT=setTimeout(()=>applyRemote(d,remoteRev),1500);return}
+ if(syncMeta.dirty&&hasFocusData(S)){void resolveFocusConflict(d,remoteRev);return}
  applyRemoteData(d,remoteRev);
 }
-addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render();remind()}}catch(_){}}});
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}});
 function cloudSave(){if(!user||!fb||!syncReady||resolvingConflict)return;clearTimeout(saveT);saveT=setTimeout(()=>{void push()},900)}
 async function cloudBtn(){
  if(!fb){fbPromise=null;await cloudInit();}
@@ -263,7 +264,7 @@ navigator.serviceWorker?.register('focus-sw.js').catch(()=>{});render();cloudIni
 /* Thanh thời gian hiện tại + qua ngày: tự cập nhật mỗi 15 giây, không cần tải lại */
 let lastDay=dstr();
 function tickClock(){const n=new Date(),el=$('.now');if(el)el.style.top=(n.getHours()*60+n.getMinutes())+'px';
- if(dstr()!==lastDay){const was=day===lastDay;lastDay=dstr();if(was)day=lastDay;setDt();render(true);if(!sel)renderDetail()}}
+ if(dstr()!==lastDay){const was=day===lastDay;lastDay=dstr();if(was)day=lastDay;setDt();render('bg')}}
 setInterval(tickClock,15000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(saveT&&syncReady&&user&&syncMeta.dirty)void push()}
