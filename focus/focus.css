@@ -1708,9 +1708,9 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 .ui-sw:hover i { transform: scale(1.1); }
 .ui-sw input:checked + i { box-shadow: 0 0 0 2px var(--elev), 0 0 0 4px var(--c); transform: scale(1.04); }
 .ui-sw input:focus-visible + i { outline: 2px solid var(--pri); outline-offset: 3px; }
-.ui-b { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.ui-b { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .ui-b .sp { flex: 1; }
-.ui-b button { padding: 9px 16px; border-radius: 11px; font-size: 13.5px; font-weight: 600; }
+.ui-b button { padding: 9px 15px; border-radius: 11px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .ui-b .pri.dg { background: var(--q1); border-color: var(--q1); color: #fff; }
 .ui-b .ui-x { color: var(--q1); border-color: color-mix(in srgb, var(--q1) 35%, transparent); background: transparent; }
 .ui-f.shake { animation: uishake .36s ease; }
@@ -2730,14 +2730,14 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
 }
 
 /* ===== Biểu đồ Cả năm cân đối ===== */
-.yg-box { display: grid; gap: 5px; margin-top: 4px; }
-.yg-months { display: grid; grid-template-columns: 20px repeat(53, minmax(0, 1fr)); gap: 2px; align-items: end; font-size: 10px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
+.yg-box { flex: 1; display: flex; flex-direction: column; gap: 7px; margin-top: 4px; min-height: 0; }
+.yg-months { flex: none; display: grid; grid-template-columns: 22px repeat(53, minmax(0, 1fr)); gap: 3px; align-items: end; font-size: 10.5px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
 .yg-months span { white-space: nowrap; overflow: visible; line-height: 1.2; }
-.yg-main { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px; align-items: stretch; }
-.yg-days { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; align-items: center; font-size: 9.5px; font-weight: 500; color: var(--mut); line-height: 1; }
-.yg-card .yg { margin-top: 0; gap: 2.5px; }
+.yg-main { flex: 1; min-height: 116px; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 5px; align-items: stretch; }
+.yg-days { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px; align-items: center; font-size: 10px; font-weight: 500; color: var(--mut); line-height: 1; }
+.yg-card .yg { height: 100%; margin-top: 0; grid-template-rows: repeat(7, minmax(12px, 1fr)); gap: 3px; }
 .yg-c {
-  display: block; width: 100%; aspect-ratio: 1; padding: 0; border-radius: 3px;
+  display: block; width: 100%; height: 100%; min-height: 12px; padding: 0; border-radius: 3.5px;
   background: var(--line); opacity: 1; border: 0; transition: transform .12s ease, box-shadow .12s ease;
 }
 .yg-c:active { transform: none; }
@@ -2747,24 +2747,26 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
 .yg-c.l3 { background: color-mix(in srgb, var(--pri) 76%, var(--card)); }
 .yg-c.l4 { background: var(--pri); }
 button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
-  transform: scale(1.28); z-index: 3; position: relative;
+  transform: scale(1.18); z-index: 3; position: relative;
   box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--pri); outline: none;
 }
 .yg-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  margin-top: 6px; padding: 6px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font-size: 12px;
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-top: 2px; padding: 7px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font-size: 12px;
 }
 .yg-info { color: var(--mut); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .yg-info b { color: var(--ink); font-weight: 600; }
 .yg-info em { font-style: normal; color: var(--pri); font-weight: 700; }
 .yg-scale { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 10.5px; color: var(--mut); }
-.yg-scale .yg-c { width: 10px; height: 10px; flex: none; pointer-events: none; }
-.yg-stats { margin-top: auto; }
+.yg-scale .yg-c { width: 11px; height: 11px; min-height: 11px; flex: none; pointer-events: none; }
+.yg-stats { margin-top: 10px; }
 @media (max-width: 560px) {
   .yg-months, .yg-main { grid-template-columns: 16px minmax(0, 1fr); }
-  .yg-months { grid-template-columns: 16px repeat(53, minmax(0, 1fr)); font-size: 9px; }
-  .yg-days { font-size: 8.5px; }
-  .yg-card .yg { gap: 1.5px; }
+  .yg-months { grid-template-columns: 16px repeat(53, minmax(0, 1fr)); gap: 1.5px; font-size: 9px; }
+  .yg-main { min-height: 84px; }
+  .yg-days { gap: 1.5px; font-size: 8.5px; }
+  .yg-card .yg { grid-template-rows: repeat(7, minmax(9px, 1fr)); gap: 1.5px; }
+  .yg-c { min-height: 9px; border-radius: 2.5px; }
 }
 
 /* ===== Xu hướng (Tuần / Tháng / Năm) chi tiết ===== */

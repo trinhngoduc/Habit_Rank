@@ -25,14 +25,16 @@ async function pSetMin(v){const cur=P.mode==='f'?S.cfg.f:bshort();if(v===cur)ret
  if((P.run||left()<pTotal())&&!await uiConfirm('Đổi thời gian?','Đồng hồ đang chạy dở sẽ được đặt lại theo thời gian mới.','Đổi'))return false;
  if(P.mode==='f')S.cfg.f=v;else S.cfg.b=v;P.left=pTotal();if(P.run)P.end=Date.now()+P.left*1000;else P.st=0;save();pSave();renderPomo();if(P.run)pSched();return true}
 function pReset(){P.run=false;P.left=pTotal();P.st=0;unlock();pUnsched();pSave();renderPomo()}
-/* Bấm Kết thúc: luôn hỏi trước, nói rõ phiên có được ghi nhận hay không */
+/* Bấm Kết thúc: luôn hỏi trước, cho chọn lưu hay bỏ phiên */
 async function pStopAsk(){
  if(P.mode==='b'){pStop();return}
  const was=P.run;if(was)pPause();
  const m=Math.round((pTotal()-left())/60),mr=pc('minrec'),ok=m>=1&&m>=mr&&pc('recp');
- const why=m<1?'Bạn mới bắt đầu nên chưa có thời gian nào để ghi.':m<mr?'Mới được '+m+' phút, dưới mức tối thiểu '+mr+' phút nên sẽ không được ghi nhận.':!pc('recp')?'Phiên kết thúc sớm đang được cài là không ghi nhận.':'Đã tập trung '+m+' phút, sẽ được ghi vào lịch sử.';
- const r=await uiDialog({icon:ok?'help':'alert',kind:ok?'':'dg',title:ok?'Kết thúc phiên này?':'Dừng phiên này?',msg:why+(ok?'':'\nBạn có chắc muốn dừng không?'),ok:ok?'Kết thúc & lưu':'Dừng, bỏ phiên',cancel:'Tiếp tục tập trung'});
- if(r){ok?pStop():pReset()}else if(was)pStart()}
+ const why=m<1?'Chưa đủ 1 phút nên sẽ không được lưu.':m<mr?'Mới được '+m+' phút (tối thiểu '+mr+' phút) nên sẽ không được lưu.':!pc('recp')?'Cài đặt hiện tắt lưu phiên dừng sớm.':'Đã tập trung '+m+' phút.';
+ const r=await uiDialog({icon:ok?'help':'alert',kind:ok?'':'dg',title:ok?'Kết thúc phiên?':'Dừng phiên?',msg:why,ok:ok?'Lưu phiên':'Dừng & bỏ',cancel:'Tiếp tục',extra:ok?'Không lưu':''});
+ if(r?.__x){pReset();toast('Đã bỏ phiên, không lưu','info')}
+ else if(r){ok?pStop():pReset()}
+ else if(was)pStart()}
 function pStop(){if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));P.run=false;P.left=pTotal();P.st=0;unlock();pUnsched();pSave();renderPomo()}
 function pEnd(auto=true){const wasF=P.mode==='f';
  if(auto&&wasF)logS(S.cfg.f,true);else if(!auto&&wasF)logEarly(Math.round((pTotal()-left())/60));

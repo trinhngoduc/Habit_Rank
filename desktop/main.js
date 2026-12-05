@@ -235,6 +235,61 @@ function clampWidgetPosition(x, y, width, height, allowEdge = true) {
   };
 }
 
+function getMainWindowStateFile() {
+  return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+function loadMainWindowState() {
+  const fallback = { x: null, y: null, width: 1180, height: 780, isMaximized: true };
+  try {
+    const raw = JSON.parse(fs.readFileSync(getMainWindowStateFile(), 'utf8'));
+    const width = Number.isFinite(raw?.width) ? Math.max(380, Math.round(raw.width)) : fallback.width;
+    const height = Number.isFinite(raw?.height) ? Math.max(540, Math.round(raw.height)) : fallback.height;
+    const isMaximized = typeof raw?.isMaximized === 'boolean' ? raw.isMaximized : true;
+    const hasPos = Number.isFinite(raw?.x) && Number.isFinite(raw?.y);
+    const display = getTargetDisplay(hasPos ? raw.x : null, hasPos ? raw.y : null, width, height);
+    const wa = display ? display.workArea : { x: 0, y: 0, width: 1366, height: 768 };
+    const safeW = Math.min(width, Math.max(380, wa.width));
+    const safeH = Math.min(height, Math.max(540, wa.height));
+    const safeX = hasPos
+      ? Math.max(wa.x, Math.min(Math.round(raw.x), wa.x + Math.max(0, wa.width - safeW)))
+      : null;
+    const safeY = hasPos
+      ? Math.max(wa.y, Math.min(Math.round(raw.y), wa.y + Math.max(0, wa.height - safeH)))
+      : null;
+    return { x: safeX, y: safeY, width: safeW, height: safeH, isMaximized };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveMainWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const isMaximized = mainWindow.isMaximized();
+  const prev = loadMainWindowState();
+  let bounds = prev;
+  if (!isMaximized && !mainWindow.isMinimized() && !mainWindow.isFullScreen()) {
+    bounds = mainWindow.getBounds();
+  } else if (typeof mainWindow.getNormalBounds === 'function') {
+    const nb = mainWindow.getNormalBounds();
+    if (nb && nb.width >= 380 && nb.height >= 400) {
+      bounds = nb;
+    }
+  }
+  const next = {
+    x: Number.isFinite(bounds.x) ? Math.round(bounds.x) : prev.x,
+    y: Number.isFinite(bounds.y) ? Math.round(bounds.y) : prev.y,
+    width: Math.max(380, Math.round(bounds.width || prev.width || 1180)),
+    height: Math.max(540, Math.round(bounds.height || prev.height || 780)),
+    isMaximized,
+  };
+  try {
+    fs.writeFileSync(getMainWindowStateFile(), JSON.stringify(next, null, 2), 'utf8');
+  } catch {
+    // Ignore disk write errors
+  }
+}
+
 function getAppIconPath() {
   const ico = path.join(__dirname, 'assets', 'icon.ico');
   if (fs.existsSync(ico)) return ico;
@@ -456,11 +511,13 @@ function loadConfigNotice(win, failedUrl) {
 function createMainWindow() {
   if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
 
-  mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 780,
+  const winState = loadMainWindowState();
+  const winOpts = {
+    width: winState.width,
+    height: winState.height,
     minWidth: 380,
     minHeight: 540,
+    show: false,
     title: 'Focus',
     icon: getAppIconPath(),
     autoHideMenuBar: true,
@@ -471,12 +528,41 @@ function createMainWindow() {
       nodeIntegration: false,
       backgroundThrottling: false,
     },
-  });
+  };
+  if (winState.x !== null && winState.y !== null) {
+    winOpts.x = winState.x;
+    winOpts.y = winState.y;
+  }
+
+  mainWindow = new BrowserWindow(winOpts);
+
+  if (winState.isMaximized) {
+    mainWindow.maximize();
+  }
+  mainWindow.show();
 
   mainWindow.webContents.setUserAgent(CLEAN_UA);
   setupWindowOpenRules(mainWindow.webContents, mainWindow);
 
+  let winStateTimer = null;
+  const scheduleSaveWinState = () => {
+    clearTimeout(winStateTimer);
+    winStateTimer = setTimeout(() => saveMainWindowState(), 250);
+  };
+  mainWindow.on('maximize', () => {
+    clearTimeout(winStateTimer);
+    saveMainWindowState();
+  });
+  mainWindow.on('unmaximize', () => {
+    clearTimeout(winStateTimer);
+    saveMainWindowState();
+  });
+  mainWindow.on('resize', scheduleSaveWinState);
+  mainWindow.on('move', scheduleSaveWinState);
+
   mainWindow.on('close', (e) => {
+    clearTimeout(winStateTimer);
+    saveMainWindowState();
     if (!isQuitting) {
       e.preventDefault();
       mainWindow.hide();
@@ -484,6 +570,7 @@ function createMainWindow() {
   });
 
   mainWindow.on('closed', () => {
+    clearTimeout(winStateTimer);
     mainWindow = null;
   });
 
@@ -1123,6 +1210,7 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  saveMainWindowState();
   if (activeAuthCancel) activeAuthCancel('quit');
 });
 

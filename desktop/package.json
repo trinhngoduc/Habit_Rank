@@ -1,6 +1,6 @@
 {
   "name": "focus-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Focus Desktop - Windows wrapper for Focus web app with TickTick-style Mini Focus Widget",
   "author": "trinhngoduc",
