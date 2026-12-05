@@ -72,7 +72,9 @@ cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.ge
  for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),bl=S.blocks.filter(x=>x.day===k).sort((a,b)=>a.s-b.s),bt=new Set(bl.map(x=>x.tid)),ts=S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)).sort(cmp2),
   it=[...bl.map(x=>{const t=task(x.tid);if(!t||t.done)return null;const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:`<u>${tfm(x.s)}</u>${esc(t.t)}`}}).filter(Boolean),...ts.map(t=>{const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:esc(t.t)}}),...EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map(x=>({c:'#94a3b8',x:`<u>${tfm(new Date(x.s).getHours()*60+new Date(x.s).getMinutes())}</u>${esc(x.t)}`}))];
   c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${it.slice(0,3).map(i=>`<i style="--c:${i.c}">${i.x}</i>`).join('')}${it.length>3?`<s>+${it.length-3}</s>`:''}</button>`}
- const dl=S.tasks.filter(t=>t.due===day).sort(cmp2);
+ const dlTodo=sortGroup(S.tasks.filter(t=>t.due===day&&!t.done));
+ const dlDone=S.tasks.filter(t=>t.due===day&&t.done).sort(cmp2);
+ const dl=[...dlTodo,...dlDone];
  return `<div class="plan-bar m"><div class="wk-wrap">
   <div class="today-info"><button class="lm today" data-a="cmn" data-id="0" ${cm===0&&day===dstr()?'disabled':''}>Hôm nay</button><span class="today-lbl">${new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</span></div>
   <div class="wk"><button class="nv" data-a="cmn" data-id="-1" aria-label="Tháng trước">${ic('chevronLeft')}</button><b class="cmt">Tháng ${m+1}, ${y}</b><button class="nv" data-a="cmn" data-id="1" aria-label="Tháng sau">${ic('chevronRight')}</button></div>
@@ -81,7 +83,7 @@ cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.ge
  <div class="cmw">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cmg">${c}</div>
  <h4 class="dayh">${toD(day).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}</h4>
  <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="${qph('Thêm nhiệm vụ cho '+(day===dstr()?'hôm nay':dueTxt(day))+' (vd: nộp bài !3)')}" enterkeyhint="done"></div>
- ${soloB(new Set(dl.map(t=>t.id)))}<div class="lst">${dl.map(t=>row(t,true)).join('')||'<p class="hint">Không có việc nào trong ngày này.</p>'}</div>
+ ${soloB(new Set(dl.map(t=>t.id)))}<div class="lst" data-grp="cal-day">${dlTodo.map(t=>row(t,true)).join('')}${!dlTodo.length&&!dlDone.length?'<p class="hint">Không có việc nào trong ngày này.</p>':''}</div>${dlDone.length?`<details class="done-wrap" ${dlDone.some(t=>t.id===sel)?'open':''}><summary class="grp">Đã xong · ${dlDone.length}</summary><div class="lst">${dlDone.map(t=>row(t,true)).join('')}</div></details>`:''}
  <section id="plan-pomo" class="plan-pomo"></section>`},
 
 matrix(){tmode='matrix';return V.today()},
@@ -92,8 +94,8 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k);return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${k===td?'td':''}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
  const bs=S.blocks.filter(b=>b.day===day).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
- const over=day===td?S.tasks.filter(t=>!t.done&&t.due&&t.due<td).sort(cmp2):[];
- const tmin=t=>{const b=S.blocks.filter(x=>x.tid===t.id&&x.day===day).sort((a,b)=>a.s-b.s)[0];return b?b.s:t.tm?+t.tm.slice(0,2)*60+ +t.tm.slice(3):1e5},todo=S.tasks.filter(t=>!t.done&&t.due===day).sort((a,b)=>tmin(a)-tmin(b)||cmp2(a,b));
+ const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
+ const todo=sortGroup(S.tasks.filter(t=>!t.done&&t.due===day));
  const done=S.tasks.filter(t=>t.done&&t.due===day).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
@@ -119,8 +121,8 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
    <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="${qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+' (vd: nộp bài !3)')}" enterkeyhint="done"></div>
    <div class="plan-left-scroll">
      ${soloB(new Set([...over,...todo,...done].map(t=>t.id)))}
-    ${over.length?`<div class="grp late">Quá hạn · ${over.length}</div><div class="lst">${over.map(t=>row(t,true)).join('')}</div>`:''}
-    <div class="lst">${todo.map(t=>row(t,true)).join('')||'<p class="hint">Chưa có nhiệm vụ nào cho ngày này.</p>'}</div>
+    ${over.length?`<div class="grp late">Quá hạn · ${over.length}</div><div class="lst" data-grp="plan-over">${over.map(t=>row(t,true)).join('')}</div>`:''}
+    <div class="lst" data-grp="plan-todo">${todo.map(t=>row(t,true)).join('')||'<p class="hint">Chưa có nhiệm vụ nào cho ngày này.</p>'}</div>
     ${done.length?`<details class="done-wrap" ${done.some(t=>t.id===sel)?'open':''}><summary class="grp">Đã xong · ${done.length}</summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
    </div>
   </section>
@@ -152,12 +154,17 @@ stats(){
  else{const s=ST.cs||dstr(-6),e=ST.ce||dstr();a=+toD(s);b=+toD(e<s?s:e)+DAY;lb=fmtDate(s)+' → '+fmtDate(e<s?s:e)}
  const ent=S.log.filter(l=>l.ts>=a&&l.ts<b),tot=ent.reduce((x,l)=>x+l.m,0);
  /* --- Nhóm theo việc / danh sách --- */
- const PAL=['#4466f2','#10b981','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6'],gm=new Map();
- ent.forEach(l=>{const t=l.tid&&task(l.tid),L=t?listOf(t):null;let k,nm,col;
+ const PAL=['#4466f2','#10b981','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6'],gm=new Map(),tmMap=new Map();
+ ent.forEach(l=>{const t=l.tid&&task(l.tid),L=t?listOf(t):null;
+  const tk=l.tid||l.n||'_',ti=tmMap.get(tk)||{k:tk,nm:t?t.t:(l.n||'Không gắn việc'),L,col:L&&L.id!=='inbox'?L.c:null,m:0};
+  ti.m+=l.m;tmMap.set(tk,ti);
+  let k,nm,col;
   if(ST.grp==='l'){k=L?L.id:'_';nm=L&&L.id!=='inbox'?L.n:'Không gắn danh sách';col=L&&L.id!=='inbox'?L.c:'#94a3b8'}
-  else{k=l.tid||l.n||'_';nm=t?t.t:(l.n||'Không gắn việc');col=L&&L.id!=='inbox'?L.c:null}
+  else{k=tk;nm=ti.nm;col=ti.col}
   const g=gm.get(k)||{k,nm,col,m:0,L};g.m+=l.m;gm.set(k,g)});
  const gs=[...gm.values()].sort((x,y)=>y.m-x.m);gs.forEach((g,i)=>{if(!g.col)g.col=PAL[i%PAL.length]});
+ const tlItems=[...tmMap.values()].sort((x,y)=>y.m-x.m);tlItems.forEach((x,i)=>{if(!x.col)x.col=PAL[i%PAL.length]});
+ const tlColMap=new Map(tlItems.map(x=>[x.k,x]));
  const C=2*Math.PI*46;let off=0;
  const donut=tot?gs.map(g=>{const len=g.m/tot*C,gap=gs.length>1?Math.min(3,len*.3):0,s=`<circle cx="60" cy="60" r="46" fill="none" stroke="${g.col}" stroke-width="14" stroke-dasharray="${Math.max(len-gap,.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`;off+=len;return s}).join(''):'';
  /* --- Xu hướng --- */
@@ -166,8 +173,55 @@ stats(){
  else if(ST.tr==='m'){const f=new Date(n0.getFullYear(),n0.getMonth()+ST.toff,1),dn=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();tb=[...Array(dn)].map((_,i)=>{const s=+new Date(f.getFullYear(),f.getMonth(),i+1);return {l:(i+1)%5===1||i===dn-1?String(i+1):'',m:sumR(s,s+DAY),f:s>Date.now()}});tl=ST.toff===0?'Tháng này':'Tháng '+(f.getMonth()+1)+', '+f.getFullYear();nd=ST.toff===0?n0.getDate():dn}
  else{const y=n0.getFullYear()+ST.toff;tb=[...Array(12)].map((_,i)=>{const s=+new Date(y,i,1),e=+new Date(y,i+1,1);return {l:'T'+(i+1),m:sumR(s,e),f:s>Date.now()}});tl=ST.toff===0?'Năm nay':'Năm '+y;nd=ST.toff===0?Math.max(1,Math.ceil((Date.now()-+new Date(y,0,1))/DAY)):365}
  const tt=tb.reduce((x,y)=>x+y.m,0),tmx=Math.max(1,...tb.map(x=>x.m));
- /* --- Khung giờ trong khoảng đang xem --- */
- const hr=Array(24).fill(0);ent.forEach(l=>hr[new Date(l.ts).getHours()]+=l.m);const hmx=Math.max(1,...hr);
+ /* --- Khung giờ trong khoảng đang xem: thanh timeline 24h theo màu việc --- */
+ const hr=Array(24).fill(0),hrMap=Array.from({length:24},()=>new Map()),tod=[0,0,0,0];
+ const todOf=h=>h>=5&&h<12?0:h<18&&h>=12?1:h<22&&h>=18?2:3;
+ const isSingleDay=(b-a)<=DAY+3600000;
+ const segs=[];
+ ent.forEach(l=>{
+  const tk=l.tid||l.n||'_',ti=tlColMap.get(tk)||{nm:l.n||'Không gắn việc',L:null,col:'#4466f2'};
+  const sTs=l.ts,eTs=l.e&&l.e>l.ts?l.e:l.ts+Math.max(1,l.m)*6e4,span=Math.max(1,eTs-sTs);
+  let cur=sTs;
+  while(cur<eTs){
+   const d=new Date(cur),h=d.getHours(),nh=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h+1,0,0,0).getTime();
+   const nxt=Math.min(eTs,nh),part=l.m*((nxt-cur)/span);
+   hr[h]+=part;tod[todOf(h)]+=part;
+   const hm=hrMap[h],ex=hm.get(tk)||{k:tk,nm:ti.nm,ln:ti.L&&ti.L.id!=='inbox'?ti.L.n:'',col:ti.col,m:0};
+   ex.m+=part;hm.set(tk,ex);cur=nxt;
+  }
+  if(isSingleDay){
+   const sd=new Date(sTs),ed=new Date(eTs),sm=Math.max(0,Math.min(1439,(sTs-a)/6e4));
+   const em=Math.max(sm+1,Math.min(1440,(eTs-a)/6e4));
+   const tmTxt=tfm(sd.getHours()*60+sd.getMinutes())+' – '+tfm(ed.getHours()*60+ed.getMinutes());
+   segs.push({sm,dur:Math.max(1,em-sm),col:ti.col,nm:ti.nm,ln:ti.L&&ti.L.id!=='inbox'?ti.L.n:'',tm:tmTxt,durTxt:fmt(l.m)});
+  }
+ });
+ const hmx=Math.max(1,...hr);
+ const peakH=hr.reduce((p,v,i)=>v>hr[p]?i:p,0),peakV=hr[peakH];
+ const peakHtml=peakV>=1?`<span class="tl24-peak">Đỉnh <b>${pad(peakH)}:00–${pad((peakH+1)%24)}:00</b> · ${fmt(peakV)}</span>`:'<span class="tl24-peak empty">Chưa có dữ liệu</span>';
+ const ticks=[0,3,6,9,12,15,18,21,24].map(h=>`<span class="tl24-tk ${h%6===0?'maj':''}" style="left:${(h/24*100).toFixed(4)}%">${pad(h)}</span>`).join('');
+ const gridLines=[...Array(25)].map((_,h)=>`<i class="tl24-gl ${h%6===0?'maj':''}" style="left:${(h/24*100).toFixed(4)}%"></i>`).join('');
+ const nowMs=Date.now(),nowPct=(isSingleDay&&nowMs>=a&&nowMs<b)?((nowMs-a)/DAY*100):null;
+ let tlBody='';
+ if(!ent.length){
+  tlBody=`<div class="tl24-track empty">${gridLines}<span class="tl24-empty">Chưa có phiên tập trung nào trong khoảng này.</span></div>`;
+ }else if(isSingleDay){
+  tlBody=`<div class="tl24-track">${gridLines}${peakV>=1?`<span class="tl24-pkbg" style="left:${(peakH/24*100).toFixed(4)}%;width:${(100/24).toFixed(4)}%"></span>`:''}${nowPct!==null?`<span class="tl24-now" style="left:${nowPct.toFixed(3)}%" title="Hiện tại"></span>`:''}${segs.sort((x,y)=>x.sm-y.sm).map((g,idx)=>`<button type="button" class="tl24-seg" data-idx="${idx}" data-c="${g.col}" data-nm="${esc(g.nm)}" data-ln="${esc(g.ln)}" data-tm="${esc(g.tm)}" data-dur="${esc(g.durTxt)}" aria-label="${esc((g.ln?g.ln+': ':'')+g.nm+' · '+g.tm+' · '+g.durTxt)}" style="--sc:${g.col};left:${(g.sm/1440*100).toFixed(3)}%;width:max(8px,${(g.dur/1440*100).toFixed(3)}%)"></button>`).join('')}</div>`;
+ }else{
+  tlBody=`<div class="tl24-track multi">${gridLines}${hr.map((m,h)=>{
+   if(m<0.5)return `<div class="tl24-col empty" style="left:${(h/24*100).toFixed(4)}%;width:${(100/24).toFixed(4)}%"></div>`;
+   const items=[...hrMap[h].values()].sort((x,y)=>y.m-x.m).map(x=>({nm:x.nm,ln:x.ln,c:x.col,dur:fmt(Math.max(1,Math.round(x.m))),m:x.m}));
+   const pct=(m/hmx*100).toFixed(2),tmTxt=`${pad(h)}:00 – ${pad((h+1)%24)}:00`,durTxt=fmt(Math.round(m));
+   const topItem=items[0];
+   return `<button type="button" class="tl24-col ${h===peakH?'peak':''}" data-idx="h${h}" data-c="${topItem?topItem.c:'#4466f2'}" data-tm="${esc(tmTxt)}" data-dur="${esc(durTxt)}" data-items="${esc(JSON.stringify(items.map(x=>({nm:x.nm,ln:x.ln,c:x.c,dur:x.dur}))))}" aria-label="${esc(tmTxt+' · '+durTxt)}" style="left:${(h/24*100).toFixed(4)}%;width:${(100/24).toFixed(4)}%"><span class="tl24-stk" style="height:${pct}%">${items.map(x=>`<i style="--sc:${x.c};flex-grow:${Math.max(1,x.m).toFixed(2)}"></i>`).join('')}</span></button>`;
+  }).join('')}</div>`;
+ }
+ const todMeta=[['Sáng','05–12h',tod[0]],['Chiều','12–18h',tod[1]],['Tối','18–22h',tod[2]],['Khuya','22–05h',tod[3]]];
+ const todMax=Math.max(1,...tod);
+ const legShown=tlItems.slice(0,6),legMore=tlItems.length-legShown.length;
+ const tl24Html=`<div class="tl24" data-mode="${isSingleDay?'day':'multi'}">${tlBody}<div class="tl24-axis">${ticks}</div><div class="tl24-tip" hidden></div><div class="tl24-detail"><span class="tl24-hint">Rê chuột hoặc chạm vào khung giờ để xem tên việc, giờ chi tiết và số phút</span></div></div>
+  <div class="tl24-tod">${todMeta.map(([n,rg,m])=>`<div class="tl24-tod-i ${m>=1?'':'zero'}"><div class="tl24-tod-top"><span>${n}</span><small>${rg}</small></div><b>${m>=1?fmt(Math.round(m)):'0p'}</b><i class="tl24-tod-bar"><s style="width:${m>=1?Math.max(6,m/todMax*100).toFixed(1):0}%"></s></i></div>`).join('')}</div>
+  ${legShown.length?`<div class="tl24-leg">${legShown.map(x=>`<span class="tl24-li"><i style="background:${x.col}"></i><span>${x.L&&x.L.id!=='inbox'?`<em>${esc(x.L.n)}:</em> `:''}${esc(x.nm)}</span><b>${fmt(x.m)}</b></span>`).join('')}${legMore>0?`<span class="tl24-more">+${legMore} việc khác</span>`:''}</div>`:''}`;
  /* --- Cả năm --- */
  const ym={};S.log.forEach(l=>{const q=ds(new Date(l.ts));ym[q]=(ym[q]||0)+l.m});const t0=new Date();t0.setDate(t0.getDate()-364);t0.setDate(t0.getDate()-((t0.getDay()+6)%7));let yt=0,yc='';
  for(let i=0;i<371;i++){const d=new Date(t0);d.setDate(t0.getDate()+i);const q=ds(d),m=ym[q]||0;yt+=m;yc+=`<i title="${q}: ${fmt(m)}" style="--a:${q>dstr()?0:m>=120?1:m>=60?.75:m>=30?.5:m>0?.3:.1}"></i>`}
@@ -188,7 +242,7 @@ stats(){
   ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
   <div class="bars ${ST.tr==='m'?'dense':''}">${tb.map(x=>`<div class="${x.f?'fut':''}" style="--h:${x.m/tmx}">${x.m&&ST.tr!=='m'?`<em>${fmt(x.m)}</em>`:''}<i title="${fmt(x.m)}"></i><span>${x.l}</span></div>`).join('')}</div>
   <div class="st-avg"><span>Trung bình mỗi ngày</span><b>${fmt(tt/nd)}</b></div></div>
- <div class="card st-c"><h4>Khung giờ tập trung · ${lb.toLowerCase()}</h4><div class="bars h">${hr.map((m,i)=>`<div><i style="height:${m/hmx*85}%"></i><span>${i%6===0?i:''}</span></div>`).join('')}</div></div>
+ <div class="card st-c tl24-card"><div class="st-hd"><h4>Khung giờ tập trung · ${lb.toLowerCase()}</h4>${peakHtml}</div>${tl24Html}</div>
  <div class="card st-c"><h4>Cả năm · ${fmt(yt)}</h4><div class="yg">${yc}</div></div>
  <div class="card st-c"><div class="st-hd"><h4>Lịch sử tập trung</h4><button class="lm" data-a="pcustom">${ic('settings')}<span>Quy tắc ghi nhận</span></button></div>
   <p class="hint rule">Phiên ngắn hơn ${pc('minrec')} phút${pc('recp')?'':' hoặc kết thúc sớm'} không được ghi nhận. Phiên chạy trọn thời gian luôn được ghi.</p>

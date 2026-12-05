@@ -232,3 +232,76 @@ document.addEventListener('drop',e=>{
 });
 /* Tắt gợi ý tự điền của trình duyệt ở mọi ô nhập */
 document.addEventListener('focusin',e=>{const t=e.target;if((t.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit)$/.test(t.type))||t.tagName==='TEXTAREA'){t.setAttribute('autocomplete','off');t.setAttribute('autocorrect','off');t.setAttribute('autocapitalize','off')}});
+
+/* Tương tác thanh timeline 24h (rê chuột, bàn phím, chạm điện thoại) */
+function tl24RenderInfo(el,mode){
+ if(!el)return '';
+ const tm=esc(el.dataset.tm||''),dur=esc(el.dataset.dur||'');
+ if(el.classList.contains('tl24-seg')){
+  const c=esc(el.dataset.c||'#4466f2'),nm=esc(el.dataset.nm||''),ln=esc(el.dataset.ln||'');
+  const title=(ln?`<em class="tl24-ln" style="--lc:${c}">${ln}:</em> `:'')+nm;
+  if(mode==='tip')return `<div class="tl24-tip-hd"><i style="background:${c}"></i><b>${title}</b></div><div class="tl24-tip-sub"><span>${tm}</span><b>${dur}</b></div>`;
+  return `<i class="tl24-sw" style="background:${c}"></i><span class="tl24-dnm">${title}</span><span class="tl24-dtm">${tm}</span><b class="tl24-ddur">${dur}</b>`;
+ }
+ let items=[];try{items=JSON.parse(el.dataset.items||'[]')}catch(_){}
+ if(mode==='tip'){
+  const shown=items.slice(0,4),more=items.length-shown.length;
+  return `<div class="tl24-tip-hd"><b>${tm}</b><b class="tl24-tip-tot">${dur}</b></div><div class="tl24-tip-ls">${shown.map(x=>`<div><i style="background:${esc(x.c)}"></i><span>${x.ln?esc(x.ln)+': ':''}${esc(x.nm)}</span><b>${esc(x.dur)}</b></div>`).join('')}${more>0?`<small>+${more} việc khác</small>`:''}</div>`;
+ }
+ const summary=items.slice(0,3).map(x=>`${x.ln?esc(x.ln)+': ':''}${esc(x.nm)} (${esc(x.dur)})`).join(' · ')+(items.length>3?` (+${items.length-3})`:'');
+ return `<i class="tl24-sw" style="background:${esc(el.dataset.c||'#4466f2')}"></i><span class="tl24-dnm">${summary}</span><span class="tl24-dtm">${tm}</span><b class="tl24-ddur">${dur}</b>`;
+}
+function tl24Inspect(el,showTip){
+ const wrap=el?.closest('.tl24');if(!wrap)return;
+ const det=wrap.querySelector('.tl24-detail'),tip=wrap.querySelector('.tl24-tip');
+ if(det)det.innerHTML=tl24RenderInfo(el,'det');
+ if(tip&&showTip){
+  tip.innerHTML=tl24RenderInfo(el,'tip');tip.hidden=false;
+  const wr=wrap.getBoundingClientRect(),er=el.getBoundingClientRect();
+  const left=Math.max(4,Math.min(wr.width-tip.offsetWidth-4,er.left+er.width/2-wr.left-tip.offsetWidth/2));
+  tip.style.left=left+'px';
+ }
+}
+function tl24Reset(wrap){
+ if(!wrap)return;
+ const tip=wrap.querySelector('.tl24-tip'),det=wrap.querySelector('.tl24-detail'),pin=wrap.querySelector('.tl24-seg.on, .tl24-col.on');
+ if(tip)tip.hidden=true;
+ if(det)det.innerHTML=pin?tl24RenderInfo(pin,'det'):'<span class="tl24-hint">Rê chuột hoặc chạm vào khung giờ để xem tên việc, giờ chi tiết và số phút</span>';
+}
+document.addEventListener('pointerover',e=>{
+ if(e.pointerType==='touch')return;
+ const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ if(el)tl24Inspect(el,true);
+});
+document.addEventListener('pointerout',e=>{
+ if(e.pointerType==='touch')return;
+ const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ if(!el)return;
+ const nxt=e.relatedTarget?.closest?.('.tl24-seg, .tl24-col[data-tm]');
+ if(nxt&&nxt.closest('.tl24')===el.closest('.tl24'))return;
+ tl24Reset(el.closest('.tl24'));
+});
+document.addEventListener('focusin',e=>{
+ const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ if(el)tl24Inspect(el,true);
+});
+document.addEventListener('focusout',e=>{
+ const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ if(!el)return;
+ const nxt=e.relatedTarget?.closest?.('.tl24-seg, .tl24-col[data-tm]');
+ if(nxt&&nxt.closest('.tl24')===el.closest('.tl24'))return;
+ tl24Reset(el.closest('.tl24'));
+});
+document.addEventListener('click',e=>{
+ const el=e.target.closest('.tl24-seg, .tl24-col[data-tm]');
+ if(el){
+  const wrap=el.closest('.tl24'),was=el.classList.contains('on');
+  wrap.querySelectorAll('.tl24-seg.on, .tl24-col.on').forEach(x=>x.classList.remove('on'));
+  if(!was){el.classList.add('on');tl24Inspect(el,false)}
+  else tl24Reset(wrap);
+  const tip=wrap.querySelector('.tl24-tip');if(tip&&was)tip.hidden=true;
+  return;
+ }
+ if(!e.target.closest('.tl24'))$$('.tl24-tip').forEach(x=>x.hidden=true);
+});
+
