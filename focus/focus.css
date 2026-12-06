@@ -3277,7 +3277,7 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 }
 .q12-wgrid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--q12-wks, 13), minmax(0, 1fr));
   gap: 6px;
 }
 .q12-wcell {
@@ -3795,9 +3795,10 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 /* Biểu đồ mini 12 tuần trong thẻ lịch sử */
 .q12-hm {
   display: grid;
-  grid-template-columns: repeat(12, 10px);
+  grid-auto-flow: column;
+  grid-auto-columns: 9px;
   align-items: end;
-  gap: 4px;
+  gap: 3px;
   height: 38px;
   padding: 4px 8px;
   border-radius: 9px;
@@ -3807,7 +3808,7 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 }
 .q12-hm-b {
   display: block;
-  width: 10px;
+  width: 9px;
   min-height: 4px;
   border-radius: 3px 3px 1px 1px;
   background: var(--line-2);
@@ -4036,11 +4037,11 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 
 /* --- Responsive Tablet & Mobile --- */
 @media (max-width: 1019px) {
-  .q12-wgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .q12-wgrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 }
 @media (max-width: 899px) {
   .q12-head { padding: 13px 14px; gap: 10px; }
-  .q12-head-r { width: 100%; justify-content: space-between; }
+  .q12-head-r { width: 100%; justify-content: flex-end; }
   .q12-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .q12-kpi:nth-child(odd) { border-left: 0; }
   .q12-kpi:nth-child(n+3) { border-top: 1px solid var(--line); }
@@ -4048,6 +4049,7 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 }
 @media (max-width: 720px) {
   .q12-wgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .q12-head-r { justify-content: space-between; }
   .q12-fbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .q12-srch { grid-column: 1 / -1; }
   .q12-qadd-meta { width: 100%; }
@@ -4092,7 +4094,7 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 @media (max-width: 440px) {
   .q12-wgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .q12-head-acts { width: 100%; }
-  .q12-head-acts .q12-new-b { flex: 1; justify-content: center; }
+  .q12-head-r .q12-new-b { flex: 1; justify-content: center; }
 }
 
 
