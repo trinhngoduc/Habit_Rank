@@ -107,7 +107,7 @@ export function card(h, targetDate = today) {
   const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
   const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
 
-  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !store.globalRest[targetKey] && !wk?.met
+  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !wk?.met
     ? `<button class="skip-btn" type="button" data-h="${h.id}" data-skip="1" title="Bỏ qua ${dayWord} (chỉ tính tuần)" aria-label="Bỏ qua ${dayWord}">Bỏ qua</button>`
     : "";
 
@@ -607,7 +607,7 @@ export function render() {
   const settled = h => (isDone(h, tk) || isSkipped(h, tk) || (isWeekly(h) && weekStats(h, today).met)) && !store.holdIds.has(h.id);
   const n = habits.length;
   const scheduledToday = habits.filter(h => isDue(h, today));
-  const todayVisible = habits.filter(h => isScheduled(h, today) || isDone(h, tk) || isSkipped(h, tk));
+  const todayVisible = habits.filter(h => (isScheduled(h, today) && !isSkipped(h, tk)) || isDone(h, tk));
   const d = scheduledToday.filter(h => isDone(h, tk)).length;
   const frzCount = scheduledToday.filter(h => !isDone(h, tk) && isFrozen(h, tk)).length;
   const skipCount = habits.filter(h => isSkipped(h, tk) && !isDone(h, tk)).length;
@@ -630,7 +630,11 @@ export function render() {
   $("globalFreezeBtn").classList.toggle("on", gFrz);
   $("globalFreezeBtn").classList.toggle("blocked", gBlocked);
   $("globalFreezeBtn").setAttribute("aria-disabled", String(gBlocked));
-  $("globalFreezeBtn").title = gFrz ? "Tắt chế độ nghỉ hôm nay" : gBlocked ? gChk.msg : "Nghỉ cả ngày hôm nay";
+  $("globalFreezeBtn").title = gFrz
+    ? "Tắt chế độ nghỉ hôm nay"
+    : gBlocked
+      ? gChk.msg
+      : (gChk.skippedHabits?.length ? `Nghỉ cho ${gChk.eligibleCount} thói quen còn lượt (${gChk.skippedHabits.length} thói quen giữ nguyên)` : "Nghỉ cả ngày hôm nay");
   $("globalFreezeBtn").setAttribute("aria-label", gFrz ? "Đang nghỉ" : "Nghỉ cả ngày hôm nay");
 
   const C = 2 * Math.PI * 22;
@@ -645,12 +649,17 @@ export function render() {
     : `${x}/${info.nextXp} Quân công · ${info.nextLabel}`;
   let heroTitle = "Thêm thói quen đầu tiên";
   if (n) {
-    if (gFrz || (scheduledToday.length > 0 && frzCount === scheduledToday.length && d === 0)) {
+    if (scheduledToday.length > 0 && activeTotal === 0) {
       heroTitle = "Ngày nghỉ ngơi. Chuỗi được bảo lưu!";
+    } else if (scheduledToday.length === 0) {
+      heroTitle = skipCount ? "Đã bỏ qua thói quen linh hoạt hôm nay" : "Hôm nay không có thói quen theo lịch";
+    } else if (d >= activeTotal) {
+      heroTitle = "Xong hết hôm nay. Giữ vững chuỗi nhé!";
+    } else if (gFrz && activeTotal > 0) {
+      heroTitle = `Đang nghỉ · còn ${activeTotal - d} việc hết lượt nghỉ`;
+    } else {
+      heroTitle = `Còn ${activeTotal - d} việc nhỏ hôm nay`;
     }
-    else if (scheduledToday.length === 0) heroTitle = skipCount ? "Đã bỏ qua thói quen linh hoạt hôm nay" : "Hôm nay không có thói quen theo lịch";
-    else if (d >= activeTotal) heroTitle = "Xong hết hôm nay. Giữ vững chuỗi nhé!";
-    else heroTitle = `Còn ${activeTotal - d} việc nhỏ hôm nay`;
   }
 
   const isVictory = scheduledToday.length > 0 && activeTotal > 0 && d >= activeTotal && !gFrz;
@@ -682,11 +691,13 @@ export function render() {
   const crestSvg = tierCrestSvg(info.tier, Math.min(16, Math.floor((info.lv - 1) / 3)), info.sub);
   const todaySubLabel = scheduledToday.length === 0 && n
     ? (skipCount ? `Đã bỏ qua ${skipCount} thói quen hôm nay` : "Không có quân vụ theo lịch")
-    : frzCount
-      ? `❄️ ${frzCount} thói quen đang nghỉ`
-      : skipCount
-        ? `Bỏ qua ${skipCount} thói quen hôm nay`
-        : "Quân vụ hôm nay";
+    : frzCount && skipCount
+      ? `❄️ ${frzCount} đang nghỉ · Bỏ qua ${skipCount}`
+      : frzCount
+        ? `❄️ ${frzCount} thói quen đang nghỉ`
+        : skipCount
+          ? `Bỏ qua ${skipCount} thói quen hôm nay`
+          : "Quân vụ hôm nay";
 
   heroEl.innerHTML = `
     ${heroOrnaments(info.tier)}
@@ -747,7 +758,7 @@ export function render() {
     return head + g.items.map(h => card(h, today)).join("");
   }).join("");
 
-  const offToday = store.onlyDone ? [] : habits.filter(h => !isScheduled(h, today) && !isDone(h, tk) && !isSkipped(h, tk));
+  const offToday = store.onlyDone ? [] : habits.filter(h => !isDone(h, tk) && (!isScheduled(h, today) || isSkipped(h, tk)));
   const offHtml = offToday.length
     ? `<div class="off-wrap${store.showOff ? " open" : ""}">
         <button type="button" class="off-toggle" data-offtoggle="1" aria-expanded="${store.showOff}">
@@ -777,15 +788,21 @@ export function render() {
   const yGlobal = !!store.globalRest[yk];
   const yGlobalChk = canGlobalRest(yesterday);
   const yGlobalBlocked = !yGlobal && !yGlobalChk.ok;
-  const yGlobalTitle = yGlobal ? "Hủy nghỉ cả ngày hôm qua" : yGlobalBlocked ? yGlobalChk.msg : "Đóng băng toàn bộ chuỗi hôm qua";
+  const yGlobalTitle = yGlobal
+    ? "Hủy nghỉ cả ngày hôm qua"
+    : yGlobalBlocked
+      ? yGlobalChk.msg
+      : (yGlobalChk.skippedHabits?.length ? `Nghỉ cho ${yGlobalChk.eligibleCount} thói quen còn lượt (${yGlobalChk.skippedHabits.length} giữ nguyên)` : "Đóng băng toàn bộ chuỗi hôm qua");
   const yestDateTxt = yesterday.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
-  const yestStatTxt = yGlobal
+  const yestStatTxt = yGlobal && yActiveTotal === 0
     ? "Đã bật Nghỉ cả ngày hôm qua"
-    : yActiveTotal === 0
-      ? (yFrz ? `❄️ ${yFrz} thói quen nghỉ hôm qua` : "Không có quân vụ theo lịch")
-      : yDone >= yActiveTotal
-        ? `Hoàn thành ${yDone}/${yActiveTotal} 🎉`
-        : `Đã hoàn thành ${yDone}/${yActiveTotal}`;
+    : yGlobal && yActiveTotal > 0
+      ? (yDone >= yActiveTotal ? `Nghỉ ${yFrz} · hoàn thành ${yDone}/${yActiveTotal} 🎉` : `Nghỉ ${yFrz} · đã hoàn thành ${yDone}/${yActiveTotal}`)
+      : yActiveTotal === 0
+        ? (yFrz ? `❄️ ${yFrz} thói quen nghỉ hôm qua` : "Không có quân vụ theo lịch")
+        : yDone >= yActiveTotal
+          ? `Hoàn thành ${yDone}/${yActiveTotal} 🎉`
+          : `Đã hoàn thành ${yDone}/${yActiveTotal}`;
 
   const yestHdr = n
     ? `<section class="card yest-hdr">

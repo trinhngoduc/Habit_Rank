@@ -81,7 +81,7 @@ document.addEventListener('pointerdown',e=>{
  if(D||(e.pointerType==='mouse'&&e.button!==0))return;
  if(e.target.closest('.rz'))return;
  const zt=e.target.closest('.rzt');
- if(zt){const bl=zt.closest('.blk');dinit(e,'top',bl.dataset.id,bl);if(D){zt.setPointerCapture?.(e.pointerId);e.preventDefault()}return}
+ if(zt){if(e.pointerType==='touch')return;const bl=zt.closest('.blk');dinit(e,'top',bl.dataset.id,bl);if(D){zt.setPointerCapture?.(e.pointerId);e.preventDefault()}return}
  const bl=e.target.closest('.blk:not(.ext)');
  if(bl){dinit(e,'blk',bl.dataset.id,bl);return}
  if(e.pointerType==='touch'){const r=e.target.closest('.row[data-drag]');if(r&&!e.target.closest('button'))dinit(e,'task',r.dataset.drag,r)}

@@ -671,7 +671,13 @@ export function initActions() {
             return;
           }
           store.globalRest[yk] = true;
-          toast("❄️ Đã bật nghỉ cả ngày hôm qua — hôm nay nhớ hoàn thành để không nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
+          const skipNames = chk.skippedHabits?.length ? chk.skippedHabits.map(x => x.name).join(", ") : "";
+          toast(
+            skipNames
+              ? `❄️ Đã nghỉ ${chk.eligibleCount} thói quen hôm qua (${skipNames} hết lượt/vừa nghỉ nên giữ nguyên)`
+              : "❄️ Đã bật nghỉ cả ngày hôm qua — hôm nay nhớ hoàn thành để không nghỉ 2 ngày liên tiếp!",
+            undefined, undefined, 4800
+          );
         }
         render();
         scheduleCloudSave();
@@ -737,7 +743,6 @@ export function initActions() {
           toast(`Đã hủy bỏ qua ${dayWord}`);
         } else {
           h.logs[targetKey] = { rank: null, frozen: false, skipped: true };
-          if (isTodayList) holdThenSettle(h.id);
           const ws = weekStats(h, targetDate);
           const mon = mondayOf(targetDate);
           let availAfter = 0;
@@ -945,7 +950,13 @@ export function initActions() {
         return;
       }
       store.globalRest[tk] = true;
-      toast("❄️ Đã bật nghỉ cả ngày hôm nay — ngày mai nhớ quay lại để không nghỉ 2 ngày liên tiếp!", undefined, undefined, 4500);
+      const skipNames = chk.skippedHabits?.length ? chk.skippedHabits.map(x => x.name).join(", ") : "";
+      toast(
+        skipNames
+          ? `❄️ Đã nghỉ ${chk.eligibleCount} thói quen hôm nay (${skipNames} hết lượt/vừa nghỉ nên giữ nguyên)`
+          : "❄️ Đã bật nghỉ cả ngày hôm nay — ngày mai nhớ quay lại để không nghỉ 2 ngày liên tiếp!",
+        undefined, undefined, 4800
+      );
     }
     render();
     scheduleCloudSave();

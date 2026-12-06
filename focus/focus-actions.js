@@ -10,7 +10,7 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
 
 const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="switch" aria-checked="${!!pc(k)}" data-a="tog" data-id="${k}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`;
 let pmTab='t';
-function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),q=(f?S.cfg.qf:S.cfg.qb)||[],mx=f?180:60,T=pmTab,vol=pc('vol');
+function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab,vol=pc('vol');
  $('#dl').innerHTML=`<form class="fm pmf" id="pform">
  <div class="pmf-top">
   <div class="pmf-h"><span class="pmf-ic">${ic('timer')}</span><h3>Cài đặt Pomodoro</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
@@ -20,11 +20,12 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
   <div class="pmf-p" data-p="t" ${T==='t'?'':'hidden'}>
    <div class="pm-seg2"><button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button><button type="button" class="${f?'':'on'}" data-a="pmode" data-id="b">Nghỉ ngơi</button></div>
    <div class="step"><button type="button" data-a="pstep" data-id="-1" aria-label="Giảm">−</button><label class="sv"><input type="number" name="m" inputmode="numeric" min="1" max="${mx}" value="${val}" required><span>phút</span></label><button type="button" data-a="pstep" data-id="1" aria-label="Tăng">+</button></div>
-   <div class="qk"><div class="qk-h"><span>Thời gian nhanh</span><button type="button" data-a="qadd">${ic('plus')}Lưu số phút này</button></div>
-    ${q.length?`<div class="qk-l">${q.map(m=>`<span class="qc ${m===val?'on':''}"><button type="button" data-a="qpick" data-id="${m}">${m} phút</button><button type="button" class="qx" data-a="qdel" data-id="${m}" aria-label="Xóa ${m} phút">${ic('x')}</button></span>`).join('')}</div>`:'<p class="qk-e">Nhập số phút ở trên rồi bấm “Lưu số phút này”. Lần sau chỉ cần chạm vào là đặt được ngay.</p>'}</div>
    <div class="gl">
-    <label class="gr"><span><b>Nghỉ dài</b><small>Số phút, 0 = tắt</small></span><span class="gr-num"><input type="number" name="lb" inputmode="numeric" min="0" max="60" value="${pc('lb')}"><em>phút</em></span></label>
-    <label class="gr"><span><b>Nghỉ dài sau mỗi</b><small>Số phiên tập trung</small></span><span class="gr-num"><input type="number" name="ln" inputmode="numeric" min="2" max="12" value="${pc('ln')}"><em>phiên</em></span></label>
+    <label class="gr"><span><b>${f?'Thời gian nghỉ riêng':'Thời gian tập trung'}</b><small>${f?'Áp dụng khi hết phiên tập trung này':'Phiên học đi kèm với giờ nghỉ này'}</small></span><span class="gr-num"><input type="number" name="${f?'mb':'mf'}" inputmode="numeric" min="1" max="${f?60:180}" value="${f?bshort():S.cfg.f}"><em>phút</em></span></label>
+   </div>
+   <div class="qk"><div class="qk-h"><span>Khung giờ có sẵn &amp; nghỉ riêng</span><button type="button" data-a="qadd">${ic('plus')}Lưu khung giờ</button></div>
+    ${ps.length?`<div class="qk-rows">${ps.map(p=>`<div class="qk-row ${p.f===S.cfg.f&&p.b===bshort()?'on':''}"><button type="button" class="qk-pick" data-a="qpreset" data-id="${p.f}:${p.b}"><b>${p.f} phút</b><span>tập trung</span></button><label class="qk-brk"><span>nghỉ</span><input type="number" class="qk-binp" data-qf="${p.f}" inputmode="numeric" min="1" max="60" value="${p.b}"><em>p</em></label><button type="button" class="qx" data-a="qdel" data-id="${p.f}" aria-label="Xóa ${p.f} phút">${ic('x')}</button></div>`).join('')}</div>`:'<p class="qk-e">Chỉnh phút học và phút nghỉ ở trên rồi bấm “Lưu khung giờ”. Mỗi khung giờ có thời gian nghỉ riêng.</p>'}</div>
+   <div class="gl">
     <label class="gr"><span><b>Ghi nhận từ</b><small>Phiên ngắn hơn số này bỏ qua, 0 = ghi hết</small></span><span class="gr-num"><input type="number" name="mr" inputmode="numeric" min="0" max="60" value="${pc('minrec')}"><em>phút</em></span></label>
     ${swH('recp','Ghi nhận phiên kết thúc sớm','Bấm Kết thúc trước giờ vẫn được ghi nếu đủ số phút tối thiểu')}
    </div>
@@ -45,6 +46,21 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
  $('#dl').showModal();
  if(T==='t'){const i=$('#pform input[name="m"]');if(i)i.focus()}
+}
+function openLogEdit(id){
+ const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;
+ const s=new Date(l.ts),f=new Date(l.e||l.ts+l.m*6e4),curTid=l.tid&&task(l.tid)?l.tid:'';
+ const opts=[['','Không gắn việc / Nhập tên riêng'],...S.tasks.map(x=>[x.id,(listOf(x).id!=='inbox'?`<b class="ldot" style="background:${listOf(x).c}"></b>`:'')+esc(x.t)+(x.done?' (đã xong)':'')])];
+ $('#dl').innerHTML=`<form class="fm" id="logform" data-id="${esc(l.id||l.ts)}">
+  <div class="pmf-h"><span class="pmf-ic">${ic('history')}</span><h3>Sửa phiên tập trung</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
+  <p class="hint" style="margin:0">${fmtDate(ds(s))} · ${tfm(s.getHours()*60+s.getMinutes())} – ${tfm(f.getHours()*60+f.getMinutes())}</p>
+  <label>Nhiệm vụ gắn với phiên${dd({key:'logtask',val:curTid,ph:'Không gắn việc / Nhập tên riêng',opts})}</label>
+  <input type="hidden" name="tid" value="${esc(curTid)}">
+  <label class="log-n-wrap" ${curTid?'hidden':''}>Tên hiển thị (khi không gắn việc)<input type="text" name="n" value="${esc(curTid?'':(l.n||''))}" placeholder="Vd: Ôn bài, Đọc sách…"></label>
+  <label>Thời lượng (phút)<input type="number" name="m" inputmode="numeric" min="1" max="480" value="${Math.max(1,Math.round(l.m))}" required></label>
+  <div class="fb"><button type="button" class="del" data-a="logdel" data-id="${esc(l.id||l.ts)}">Xóa phiên</button><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div>
+ </form>`;
+ $('#dl').showModal();
 }
 
 async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used=visibleLists().map(x=>x.c),col=l?l.c:(LCOL.find(c=>!used.includes(c))||LCOL[visibleLists().length%LCOL.length]);
@@ -72,7 +88,7 @@ function tgPreview(tg,clientY,tid){
  const s=Math.max(0,Math.min(1440-dur,Math.round((clientY-r.top)/15)*15)),end=s+dur;
  let pv=tg.querySelector('.blk.dnd-preview');
  if(!pv){pv=document.createElement('div');pv.className='blk dnd-preview';tg.appendChild(pv)}
- pv.style.setProperty('--c',`var(--q${t?quad(t):4})`);pv.style.top=s+'px';pv.style.height=Math.max(dur,24)+'px';
+ pv.style.setProperty('--c',pcolVar(t));pv.style.top=s+'px';pv.style.height=Math.max(dur,24)+'px';
  pv.innerHTML=`<span>${t?esc(t.t):'Nhiệm vụ'}</span><small>${pad(s/60|0)}:${pad(s%60)}–${pad(end/60|0)}:${pad(end%60)}</small>`;
 }
 function tgPreviewClear(){$$('.blk.dnd-preview').forEach(x=>x.remove())}
@@ -95,12 +111,20 @@ srng:id=>{ST.rng=id;ST.off=0;render()},soff:id=>{ST.off=Math.min(0,ST.off+ +id);
 str:id=>{ST.tr=id;ST.toff=0;render()},stoff:id=>{ST.toff=Math.min(0,ST.toff+ +id);render()},shmore:()=>{ST.hn+=15;render()},
 scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v;if(ST.ce&&ST.ce<v)ST.ce=v;render()}}}),
 sce:(id,b)=>dpOpen(b,{value:ST.ce||dstr(),clear:false,onPick:v=>{if(v){ST.ce=v;if(ST.cs&&ST.cs>v)ST.cs=v;render()}}}),
-logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===id);if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;S.log=S.log.filter(x=>x!==l);save();render();toast('Đã xóa phiên','ok')},
+logedit:id=>openLogEdit(id),
+logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
 tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false);if(id==='tkb'&&S.cfg[id])tick(true)},
 pskip:()=>pSkip(),
+resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
+ const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
+ if(!hadAny){render();return toast('Danh sách đã theo thứ tự Cao → Thấp','info')}
+ list.forEach(t=>{delete t.ord});save();render();toast('Đã sắp xếp lại theo mức ưu tiên Cao → Thấp','ok')},
 ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o)d.classList.add('open')},
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
  if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
+ if(k==='logtask'){const f=$('#logform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),nw=f.querySelector('.log-n-wrap'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không gắn việc / Nhập tên riêng';
+  if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
+  d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
  const t=task(sel);if(!t)return;setF(t,k,{value:id});save();render()},
 go:id=>{if(id==='focus')id='plan';if(id==='matrix'){view='today';tmode='matrix'}else if(id==='tasks'){view='today';tmode='list'}else if(id==='all'||id.startsWith('l:')){view='today';tmode='list';flt=id}else view=id;sel=null;selPane='l';$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 tmode:id=>{tmode=id==='matrix'?'matrix':'list';sel=null;selPane=tmode==='matrix'?'m':'l';render()},
@@ -121,11 +145,11 @@ pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>
 rmv:()=>delTask(sel),
 cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id;render()},
 play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)return;
- const same=P.tid===id&&P.mode==='f',dirty=P.run||left()<pTotal();
+ const same=P.tid===id&&P.mode==='f',dirty=isDirty();
  if(same){P.run?pPause():pStart();render();return}
  if(P.mode==='b'&&dirty){if(!await uiConfirm('Bỏ qua giờ nghỉ?','Đang trong giờ nghỉ. Bắt đầu tập trung việc này ngay?','Bắt đầu'))return;pSkip()}
  else if(dirty){if(!await uiConfirm('Chuyển sang việc này?','Phiên của việc khác đang dở sẽ được dừng (ghi nhận theo quy tắc) rồi chuyển sang việc này.','Chuyển'))return;if(P.run)pPause();pStop()}
- P.tid=id;if(P.mode==='b'){P.mode='f';P.lng=false;P.left=pTotal()}
+ P.tid=id;if(P.mode==='b'){P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot}
  pStart();render()},
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';ptab='tl';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
@@ -134,13 +158,26 @@ bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dat
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
+padj:id=>pAdj(+id),
 pcustom:()=>openPomoCustom(),
-pmode:async id=>{if(P.mode===id)return;if((P.run||left()<pTotal())&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.left=pTotal();P.st=0;pSave();renderPomo();openPomoCustom('t')},
+pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;pSave();renderPomo();openPomoCustom('t')},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},
 pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v},
-qpick:async id=>{if(await pSetMin(+id)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+id+' phút','ok')}},
-qdel:id=>{const k=P.mode==='f'?'qf':'qb';S.cfg[k]=(S.cfg[k]||[]).filter(x=>x!==+id);save(1);renderPomo();openPomoCustom()},
-qadd:()=>{const i=$('#pform input[name="m"]'),v=Math.round(+i.value),k=P.mode==='f'?'qf':'qb',mx=P.mode==='f'?180:60;if(!(v>=1&&v<=mx))return toast('Nhập số phút từ 1 đến '+mx,'warn');const a=S.cfg[k]||[];if(a.includes(v))return toast(v+' phút đã có trong danh sách nhanh','info');S.cfg[k]=[...a,v].sort((x,y)=>x-y);save(1);renderPomo();openPomoCustom();toast('Đã lưu '+v+' phút, lần sau chỉ cần chạm','ok')},
+qpreset:async id=>{const [f,b]=String(id||'').split(':').map(Number);if(!f)return;if(await pPickPreset(f,b)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+f+'p tập trung · '+(b||bshort())+'p nghỉ','ok')}},
+qpick:async id=>{const ps=getPresets(),p=ps.find(x=>x.f===+id);if(await pSetMin(+id,p?p.b:undefined)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+id+' phút','ok')}},
+qdel:id=>{S.cfg.qp=getPresets().filter(x=>x.f!==+id);save(1);renderPomo();openPomoCustom()},
+qadd:()=>{
+ const fm=$('#pform');if(!fm)return;
+ const f=Math.round(+(P.mode==='f'?fm.querySelector('input[name="m"]')?.value:fm.querySelector('input[name="mf"]')?.value)||0);
+ const b=Math.round(+(P.mode==='f'?fm.querySelector('input[name="mb"]')?.value:fm.querySelector('input[name="m"]')?.value)||0);
+ if(!(f>=1&&f<=180))return toast('Số phút tập trung từ 1 đến 180','warn');
+ if(!(b>=1&&b<=60))return toast('Số phút nghỉ từ 1 đến 60','warn');
+ const ps=getPresets(),ex=ps.find(x=>x.f===f);
+ S.cfg.qp=[...ps.filter(x=>x.f!==f),{f,b}].sort((x,y)=>x.f-y.f);
+ if(S.cfg.f===f)S.cfg.b=b;
+ save(1);renderPomo();openPomoCustom();
+ toast(ex?`Đã cập nhật ${f}p · nghỉ ${b}p`:`Đã lưu ${f}p · nghỉ ${b}p`,'ok');
+},
 sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=>gSync(),
 gset:async()=>{const r=await uiDialog({icon:'link',title:'Google Calendar',msg:'Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec) và mật khẩu bạn đặt trong script (biến KEY). Để trống đường dẫn để tắt đồng bộ.',
   fields:[{name:'u',label:'Đường dẫn Web app',value:S.gs||'',ph:'https://script.google.com/macros/s/…/exec',type:'url'},{name:'k',label:'Mật khẩu (KEY)',value:S.gk||'',ph:'Mật khẩu trong script',type:'password'}],ok:'Lưu & đồng bộ'});
@@ -151,12 +188,38 @@ rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa h
  toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
 prev:id=>chime(id==='b'?CH_BRK:CH_FOC)};
 document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
-document.addEventListener('submit',async e=>{if(e.target.id!=='pform')return;e.preventDefault();const fd=new FormData(e.target),v=Math.round(+fd.get('m'));
- S.cfg.minrec=Math.max(0,Math.min(60,Math.round(+fd.get('mr'))||0));S.cfg.lb=Math.max(0,Math.min(60,Math.round(+fd.get('lb'))||0));S.cfg.ln=Math.max(2,Math.min(12,Math.round(+fd.get('ln'))||4));save();
- const mx=P.mode==='f'?180:60;if(v>=1&&v<=mx&&!await pSetMin(v))return;
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='logform'){
+  e.preventDefault();const l=S.log.find(x=>String(x.id||x.ts)===String(e.target.dataset.id));if(!l)return;
+  const fd=new FormData(e.target),tid=String(fd.get('tid')||'').trim(),m=Math.max(1,Math.min(480,Math.round(+fd.get('m')||l.m))),t=tid&&task(tid);
+  l.tid=t?t.id:null;l.n=t?t.t:String(fd.get('n')||'').trim();l.m=m;l.e=l.ts+m*6e4;
+  save();$('#dl').close();render();toast('Đã cập nhật phiên tập trung','ok');return;
+ }
+ if(e.target.id!=='pform')return;e.preventDefault();const fd=new FormData(e.target),v=Math.round(+fd.get('m'));
+ S.cfg.minrec=Math.max(0,Math.min(60,Math.round(+fd.get('mr'))||0));
+ const otherVal=Math.round(+(P.mode==='f'?fd.get('mb'):fd.get('mf'))||0);
+ let nextB=bshort(),nextF=S.cfg.f;
+ if(P.mode==='f'){nextF=v;if(otherVal>=1&&otherVal<=60)nextB=otherVal}
+ else{nextB=v;if(otherVal>=1&&otherVal<=180)nextF=otherVal}
+ const ps=getPresets(),curPreset=ps.find(x=>x.f===nextF);
+ if(curPreset){curPreset.b=nextB;S.cfg.qp=ps}
+ save();
+ if(P.mode==='f'){if(v>=1&&v<=180&&!await pSetMin(v,nextB))return}
+ else{S.cfg.f=Math.max(1,Math.min(180,nextF));if(v>=1&&v<=60&&!await pSetMin(v))return}
  $('#dl').close();renderPomo()});
-document.addEventListener('input',e=>{if(e.target.classList.contains('vol-r')){const v=+e.target.value;S.cfg.vol=v;e.target.style.setProperty('--p',v+'%');const lbl=e.target.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%';save(1)}});
-document.addEventListener('change',e=>{if(e.target.classList.contains('vol-r'))tick(false)});
+document.addEventListener('input',e=>{
+ if(e.target.classList.contains('vol-r')){const v=+e.target.value;S.cfg.vol=v;e.target.style.setProperty('--p',v+'%');const lbl=e.target.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%';save(1)}
+});
+document.addEventListener('change',e=>{
+ if(e.target.classList.contains('vol-r'))tick(false);
+ if(e.target.classList.contains('qk-binp')){
+  const qf=+e.target.dataset.qf,b=Math.max(1,Math.min(60,Math.round(+e.target.value||defBrk(qf))));
+  e.target.value=b;
+  const ps=getPresets(),p=ps.find(x=>x.f===qf);if(p){p.b=b;S.cfg.qp=ps}
+  if(S.cfg.f===qf){S.cfg.b=b;const mb=$('#pform input[name="mb"]');if(mb)mb.value=b;if(P.mode==='b'&&!isDirty()){P.tot=b*60;P.left=P.tot;pSave()}}
+  save(1);renderPomo();
+ }
+});
 function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0};
  v=v.replace(/(^|\s)!([1-3])(?=\s|$)/g,(m,a,n)=>{o.p=+n;return a}).replace(/(^|\s)(hôm nay|ngày mai|mai)(?=\s|$)/gi,(m,a,w)=>{o.due=/hôm/i.test(w)?dstr():dstr(1);return a});
  applyPri(o,o.p);

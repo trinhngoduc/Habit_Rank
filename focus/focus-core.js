@@ -54,7 +54,8 @@ const ICO={
   history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
   moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>',
-  check:'<path d="m5 12 5 5 9-9"/>'
+  check:'<path d="m5 12 5 5 9-9"/>',
+  sort:'<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/>'
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
@@ -69,7 +70,7 @@ const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'
 let syncMeta=loadSyncMeta();
 const saveSyncMeta=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(syncMeta))}catch{}};
 const markSyncDirty=()=>{if(!syncMeta.dirty){syncMeta.dirty=true;saveSyncMeta()}};
-let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};
+let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tot:0,tid:null,st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};P.lng=false;
 let view='plan',flt='all',tmode='list',ptab='tl',mquad=0,sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
 let rmT=0;const save=q=>{S.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=()=>localStorage.setItem(KEY+'-p',JSON.stringify(P));
@@ -88,11 +89,13 @@ const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'
 const TT={plan:'Lịch',today:'Nhiệm vụ',matrix:'Ma trận',pomo:'Tập trung',stats:'Thống kê'};
 const SM={all:['layers','Nhiệm vụ']};
 const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'];
+const PQV=[4,2,3,1],pcolVar=t=>t?`var(--q${PQV[priOf(t)]})`:'var(--q4)';
 const NO_LIST={id:'inbox',n:'Không gắn danh sách',c:'#94a3b8'};
 const visibleLists=()=>S.lists.filter(l=>l.id!=='inbox');
 const listOf=t=>S.lists.find(l=>l.id===t.l&&l.id!=='inbox')||NO_LIST;
 const tagsOf=()=>[...new Set(S.tasks.flatMap(t=>t.tags||[]))];
 const cmp2=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(priOf(b)-priOf(a))||(a.tm||'').localeCompare(b.tm||'');
+const hasCustomOrd=arr=>Array.isArray(arr)&&arr.some(t=>Number.isFinite(t.ord));
 function sortGroup(arr){
  const def=(a,b)=>(priOf(b)-priOf(a))||(a.due||'9999').localeCompare(b.due||'9999')||(a.tm||'').localeCompare(b.tm||'');
  const ord=arr.filter(t=>Number.isFinite(t.ord)).sort((a,b)=>a.ord-b.ord);

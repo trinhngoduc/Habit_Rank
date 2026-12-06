@@ -5,7 +5,7 @@
 
 /* ---------- Thông báo hết phiên ---------- */
 const pnText=wasF=>wasF
- ?{t:'Hết giờ tập trung!',b:(task(P.tid)?'Làm tốt lắm với “'+lbl(task(P.tid))+'”. ':'Làm tốt lắm. ')+(isLong()?'Nghỉ dài ':'Nghỉ ')+brk()+' phút nhé.',go:'Bắt đầu nghỉ '+brk()+' phút'}
+ ?{t:'Hết giờ tập trung!',b:(task(P.tid)?'Làm tốt lắm với “'+lbl(task(P.tid))+'”. ':'Làm tốt lắm. ')+'Nghỉ '+brk()+' phút nhé.',go:'Bắt đầu nghỉ '+brk()+' phút'}
  :{t:'Hết giờ nghỉ!',b:'Quay lại tập trung '+S.cfg.f+' phút nhé.',go:'Bắt đầu tập trung'};
 const pnActs=()=>[{action:'next',title:P.mode==='b'?'Bắt đầu nghỉ':'Bắt đầu tập trung'},...(P.mode==='b'?[{action:'skip',title:'Bỏ qua nghỉ'}]:[])];
 
@@ -44,7 +44,7 @@ function desktopStatePayload(){
   run:!!P.run,
   left:lft,
   total:tot,
-  dirty:!!(P.run||lft<tot),
+  dirty:!!isDirty(),
   tid:t?t.id:'',
   task:t?lbl(t):'',
   taskTitle:t?t.t:'',
@@ -63,7 +63,7 @@ function desktopStatePayload(){
   })),
   todayMin:Math.round(logs.reduce((x,l)=>x+(Number(l.m)||0),0)),
   todayCount:logs.length,
-  isLong:isLong()
+  isLong:false
  };
 }
 function desktopSync(force=false){
@@ -93,14 +93,14 @@ function handleWidgetCommand(cmd){
  if(cmd.type==='switchTask'){
   const tid=cmd.tid||null;
   if(tid===(P.tid||null))return;
-  const dirty=P.run||left()<pTotal();
+  const dirty=isDirty();
   if(dirty&&!cmd.force)return;
   if(dirty){
    if(P.mode==='b')pSkip();
    else{if(P.run)pPause();pStop()}
   }
   P.tid=tid;
-  if(P.mode==='b'){P.mode='f';P.lng=false;P.left=pTotal()}
+  if(P.mode==='b'){P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot}
   pSave();renderPomo();desktopSync(true);
  }
 }

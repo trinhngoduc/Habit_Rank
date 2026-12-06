@@ -2,7 +2,7 @@
 /* focus-calendar.js — Kéo đổi độ dài khối, nhắc giờ, đồng bộ Google Calendar 2 chiều.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 let rz=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
 document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));rz.bl.style.height=Math.max(rz.b.d,24)+'px'});
 document.addEventListener('pointerup',()=>{if(rz){rz.b.mu=Date.now();rz=null;save();render()}});
 
@@ -15,9 +15,9 @@ async function remind(){if(!('Notification' in window)||Notification.permission!
   if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
 
 let EXT=[],lastExtSig='[]',gBusy=false,gT=0;
-/* Màu Google Calendar theo ô Eisenhower: I Tomato(11) · II Blueberry(9) · III Tangerine(6) · IV Graphite(8) */
+/* Màu Google Calendar theo mức ưu tiên: Không Graphite(8) · Thấp Blueberry(9) · Vừa Tangerine(6) · Cao Tomato(11) */
 const gtitle=b=>{const t=task(b.tid);return t?lbl(t):'Giờ học'};
-const GC={1:'11',2:'9',3:'6',4:'8'},gcol=b=>{const t=task(b.tid);return GC[t?quad(t):4]};
+const GC={0:'8',1:'9',2:'6',3:'11'},gcol=b=>{const t=task(b.tid);return GC[t?priOf(t):0]};
 const gcb=m=>{const b=$('#gcb');if(b)b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'')},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
 async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
 function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}

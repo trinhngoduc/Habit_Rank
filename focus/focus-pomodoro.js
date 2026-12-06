@@ -2,13 +2,33 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={minrec:5,recp:true,ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60,lb:0,ln:4},pc=k=>S.cfg[k]??PD[k];
+const PD={minrec:5,recp:true,ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60},pc=k=>S.cfg[k]??PD[k];
 if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
-const bshort=()=>S.cfg.b||(S.cfg.f>=45?10:5),isLong=()=>P.mode==='b'&&!!P.lng&&pc('lb')>0,brk=()=>isLong()?pc('lb'):bshort(),
-pTotal=()=>(P.mode==='f'?S.cfg.f:brk())*60,left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
+const defBrk=f=>f>=45?10:Math.max(1,Math.min(60,Math.round(f/5)));
+function getPresets(){
+ let raw=S.cfg.qp;
+ if(!Array.isArray(raw)||!raw.length){
+  const qf=Array.isArray(S.cfg.qf)&&S.cfg.qf.length?S.cfg.qf:[25,45,60];
+  raw=qf.map(f=>({f:+f||25,b:S.cfg.b&&+f===S.cfg.f?+S.cfg.b:defBrk(+f||25)}));
+  S.cfg.qp=raw;
+ }
+ const map=new Map();
+ raw.forEach(x=>{
+  const f=Math.max(1,Math.min(180,Math.round(+x.f||0)));
+  const b=Math.max(1,Math.min(60,Math.round(+x.b||defBrk(f))));
+  if(f>=1)map.set(f,{f,b});
+ });
+ return [...map.values()].sort((a,b)=>a.f-b.f);
+}
+const bshort=()=>{const p=getPresets().find(x=>x.f===S.cfg.f);return Math.max(1,Math.min(60,+(S.cfg.b??(p?p.b:defBrk(S.cfg.f)))))};
+const isLong=()=>false,brk=()=>bshort();
+const pBaseTotal=()=>(P.mode==='f'?S.cfg.f:brk())*60;
+const pTotal=()=>(P.tot>0?P.tot:pBaseTotal());
+const left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
+const isDirty=()=>P.run||left()<pTotal()||!!P.st;
 let wl=null,ac=null;
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
-function pStart(){pendClose();if(!P.run){lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();lock();try{ac=ac||new AudioContext();if(Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave();renderPomo();pSched()}
+function pStart(){pendClose();if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();lock();try{ac=ac||new AudioContext();if(Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave();renderPomo();pSched()}
 function pPause(){P.left=left();P.run=false;unlock();pUnsched();pSave();renderPomo()}
 /* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
 function logS(m,force){if(m<1)return false;const mr=pc('minrec');
@@ -17,14 +37,43 @@ function logS(m,force){if(m<1)return false;const mr=pc('minrec');
 /* Kết thúc sớm / bỏ giữa chừng */
 function logEarly(m){if(m<1)return;if(!pc('recp'))return toast('Phiên kết thúc sớm không được ghi nhận (đã tắt trong cài đặt)','info',4200);logS(m)}
 /* Trạng thái nút phát của một việc: đang chạy → hiện Tạm dừng, dừng giữa chừng → Tiếp tục */
-function playState(id){const same=P.tid===id&&P.mode==='f',run=same&&P.run,part=same&&!P.run&&left()<pTotal();
+function playState(id){const same=P.tid===id&&P.mode==='f',run=same&&P.run,part=same&&!P.run&&isDirty();
  return {run,on:run||part,label:run?'Tạm dừng':part?'Tiếp tục':'Tập trung',title:run?'Tạm dừng':part?'Tiếp tục phiên đang dừng':'Bắt đầu tập trung việc này'}}
-/* Đặt lại đồng hồ, không ghi nhận */
 /* Đổi số phút: hỏi trước nếu đồng hồ đang chạy dở */
-async function pSetMin(v){const cur=P.mode==='f'?S.cfg.f:bshort();if(v===cur)return true;
- if((P.run||left()<pTotal())&&!await uiConfirm('Đổi thời gian?','Đồng hồ đang chạy dở sẽ được đặt lại theo thời gian mới.','Đổi'))return false;
- if(P.mode==='f')S.cfg.f=v;else S.cfg.b=v;P.left=pTotal();if(P.run)P.end=Date.now()+P.left*1000;else P.st=0;save();pSave();renderPomo();if(P.run)pSched();return true}
-function pReset(){P.run=false;P.left=pTotal();P.st=0;unlock();pUnsched();pSave();renderPomo()}
+async function pSetMin(v,bVal){const cur=P.mode==='f'?S.cfg.f:bshort(),sameModeVal=v===cur&&(bVal===undefined||bVal===bshort());if(sameModeVal)return true;
+ if(isDirty()&&!await uiConfirm('Đổi thời gian?','Đồng hồ đang chạy dở sẽ được đặt lại theo thời gian mới.','Đổi'))return false;
+ if(P.mode==='f'){S.cfg.f=v;if(bVal!==undefined)S.cfg.b=bVal;else{const mp=getPresets().find(x=>x.f===v);if(mp)S.cfg.b=mp.b}}
+ else S.cfg.b=v;
+ P.tot=pBaseTotal();P.left=P.tot;if(P.run){P.end=Date.now()+P.left*1000;P.st=Date.now();pSched()}else P.st=0;save();pSave();renderPomo();return true}
+/* Chọn khung giờ có sẵn (tập trung + nghỉ riêng) */
+async function pPickPreset(f,b){
+ f=Math.max(1,Math.min(180,Math.round(+f||25)));b=Math.max(1,Math.min(60,Math.round(+b||defBrk(f))));
+ if(S.cfg.f===f&&bshort()===b&&!isDirty()){
+  if(P.mode!=='f'){P.mode='f';P.tot=f*60;P.left=P.tot;pSave();renderPomo()}
+  return true;
+ }
+ if(isDirty()&&!await uiConfirm('Đổi khung giờ?','Đồng hồ đang chạy dở sẽ được đặt lại theo khung giờ mới.','Đổi'))return false;
+ P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;S.cfg.f=f;S.cfg.b=b;P.tot=f*60;P.left=P.tot;P.st=0;
+ save(1);pSave();renderPomo();return true;
+}
+/* Tăng / giảm nhanh thời gian kể cả khi đang trong phiên */
+function pAdj(deltaMin){
+ const dm=Math.round(+deltaMin||0);if(!dm)return;
+ if(!isDirty()){
+  const mx=P.mode==='f'?180:60,cur=P.mode==='f'?S.cfg.f:bshort(),nxt=Math.max(1,Math.min(mx,cur+dm));
+  if(nxt===cur)return toast(dm<0?'Tối thiểu 1 phút':'Tối đa '+mx+' phút','info',2000);
+  if(P.mode==='f'){S.cfg.f=nxt;const mp=getPresets().find(x=>x.f===nxt);if(mp)S.cfg.b=mp.b}
+  else S.cfg.b=nxt;
+  P.tot=pBaseTotal();P.left=P.tot;save(1);pSave();renderPomo();return;
+ }
+ const curL=left(),maxS=(P.mode==='f'?180:60)*60,newL=Math.max(60,Math.min(maxS,curL+dm*60)),diff=newL-curL;
+ if(diff===0)return toast(dm<0?'Còn tối thiểu 1 phút trong phiên':'Đã đạt giới hạn tối đa','info',2000);
+ P.tot=Math.max(newL,pTotal()+diff);
+ if(P.run){P.end=Date.now()+newL*1000;pSched()}else P.left=newL;
+ pSave();renderPomo();
+ toast((dm>0?'+':'')+dm+' phút','info',1400);
+}
+function pReset(){P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;unlock();pUnsched();pSave();renderPomo()}
 /* Bấm Kết thúc: luôn hỏi trước, cho chọn lưu hay bỏ phiên */
 async function pStopAsk(){
  if(P.mode==='b'){pStop();return}
@@ -35,17 +84,16 @@ async function pStopAsk(){
  if(r?.__x){pReset();toast('Đã bỏ phiên, không lưu','info')}
  else if(r){ok?pStop():pReset()}
  else if(was)pStart()}
-function pStop(){if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));P.run=false;P.left=pTotal();P.st=0;unlock();pUnsched();pSave();renderPomo()}
+function pStop(){if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;unlock();pUnsched();pSave();renderPomo()}
 function pEnd(auto=true){const wasF=P.mode==='f';
- if(auto&&wasF)logS(S.cfg.f,true);else if(!auto&&wasF)logEarly(Math.round((pTotal()-left())/60));
+ if(auto&&wasF)logS(Math.max(1,Math.round(pTotal()/60)),true);else if(!auto&&wasF)logEarly(Math.round((pTotal()-left())/60));
  if(auto)ding();
- if(wasF){if(auto){P.n=(P.n||0)+1;P.lng=pc('lb')>0&&P.n%Math.max(2,pc('ln'))===0}}else P.lng=false;
- P.mode=wasF?'b':'f';P.left=pTotal();P.run=false;P.st=0;unlock();
+ P.lng=false;P.mode=wasF?'b':'f';P.tot=pBaseTotal();P.left=P.tot;P.run=false;P.st=0;unlock();
  if(auto&&((wasF&&pc('ab'))||(!wasF&&pc('af'))))pStart();else{pSave();renderPomo()}
  if(auto)pNotify(wasF);
  if(view==='stats'||view==='today')render()}
 /* Bỏ qua giờ nghỉ: quay lại tập trung, không tự chạy */
-function pSkip(){P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;P.left=pTotal();P.st=0;pSave();renderPomo()}
+function pSkip(){P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;pSave();renderPomo()}
 /* Âm báo chuyển chế độ: chuông ngân nhẹ có vọng, mỗi chiều một giai điệu để nghe là biết ngay
    CH_BRK (hết tập trung → nghỉ): đi xuống, êm · CH_FOC (hết nghỉ → tập trung): đi lên, sáng */
 const CH_BRK=[[783.99,0,1.6],[659.25,.26,1.6],[523.25,.52,2.4]],CH_FOC=[[523.25,0,1.2],[659.25,.17,1.2],[783.99,.34,1.2],[1046.5,.54,2]];
@@ -69,44 +117,56 @@ function tick(soft=P.mode==='b'){try{const o=ac||(ac=new AudioContext());if(o.st
 const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(lbl(x))])]});
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
-function pSetTask(id){if(P.tid===id)return true;if(P.run||left()<pTotal())return false;
- if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60));
- P.tid=id;P.left=pTotal();P.st=0;pSave();return true}
+function pSetTask(id){if(P.tid===id)return true;if(isDirty())return false;
+ P.tid=id;P.tot=pBaseTotal();P.left=P.tot;P.st=0;pSave();return true}
 
-const qchips=()=>{const q=(P.mode==='f'?S.cfg.qf:S.cfg.qb)||[],cur=P.mode==='f'?S.cfg.f:bshort();return q.length?`<div class="pm-q">${q.map(m=>`<button data-a="qpick" data-id="${m}" class="${m===cur?'on':''}">${m} phút</button>`).join('')}</div>`:''};
-const pmFull=(inline=false)=>{const dirty=P.run||left()<pTotal();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
+const qchips=(compact=false)=>{
+ const ps=getPresets();if(!ps.length)return '';
+ const curF=S.cfg.f,curB=bshort();
+ return `<div class="pm-q ${compact?'compact':''}">${ps.map(p=>`<button type="button" data-a="qpreset" data-id="${p.f}:${p.b}" class="${p.f===curF&&p.b===curB&&P.mode==='f'?'on':''}" title="Tập trung ${p.f} phút · Nghỉ ${p.b} phút"><b>${p.f}p</b><span>${compact?`${p.b}p`:`nghỉ ${p.b}p`}</span></button>`).join('')}</div>`;
+};
+const pAdjHtml=(compact=false)=>`<div class="${compact?'pp-adj':'pm-adj'}" aria-label="Điều chỉnh thời gian">${[[-5,'−5p'],[-1,'−1p'],[1,'+1p'],[5,'+5p']].map(([d,l])=>`<button type="button" data-a="padj" data-id="${d}" title="${d>0?'Thêm':'Bớt'} ${Math.abs(d)} phút">${compact?(d>0?'+'+d:'−'+Math.abs(d)):l}</button>`).join('')}</div>`;
+const pmFull=(inline=false)=>{const dirty=isDirty();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
   ${inline?'':`<button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${isDesktop()?`<button class="pm-pip ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}`}
   <div class="pm-top">
-    <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':isLong()?'NGHỈ DÀI':'NGHỈ NGƠI'}</span>
+    <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':'NGHỈ NGƠI'}</span>
     ${ptDd('pm-dd',false)}
   </div>
   <div class="ring ring-edit" data-a="pcustom" title="Bấm vào đồng hồ để chỉnh thời gian">
     <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg>
     <span class="pmt"></span>
   </div>
-  ${!dirty?qchips():''}
+  ${pAdjHtml(false)}
+  ${qchips(false)}
   <div class="ctl">
     <button class="pri pm-btn" data-a="pp">${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</button>
     ${!P.run&&dirty?`<button class="pm-btn-ghost" data-a="pstop">Kết thúc</button>`:''}
     ${P.mode==='b'?`<button class="pm-btn-ghost" data-a="pskip">Bỏ qua</button>`:''}
   </div>
-  ${inline?`<button type="button" class="pm-cfg-b" data-a="pcustom">${ic('settings')}<span>Tùy chỉnh thời gian & âm thanh</span></button>`:''}
+  ${inline?`<button type="button" class="pm-cfg-b" data-a="pcustom">${ic('settings')}<span>Tùy chỉnh khung giờ, nghỉ & âm thanh</span></button>`:''}
 </div>`};
 
-const pmBar=()=>{const dirty=P.run||left()<pTotal();return `<div class="pp-main">
-  <button type="button" class="ring mini" data-a="pp" title="${P.run?'Tạm dừng':'Bắt đầu'}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-ic">${P.run?ic('pause'):ic('play')}</span></button>
-  <button type="button" class="pp-time" data-a="pcustom" title="Bấm để tùy chỉnh thời gian"><span class="pmt"></span><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':isLong()?'Nghỉ dài':'Nghỉ'}</span></button>
+const pmBar=()=>{const dirty=isDirty();return `<div class="pp-row">
+  <div class="pp-main">
+   <button type="button" class="ring mini" data-a="pp" title="${P.run?'Tạm dừng':'Bắt đầu'}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-ic">${P.run?ic('pause'):ic('play')}</span></button>
+   <button type="button" class="pp-time" data-a="pcustom" title="Bấm để tùy chỉnh thời gian"><span class="pmt"></span><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':'Nghỉ'}</span></button>
+  </div>
+  ${pAdjHtml(true)}
+  ${ptDd('pp-dd',true)}
+  <div class="pp-ctrl">
+   <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
+   ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
+   ${isDesktop()?`<button class="pp-ib ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}
+   ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
+   <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
+  </div>
  </div>
- ${ptDd('pp-dd',true)}
- <div class="pp-ctrl">
-  <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
-  ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
-  ${isDesktop()?`<button class="pp-ib ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}
-  ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
-  <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
+ <div class="pp-presets">
+  ${qchips(true)}
+  <button type="button" class="pp-cfg" data-a="pcustom" title="Tùy chỉnh khung giờ & thời gian nghỉ">${ic('settings')}<span>Tùy chỉnh</span></button>
  </div>`};
 
-function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!P.run&&P.left>=pTotal());
+function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!isDirty());
  $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmtap"><span class="pmt"></span><span class="nm">${t?esc(lbl(t)):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
  const pmv=$('#v .pm-view');if(pmv)pmv.innerHTML=pmFull(true);

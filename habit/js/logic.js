@@ -42,9 +42,9 @@ function isEffectiveGlobalRest(h, dateObj, k) {
   if (k < startK || !isScheduled(h, dateObj)) return false;
 
   const prevK = key(add(dateObj, -1));
-  if (prevK >= startK && (isSelfFrozen(h, prevK) || store.globalRest[prevK])) return false;
+  if (prevK >= startK && isFrozen(h, prevK)) return false;
   const prevSchedK = adjacentScheduledKey(h, dateObj, -1);
-  if (prevSchedK && prevSchedK !== prevK && (isSelfFrozen(h, prevSchedK) || store.globalRest[prevSchedK])) return false;
+  if (prevSchedK && prevSchedK !== prevK && isFrozen(h, prevSchedK)) return false;
 
   const nextD = add(dateObj, 1);
   const nextK = key(nextD);
@@ -53,15 +53,15 @@ function isEffectiveGlobalRest(h, dateObj, k) {
   if (nextSchedK && nextSchedK !== nextK && nextSchedK <= tk && isSelfFrozen(h, nextSchedK)) return false;
 
   const mon = mondayOf(dateObj);
-  let priorInWeek = 0;
+  let usedInWeek = 0;
   for (let i = 0; i < 7; i++) {
     const d = add(mon, i);
     const dk = key(d);
-    if (dk >= k) break;
-    if (dk < startK || !isScheduled(h, d) || isDone(h, dk) || isSkipped(h, dk)) continue;
-    if (isSelfFrozen(h, dk) || store.globalRest[dk]) priorInWeek++;
+    if (dk > tk) break;
+    if (dk === k || dk < startK || !isScheduled(h, d) || isDone(h, dk) || isSkipped(h, dk)) continue;
+    if (dk < k ? isFrozen(h, dk) : isSelfFrozen(h, dk)) usedInWeek++;
   }
-  return priorInWeek < MAX_FREEZES_PER_WEEK;
+  return usedInWeek < MAX_FREEZES_PER_WEEK;
 }
 
 export function isFrozen(h, k) {
@@ -183,45 +183,65 @@ export function canFreeze(h, dateStr) {
   return { ok: true };
 }
 
-// Nghỉ cả ngày: tối đa 1 lần/tuần, không nghỉ 2 ngày liên tiếp, và không áp cho thói quen đã nghỉ hôm trước hoặc đã dùng hết lượt nghỉ tuần
+function isHabitEligibleForGlobalRest(h, date, k) {
+  const startK = habitStartKey(h);
+  if (isWeekly(h) || k < startK || !isScheduled(h, date) || isDone(h, k) || isSkipped(h, k)) return false;
+  if (isSelfFrozen(h, k)) return false;
+
+  const prevK = key(add(date, -1));
+  if (prevK >= startK && isFrozen(h, prevK)) return false;
+  const prevSchedK = adjacentScheduledKey(h, date, -1);
+  if (prevSchedK && prevSchedK !== prevK && isFrozen(h, prevSchedK)) return false;
+
+  const nextK = key(add(date, 1));
+  if (nextK <= tk && isFrozen(h, nextK)) return false;
+  const nextSchedK = adjacentScheduledKey(h, date, 1);
+  if (nextSchedK && nextSchedK !== nextK && nextSchedK <= tk && isFrozen(h, nextSchedK)) return false;
+
+  const mon = mondayOf(date);
+  let usedInWeek = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = add(mon, i);
+    const dk = key(d);
+    if (dk > tk) break;
+    if (dk === k || dk < startK || !isScheduled(h, d) || isDone(h, dk) || isSkipped(h, dk)) continue;
+    if (isFrozen(h, dk)) usedInWeek++;
+  }
+  return usedInWeek < MAX_FREEZES_PER_WEEK;
+}
+
+// Nghỉ cả ngày: áp dụng cho mọi thói quen còn lượt nghỉ; chỉ khóa khi thói quen nào cũng đã hết lượt hoặc vừa nghỉ buổi liền kề
 export function canGlobalRest(date = today) {
   const k = key(date);
   if (k > tk) return { ok: false, msg: "Không thể nghỉ ngày ở tương lai." };
-  const prevK = key(add(date, -1));
-  const nextK = key(add(date, 1));
-  if (store.globalRest[prevK]) return { ok: false, msg: `Ngày ${formatShortDate(prevK)} đã nghỉ cả ngày rồi — không thể nghỉ 2 ngày liên tiếp.` };
-  if (store.globalRest[nextK]) return { ok: false, msg: `Ngày ${formatShortDate(nextK)} đã nghỉ cả ngày — không thể nghỉ 2 ngày liên tiếp.` };
-  if (!store.globalRest[k] && getGlobalRestCountThisWeek(date) >= MAX_FREEZES_PER_WEEK) {
-    return { ok: false, msg: `Tuần này đã dùng hết ${MAX_FREEZES_PER_WEEK} ngày Nghỉ cả ngày.` };
+
+  const scheduled = store.habits.filter(h => {
+    const startK = habitStartKey(h);
+    return !isWeekly(h) && k >= startK && isScheduled(h, date) && !isDone(h, k) && !isSkipped(h, k);
+  });
+  if (!scheduled.length) {
+    return { ok: false, msg: "Không có thói quen theo lịch nào cần nghỉ trong ngày này." };
   }
 
-  for (const h of store.habits) {
-    const startK = habitStartKey(h);
-    if (isWeekly(h) || k < startK || !isScheduled(h, date) || isDone(h, k) || isSkipped(h, k)) continue;
-    if (prevK >= startK && isFrozen(h, prevK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ ${prevK === yk ? "hôm qua" : formatShortDate(prevK)} rồi — không thể bật Nghỉ cả ngày.` };
-    }
-    const prevSchedK = adjacentScheduledKey(h, date, -1);
-    if (prevSchedK && prevSchedK !== prevK && isFrozen(h, prevSchedK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ buổi trước (${formatShortDate(prevSchedK)}) — không thể bật Nghỉ cả ngày.` };
-    }
-    if (nextK <= tk && isFrozen(h, nextK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ ngày ${formatShortDate(nextK)} — không thể bật Nghỉ cả ngày liền trước.` };
-    }
-    const nextSchedK = adjacentScheduledKey(h, date, 1);
-    if (nextSchedK && nextSchedK !== nextK && nextSchedK <= tk && isFrozen(h, nextSchedK)) {
-      return { ok: false, msg: `"${h.name}" đã nghỉ buổi sau (${formatShortDate(nextSchedK)}) — không thể bật Nghỉ cả ngày.` };
-    }
-    if (getFreezeCountThisWeek(h, date) >= MAX_FREEZES_PER_WEEK) {
-      return { ok: false, msg: `"${h.name}" đã dùng hết ${MAX_FREEZES_PER_WEEK} ngày nghỉ tuần này — không thể bật Nghỉ cả ngày.` };
-    }
+  const eligible = [];
+  const skippedHabits = [];
+  for (const h of scheduled) {
+    if (isHabitEligibleForGlobalRest(h, date, k)) eligible.push(h);
+    else skippedHabits.push(h);
   }
-  return { ok: true };
+
+  if (!eligible.length) {
+    return {
+      ok: false,
+      msg: `Mọi thói quen đều đã hết ${MAX_FREEZES_PER_WEEK} lượt nghỉ tuần này hoặc vừa nghỉ buổi liền kề.`
+    };
+  }
+  return { ok: true, eligibleCount: eligible.length, skippedHabits };
 }
 
 // Cảnh báo khi thói quen đã nghỉ hoặc bỏ lỡ liên tiếp 1+ buổi có lịch trước hôm nay
 export function getCardRestWarning(h) {
-  if (isWeekly(h) || store.globalRest[tk]) return null;
+  if (isWeekly(h)) return null;
   const startK = habitStartKey(h);
   if (tk < startK || !isScheduled(h, today)) return null;
   if (isDone(h, tk) || isFrozen(h, tk) || isSkipped(h, tk)) return null;
@@ -390,17 +410,13 @@ export function calcCareer() {
   let d = new Date(minKey + "T00:00:00");
   while (d <= today) {
     const k = key(d);
-    if (store.globalRest[k]) {
-      prevMissedAll = false;
-      d = add(d, 1);
-      continue;
-    }
     const isPast = k < tk;
     let active = 0, doneCount = 0, baseGain = 0;
 
     habits.forEach(h => {
       if (k < habitStarts.get(h.id)) return;
       if (isWeekly(h)) {
+        if (store.globalRest[k]) return;
         if (isDone(h, k)) {
           active++;
           doneCount++;
@@ -429,7 +445,7 @@ export function calcCareer() {
 
     if (active > 0) {
       const dayRate = doneCount / active;
-      if (doneCount === active) baseGain += 15;
+      if (doneCount === active && !store.globalRest[k]) baseGain += 15;
 
       const multiplier = merit >= 85 ? 1.25 : merit >= 60 ? 1.0 : merit >= 35 ? 0.85 : 0.70;
       xp += Math.round(baseGain * multiplier);
@@ -490,19 +506,17 @@ export function monthAgg(off) {
   for (let dd = 1; dd <= m.upto; dd++) {
     const dt = new Date(m.y, m.mo, dd), k = key(dt);
     let a = 0, x = 0, fz = 0;
-    if (!store.globalRest[k]) {
-      habits.forEach(h => {
-        if (k < starts.get(h.id)) return;
-        const dn = isDone(h, k);
-        if (isWeekly(h)) { if (dn) { a++; x++; } return; }
-        if (!isScheduled(h, dt)) return;
-        if (!dn && (isFrozen(h, k) || isSkipped(h, k))) { if (isFrozen(h, k)) fz++; return; }
-        if (!dn && k === tk) return;
-        a++;
-        if (dn) x++;
-      });
-    }
-    days[dd] = { a, x, fz, rest: !!store.globalRest[k] };
+    habits.forEach(h => {
+      if (k < starts.get(h.id)) return;
+      const dn = isDone(h, k);
+      if (isWeekly(h)) { if (!store.globalRest[k] && dn) { a++; x++; } return; }
+      if (!isScheduled(h, dt)) return;
+      if (!dn && (isFrozen(h, k) || isSkipped(h, k))) { if (isFrozen(h, k)) fz++; return; }
+      if (!dn && k === tk) return;
+      a++;
+      if (dn) x++;
+    });
+    days[dd] = { a, x, fz, rest: Boolean(store.globalRest[k] && a === 0) };
     done += x; due += a;
     if (a > 0 && x === a) perfect++;
     const w = (dt.getDay() + 6) % 7;
@@ -519,9 +533,13 @@ export function habitMonth(h, off) {
     const dt = new Date(m.y, m.mo, dd), k = key(dt);
     const dn = isDone(h, k);
     if (dn) { done++; if (rk) best = Math.max(best, h.logs[k].rank || 0); }
-    if (k < start || store.globalRest[k]) continue;
+    if (k < start) continue;
+    if (isWeekly(h)) {
+      if (!store.globalRest[k]) elapsed++;
+      continue;
+    }
     elapsed++;
-    if (isWeekly(h) || !isScheduled(h, dt)) continue;
+    if (!isScheduled(h, dt)) continue;
     if (!dn && (isFrozen(h, k) || isSkipped(h, k) || k === tk)) continue;
     due++;
   }
