@@ -55,7 +55,12 @@ const ICO={
   moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>',
   check:'<path d="m5 12 5 5 9-9"/>',
-  sort:'<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/>'
+  sort:'<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
+  filter:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+  archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/>',
+  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
@@ -64,7 +69,34 @@ const dd=o=>{const cur=o.opts.find(x=>String(x[0])===String(o.val)),lb=cur&&cur[
  return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
 const KEY='focus-v1',SYNC_KEY=KEY+'-sync';let CFG=null;
-const norm=s=>({tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s});
+const q12QuarterBounds=(y,q)=>{const yr=Math.max(2000,Math.min(2100,+y||new Date().getFullYear())),qn=Math.max(1,Math.min(4,+q||1)),sm=(qn-1)*3;return{y:yr,q:qn,start:ds(new Date(yr,sm,1)),end:ds(new Date(yr,sm+3,0)),name:`Quý ${qn} / ${yr}`}};
+const q12CalQuarter=ymd=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(ymd||'')?toD(ymd):new Date();return q12QuarterBounds(d.getFullYear(),Math.floor(d.getMonth()/3)+1)};
+const q12AutoName=ymd=>q12CalQuarter(ymd).name;
+const normQ12=q=>{
+ const raw=q&&typeof q==='object'?q:{};
+ const curQ=q12CalQuarter();
+ const cs=Array.isArray(raw.cycles)&&raw.cycles.length?raw.cycles.map((c,i)=>{
+  const isBlankLegacy=raw.cycles.length===1&&c?.id==='c1'&&!c?.end&&!(c?.goals?.length)&&!(c?.actions?.length)&&!(c?.review?.win||c?.review?.lesson||c?.review?.nextFocus);
+  if(isBlankLegacy){
+   return {id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:c?.status==='archived'?'archived':'active',closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]};
+  }
+  const start=/^\d{4}-\d{2}-\d{2}$/.test(c?.start||'')?c.start:curQ.start;
+  return {
+   id:String(c?.id||'c'+(i+1)),
+   name:String(c?.name||q12AutoName(start)),
+   start,
+   end:/^\d{4}-\d{2}-\d{2}$/.test(c?.end||'')?c.end:'',
+   status:c?.status==='archived'?'archived':'active',
+   closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',
+   review:{win:String(c?.review?.win||''),lesson:String(c?.review?.lesson||''),nextFocus:String(c?.review?.nextFocus||'')},
+   goals:Array.isArray(c?.goals)?c.goals.map(g=>({id:String(g?.id||uid()),title:String(g?.title||''),target:String(g?.target||''),icon:String(g?.icon||''),c:String(g?.c||'#4466f2'),status:['todo','doing','done','paused'].includes(g?.status)?g.status:'doing',start:/^\d{4}-\d{2}-\d{2}$/.test(g?.start||'')?g.start:'',end:/^\d{4}-\d{2}-\d{2}$/.test(g?.end||'')?g.end:''})):[],
+   actions:Array.isArray(c?.actions)?c.actions.map(a=>({id:String(a?.id||uid()),t:String(a?.t||''),gid:String(a?.gid||''),wk:Math.max(1,Math.min(12,Math.round(+a?.wk||1))),done:!!a?.done,tid:a?.tid?String(a.tid):''})):[]
+  };
+ }):[{id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:'active',closedAt:'',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]}];
+ const cur=cs.some(c=>c.id===raw.cur)?raw.cur:cs[0].id;
+ return {cur,cycles:cs};
+};
+const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};base.q12=normQ12(base.q12);return base};
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return{uid:typeof r?.uid==='string'?r.uid:null,rev:Number.isFinite(r?.rev)?r.rev:0,dirty:!!r?.dirty}}catch{return{uid:null,rev:0,dirty:false}}};
 let syncMeta=loadSyncMeta();
@@ -86,7 +118,7 @@ const QN={1:['I','Khẩn cấp & Quan trọng'],2:['II','Không khẩn cấp & Q
 const cmp=(a,b)=>quad(a)-quad(b)||(a.due||'9999').localeCompare(b.due||'9999');
 const spent=id=>S.log.filter(l=>l.tid===id).reduce((a,l)=>a+l.m,0);
 const dueTxt=d=>!d?'':d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d.slice(8)+'/'+d.slice(5,7);
-const TT={plan:'Lịch',today:'Nhiệm vụ',matrix:'Ma trận',pomo:'Tập trung',stats:'Thống kê'};
+const TT={plan:'Lịch',today:'Nhiệm vụ',quarter:'Kế hoạch quý',matrix:'Ma trận',pomo:'Tập trung',stats:'Thống kê'};
 const SM={all:['layers','Nhiệm vụ']};
 const PCOL=['#94a3b8','#4466f2','#f59e0b','#ef4444'];
 const PQV=[4,2,3,1],pcolVar=t=>t?`var(--q${PQV[priOf(t)]})`:'var(--q4)';

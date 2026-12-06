@@ -325,7 +325,8 @@ stats(){
  <div class="card st-c"><div class="st-hd"><h4>Lịch sử tập trung</h4><button class="lm" data-a="pcustom">${ic('settings')}<span>Quy tắc ghi nhận</span></button></div>
   <p class="hint rule">Phiên ngắn hơn ${pc('minrec')} phút${pc('recp')?'':' hoặc kết thúc sớm'} không được ghi nhận. Phiên chạy trọn thời gian luôn được ghi.</p>
   ${gd.map(g=>`<div class="hs-g"><span>${fmtDate(g.k)}</span><i>${fmt(g.m)}</i></div>${g.a.map(hrow).join('')}`).join('')||'<p class="hint">Chưa có phiên tập trung nào.</p>'}
-  ${hs.length>ST.hn?`<button class="more-b" data-a="shmore">Xem thêm (${hs.length-ST.hn})</button>`:''}</div></div>`}
+  ${hs.length>ST.hn?`<button class="more-b" data-a="shmore">Xem thêm (${hs.length-ST.hn})</button>`:''}</div></div>`},
+ quarter(){return typeof q12Render==='function'?q12Render():''}
 };
 
 function renderNav(){
@@ -335,13 +336,14 @@ function renderNav(){
  <div class="sb-grp">
   ${si('plan',ic('calendarDays'),'Lịch','',view==='plan','ic-plan')}
   ${si('all',ic('layers'),'Nhiệm vụ',cnt('all'),T,'ic-all')}
+  ${si('quarter',ic('target'),'Kế hoạch quý','',view==='quarter','ic-quarter')}
   ${si('stats',ic('barChart'),'Thống kê','',view==='stats','ic-stats')}
  </div>
  <div class="sb-t"><span>Danh sách</span><button type="button" data-a="addl" title="Tạo danh sách mới" aria-label="Thêm danh sách">${ic('plus')}</button></div>
  ${ls.length?ls.map(x=>{const on=view==='today'&&flt==='l:'+x.id;return `<div class="si-w"><button class="si li ${on?'on':''}" style="--lc:${x.c}" data-a="go" data-id="l:${x.id}" data-list="${x.id}"><i><span class="ldot" style="background:${x.c}"></span></i><span>${esc(x.n)}</span>${cnt('l:'+x.id)?`<em>${cnt('l:'+x.id)}</em>`:''}</button><button class="si-e" data-a="ledit" data-id="${x.id}" title="Sửa danh sách" aria-label="Sửa danh sách ${esc(x.n)}">${ic('more')}</button></div>`}).join(''):'<p class="sb-hint">Bấm + để tạo danh sách theo môn học hoặc dự án.</p>'}
  ${ls.length?'<p class="sb-hint">Kéo việc vào danh sách để phân loại</p>':''}
  <a class="si hl ic-habit" href="../"><i>${ic('flame')}</i><span>Chuyển sang Habit</span><em>${ic('arrowUpRight')}</em></a>`;
- $$('#bt button').forEach(b=>{const id=b.dataset.id,on=id==='plan'?view==='plan':id==='tasks'?(view==='today'&&tmode!=='matrix'):id==='matrix'?(view==='today'&&tmode==='matrix'):id==='pomo'?view==='pomo':view==='stats';b.classList.toggle('on',on)})}
+ $$('#bt button').forEach(b=>{const id=b.dataset.id,on=id==='plan'?view==='plan':id==='tasks'?(view==='today'&&tmode!=='matrix'):id==='matrix'?(view==='today'&&tmode==='matrix'):id==='quarter'?view==='quarter':id==='pomo'?view==='pomo':view==='stats';b.classList.toggle('on',on)})}
 
 function renderDetail(){render()}
 
@@ -355,6 +357,8 @@ function render(skip){
  if(ae){
   if(ae.id==='q')fk='#q';
   else if(ae.id==='sa')fk='#sa';
+  else if(ae.id==='q12-add-inp')fk='#q12-add-inp';
+  else if(ae.id==='q12-search')fk='#q12-search';
   else if(ae.classList.contains('mq-inp')&&ae.dataset.q)fk=`.mq-inp[data-q="${ae.dataset.q}"]`;
   else if(ae.closest('.dbub')){
    if(ae.dataset.f)fk=`.dbub [data-f="${ae.dataset.f}"]`;
@@ -363,7 +367,7 @@ function render(skip){
   }
   if(fk){fVal=ae.value;try{ss=ae.selectionStart??0;se=ae.selectionEnd??0}catch(_){}}
  }
- const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'';
+ const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'',q12Draft=$('#q12-add-inp')?.value||'';
  const mqDrafts=$$('.mq-add.open').map(w=>({q:w.dataset.qa,v:w.querySelector('.mq-inp')?.value||''}));
  const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists');
  if(tw)_tlS=tw.scrollTop;
@@ -373,6 +377,7 @@ function render(skip){
  const mh=$('#mhd-r');
  if(mh){
   mh.innerHTML=view==='pomo'?`<button type="button" class="mhd-b" data-a="pcustom" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>`:
+   view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&((cmode==='d'&&ptab==='tasks')||cmode==='m'))?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
    (view==='plan'&&cmode==='d'&&ptab==='tl'&&S.blocks.some(b=>b.day===day))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
@@ -384,6 +389,7 @@ function render(skip){
  document.body.classList.toggle('vt',view==='today');
  document.body.classList.toggle('vtm',view==='today'&&tmode==='matrix');
  document.body.classList.toggle('vpo',view==='pomo');
+ document.body.classList.toggle('vq',view==='quarter');
  document.body.classList.toggle('has-sel',!!sel);
  document.body.classList.toggle('vs',view==='stats');
  const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav'),ml2=$('.m-lists');
@@ -399,6 +405,7 @@ function render(skip){
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}
  if(qDraft&&$('#q'))$('#q').value=qDraft;
  if(saDraft&&$('#sa'))$('#sa').value=saDraft;
+ if(q12Draft&&$('#q12-add-inp'))$('#q12-add-inp').value=q12Draft;
  mqDrafts.forEach(d=>{const w=$(`.mq-add[data-qa="${d.q}"]`),inp=w?.querySelector('.mq-inp');if(w){w.classList.add('open');if(inp&&d.v)inp.value=d.v}});
  $$('.sk-inp').forEach(el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'});
  if(fk){const el=$(fk);if(el){if(fVal&&el.value!==fVal)el.value=fVal;el.focus({preventScroll:true});try{el.setSelectionRange(ss,se)}catch(e){}}}

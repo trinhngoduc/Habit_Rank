@@ -74,7 +74,7 @@ async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used
  if(l){l.n=n;l.c=r.c;save();render();toast('Đã lưu danh sách','ok')}else{const nid=uid();S.lists.push({id:nid,n,c:r.c});save();A.go('l:'+nid);toast('Đã tạo danh sách “'+n+'”','ok')}}
 function burst(b){for(let i=0;i<9;i++){const p=document.createElement('span'),a=i/9*2*Math.PI+Math.random()*.5,r=17+Math.random()*9;p.className='pt';p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.animationDelay=Math.random()*.06+'s';b.appendChild(p)}}
 async function delTask(id){const t=task(id);if(!t)return;if(!await uiConfirm('Xóa việc này?','“'+t.t+'” và các khối giờ của việc này sẽ bị xóa.','Xóa','dg'))return;
- S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(x=>x.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);if(sel===id)sel=null;if(P.tid===id&&!P.run){P.tid=null;pSave()}save();render();toast('Đã xóa việc','ok')}
+ S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(x=>x.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===id)a.tid=''}));if(sel===id)sel=null;if(P.tid===id&&!P.run){P.tid=null;pSave()}save();render();toast('Đã xóa việc','ok')}
 function assignList(tid,lid){const t=task(tid);if(!t)return;
  if(!lid||lid==='inbox'){if(listOf(t).id==='inbox')return toast('Việc chưa gắn danh sách nào','info');t.l='inbox';save();render();toast('Đã bỏ khỏi danh sách','ok');return}
  const L=visibleLists().find(x=>x.id===lid);if(!L)return;
@@ -121,6 +121,7 @@ resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmod
  list.forEach(t=>{delete t.ord});save();render();toast('Đã sắp xếp lại theo mức ưu tiên Cao → Thấp','ok')},
 ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o)d.classList.add('open')},
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
+ if(k&&k.startsWith('q12')&&typeof q12OnDropdown==='function'&&q12OnDropdown(k,id,d,b))return;
  if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
  if(k==='logtask'){const f=$('#logform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),nw=f.querySelector('.log-n-wrap'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không gắn việc / Nhập tên riêng';
   if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
@@ -137,7 +138,7 @@ addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)
 open:(id,b)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selPane===pane){sel=null;render();return}sel=id;selPane=pane;const t=task(id);if(t&&!t.done)pSetTask(id);render();requestAnimationFrame(()=>$('.dbub')?.scrollIntoView({block:'nearest',behavior:'smooth'}))},
 back:()=>{sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';render()},close:()=>$('#dl').close(),
 ck:(id,b)=>{const t=task(id);if(!t)return;
- const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else t.done=!t.done;save();render()};
+ const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
  if(t.done||!b||b.dataset.busy){apply();return}
  b.dataset.busy='1';b.classList.add('anim');b.closest('.row,.sk,.dh,.mq-row')?.classList.add('completing');burst(b);try{navigator.vibrate?.(12)}catch(e){}
  setTimeout(apply,560)},
