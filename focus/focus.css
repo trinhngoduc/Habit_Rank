@@ -4102,18 +4102,22 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 }
 
 /* --- Không gian Thói quen (Habit) tích hợp trong Focus --- */
+body.vh main { background: #EDF0F3; }
+@media (prefers-color-scheme: dark) {
+  body.vh main { background: #0D131A; }
+  body.vh main:has(#hbApp[data-hb-theme="light"]) { background: #EDF0F3; }
+}
+body.vh main:has(#hbApp[data-hb-theme="dark"]) { background: #0D131A; }
 @media (min-width: 900px) {
   body.vh #mhd { display: none; }
   body.vh main { padding: 0; display: flex; flex-direction: column; }
-  body.vh #v { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  body.vh #hbApp { flex: 1; }
+  body.vh #v { flex: 1 0 auto; min-height: auto; display: flex; flex-direction: column; }
+  body.vh #hbApp { flex: 1 0 auto; min-width: 0; width: 100%; }
 }
 @media (max-width: 899px) {
-  body.vh #app { padding-bottom: 0; }
-  body.vh main { padding: 0; display: flex; flex-direction: column; flex: 1; }
-  body.vh #v { flex: 1; display: flex; flex-direction: column; }
-  body.vh #hbApp { flex: 1; }
+  body.vh #app { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
+  body.vh main { padding: 0; display: flex; flex-direction: column; flex: 1 0 auto; }
+  body.vh #v { flex: 1 0 auto; min-height: auto; display: flex; flex-direction: column; }
+  body.vh #hbApp { flex: 1 0 auto; min-width: 0; width: 100%; }
   body.vh #mhd { margin: 0; }
 }
-
-

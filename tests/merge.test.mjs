@@ -201,3 +201,9 @@ test('isActiveBlock hides stale past blocks and setTaskDue moves or cleans block
   assert.deepEqual(deletedEvs, ['ev7']);
 });
 
+test('Habit view containers expand beyond 100dvh without clipping background', () => {
+  const focusCss = read('focus/focus.css');
+  assert.ok(focusCss.includes('body.vh #v { flex: 1 0 auto; min-height: auto;'), 'body.vh #v must not clamp height with min-height: 0 and flex: 1');
+  assert.ok(focusCss.includes('body.vh #hbApp { flex: 1 0 auto;'), 'body.vh #hbApp must grow to enclose full scrollable content');
+  assert.ok(focusCss.includes('body.vh main:has(#hbApp[data-hb-theme="dark"])'), 'body.vh main must match Habit dark theme');
+});
