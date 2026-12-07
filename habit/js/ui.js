@@ -80,12 +80,15 @@ export function uiConfirm(message, opts = {}) {
 
 let curTheme = typeof localStorage !== "undefined" ? (localStorage.getItem(TK) || "auto") : "auto";
 
+const hbRoots = () => [$("hbApp"), $("hbModals")].filter(Boolean);
+
 export function applyTheme(t) {
+  const roots = hbRoots();
   if (t === "light" || t === "dark") {
-    document.documentElement.setAttribute("data-theme", t);
+    roots.forEach(r => r.setAttribute("data-hb-theme", t));
     $("themeIcon").textContent = t === "dark" ? "☀️" : "🌙";
   } else {
-    document.documentElement.removeAttribute("data-theme");
+    roots.forEach(r => r.removeAttribute("data-hb-theme"));
     $("themeIcon").textContent = "🌓";
   }
 }
@@ -103,19 +106,20 @@ export function initTheme() {
 export function updateModalScrollLock() {
   const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden ||
     !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden || !$("rankSheet").hidden;
-  document.body.classList.toggle("modal-open", anyOpen);
+  document.body.classList.toggle("hb-modal-open", anyOpen);
 }
 
 export function applyTitleTheme(info, rusted) {
-  const root = document.documentElement;
   const idx = String(titleIndexOf(info));
-  if (root.dataset.title !== idx) root.dataset.title = idx;
   const form = String(info.tier);
-  if (root.dataset.form !== form) root.dataset.form = form;
   const sub = String(info.sub || 1);
-  if (root.dataset.sub !== sub) root.dataset.sub = sub;
-  if (rusted) root.dataset.rusted = "1";
-  else delete root.dataset.rusted;
+  hbRoots().forEach(root => {
+    if (root.dataset.title !== idx) root.dataset.title = idx;
+    if (root.dataset.form !== form) root.dataset.form = form;
+    if (root.dataset.sub !== sub) root.dataset.sub = sub;
+    if (rusted) root.dataset.rusted = "1";
+    else delete root.dataset.rusted;
+  });
 }
 
 export function renderRankGallery() {
@@ -190,7 +194,6 @@ export function setupPreview() {
   const bar = $("previewBar");
   const chips = $("pvChips");
   if (!bar || !chips) return;
-  document.documentElement.removeAttribute("data-deco");
 
   chips.innerHTML = MILITARY_TITLES.map((t, i) =>
     `<button type="button" class="pv-chip" data-title="${i}" data-pvtitle="${i}" aria-label="${t.name}">${i + 1}</button>`).join("");
@@ -199,7 +202,7 @@ export function setupPreview() {
   function sync() {
     const active = store.previewLv !== null;
     bar.hidden = !active;
-    document.body.classList.toggle("is-previewing", active);
+    document.body.classList.toggle("hb-previewing", active);
     if (!active) return;
     const idx = Math.floor(store.previewLv / 3);
     const info = getLevelAt(store.previewLv);

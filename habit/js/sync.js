@@ -396,7 +396,7 @@ export async function initializeFirebase() {
     ]);
     firebaseAuthSdk = authSdk;
     firebaseFirestoreSdk = firestoreSdk;
-    const app = appSdk.initializeApp(firebaseConfig);
+    const app = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(firebaseConfig);
     firebaseAuth = authSdk.getAuth(app);
     firestoreDb = firebaseConfig.firestoreDatabaseId
       ? firestoreSdk.getFirestore(app, firebaseConfig.firestoreDatabaseId)
@@ -452,6 +452,14 @@ export function initSyncListeners() {
       if (firebaseUser) {
         if (cloudSyncReady && !await flushCloudSave(firebaseUser.uid)) return;
         await firebaseAuthSdk.signOut(firebaseAuth);
+      } else if (window.FocusDesktop?.signInWithGoogle) {
+        const r = await window.FocusDesktop.signInWithGoogle();
+        if (!r || !r.ok) {
+          if (!r?.cancelled) toast(r?.error === "auth/timeout" ? "Hết thời gian chờ đăng nhập từ trình duyệt." : "Không đăng nhập được.");
+          return;
+        }
+        const cred = firebaseAuthSdk.GoogleAuthProvider.credential(r.idToken || null, r.accessToken || null);
+        await firebaseAuthSdk.signInWithCredential(firebaseAuth, cred);
       } else {
         await firebaseAuthSdk.signInWithPopup(firebaseAuth, googleProvider);
       }

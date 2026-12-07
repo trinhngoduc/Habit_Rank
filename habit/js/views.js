@@ -445,8 +445,9 @@ function tabOffset(name, w) {
 }
 
 export function syncPagerH() {
-  if (document.body.classList.contains("is-dragging-active")) return;
+  if (document.body.classList.contains("hb-dragging")) return;
   const pager = $("pager");
+  if (!pager || !pager.closest("#v")) return;
   const y = $("yesterdayList").offsetHeight;
   const l = $("list").offsetHeight;
   const s = $("stats").offsetHeight;
@@ -533,12 +534,12 @@ export function initPager() {
     tabs.forEach((t, i) => t.classList.toggle("on", i === idx));
   }, true);
 
-  const area = document.querySelector("main");
+  const area = $("hbApp") || document.querySelector(".hb-main");
   const NO_SWIPE = "input, select, textarea, details[open], .hm-pager, .pv-chips, .days-selector, .crit-grid";
   let sx = 0, sy = 0, mode = "idle", w = 1, base = 0, curX = 0, samples = [];
 
   const canSwipe = t => {
-    if (store.dragState || document.body.classList.contains("modal-open")) return false;
+    if (!area || !area.closest("#v") || store.dragState || document.body.classList.contains("hb-modal-open")) return false;
     if (t.closest(NO_SWIPE)) return false;
     for (let el = t; el && el !== area; el = el.parentElement) {
       if (el.scrollWidth > el.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return false;
@@ -605,6 +606,7 @@ export function initPager() {
 
 // ---- Render Toàn Bộ Giao Diện ----
 export function render() {
+  if (!$("hero")) return;
   const habits = store.habits;
   const settled = h => (isDone(h, tk) || isSkipped(h, tk) || (isWeekly(h) && weekStats(h, today).met)) && !store.holdIds.has(h.id);
   const n = habits.length;

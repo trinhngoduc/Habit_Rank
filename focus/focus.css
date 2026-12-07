@@ -644,8 +644,8 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .x:hover { background: color-mix(in srgb, var(--q1) 12%, transparent); color: var(--q1); }
 
 .db { padding: 16px 15px; display: grid; gap: 14px; }
-.fl { display: grid; gap: 5px; }
-.fl > label {
+.db-g .fl { display: grid; gap: 5px; }
+.db-g .fl > label {
   font-size: 11px;
   color: var(--mut);
   font-weight: 700;
@@ -819,7 +819,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   flex: none;
 }
 
-.ring.mini {
+.pp-main .ring.mini {
   width: 38px;
   height: 38px;
   padding: 0;
@@ -827,8 +827,8 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   flex: none;
   display: block;
 }
-.ring.mini > svg circle { stroke-width: 11; }
-.ring.mini > svg .fg { filter: none; }
+.pp-main .ring.mini > svg circle { stroke-width: 11; }
+.pp-main .ring.mini > svg .fg { filter: none; }
 .pp-ic {
   position: absolute;
   inset: 0;
@@ -1251,7 +1251,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   background: repeating-linear-gradient(135deg, rgba(148, 163, 184, .18) 0 6px, transparent 6px 12px);
 }
 
-.now {
+.tl .now {
   position: absolute;
   left: 46px; right: 0;
   height: 2px;
@@ -1259,7 +1259,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   z-index: 3;
   pointer-events: none;
 }
-.now::before {
+.tl .now::before {
   content: "";
   position: absolute;
   left: -4px; top: -3px;
@@ -1546,20 +1546,21 @@ body.vp .pomo:not(.open) { display: none; }
 .pm-step:hover { border-color: var(--pri); color: var(--pri); background: var(--hl); }
 .pm-step:active { transform: scale(.94); }
 
-.ring { position: relative; width: 276px; height: 276px; flex: none; }
-.ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; display: block; }
-.ring > svg circle { fill: none; stroke-width: 6; }
-.ring > svg .bg { stroke: var(--line); }
-.ring > svg .fg { stroke: var(--pri); stroke-linecap: round; transition: stroke-dashoffset .4s linear; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--pri) 38%, transparent)); }
-.ring .pmt { position: absolute; inset: 0; display: grid; place-items: center; font-size: 56px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; user-select: none; }
+.pm-full .ring, .pp-main .ring { position: relative; }
+.pm-full .ring { width: 276px; height: 276px; flex: none; }
+.pm-full .ring > svg, .pp-main .ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; display: block; }
+.pm-full .ring > svg circle, .pp-main .ring > svg circle { fill: none; stroke-width: 6; }
+.pm-full .ring > svg .bg, .pp-main .ring > svg .bg { stroke: var(--line); }
+.pm-full .ring > svg .fg, .pp-main .ring > svg .fg { stroke: var(--pri); stroke-linecap: round; transition: stroke-dashoffset .4s linear; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--pri) 38%, transparent)); }
+.pm-full .ring .pmt { position: absolute; inset: 0; display: grid; place-items: center; font-size: 56px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; user-select: none; }
 
-.ring-edit {
+.pm-full .ring-edit {
   cursor: pointer;
   border-radius: 50%;
   transition: transform .18s ease, background .18s ease;
 }
-.ring-edit:hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
-.ring-edit:active { transform: scale(.985); }
+.pm-full .ring-edit:hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.pm-full .ring-edit:active { transform: scale(.985); }
 
 .ctl { display: flex; gap: 12px; align-items: center; justify-content: center; }
 .pm-btn {
@@ -1854,8 +1855,8 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 
 /* ===== Danh sách có màu: tên nhóm trước tên việc ===== */
 .lt { display: inline-block; vertical-align: 1px; max-width: 96px; margin-right: 7px; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--lc); background: color-mix(in srgb, var(--lc) 14%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bl { color: var(--lc); font-weight: 800; margin-right: 4px; }
-.bl::after { content: ":"; }
+.blk .bl { color: var(--lc); font-weight: 800; margin-right: 4px; }
+.blk .bl::after { content: ":"; }
 .sb-hint { margin: 0 10px 6px; font-size: 11.5px; line-height: 1.4; color: var(--mut); }
 .si-w { position: relative; }
 .si.li { --lc: var(--pri); }
@@ -1977,7 +1978,7 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 .row:hover .pk-more, .pk-more:focus-visible { opacity: 1; }
 @media (hover: none) { .pk-more { opacity: 1; } }
 .pk-more .ic { width: 15px; height: 15px; }
-.ring.mini { width: 44px; height: 44px; }
+.pp-main .ring.mini { width: 44px; height: 44px; }
 .pp-ic .ic { width: 17px; height: 17px; margin: 0; }
 .pp-go .ic { width: 14px; height: 14px; }
 .pm-mini .pp .ic { width: 17px; height: 17px; margin: 0; }
@@ -2627,10 +2628,10 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   #mhd h1 { font-size: 17.5px; }
   #mhd-r { display: flex; }
 
-  /* Thanh điều hướng 6 tab cố định dưới đáy */
+  /* Thanh điều hướng 7 tab cố định dưới đáy */
   #bt.side {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
     padding: 4px 4px calc(5px + env(safe-area-inset-bottom));
   }
@@ -2638,7 +2639,7 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
     padding: 5px 1px;
     min-height: 46px;
     border-radius: 10px;
-    font-size: 10px;
+    font-size: 9.8px;
     line-height: 1.15;
     letter-spacing: -.015em;
     white-space: nowrap;
@@ -2754,7 +2755,7 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   }
   .blk .rzt, .blk .rz { touch-action: pan-y; }
   .tl .hl { font-size: 10.5px; }
-  .tg, .now { left: 42px; }
+  .tg, .tl .now { left: 42px; }
   .cmg > * { min-height: 54px; }
   .mc { padding: 3px 2px; }
 
@@ -4095,6 +4096,24 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
   .q12-wgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .q12-head-acts { width: 100%; }
   .q12-head-r .q12-new-b { flex: 1; justify-content: center; }
+}
+@media (max-width: 420px) {
+  #bt.side button { font-size: 9.2px; padding: 5px 0; }
+}
+
+/* --- Không gian Thói quen (Habit) tích hợp trong Focus --- */
+@media (min-width: 900px) {
+  body.vh #mhd { display: none; }
+  body.vh main { padding: 0; display: flex; flex-direction: column; }
+  body.vh #v { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.vh #hbApp { flex: 1; }
+}
+@media (max-width: 899px) {
+  body.vh #app { padding-bottom: 0; }
+  body.vh main { padding: 0; display: flex; flex-direction: column; flex: 1; }
+  body.vh #v { flex: 1; display: flex; flex-direction: column; }
+  body.vh #hbApp { flex: 1; }
+  body.vh #mhd { margin: 0; }
 }
 
 

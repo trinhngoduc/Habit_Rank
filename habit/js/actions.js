@@ -140,7 +140,7 @@ function startDrag() {
   card.style.transition = "none";
   card.classList.add("is-dragging");
 
-  document.body.classList.add("is-dragging-active");
+  document.body.classList.add("hb-dragging");
   if (navigator.vibrate) navigator.vibrate(18);
 
   store.dragState.scrollTimer = setInterval(() => {
@@ -150,7 +150,9 @@ function startDrag() {
     if (y < edge) dy = -Math.ceil((edge - y) / 6);
     else if (y > vh - edge) dy = Math.ceil((y - (vh - edge)) / 6);
     if (dy) {
-      window.scrollBy(0, dy);
+      const scroller = document.querySelector("#app main");
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) scroller.scrollBy(0, dy);
+      else window.scrollBy(0, dy);
       updatePlaceholder();
     }
   }, 16);
@@ -178,7 +180,7 @@ function finishDrag() {
   card.style.transition = "";
   card.classList.remove("is-dragging");
 
-  document.body.classList.remove("is-dragging-active");
+  document.body.classList.remove("hb-dragging");
 
   const habits = store.habits;
   const ids = Array.from($("list").querySelectorAll(".habit-card:not(.off-today)")).map(c => c.dataset.habitId);
@@ -512,7 +514,7 @@ async function syncReminders() {
   if (!reg) return;
   await clearReminders(reg);
   const plan = reminderPlan();
-  const opts = p => ({ tag: p.tag, body: p.body, icon: "icon-192.png", badge: "icon-192.png", data: { url: "./index.html" } });
+  const opts = p => ({ tag: p.tag, body: p.body, icon: "focus/focus-icon-192.png", badge: "focus/focus-icon-192.png", data: { url: "./?view=habit" } });
   if (canTrigger()) {
     for (const p of plan) {
       try { await reg.showNotification(p.title, { ...opts(p), showTrigger: new TimestampTrigger(p.ts) }); } catch { /* bỏ qua */ }

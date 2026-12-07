@@ -10,8 +10,8 @@ let tms=[];const TRIG=()=>'Notification' in window&&'showTrigger' in Notificatio
 async function remind(){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
  try{(await reg.getNotifications({includeTriggered:true})).filter(n=>(n.tag||'').startsWith('bk:')).forEach(n=>n.close())}catch(e){}
  tms.forEach(clearTimeout);tms=[];if(!S.cfg.rm)return;const now=Date.now();
- S.blocks.forEach(b=>{const t=task(b.tid);if(!t||t.done)return;const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();if(ts<=now)return;
-  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'focus-icon-192.png',badge:'focus-icon-192.png'};
+ S.blocks.forEach(b=>{if(typeof isActiveBlock==='function'?!isActiveBlock(b):!(task(b.tid)&&!task(b.tid).done))return;const t=task(b.tid);const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();if(ts<=now)return;
+  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'/focus/focus-icon-192.png',badge:'/focus/focus-icon-192.png'};
   if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
 
 let EXT=[],lastExtSig='[]',gBusy=false,gT=0;

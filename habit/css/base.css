@@ -1,4 +1,4 @@
-:root {
+.hb-root {
       box-sizing: border-box;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -26,7 +26,7 @@
     }
 
     @media (prefers-color-scheme: dark) {
-      :root:not([data-theme=light]) {
+      .hb-root:not([data-hb-theme="light"]) {
         color-scheme: dark;
         --bg: #0D131A;
         --card: #161F29;
@@ -40,7 +40,7 @@
       }
     }
 
-    :root[data-theme=dark] {
+    .hb-root[data-hb-theme="dark"] {
       color-scheme: dark;
       --bg: #0D131A;
       --card: #161F29;
@@ -53,16 +53,15 @@
       --warnt: #FFB48A;
     }
 
-    html {
-      height: 100%;
-      scroll-padding-top: env(safe-area-inset-top, 0px);
-    }
+    
 
-    * {
+    .hb-root, .hb-root *, .hb-root *::before, .hb-root *::after {
       box-sizing: border-box;
     }
 
-    body {
+    body.hb-modal-open main { overflow: hidden !important; }
+    .hb-root { font: 400 14.5px/1.35 "Bricolage Grotesque", system-ui, -apple-system, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+    .hb-root.hb-main {
       margin: 0;
       background: var(--bg);
       color: var(--ink);
@@ -71,26 +70,26 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    body.modal-open {
+    body.hb-modal-open {
       overflow: hidden;
     }
 
-    main {
+    .hb-root .hb-main-inner {
       max-width: var(--main-max);
       margin: 0 auto;
       padding: 12px var(--main-pad) 84px;
     }
 
-    [hidden] {
+    .hb-root [hidden] {
       display: none !important;
     }
 
-    button, input {
+    .hb-root button, .hb-root input {
       font: inherit;
     }
 
     /* Header & Toolbar */
-    .hdr {
+    .hb-root .hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -99,18 +98,18 @@
       margin-bottom: 8px;
     }
 
-    .hdr > div:first-child {
+    .hb-root .hdr > div:first-child {
       min-width: 0;
     }
 
-    .date {
+    .hb-root .date {
       color: var(--mut);
       font-size: 12px;
       margin: 0;
       text-transform: capitalize;
     }
 
-    h1 {
+    .hb-root h1 {
       font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.02em;
@@ -118,7 +117,7 @@
       line-height: 1.15;
     }
 
-    .tools {
+    .hb-root .tools {
       display: flex;
       align-items: center;
       gap: 5px;
@@ -126,25 +125,25 @@
       justify-content: flex-end;
     }
 
-    .settings-menu {
+    .hb-root .settings-menu {
       position: relative;
     }
 
-    .settings-trigger {
+    .hb-root .settings-trigger {
       list-style: none;
       border-radius: 50%;
     }
 
-    .settings-trigger::-webkit-details-marker {
+    .hb-root .settings-trigger::-webkit-details-marker {
       display: none;
     }
 
-    .settings-menu[open] > .settings-trigger {
+    .hb-root .settings-menu[open] > .settings-trigger {
       background: var(--empty);
       border-color: var(--mut);
     }
 
-    .settings-popover {
+    .hb-root .settings-popover {
       position: absolute;
       top: calc(100% + 6px);
       right: 0;
@@ -160,7 +159,7 @@
       box-shadow: 0 8px 24px #0002;
     }
 
-    .settings-action {
+    .hb-root .settings-action {
       all: unset;
       box-sizing: border-box;
       display: grid;
@@ -177,55 +176,55 @@
       transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
     }
 
-    .settings-action:hover {
+    .hb-root .settings-action:hover {
       background: var(--empty);
       transform: scale(1.05);
     }
 
-    .settings-action.on {
+    .hb-root .settings-action.on {
       border-color: var(--freeze);
       background: var(--freezebg);
       color: var(--freeze);
     }
 
-    .settings-action:active {
+    .hb-root .settings-action:active {
       transform: scale(0.94);
     }
 
-    .settings-popover #globalFreezeTxt {
+    .hb-root .settings-popover #globalFreezeTxt {
       display: inline;
     }
 
-    .sync-status {
+    .hb-root .sync-status {
       margin: -2px 2px 7px;
       color: var(--mut);
       font-size: 11px;
       text-align: right;
     }
 
-    #syncStatus {
+    .hb-root #syncStatus {
       display: none !important;
     }
 
-    .sync-status:empty {
+    .hb-root .sync-status:empty {
       display: none;
     }
 
-    .sync-status.error {
+    .hb-root .sync-status.error {
       color: var(--warnt);
     }
 
     @media (max-width: 400px) {
-      .tools {
+      .hb-root .tools {
         width: 100%;
       }
 
-      #globalFreezeTxt {
+      .hb-root #globalFreezeTxt {
         display: none;
       }
     }
 
-    .tbtn {
+    .hb-root .tbtn {
       all: unset;
       cursor: pointer;
       display: inline-flex;
@@ -243,14 +242,14 @@
       transition: transform 0.15s, border-color 0.2s, background 0.2s;
     }
 
-    .tbtn.sq {
+    .hb-root .tbtn.sq {
       width: 32px;
       padding: 0;
       font-size: 14px;
     }
 
     /* Nút Đồng bộ dùng SVG, căn giữa tuyệt đối */
-    #syncBtn {
+    .hb-root #syncBtn {
       width: 40px;
       height: 40px;
       padding: 0;
@@ -262,26 +261,26 @@
       flex-shrink: 0;
     }
 
-    .sync-icon,
-    .sync-spinner {
+    .hb-root .sync-icon,
+    .hb-root .sync-spinner {
       display: block;
       width: 20px;
       height: 20px;
       flex-shrink: 0;
     }
 
-    .sync-spinner {
+    .hb-root .sync-spinner {
       animation: atomicSyncSpin 0.7s linear infinite;
     }
 
-    #syncBtn.syncing {
+    .hb-root #syncBtn.syncing {
       min-width: 40px;
       cursor: progress;
       opacity: 0.9;
     }
 
-    #syncBtn.syncing::before,
-    #syncBtn.syncing::after {
+    .hb-root #syncBtn.syncing::before,
+    .hb-root #syncBtn.syncing::after {
       content: none !important;
       display: none !important;
     }
@@ -293,18 +292,18 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .sync-spinner {
+      .hb-root .sync-spinner {
         animation-duration: 1.4s;
       }
     }
 
-    .tbtn.on {
+    .hb-root .tbtn.on {
       background: var(--freezebg);
       border-color: var(--freeze);
       color: var(--freeze);
     }
 
-    .tbtn:active {
+    .hb-root .tbtn:active {
       transform: scale(0.94);
     }
 

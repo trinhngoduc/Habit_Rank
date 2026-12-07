@@ -24,6 +24,11 @@ function loadAppletFirebaseConfig() {
   return null;
 }
 
+app.get(['/focus', '/focus/', '/focus/focus.html'], (req, res) => {
+  const q = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  res.redirect(302, '/' + q);
+});
+
 app.use(express.static(__dirname, {
   extensions: ['html']
 }));
@@ -47,14 +52,6 @@ app.get('/api/firebase-config', (_req, res) => {
       firestoreDatabaseId: process.env.FIREBASE_DATABASE_ID || fileCfg?.firestoreDatabaseId || ''
     }
   });
-});
-
-app.get('/focus', (_req, res) => {
-  res.redirect('/focus/focus.html');
-});
-
-app.get('/focus/', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'focus', 'focus.html'));
 });
 
 app.get('*', (_req, res) => {

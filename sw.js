@@ -1,9 +1,29 @@
-/* Atomic Rank — service worker: chạy offline, tự cập nhật khi có bản mới */
-const VERSION = "atomic-rank-v15";
+/* Focus & Habit — service worker: chạy offline, tự cập nhật và xử lý thông báo */
+const VERSION = "atomic-focus-v1";
 const CORE = [
   "./",
   "index.html",
   "app.js",
+  "manifest.webmanifest",
+  "focus/widget.html",
+  "focus/focus.css",
+  "focus/focus-core.js",
+  "focus/focus-ui.js",
+  "focus/focus-pickers.js",
+  "focus/focus-views.js",
+  "focus/focus-actions.js",
+  "focus/focus-quarter.js",
+  "focus/focus-pomodoro.js",
+  "focus/focus-float.js",
+  "focus/focus-calendar.js",
+  "focus/focus-dnd.js",
+  "focus/focus-sync.js",
+  "focus/focus-icon.svg",
+  "focus/focus-icon-192.png",
+  "focus/focus-icon-512.png",
+  "focus/focus-icon-maskable-512.png",
+  "focus/focus-favicon-32.png",
+  "focus/focus-apple-touch-icon.png",
   "habit/css/base.css",
   "habit/css/cards.css",
   "habit/css/modals.css",
@@ -15,11 +35,7 @@ const CORE = [
   "habit/js/ui.js",
   "habit/js/sync.js",
   "habit/js/views.js",
-  "habit/js/actions.js",
-  "manifest.webmanifest",
-  "icon-192.png",
-  "icon-512.png",
-  "apple-touch-icon.png"
+  "habit/js/actions.js"
 ];
 
 self.addEventListener("install", event => {
@@ -42,10 +58,8 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Chỉ xử lý file cùng nguồn; Firebase / Google / API đi thẳng mạng
   if (url.origin !== location.origin || url.pathname.includes("/__/") || url.pathname.startsWith("/api/")) return;
 
-  // Ưu tiên mạng (để luôn có bản mới), mất mạng thì dùng bản đã lưu
   event.respondWith(
     fetch(req)
       .then(res => {
@@ -55,17 +69,22 @@ self.addEventListener("fetch", event => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then(hit => hit || (req.mode === "navigate" ? caches.match("index.html") : undefined)))
+      .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === "navigate" ? caches.match("index.html") : undefined)))
   );
 });
 
-// Bấm vào thông báo nhắc giờ: mở lại app
 self.addEventListener("notificationclick", event => {
   event.notification.close();
+  const act = event.action;
+  const targetUrl = event.notification.data?.url || (act ? `./?pomo=${act}` : "./");
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
-      for (const c of list) if ("focus" in c) return c.focus();
-      return self.clients.openWindow("./index.html");
+      const c = list.find(x => "focus" in x) || list[0];
+      if (c) {
+        if (act) c.postMessage({ type: "pomo", act });
+        return c.focus();
+      }
+      return self.clients.openWindow(targetUrl);
     })
   );
 });

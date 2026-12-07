@@ -151,7 +151,7 @@ async function loadFocusFirebaseConfig(){
    if(d?.configured&&d.config?.apiKey)return d.config;
   }
  }catch(_){}
- for(const p of ['../firebase-applet-config.json','/firebase-applet-config.json']){
+ for(const p of ['./firebase-applet-config.json','../firebase-applet-config.json','/firebase-applet-config.json']){
   try{
    const r=await fetch(p,{cache:'no-store'});
    if(r.ok){
@@ -172,7 +172,7 @@ function cloudInit(){
     if(!CFG?.apiKey){lastCloudErr='Chưa tìm thấy cấu hình Firebase.';status('Ngoại tuyến','cloudOff');return}
    }
    const b='https://www.gstatic.com/firebasejs/13.4.0/',[A_,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
-   const app=A_.initializeApp(CFG);
+   const app=A_.getApps().length?A_.getApp():A_.initializeApp(CFG);
    const db=CFG.firestoreDatabaseId?F.getFirestore(app,CFG.firestoreDatabaseId):F.getFirestore(app);
    fb={Au,F,auth:Au.getAuth(app),db};
    void testFirestoreConnection();
@@ -259,11 +259,12 @@ async function cloudBtn(){
 }
 
 const setDt=()=>{$('#dt').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})};setDt();
-navigator.serviceWorker?.register('focus-sw.js').catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync(true)},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync(true)},9e4);
+const _swPath=/\/focus\//.test(location.pathname)?'focus-sw.js':'sw.js';
+navigator.serviceWorker?.register(_swPath,{updateViaCache:'none'}).catch(()=>{});render();cloudInit();setTimeout(remind,1500);setTimeout(()=>{if(S.gs)gSync(true)},2500);setInterval(()=>{if(S.gs&&!document.hidden)gSync(true)},9e4);
 
 /* Thanh thời gian hiện tại + qua ngày: tự cập nhật mỗi 15 giây, không cần tải lại */
 let lastDay=dstr();
-function tickClock(){const n=new Date(),el=$('.now');if(el)el.style.top=(n.getHours()*60+n.getMinutes())+'px';
+function tickClock(){const n=new Date(),el=$('.tl .now');if(el)el.style.top=(n.getHours()*60+n.getMinutes())+'px';
  if(dstr()!==lastDay){const was=day===lastDay;lastDay=dstr();if(was)day=lastDay;setDt();render('bg')}}
 setInterval(tickClock,15000);
 document.addEventListener('visibilitychange',()=>{
@@ -292,7 +293,7 @@ A.deskupd=()=>{if(window.FocusDesktop?.checkForUpdates)void window.FocusDesktop.
   const box=document.createElement('div');
   box.className='desk-auth';
   box.innerHTML=`<div class="desk-auth-c">
-   <div class="desk-auth-h"><img src="focus-icon.svg" alt="" width="34" height="34"><h2>Đăng nhập Focus Desktop</h2></div>
+   <div class="desk-auth-h"><img src="/focus/focus-icon.svg" alt="" width="34" height="34"><h2>Đăng nhập Focus Desktop</h2></div>
    <p id="deskAuthMsg">Bấm nút bên dưới để đăng nhập Google bằng trình duyệt này, sau đó ứng dụng Focus trên máy tính sẽ tự động đồng bộ.</p>
    <button type="button" class="desk-auth-b" id="deskAuthBtn">Đăng nhập bằng Google</button>
    <p class="desk-auth-s" id="deskAuthSub">Google yêu cầu đăng nhập qua trình duyệt chuẩn (Chrome / Edge) để bảo mật.</p>

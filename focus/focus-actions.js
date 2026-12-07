@@ -83,6 +83,22 @@ function assignList(tid,lid){const t=task(tid);if(!t)return;
  t.l=lid;save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
 const place=(tid,m)=>{const t=task(tid);if(!t)return;const dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;save();render()};
+function setTaskDue(t,newDue){
+ if(!t)return;
+ const oldDue=t.due||'';
+ newDue=newDue||'';
+ t.due=newDue;
+ if(oldDue&&oldDue!==newDue){
+  const moved=[],rm=[];
+  S.blocks.forEach(b=>{
+   if(b.tid!==t.id||b.day!==oldDue)return;
+   if(newDue&&!S.blocks.some(x=>x.tid===t.id&&x.day===newDue&&x.s===b.s))moved.push(b);
+   else rm.push(b);
+  });
+  moved.forEach(b=>{b.day=newDue;b.mu=Date.now()});
+  if(rm.length){rm.forEach(gDel);const rmSet=new Set(rm);S.blocks=S.blocks.filter(b=>!rmSet.has(b))}
+ }
+}
 function tgPreview(tg,clientY,tid){
  if(!tg){tgPreviewClear();return}
  const t=tid&&task(tid),dur=Math.max(15,(t&&t.est)||60),r=tg.getBoundingClientRect();
@@ -105,7 +121,7 @@ function reorderInGroup(srcId,dstId,after,lstEl){
 }
 const minOf=(e,el)=>e.clientY-el.getBoundingClientRect().top;
 const A={
-pdate:(id,b)=>{const t=task(sel);if(!t)return;dpOpen(b,{value:t.due,onPick:v=>{t.due=v;save();render()}})},
+pdate:(id,b)=>{const t=task(sel);if(!t)return;dpOpen(b,{value:t.due,onPick:v=>{setTaskDue(t,v);save();render()}})},
 ptime:(id,b)=>{const t=task(sel);if(!t)return;let ch=false;tpOpen(b,{value:t.tm,onPick:v=>{t.tm=v;ch=true;b.classList.toggle('empty',!v);b.querySelector('span').textContent=v||'Chọn giờ';save(1)},onClose:()=>{if(ch)render()}})},
 rowmenu:(id,b)=>{const r=b.getBoundingClientRect();cmOpen(id,r.right-232,r.bottom+4)},
 srng:id=>{ST.rng=id;ST.off=0;render()},soff:id=>{ST.off=Math.min(0,ST.off+ +id);render()},sgrp:id=>{ST.grp=id;render()},
@@ -241,7 +257,7 @@ document.addEventListener('keydown',e=>{
  else if(e.target.id==='sa'){const t=task(sel);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});sortSubtasks(t);save();render();$('#sa')?.focus()}
  else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q,lid=view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox',o=applyQuad({id:uid(),t:v,done:false,l:lid,p:0,tags:[],due:(q===1||q===3)?dstr():'',est:0},q);e.target.value='';S.tasks.push(o);save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input')?.focus()}}
 });
-const setF=(t,f,el)=>{const v=el.value;if(f==='l')t.l=v||'inbox';else t[f]=v};
+const setF=(t,f,el)=>{const v=el.value;if(f==='l')t.l=v||'inbox';else if(f==='due')setTaskDue(t,v);else t[f]=v};
 document.addEventListener('input',e=>{
  if(e.target.classList.contains('sk-inp')&&sel){
   e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';
@@ -292,7 +308,7 @@ document.addEventListener('drop',e=>{
  if(q){applyQuad(t,+q.dataset.q);save();render()}
  else if(g)place(id,minOf(e,g));
  else if(w&&w.dataset.list)assignList(id,w.dataset.list);
- else if(w){t.due=w.dataset.id;save();render()}
+ else if(w){setTaskDue(t,w.dataset.id);save();render()}
  else if(rw&&lst&&rw.dataset.drag!==id&&lst.querySelector(`:scope > .row[data-drag="${id}"]`)){reorderInGroup(id,rw.dataset.drag,after,lst)}
 });
 /* Tắt gợi ý tự điền của trình duyệt ở mọi ô nhập */

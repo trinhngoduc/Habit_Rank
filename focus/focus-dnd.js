@@ -60,7 +60,7 @@ function dend(cancel){
  if(cancel){render(true);return}
  const T=dtgt(d.x,d.y);let ch=false;
  if(d.k==='blk'){
-  if(T.wk&&T.wk.dataset.id!==d.b.day){d.b.day=T.wk.dataset.id;ch=true}
+  if(T.wk&&T.wk.dataset.id!==d.b.day){const oldDay=d.b.day,newDay=T.wk.dataset.id;d.b.day=newDay;const bt=task(d.b.tid);if(bt&&!bt.rep&&bt.due===oldDay&&!S.blocks.some(x=>x.id!==d.b.id&&x.tid===bt.id&&x.day===oldDay))bt.due=newDay;ch=true}
   else if(!T.wk&&d.ns!==d.s0){d.b.s=d.ns;ch=true}
   if(ch)d.b.mu=Date.now();
  }else if(d.k==='top'){
@@ -68,8 +68,8 @@ function dend(cancel){
  }else{
   const t=task(d.id);if(!t){render(true);return}
   if(T.tg){const r=T.tg.getBoundingClientRect();place(d.id,d.y-r.top);return}
-  if(T.wk){t.due=T.wk.dataset.id;ch=true}
-  else if(T.mc){t.due=T.mc.dataset.id;ch=true}
+  if(T.wk){setTaskDue(t,T.wk.dataset.id);ch=true}
+  else if(T.mc){setTaskDue(t,T.mc.dataset.id);ch=true}
   else if(T.li){assignList(d.id,T.li.dataset.list);return}
   else if(T.q){applyQuad(t,+T.q.dataset.q);ch=true}
   else if(d.ins){reorderInGroup(d.id,d.ins.dst,d.ins.after,d.lst);return}

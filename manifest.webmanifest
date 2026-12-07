@@ -1,27 +1,61 @@
 {
   "id": "./",
-  "name": "Atomic Rank",
-  "short_name": "Atomic Rank",
-  "description": "Theo dõi thói quen theo quân hàm, chuỗi lửa và điểm kỷ luật.",
+  "name": "Focus",
+  "short_name": "Focus",
+  "description": "Focus — lịch, nhiệm vụ, bấm giờ tập trung và thói quen",
   "lang": "vi",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0A0F16",
-  "theme_color": "#0A0F16",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#4466f2",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "focus/focus-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "focus/focus-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "focus/focus-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "focus/focus-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lịch hôm nay",
+      "url": "./",
+      "icons": [
+        {
+          "src": "focus/focus-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Thói quen",
+      "url": "./?view=habit",
+      "icons": [
+        {
+          "src": "focus/focus-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

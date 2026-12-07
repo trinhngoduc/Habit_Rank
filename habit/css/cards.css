@@ -1,5 +1,5 @@
     /* Card chung */
-    .card {
+    .hb-root .card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 16px;
@@ -8,20 +8,20 @@
       transition: border-color 0.2s, opacity 0.2s;
     }
 
-    .habit-card {
+    .hb-root .habit-card {
       position: relative;
       touch-action: pan-y;
     }
 
-    .habit-card:has(details[open]) {
+    .hb-root .habit-card:has(details[open]) {
       z-index: 25;
     }
 
-    .habit-card.done .top {
+    .hb-root .habit-card.done .top {
       opacity: 1;
     }
 
-    .habit-card.is-dragging {
+    .hb-root .habit-card.is-dragging {
       opacity: 0.95;
       box-shadow: 0 10px 30px rgba(0,0,0,0.25);
       z-index: 1000;
@@ -30,44 +30,44 @@
       transition: none !important;
     }
 
-    .card.done {
+    .hb-root .card.done {
       border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
     }
 
-    .habit-card.done .ico,
-    .habit-card.done .name {
+    .hb-root .habit-card.done .ico,
+    .hb-root .habit-card.done .name {
       opacity: 0.68;
     }
 
-    .habit-card.done .name {
+    .hb-root .habit-card.done .name {
       color: var(--mut);
     }
 
-    .card.frozen {
+    .hb-root .card.frozen {
       border-color: var(--freeze);
       background: linear-gradient(180deg, var(--card) 0%, var(--freezebg) 160%);
     }
 
     /* Hero Progress Card (Thu gọn) */
-    .hero {
+    .hb-root .hero {
       display: block;
       padding: 12px;
       margin-bottom: 8px;
     }
 
-    .career-box {
+    .hb-root .career-box {
       display: grid;
       gap: 10px;
     }
 
-    .career-head {
+    .hb-root .career-head {
       display: flex;
       align-items: center;
       gap: 9px;
       min-width: 0;
     }
 
-    .career-crest {
+    .hb-root .career-crest {
       flex: none;
       width: 48px;
       height: 54px;
@@ -75,18 +75,18 @@
       place-items: center;
     }
 
-    .career-crest svg {
+    .hb-root .career-crest svg {
       display: block;
       width: 100%;
       height: 100%;
     }
 
-    .career-ident {
+    .hb-root .career-ident {
       flex: 1;
       min-width: 0;
     }
 
-    .career-title {
+    .hb-root .career-title {
       color: var(--tier-c);
       font-size: 15px;
       font-weight: 850;
@@ -94,7 +94,7 @@
       overflow-wrap: anywhere;
     }
 
-    .career-level {
+    .hb-root .career-level {
       color: var(--mut);
       font-size: 10px;
       font-weight: 800;
@@ -102,12 +102,12 @@
       margin-top: 3px;
     }
 
-    .career-progress {
+    .hb-root .career-progress {
       display: grid;
       gap: 3px;
     }
 
-    .career-bar-labels {
+    .hb-root .career-bar-labels {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -116,20 +116,20 @@
       font-weight: 700;
     }
 
-    .career-bar-labels b {
+    .hb-root .career-bar-labels b {
       color: var(--ink);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
-    .career-next {
+    .hb-root .career-next {
       color: var(--mut);
       font-size: 10px;
       text-align: right;
       margin-top: 1px;
     }
 
-    .career-today {
+    .hb-root .career-today {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -137,39 +137,39 @@
       border-top: 1px solid var(--line);
     }
 
-    .career-today-copy {
+    .hb-root .career-today-copy {
       min-width: 0;
     }
 
-    .ring {
+    .hb-root .ring {
       flex: none;
       width: 52px;
       height: 52px;
       position: relative;
     }
 
-    .ring svg {
+    .hb-root .ring svg {
       width: 52px;
       height: 52px;
       transform: rotate(-90deg);
     }
 
-    .ring circle {
+    .hb-root .ring circle {
       fill: none;
       stroke-width: 6.5;
       stroke-linecap: round;
     }
 
-    .ring .t {
+    .hb-root .ring .t {
       stroke: var(--empty);
     }
 
-    .ring .p {
+    .hb-root .ring .p {
       stroke: var(--fire);
       transition: stroke-dashoffset 0.5s ease;
     }
 
-    .ring b {
+    .hb-root .ring b {
       position: absolute;
       inset: 0;
       display: grid;
@@ -178,19 +178,19 @@
       font-weight: 800;
     }
 
-    .hl {
+    .hb-root .hl {
       font-size: 15px;
       font-weight: 800;
       letter-spacing: -0.01em;
       line-height: 1.2;
     }
 
-    .lbl {
+    .hb-root .lbl {
       color: var(--mut);
       font-size: 12px;
     }
 
-    .bar {
+    .hb-root .bar {
       height: 5px;
       border-radius: 99px;
       background: var(--empty);
@@ -198,7 +198,7 @@
       margin: 5px 0 3px;
     }
 
-    .bar i {
+    .hb-root .bar i {
       display: block;
       height: 100%;
       background: var(--fire);
@@ -206,7 +206,7 @@
       transition: width 0.45s ease;
     }
 
-    .merit-pill {
+    .hb-root .merit-pill {
       all: unset;
       box-sizing: border-box;
       display: block;
@@ -221,7 +221,7 @@
       cursor: pointer;
     }
 
-    .career-actions {
+    .hb-root .career-actions {
       display: grid;
       justify-items: end;
       gap: 5px;
@@ -229,16 +229,16 @@
       margin-left: auto;
     }
 
-    .career-actions .merit-pill {
+    .hb-root .career-actions .merit-pill {
       max-width: 100%;
     }
 
-    .rank-gallery-btn {
+    .hb-root .rank-gallery-btn {
       --mc: var(--tier-c);
     }
 
     /* Tabs */
-    .tabs {
+    .hb-root .tabs {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -246,13 +246,13 @@
       margin-bottom: 8px;
     }
 
-    .tab-grp {
+    .hb-root .tab-grp {
       display: flex;
       align-items: center;
       gap: 4px;
     }
 
-    .tab {
+    .hb-root .tab {
       all: unset;
       cursor: pointer;
       padding: 5px 11px;
@@ -263,12 +263,12 @@
       transition: all 0.2s;
     }
 
-    .tab.on {
+    .hb-root .tab.on {
       background: var(--ink);
       color: var(--bg);
     }
 
-    .filter-pill {
+    .hb-root .filter-pill {
       all: unset;
       cursor: pointer;
       padding: 4px 9px;
@@ -281,21 +281,21 @@
       transition: all 0.15s;
     }
 
-    .filter-pill.on {
+    .hb-root .filter-pill.on {
       border-color: var(--fire);
       color: var(--fire);
       background: var(--warn);
     }
 
     /* Habit Card Top (1 dòng siêu gọn) */
-    .top {
+    .hb-root .top {
       display: flex;
       align-items: center;
       gap: 9px;
       transition: opacity 0.2s;
     }
 
-    .ico {
+    .hb-root .ico {
       flex: none;
       width: 34px;
       height: 34px;
@@ -306,28 +306,28 @@
       font-size: 17px;
     }
 
-    .drag-handle {
+    .hb-root .drag-handle {
       cursor: grab;
       user-select: none;
     }
 
-    .drag-handle:active {
+    .hb-root .drag-handle:active {
       cursor: grabbing;
     }
 
-    .meta {
+    .hb-root .meta {
       flex: 1;
       min-width: 0;
     }
 
-    .name-row {
+    .hb-root .name-row {
       display: flex;
       align-items: center;
       gap: 6px;
       min-width: 0;
     }
 
-    .name {
+    .hb-root .name {
       font-weight: 700;
       font-size: 14.5px;
       white-space: nowrap;
@@ -335,7 +335,7 @@
       text-overflow: ellipsis;
     }
 
-    .fl {
+    .hb-root .fl {
       flex: none;
       display: inline-flex;
       align-items: center;
@@ -348,27 +348,27 @@
       border-radius: 99px;
     }
 
-    .fl.lit {
+    .hb-root .fl.lit {
       color: var(--fire);
     }
 
-    .fl.frz {
+    .hb-root .fl.frz {
       color: var(--freeze);
       background: var(--freezebg);
     }
 
-    .fl span {
+    .hb-root .fl span {
       filter: grayscale(1);
       opacity: 0.5;
     }
 
-    .fl.lit span, .fl.frz span {
+    .hb-root .fl.lit span, .hb-root .fl.frz span {
       filter: none;
       opacity: 1;
       display: inline-block;
     }
 
-    .fl.lit span {
+    .hb-root .fl.lit span {
       animation: flick 1.6s ease-in-out infinite;
     }
 
@@ -378,7 +378,7 @@
       }
     }
 
-    .mbtn {
+    .hb-root .mbtn {
       all: unset;
       cursor: pointer;
       display: inline-flex;
@@ -392,18 +392,18 @@
       transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s;
     }
 
-    .mbtn:hover {
+    .hb-root .mbtn:hover {
       background: var(--empty);
       color: var(--ink);
     }
 
-    .mbtn.on {
+    .hb-root .mbtn.on {
       background: var(--freezebg);
       color: var(--freeze);
       font-weight: 600;
     }
 
-    .card-controls {
+    .hb-root .card-controls {
       display: flex;
       align-items: center;
       gap: 4px;
@@ -411,13 +411,13 @@
     }
 
     /* Menu ⋮ */
-    .habit-menu {
+    .hb-root .habit-menu {
       position: relative;
       flex: none;
       z-index: 1;
     }
 
-    .habit-menu summary {
+    .hb-root .habit-menu summary {
       list-style: none;
       cursor: pointer;
       display: grid;
@@ -432,21 +432,21 @@
       user-select: none;
     }
 
-    .habit-menu summary::-webkit-details-marker {
+    .hb-root .habit-menu summary::-webkit-details-marker {
       display: none;
     }
 
-    .habit-menu summary:hover {
+    .hb-root .habit-menu summary:hover {
       color: var(--ink);
       background: var(--empty);
     }
 
-    .habit-menu[open] summary {
+    .hb-root .habit-menu[open] summary {
       color: var(--ink);
       background: var(--empty);
     }
 
-    .habit-menu-items {
+    .hb-root .habit-menu-items {
       position: absolute;
       top: calc(100% + 4px);
       right: 0;
@@ -461,19 +461,19 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
     }
 
-    .habit-card:has(details[open]),
-    .habit-card:has(.week-rank-popup) {
+    .hb-root .habit-card:has(details[open]),
+    .hb-root .habit-card:has(.week-rank-popup) {
       z-index: 40;
     }
 
-    .habit-menu-items:not(.rank-popup) {
+    .hb-root .habit-menu-items:not(.rank-popup) {
       display: grid;
       min-width: 164px;
       gap: 4px;
       padding: 6px;
     }
 
-    .habit-menu-btn {
+    .hb-root .habit-menu-btn {
       all: unset;
       box-sizing: border-box;
       display: flex;
@@ -490,36 +490,36 @@
       transition: background 0.15s, color 0.15s;
     }
 
-    .habit-menu-btn .hm-ic {
+    .hb-root .habit-menu-btn .hm-ic {
       width: 18px;
       text-align: center;
       flex: none;
     }
 
-    .habit-menu-btn:hover:not(:disabled) {
+    .hb-root .habit-menu-btn:hover:not(:disabled) {
       background: var(--empty);
     }
 
-    .habit-menu-btn.on {
+    .hb-root .habit-menu-btn.on {
       background: var(--freezebg);
       color: var(--freeze);
     }
 
-    .habit-menu-btn.danger {
+    .hb-root .habit-menu-btn.danger {
       color: var(--r5, #E6192E);
     }
 
-    .habit-menu-btn.danger:hover:not(:disabled) {
+    .hb-root .habit-menu-btn.danger:hover:not(:disabled) {
       background: color-mix(in srgb, var(--r5, #E6192E) 12%, transparent);
     }
 
-    .habit-menu-btn:disabled {
+    .hb-root .habit-menu-btn:disabled {
       opacity: 0.38;
       cursor: not-allowed;
       filter: grayscale(1);
     }
 
-    .habit-menu-items .mbtn {
+    .hb-root .habit-menu-items .mbtn {
       box-sizing: border-box;
       justify-content: center;
       width: 100%;
@@ -532,11 +532,11 @@
       text-align: center;
     }
 
-    .habit-menu-items .mbtn:hover {
+    .hb-root .habit-menu-items .mbtn:hover {
       border-color: var(--mut);
     }
 
-    .action-icon-btn {
+    .hb-root .action-icon-btn {
       all: unset;
       box-sizing: border-box;
       display: flex;
@@ -554,31 +554,31 @@
       transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
     }
 
-    .action-icon-btn:hover:not(:disabled) {
+    .hb-root .action-icon-btn:hover:not(:disabled) {
       background: rgba(128, 128, 128, 0.15);
       transform: scale(1.05);
     }
 
-    .action-icon-btn.on {
+    .hb-root .action-icon-btn.on {
       border-color: var(--r4);
       background: color-mix(in srgb, var(--r4) 15%, transparent);
       color: var(--r4);
     }
 
-    .action-icon-btn:disabled {
+    .hb-root .action-icon-btn:disabled {
       opacity: 0.35;
       cursor: not-allowed;
       filter: grayscale(100%);
       background: transparent;
     }
 
-    .mbtn:disabled {
+    .hb-root .mbtn:disabled {
       opacity: 0.3;
       cursor: default;
     }
 
     /* Nút Big Check / Rank Bubble */
-    .big {
+    .hb-root .big {
       all: unset;
       flex: none;
       box-sizing: border-box;
@@ -595,13 +595,13 @@
       transition: all 0.2s;
     }
 
-    .big.on {
+    .hb-root .big.on {
       background: var(--ok);
       border-color: var(--ok);
       color: #fff;
     }
 
-    .big.sq {
+    .hb-root .big.sq {
       border: 0;
       border-radius: 0;
       width: 34px;
@@ -609,39 +609,39 @@
       background: none;
     }
 
-    .big:active {
+    .hb-root .big:active {
       transform: scale(0.9);
     }
 
-    .sh {
+    .hb-root .sh {
       width: 100%;
       height: 100%;
       display: block;
     }
 
-    .g3 {
+    .hb-root .g3 {
       filter: drop-shadow(0 0 3px #F7B80188);
     }
 
-    .g4 {
+    .hb-root .g4 {
       filter: drop-shadow(0 0 6px #18D2F8cc);
     }
 
-    .g5 {
+    .hb-root .g5 {
       filter: drop-shadow(0 0 6px #E6192Edd);
     }
 
-    .g6 {
+    .hb-root .g6 {
       filter: drop-shadow(0 0 7px #FF7B00ee);
     }
 
     /* Rank Popup Bubble */
-    .rank-menu {
+    .hb-root .rank-menu {
       position: relative;
       flex: none;
     }
 
-    .rank-menu summary {
+    .hb-root .rank-menu summary {
       list-style: none;
       cursor: pointer;
       display: grid;
@@ -651,15 +651,15 @@
       box-sizing: border-box;
     }
 
-    .rank-menu summary::-webkit-details-marker {
+    .hb-root .rank-menu summary::-webkit-details-marker {
       display: none;
     }
 
-    .rank-menu[open] summary {
+    .hb-root .rank-menu[open] summary {
       opacity: 0.8;
     }
 
-    .rank-popup {
+    .hb-root .rank-popup {
       position: absolute;
       top: calc(100% + 4px);
       right: 0;
@@ -674,27 +674,27 @@
       box-shadow: 0 10px 30px #0003;
     }
 
-    .rank-popup .tray-hdr {
+    .hb-root .rank-popup .tray-hdr {
       margin: 0 0 8px;
       font-size: 12px;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .rank-popup .tray-title {
+    .hb-root .rank-popup .tray-title {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .rank-popup .rank-clear {
+    .hb-root .rank-popup .rank-clear {
       width: 32px;
       height: 32px;
       font-size: 16px;
     }
 
-    .today-criterion {
+    .hb-root .today-criterion {
       display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
       align-items: start;
@@ -706,7 +706,7 @@
       font-size: 11.5px;
     }
 
-    .today-criterion b {
+    .hb-root .today-criterion b {
       min-width: 0;
       color: var(--ink);
       font-size: 12px;
@@ -714,29 +714,29 @@
       overflow-wrap: anywhere;
     }
 
-    .rank-list {
+    .hb-root .rank-list {
       display: flex;
       gap: 4px;
       justify-content: space-between;
     }
 
-    .rank-popup .rk {
+    .hb-root .rank-popup .rk {
       flex: 1;
       min-width: 0;
       padding: 5px 1px;
     }
 
-    .rank-popup .rk span,
-    .week-rank-popup .rk span {
+    .hb-root .rank-popup .rk span,
+    .hb-root .week-rank-popup .rk span {
       font-size: 9.5px;
     }
 
-    .rank-popup .rk .sh {
+    .hb-root .rank-popup .rk .sh {
       width: 32px;
       height: 40px;
     }
 
-    .week-rank-popup {
+    .hb-root .week-rank-popup {
       position: fixed;
       z-index: 30;
       box-sizing: border-box;
@@ -748,31 +748,31 @@
       box-shadow: 0 10px 30px #0003;
     }
 
-    .week-rank-popup .tray-hdr {
+    .hb-root .week-rank-popup .tray-hdr {
       margin: 0 0 8px;
       font-size: 12px;
     }
 
-    .week-rank-popup .wk-clear {
+    .hb-root .week-rank-popup .wk-clear {
       width: 36px;
       height: 36px;
       font-size: 17px;
     }
 
-    .week-rank-popup .rk {
+    .hb-root .week-rank-popup .rk {
       flex: 1;
       min-width: 0;
       padding: 6px 2px;
     }
 
-    .week-rank-popup .rk .sh {
+    .hb-root .week-rank-popup .rk .sh {
       width: 32px;
       height: 40px;
       flex: none;
     }
 
     /* 7-Day Week Row (Thanh gọn gàng) */
-    .week {
+    .hb-root .week {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       gap: 4px;
@@ -781,7 +781,7 @@
       border-top: 1px dashed var(--line);
     }
 
-    .day {
+    .hb-root .day {
       all: unset;
       box-sizing: border-box;
       display: flex;
@@ -798,25 +798,25 @@
       transition: background 0.15s, transform 0.15s;
     }
 
-    .day.ed {
+    .hb-root .day.ed {
       cursor: pointer;
       opacity: 1;
     }
 
-    .day.ed:hover {
+    .hb-root .day.ed:hover {
       background: var(--empty);
     }
 
-    .day.off-sched {
+    .hb-root .day.off-sched {
       opacity: 0.3;
     }
 
-    .day.missed-yest {
+    .hb-root .day.missed-yest {
       box-shadow: inset 0 0 0 1.5px var(--fire);
       background: var(--warn);
     }
 
-    .dot {
+    .hb-root .dot {
       width: 16px;
       height: 16px;
       flex: none;
@@ -830,57 +830,57 @@
       transition: transform 0.15s;
     }
 
-    .dot.s {
+    .hb-root .dot.s {
       width: 16px;
       height: 19px;
       background: none;
       border-radius: 0;
     }
 
-    .day.on {
+    .hb-root .day.on {
       background: color-mix(in srgb, var(--ok) 12%, var(--bg));
     }
 
-    .day.on .dot:not(.s) {
+    .hb-root .day.on .dot:not(.s) {
       background: var(--ok);
     }
 
-    .day.frz {
+    .hb-root .day.frz {
       background: var(--freezebg);
     }
 
-    .day.frz .dot:not(.s) {
+    .hb-root .day.frz .dot:not(.s) {
       background: var(--freeze);
       color: #fff;
       font-size: 9px;
     }
 
-    .day.now {
+    .hb-root .day.now {
       box-shadow: inset 0 0 0 1.5px var(--ink);
     }
 
-    .day.ed:active {
+    .hb-root .day.ed:active {
       transform: scale(0.92);
     }
 
-    .dn {
+    .hb-root .dn {
       font-size: 10px;
       font-weight: 600;
       color: var(--mut);
       line-height: 1;
     }
 
-    .day.now .dn {
+    .hb-root .day.now .dn {
       color: var(--ink);
       font-weight: 800;
     }
 
-    .day.missed-yest .dn {
+    .hb-root .day.missed-yest .dn {
       color: var(--warnt);
       font-weight: 700;
     }
 
-    .pop .dot {
+    .hb-root .pop .dot {
       animation: pop 0.38s cubic-bezier(0.3, 1.7, 0.5, 1);
     }
 
@@ -890,7 +890,7 @@
     }
 
     /* Rank Tray (bên trong popup) */
-    .tray-hdr {
+    .hb-root .tray-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -899,7 +899,7 @@
       color: var(--mut);
     }
 
-    .rk {
+    .hb-root .rk {
       all: unset;
       box-sizing: border-box;
       cursor: pointer;
@@ -912,7 +912,7 @@
       transition: all 0.2s;
     }
 
-    .rk span {
+    .hb-root .rk span {
       font-size: 10.5px;
       color: var(--mut);
       text-align: center;
@@ -920,20 +920,20 @@
       white-space: nowrap;
     }
 
-    .rk.on {
+    .hb-root .rk.on {
       background: var(--empty);
     }
 
-    .rk.on .sh {
+    .hb-root .rk.on .sh {
       transform: scale(1.16);
     }
 
-    .rk.on span {
+    .hb-root .rk.on span {
       color: var(--ink);
       font-weight: 700;
     }
 
-    .rk:active .sh {
+    .hb-root .rk:active .sh {
       transform: scale(0.9);
     }
 

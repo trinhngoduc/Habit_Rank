@@ -21,7 +21,7 @@ function bubble(t,solo){const sb=t.sub||[],ps=playState(t.id),curL=listOf(t).id,
  </div>
  <div class="db-f"><button class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button><button data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?`<div class="solo-w"><div class="solo-h">Đang mở · <b>${chip(listOf(t))}${esc(t.t)}</b></div>${bubble(t,true)}</div>`:''};
-const isActiveBlock=b=>{const t=task(b.tid);return !!(t&&!t.done&&!(t.rep&&t.due&&b.day<t.due))};
+const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
 
 const ST={rng:'d',off:0,grp:'t',tr:'w',toff:0,cs:'',ce:'',hn:15};
 const V={
@@ -327,7 +327,8 @@ stats(){
   <p class="hint rule">Phiên ngắn hơn ${pc('minrec')} phút${pc('recp')?'':' hoặc kết thúc sớm'} không được ghi nhận. Phiên chạy trọn thời gian luôn được ghi.</p>
   ${gd.map(g=>`<div class="hs-g"><span>${fmtDate(g.k)}</span><i>${fmt(g.m)}</i></div>${g.a.map(hrow).join('')}`).join('')||'<p class="hint">Chưa có phiên tập trung nào.</p>'}
   ${hs.length>ST.hn?`<button class="more-b" data-a="shmore">Xem thêm (${hs.length-ST.hn})</button>`:''}</div></div>`},
- quarter(){return typeof q12Render==='function'?q12Render():''}
+ quarter(){return typeof q12Render==='function'?q12Render():''},
+ habit(){return ''}
 };
 
 function renderNav(){
@@ -338,13 +339,13 @@ function renderNav(){
   ${si('plan',ic('calendarDays'),'Lịch','',view==='plan','ic-plan')}
   ${si('all',ic('layers'),'Nhiệm vụ',cnt('all'),T,'ic-all')}
   ${si('quarter',ic('target'),'Kế hoạch quý','',view==='quarter','ic-quarter')}
+  ${si('habit',ic('flame'),'Thói quen','',view==='habit','ic-habit')}
   ${si('stats',ic('barChart'),'Thống kê','',view==='stats','ic-stats')}
  </div>
  <div class="sb-t"><span>Danh sách</span><button type="button" data-a="addl" title="Tạo danh sách mới" aria-label="Thêm danh sách">${ic('plus')}</button></div>
  ${ls.length?ls.map(x=>{const on=view==='today'&&flt==='l:'+x.id;return `<div class="si-w"><button class="si li ${on?'on':''}" style="--lc:${x.c}" data-a="go" data-id="l:${x.id}" data-list="${x.id}"><i><span class="ldot" style="background:${x.c}"></span></i><span>${esc(x.n)}</span>${cnt('l:'+x.id)?`<em>${cnt('l:'+x.id)}</em>`:''}</button><button class="si-e" data-a="ledit" data-id="${x.id}" title="Sửa danh sách" aria-label="Sửa danh sách ${esc(x.n)}">${ic('more')}</button></div>`}).join(''):'<p class="sb-hint">Bấm + để tạo danh sách theo môn học hoặc dự án.</p>'}
- ${ls.length?'<p class="sb-hint">Kéo việc vào danh sách để phân loại</p>':''}
- <a class="si hl ic-habit" href="../"><i>${ic('flame')}</i><span>Chuyển sang Habit</span><em>${ic('arrowUpRight')}</em></a>`;
- $$('#bt button').forEach(b=>{const id=b.dataset.id,on=id==='plan'?view==='plan':id==='tasks'?(view==='today'&&tmode!=='matrix'):id==='matrix'?(view==='today'&&tmode==='matrix'):id==='quarter'?view==='quarter':id==='pomo'?view==='pomo':view==='stats';b.classList.toggle('on',on)})}
+ ${ls.length?'<p class="sb-hint">Kéo việc vào danh sách để phân loại</p>':''}`;
+ $$('#bt button').forEach(b=>{const id=b.dataset.id,on=id==='plan'?view==='plan':id==='tasks'?(view==='today'&&tmode!=='matrix'):id==='matrix'?(view==='today'&&tmode==='matrix'):id==='quarter'?view==='quarter':id==='habit'?view==='habit':id==='pomo'?view==='pomo':view==='stats';b.classList.toggle('on',on)})}
 
 function renderDetail(){render()}
 
@@ -383,6 +384,8 @@ function render(skip){
    (view==='plan'&&((cmode==='d'&&ptab==='tasks')||cmode==='m'))?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
    (view==='plan'&&cmode==='d'&&ptab==='tl'&&S.blocks.some(b=>b.day===day&&isActiveBlock(b)))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
  }
+ const hb=document.getElementById('hbApp'),pool=document.getElementById('hb-pool');
+ if(hb&&pool&&hb.parentElement!==pool)pool.appendChild(hb);
  $('#v').innerHTML=(V[view]||V.plan)();
  const rb=$('#rmb');rb.innerHTML=S.cfg.rm?ic('bell'):ic('bellOff');rb.classList.toggle('on',!!S.cfg.rm);
  document.body.classList.toggle('vp',view==='plan');
@@ -391,8 +394,10 @@ function render(skip){
  document.body.classList.toggle('vtm',view==='today'&&tmode==='matrix');
  document.body.classList.toggle('vpo',view==='pomo');
  document.body.classList.toggle('vq',view==='quarter');
+ document.body.classList.toggle('vh',view==='habit');
  document.body.classList.toggle('has-sel',!!sel);
  document.body.classList.toggle('vs',view==='stats');
+ if(view==='habit'&&hb){$('#v').appendChild(hb);window.HabitApp?.onShow?.()}
  const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav'),ml2=$('.m-lists');
  if(tw2){
   if(_tlS!==null)tw2.scrollTop=_tlS;
