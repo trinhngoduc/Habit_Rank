@@ -1,4 +1,4 @@
-import { setErrorNotifier, setRenderFn, setScheduleCloudSaveFn, setScheduleRemindersFn } from "./habit/js/core.js";
+import { setErrorNotifier, setRenderFn, setScheduleCloudSaveFn, setScheduleRemindersFn, refreshCurrentDates } from "./habit/js/core.js";
 import { ensureRankDefs } from "./habit/js/svg.js";
 import { initUi } from "./habit/js/ui.js";
 import { initializeFirebase, initSyncListeners, scheduleCloudSave, showSyncError } from "./habit/js/sync.js";
@@ -26,3 +26,11 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
 }
 
 void initializeFirebase();
+
+const checkDayRollover = () => {
+  if (refreshCurrentDates()) render();
+};
+setInterval(checkDayRollover, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkDayRollover();
+});

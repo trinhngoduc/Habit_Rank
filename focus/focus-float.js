@@ -109,11 +109,21 @@ if(isDesktop()){
  setTimeout(()=>desktopSync(true),0);
 }
 const pipOK=()=>isDesktop();
+async function pipOpen(){
+ if(!isDesktop()||DW)return false;
+ desktopSync(true);
+ DW=true;
+ try{
+  const ok=await window.FocusDesktop.openWidget?.();
+  if(ok===false){DW=false;return false}
+ }catch(_){DW=false;return false}
+ renderPomo();
+ return true;
+}
 async function pipToggle(){
  if(!isDesktop())return;
- if(DW){await window.FocusDesktop.closeWidget?.();DW=false}
- else{desktopSync(true);await window.FocusDesktop.openWidget?.();DW=true}
- renderPomo();
+ if(DW){await window.FocusDesktop.closeWidget?.();DW=false;renderPomo()}
+ else await pipOpen();
 }
 function pipRender(){desktopSync(true)}
 function pipTick(){desktopSync()}

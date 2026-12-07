@@ -33,6 +33,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
   <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
    ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
+   ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động mở cửa sổ đồng hồ nổi khi bắt đầu chạy Pomodoro (Focus Desktop)')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}><div class="gl">
    ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
@@ -113,7 +114,7 @@ scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v
 sce:(id,b)=>dpOpen(b,{value:ST.ce||dstr(),clear:false,onPick:v=>{if(v){ST.ce=v;if(ST.cs&&ST.cs>v)ST.cs=v;render()}}}),
 logedit:id=>openLogEdit(id),
 logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
-tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false);if(id==='tkb'&&S.cfg[id])tick(true)},
+tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false);if(id==='tkb'&&S.cfg[id])tick(true);if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
 pskip:()=>pSkip(),
 resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));

@@ -650,12 +650,12 @@ export function initActions() {
   });
 
   // Card list clicks (shared for Hôm nay & Hôm qua)
-  function bindHabitListActions(container, targetDate) {
-    const targetKey = key(targetDate);
-    const isTodayList = targetKey === tk;
-    const dayWord = isTodayList ? "hôm nay" : "hôm qua";
-
+  function bindHabitListActions(container, getTargetDate) {
     container.addEventListener("click", e => {
+      const targetDate = typeof getTargetDate === "function" ? getTargetDate() : getTargetDate;
+      const targetKey = key(targetDate);
+      const isTodayList = targetKey === tk;
+      const dayWord = isTodayList ? "hôm nay" : "hôm qua";
       const t = e.target.closest("button");
       if (!t || t.disabled) return;
       if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
@@ -845,8 +845,8 @@ export function initActions() {
     });
   }
 
-  bindHabitListActions($("list"), today);
-  bindHabitListActions($("yesterdayList"), yesterday);
+  bindHabitListActions($("list"), () => today);
+  bindHabitListActions($("yesterdayList"), () => yesterday);
 
   // Stats tab clicks
   $("stats").addEventListener("click", e => {

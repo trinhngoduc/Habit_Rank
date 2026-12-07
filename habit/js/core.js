@@ -23,14 +23,28 @@ export function isDateKey(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-export const nowTime = new Date();
-export const today = new Date(nowTime);
+export let nowTime = new Date();
+export let today = new Date(nowTime);
 today.setHours(0, 0, 0, 0);
-export const tk = key(today);
-export const yesterday = add(today, -1);
-export const yk = key(yesterday);
-export const week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
+export let tk = key(today);
+export let yesterday = add(today, -1);
+export let yk = key(yesterday);
+export let week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
 export const mondayOf = d => add(d, -((d.getDay() + 6) % 7));
+
+export function refreshCurrentDates(refDate = new Date()) {
+  const nextToday = new Date(refDate);
+  nextToday.setHours(0, 0, 0, 0);
+  const nextTk = key(nextToday);
+  if (nextTk === tk) return false;
+  nowTime = new Date(refDate);
+  today = nextToday;
+  tk = nextTk;
+  yesterday = add(today, -1);
+  yk = key(yesterday);
+  week = Array.from({ length: 7 }, (_, i) => add(today, i - (today.getDay() + 6) % 7));
+  return true;
+}
 export const formatShortDate = k => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
 
 export const FLAME_AT = [1, 7, 30, 90, 180, 360, 720];

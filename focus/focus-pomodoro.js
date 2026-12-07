@@ -2,7 +2,7 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={minrec:5,recp:true,ab:false,af:false,snd:true,vib:true,tkf:false,tkb:true,vol:60},pc=k=>S.cfg[k]??PD[k];
+const PD={minrec:5,recp:true,ab:false,af:false,afloat:false,snd:true,vib:true,tkf:false,tkb:true,vol:60},pc=k=>S.cfg[k]??PD[k];
 if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
 const defBrk=f=>f>=45?10:Math.max(1,Math.min(60,Math.round(f/5)));
 function getPresets(){
@@ -28,7 +28,7 @@ const left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
 const isDirty=()=>P.run||left()<pTotal()||!!P.st;
 let wl=null,ac=null;
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
-function pStart(){pendClose();if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();lock();try{ac=ac||new AudioContext();if(Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave();renderPomo();pSched()}
+function pStart(){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();lock();try{ac=ac||new AudioContext();if(Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave();renderPomo();pSched();if(!wasRun&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}
 function pPause(){P.left=left();P.run=false;unlock();pUnsched();pSave();renderPomo()}
 /* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
 function logS(m,force){if(m<1)return false;const mr=pc('minrec');

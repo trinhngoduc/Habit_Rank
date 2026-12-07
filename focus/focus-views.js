@@ -21,6 +21,7 @@ function bubble(t,solo){const sb=t.sub||[],ps=playState(t.id),curL=listOf(t).id,
  </div>
  <div class="db-f"><button class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button><button data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?`<div class="solo-w"><div class="solo-h">Đang mở · <b>${chip(listOf(t))}${esc(t.t)}</b></div>${bubble(t,true)}</div>`:''};
+const isActiveBlock=b=>{const t=task(b.tid);return !!(t&&!t.done&&!(t.rep&&t.due&&b.day<t.due))};
 
 const ST={rng:'d',off:0,grp:'t',tr:'w',toff:0,cs:'',ce:'',hn:15};
 const V={
@@ -69,8 +70,8 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
 
 cal(){const n0=new Date(),f=new Date(n0.getFullYear(),n0.getMonth()+cm,1),y=f.getFullYear(),m=f.getMonth(),n=new Date(y,m+1,0).getDate(),lead=(f.getDay()+6)%7;let c='';
  for(let i=0;i<lead;i++)c+='<span></span>';
- for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),bl=S.blocks.filter(x=>x.day===k).sort((a,b)=>a.s-b.s),bt=new Set(bl.map(x=>x.tid)),ts=S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)).sort(cmp2),
-  it=[...bl.map(x=>{const t=task(x.tid);if(!t||t.done)return null;const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:`<u>${tfm(x.s)}</u>${esc(t.t)}`}}).filter(Boolean),...ts.map(t=>{const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:esc(t.t)}}),...EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map(x=>({c:'#94a3b8',x:`<u>${tfm(new Date(x.s).getHours()*60+new Date(x.s).getMinutes())}</u>${esc(x.t)}`}))];
+ for(let d=1;d<=n;d++){const k=ds(new Date(y,m,d)),bl=S.blocks.filter(x=>x.day===k&&isActiveBlock(x)).sort((a,b)=>a.s-b.s),bt=new Set(bl.map(x=>x.tid)),ts=S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)).sort(cmp2),
+  it=[...bl.map(x=>{const t=task(x.tid);if(!t)return null;const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:`<u>${tfm(x.s)}</u>${esc(t.t)}`}}).filter(Boolean),...ts.map(t=>{const L=listOf(t);return {c:L.id==='inbox'?PCOL[priOf(t)]:L.c,x:esc(t.t)}}),...EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map(x=>({c:'#94a3b8',x:`<u>${tfm(new Date(x.s).getHours()*60+new Date(x.s).getMinutes())}</u>${esc(x.t)}`}))];
   c+=`<button class="mc ${k===dstr()?'td':''} ${k===day?'on':''}" data-a="cday" data-id="${k}"><b>${d}</b>${it.slice(0,3).map(i=>`<i style="--c:${i.c}">${i.x}</i>`).join('')}${it.length>3?`<s>+${it.length-3}</s>`:''}</button>`}
  const dlTodo=sortGroup(S.tasks.filter(t=>t.due===day&&!t.done));
  const dlDone=S.tasks.filter(t=>t.due===day&&t.done).sort(cmp2);
@@ -91,8 +92,8 @@ matrix(){tmode='matrix';return V.today()},
 plan(){return cmode==='m'?V.cal():V.planDay()},
 
 planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
- const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k);return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${k===td?'td':''}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
- const bs=S.blocks.filter(b=>b.day===day).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
+ const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${k===td?'td':''}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
+ const bs=S.blocks.filter(b=>b.day===day&&isActiveBlock(b)).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
  const todo=sortGroup(S.tasks.filter(t=>!t.done&&t.due===day));
@@ -380,7 +381,7 @@ function render(skip){
    view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&((cmode==='d'&&ptab==='tasks')||cmode==='m'))?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
-   (view==='plan'&&cmode==='d'&&ptab==='tl'&&S.blocks.some(b=>b.day===day))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
+   (view==='plan'&&cmode==='d'&&ptab==='tl'&&S.blocks.some(b=>b.day===day&&isActiveBlock(b)))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
  }
  $('#v').innerHTML=(V[view]||V.plan)();
  const rb=$('#rmb');rb.innerHTML=S.cfg.rm?ic('bell'):ic('bellOff');rb.classList.toggle('on',!!S.cfg.rm);

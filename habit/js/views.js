@@ -1,6 +1,6 @@
 import {
   RANKS, DAYS, RANK_XP, FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
-  SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yesterday, yk, week,
+  SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yesterday, yk, week, mondayOf,
   formatShortDate, bonusTxt, flameTier, slotOf, titleIndexOf, getLevelAt,
   reduceMotion, store, saveLocalState, requestReminders
 } from "./core.js";
@@ -33,7 +33,9 @@ export function card(h, targetDate = today) {
   const safeIcon = escapeHtml(h.icon || "✨");
   const stamp = h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp" title="Rất khó · tương ứng Cao Thủ">CAO THỦ</span>' : "";
 
-  const cells = week.map((d, i) => {
+  const targetMon = mondayOf(targetDate);
+  const cardWeek = isTodayCard ? week : Array.from({ length: 7 }, (_, i) => add(targetMon, i));
+  const cells = cardWeek.map((d, i) => {
     const k = key(d);
     const done = isDone(h, k);
     const skipped = !done && isSkipped(h, k);
