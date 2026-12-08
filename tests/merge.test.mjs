@@ -538,3 +538,110 @@ test('Week Calendar replaces Month Calendar with 7-day timeline columns and mult
   assert.ok(actions.includes('targetDay=day'), 'place() must support target day column in Week Calendar');
 });
 
+test('Quarter actions support list assignment, filtering, sidebar drag-drop, and two-way sync with tasks', () => {
+  const core = read('focus/focus-core.js');
+  const actions = read('focus/focus-actions.js');
+  const quarter = read('focus/focus-quarter.js');
+  const focusCss = read('focus/focus.css');
+
+  assert.ok(actions.includes('syncQ12TaskList') && actions.includes('dragQ12Id'), 'focus-actions.js must support syncing task lists and dragging quarter actions to sidebar lists');
+  assert.ok(focusCss.includes('.q12-ac-list') && focusCss.includes('.q12-dd-al'), 'focus.css must style quarter action list column and dropdown');
+
+  const store = new Map();
+  const toasts = [];
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    document: {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    localStorage: {
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v))
+    },
+    A: {},
+    dstr: () => '2026-12-08',
+    spent: () => 0,
+    save: () => {},
+    render: () => {},
+    toast: (m, t) => toasts.push([m, t]),
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    playState: () => ({ on: false, run: false }),
+    pToggle: () => {},
+    setTimeout,
+    clearTimeout,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    URLSearchParams
+  };
+  vm.runInNewContext(
+    `${core}\n${quarter}\n;this.__out = { S, A, Q12ST, normQ12, q12AssignList, q12ActionsPanelHtml, q12CycleSummary, q12Cur, listOf };`,
+    ctx
+  );
+
+  const { S, A, Q12ST, normQ12, q12AssignList, q12ActionsPanelHtml, q12CycleSummary, q12Cur, listOf } = ctx.__out;
+  S.lists = [
+    { id: 'inbox', n: 'Hộp thư', c: '#4466f2' },
+    { id: 'jp', n: 'Tiếng Nhật', c: '#a855f7' },
+    { id: 'en', n: 'English', c: '#ec4899' }
+  ];
+  S.tasks = [];
+  S.q12 = normQ12({
+    cur: 'c1',
+    cycles: [
+      {
+        id: 'c1',
+        name: 'Quý 4 / 2026',
+        start: '2026-09-28',
+        end: '2027-01-03',
+        goals: [{ id: 'g1', title: 'Đạt 8.5+ các môn', c: '#4466f2', status: 'doing' }],
+        actions: [
+          { id: 'a1', t: 'Ôn Kanji N4', l: 'jp', gid: 'g1', wk: 11, done: false, tid: '' },
+          { id: 'a2', t: 'Luyện nghe TOEIC', gid: 'g1', wk: 11, done: false, tid: '' }
+        ]
+      }
+    ]
+  });
+
+  // Normalized action preserves assigned list and defaults missing list to inbox
+  assert.equal(S.q12.cycles[0].actions[0].l, 'jp');
+  assert.equal(S.q12.cycles[0].actions[1].l, 'inbox');
+
+  // Filtering by list renders only matching actions
+  const cyc = q12Cur();
+  const sm = q12CycleSummary(cyc);
+  Q12ST.listFilter = 'jp';
+  const jpHtml = q12ActionsPanelHtml(cyc, sm);
+  assert.ok(jpHtml.includes('Ôn Kanji N4'), 'List filter should keep matching action');
+  assert.equal(jpHtml.includes('Luyện nghe TOEIC'), false, 'List filter should hide non-matching action');
+
+  Q12ST.listFilter = '__none__';
+  const noneHtml = q12ActionsPanelHtml(cyc, sm);
+  assert.equal(noneHtml.includes('Ôn Kanji N4'), false);
+  assert.ok(noneHtml.includes('Luyện nghe TOEIC'), '__none__ filter should keep inbox actions');
+  Q12ST.listFilter = '';
+
+  // Sending action to Today inherits its list onto the created task
+  A.q12send('a1');
+  const linkedId = S.q12.cycles[0].actions[0].tid;
+  assert.ok(linkedId, 'q12send must link a task ID');
+  const createdTask = S.tasks.find(t => t.id === linkedId);
+  assert.ok(createdTask, 'q12send must push a task into S.tasks');
+  assert.equal(createdTask.l, 'jp', 'Created Today task must inherit action list');
+
+  // Assigning list on quarter action updates linked Today task as well
+  q12AssignList('a1', 'en', true);
+  assert.equal(S.q12.cycles[0].actions[0].l, 'en');
+  assert.equal(createdTask.l, 'en');
+  assert.equal(listOf(S.q12.cycles[0].actions[0]).id, 'en');
+});
+
+

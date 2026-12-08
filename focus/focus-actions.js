@@ -70,17 +70,18 @@ async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used
  if(!r)return;
  if(r.__x){const n=S.tasks.filter(t=>t.l===l.id).length;
   if(!await uiConfirm('Xóa danh sách “'+l.n+'”?',n?n+' việc trong danh sách vẫn giữ lại ở Nhiệm vụ (không gắn danh sách).':'Danh sách đang trống.','Xóa','dg'))return;
-  S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});S.lists=S.lists.filter(x=>x.id!==l.id);if(flt==='l:'+l.id)flt='all';save();render();toast('Đã xóa danh sách “'+l.n+'”','ok');return}
+  S.tasks.forEach(t=>{if(t.l===l.id)t.l='inbox'});if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.l===l.id)a.l='inbox'}));if(typeof Q12ST!=='undefined'){if(Q12ST.listFilter===l.id)Q12ST.listFilter='';if(Q12ST.addListId===l.id)Q12ST.addListId=''}S.lists=S.lists.filter(x=>x.id!==l.id);if(flt==='l:'+l.id)flt='all';save();render();toast('Đã xóa danh sách “'+l.n+'”','ok');return}
  const n=r.n.trim();if(visibleLists().some(x=>x.id!==(l&&l.id)&&x.n.toLowerCase()===n.toLowerCase()))return toast('Đã có danh sách tên “'+n+'”','warn');
  if(l){l.n=n;l.c=r.c;save();render();toast('Đã lưu danh sách','ok')}else{const nid=uid();S.lists.push({id:nid,n,c:r.c});save();A.go('l:'+nid);toast('Đã tạo danh sách “'+n+'”','ok')}}
 function burst(b){for(let i=0;i<9;i++){const p=document.createElement('span'),a=i/9*2*Math.PI+Math.random()*.5,r=17+Math.random()*9;p.className='pt';p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.animationDelay=Math.random()*.06+'s';b.appendChild(p)}}
 async function delTask(id){const t=task(id);if(!t)return;if(!await uiConfirm('Xóa việc này?','“'+t.t+'” và các khối giờ của việc này sẽ bị xóa.','Xóa','dg'))return;
  S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(x=>x.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===id)a.tid=''}));if(sel===id)sel=null;if(P.tid===id&&!P.run){P.tid=null;pSave()}save();render();toast('Đã xóa việc','ok')}
+function syncQ12TaskList(tid,lid){if(!S.q12?.cycles)return;S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===tid)a.l=lid||'inbox'}))}
 function assignList(tid,lid){const t=task(tid);if(!t)return;
- if(!lid||lid==='inbox'){if(listOf(t).id==='inbox')return toast('Việc chưa gắn danh sách nào','info');t.l='inbox';save();render();toast('Đã bỏ khỏi danh sách','ok');return}
+ if(!lid||lid==='inbox'){if(listOf(t).id==='inbox')return toast('Việc chưa gắn danh sách nào','info');t.l='inbox';syncQ12TaskList(tid,'inbox');save();render();toast('Đã bỏ khỏi danh sách','ok');return}
  const L=visibleLists().find(x=>x.id===lid);if(!L)return;
  if(listOf(t).id===lid)return toast('Việc đã nằm trong “'+L.n+'”','info');
- t.l=lid;save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
+ t.l=lid;syncQ12TaskList(tid,lid);save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
 const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;save();render()};
 function setTaskDue(t,newDue){
@@ -291,13 +292,25 @@ document.addEventListener('focusout',e=>{
  if(typeof _pendingRender!=='undefined'&&_pendingRender){setTimeout(()=>{if(_pendingRender&&typeof activeViewField==='function'&&!activeViewField()){_pendingRender=false;render('bg')}},60)}
 });
 let chT=0;document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();clearTimeout(chT);chT=setTimeout(()=>render(true),260)}});
-let dragTid=null;
+let dragTid=null,dragQ12Id=null;
 const clearRowDnd=()=>$$('.dnd-before,.dnd-after').forEach(x=>x.classList.remove('dnd-before','dnd-after'));
 const clearAllDnd=()=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));clearRowDnd();tgPreviewClear()};
-document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c){dragTid=c.dataset.drag;e.dataTransfer.setData('text/plain',dragTid)}});
-document.addEventListener('dragend',()=>{dragTid=null;clearAllDnd()});
+document.addEventListener('dragstart',e=>{
+ const qa=e.target.closest('[data-q12drag]');
+ if(qa){dragQ12Id=qa.dataset.q12drag;dragTid=null;e.dataTransfer.setData('text/plain','q12:'+dragQ12Id);return}
+ const c=e.target.closest('[data-drag]');
+ if(c){dragTid=c.dataset.drag;dragQ12Id=null;e.dataTransfer.setData('text/plain',dragTid)}
+});
+document.addEventListener('dragend',()=>{dragTid=null;dragQ12Id=null;clearAllDnd()});
 const DZ='.wk > button[data-a="day"],.wkc-dh,[data-list]';
 document.addEventListener('dragover',e=>{
+ if(dragQ12Id){
+  const li=e.target.closest('[data-list]');
+  if(li)e.preventDefault();
+  $$('.dnd-over').forEach(x=>{if(x!==li)x.classList.remove('dnd-over')});
+  if(li)li.classList.add('dnd-over');
+  return;
+ }
  const q=e.target.closest('.quad'),w=e.target.closest(DZ),g=e.target.closest('.tg'),rw=e.target.closest('.row[data-drag]'),lst=rw&&rw.closest('.lst[data-grp]');
  const sameGrp=!!(dragTid&&rw&&lst&&rw.dataset.drag!==dragTid&&lst.querySelector(`:scope > .row[data-drag="${dragTid}"]`));
  if(q||w||g||sameGrp)e.preventDefault();
@@ -314,8 +327,16 @@ document.addEventListener('dragleave',e=>{
  const l=e.target.closest('.lst[data-grp]');if(l&&!l.contains(e.relatedTarget))clearRowDnd();
 });
 document.addEventListener('drop',e=>{
+ const raw=e.dataTransfer.getData('text/plain');
+ const q12Id=dragQ12Id||(raw&&raw.startsWith('q12:')?raw.slice(4):'');
+ if(q12Id){
+  const li=e.target.closest('[data-list]');
+  clearAllDnd();dragQ12Id=null;dragTid=null;
+  if(li&&typeof q12AssignList==='function'){e.preventDefault();q12AssignList(q12Id,li.dataset.list)}
+  return;
+ }
  const rw=e.target.closest('.row[data-drag]'),lst=rw&&rw.closest('.lst[data-grp]'),rc=rw&&rw.getBoundingClientRect(),after=rc?e.clientY>rc.top+rc.height/2:false;
- const id=e.dataTransfer.getData('text/plain')||dragTid,t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);
+ const id=raw||dragTid,t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);
  clearAllDnd();dragTid=null;if(!t)return;e.preventDefault();
  if(q){applyQuad(t,+q.dataset.q);save();render()}
  else if(g)place(id,minOf(e,g),g.dataset.day);

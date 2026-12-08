@@ -15,9 +15,11 @@ const Q12ST = {
  histOpenId: '',    // cycle id đang mở xem chi tiết trong Lịch sử quý
  wkFilter: 0,
  goalFilter: '',
+ listFilter: '',
  doneFilter: 'all',
  search: '',
  addGoalId: '',
+ addListId: '',
  addWeek: 0
 };
 
@@ -345,18 +347,26 @@ function q12GoalsPanelHtml(cycle, sm) {
 
 function q12ActionsPanelHtml(cycle, sm) {
  const wkCount = sm.wkCount;
+ const lists = visibleLists();
+ const listMap = new Map(lists.map(l => [l.id, l]));
  const defaultAddWk = Math.min(wkCount, Q12ST.addWeek || Q12ST.wkFilter || sm.curWk || 1);
  const defaultAddGid = (Q12ST.addGoalId && cycle.goals.some(g => g.id === Q12ST.addGoalId))
   ? Q12ST.addGoalId
   : (Q12ST.goalFilter && cycle.goals.some(g => g.id === Q12ST.goalFilter) ? Q12ST.goalFilter : (cycle.goals[0]?.id || ''));
+ const defaultAddLid = (Q12ST.addListId && listMap.has(Q12ST.addListId))
+  ? Q12ST.addListId
+  : (Q12ST.listFilter && Q12ST.listFilter !== '__none__' && listMap.has(Q12ST.listFilter) ? Q12ST.listFilter : '');
 
  const goalMap = new Map(cycle.goals.map(g => [g.id, g]));
  const q = Q12ST.search.trim().toLowerCase();
 
  const filtered = cycle.actions.filter(a => {
+  const aLid = listOf(a).id;
   if (Q12ST.wkFilter && a.wk !== Q12ST.wkFilter) return false;
   if (Q12ST.goalFilter === '__none__' && a.gid) return false;
   if (Q12ST.goalFilter && Q12ST.goalFilter !== '__none__' && a.gid !== Q12ST.goalFilter) return false;
+  if (Q12ST.listFilter === '__none__' && aLid !== 'inbox') return false;
+  if (Q12ST.listFilter && Q12ST.listFilter !== '__none__' && aLid !== Q12ST.listFilter) return false;
   if (Q12ST.doneFilter === 'todo' && a.done) return false;
   if (Q12ST.doneFilter === 'done' && !a.done) return false;
   if (q && !a.t.toLowerCase().includes(q)) return false;
@@ -364,10 +374,16 @@ function q12ActionsPanelHtml(cycle, sm) {
  }).sort((a, b) => (a.done - b.done) || (a.wk - b.wk));
 
  const goalBadge = g => `${g.icon ? esc(g.icon) + ' ' : `<b class="ldot" style="background:${esc(g.c)}"></b>`}${esc(g.title)}`;
+ const listBadge = l => `<b class="ldot" style="background:${esc(l.c)}"></b>${esc(l.n)}`;
  const goalFilterOpts = [
   ['', 'Tất cả mục tiêu'],
   ...cycle.goals.map(g => [g.id, goalBadge(g)]),
   ['__none__', 'Chưa gắn mục tiêu']
+ ];
+ const listFilterOpts = [
+  ['', 'Tất cả danh sách'],
+  ...lists.map(l => [l.id, listBadge(l)]),
+  ['__none__', 'Chưa gắn danh sách']
  ];
  const wkFilterOpts = [
   ['0', `Tất cả ${wkCount} tuần`],
@@ -380,10 +396,15 @@ function q12ActionsPanelHtml(cycle, sm) {
   ['', 'Không gắn mục tiêu'],
   ...cycle.goals.map(g => [g.id, goalBadge(g)])
  ];
+ const addListOpts = [
+  ['', 'Không gắn danh sách'],
+  ...lists.map(l => [l.id, listBadge(l)])
+ ];
  const addWkOpts = [...Array(wkCount)].map((_, i) => [String(i + 1), `Tuần ${i + 1}`]);
 
  const rowsHtml = filtered.map(a => {
   const g = a.gid ? goalMap.get(a.gid) : null;
+  const al = listOf(a);
   const linkedTask = a.tid ? task(a.tid) : null;
   const ps = linkedTask && typeof playState === 'function' ? playState(linkedTask.id) : null;
   const mins = a.tid ? spent(a.tid) : 0;
@@ -391,13 +412,20 @@ function q12ActionsPanelHtml(cycle, sm) {
    ['', 'Chưa gắn mục tiêu'],
    ...cycle.goals.map(x => [x.id, goalBadge(x)])
   ];
-  return `<div class="q12-ar ${a.done ? 'done' : ''}" data-aid="${a.id}">
+  const rowListOpts = [
+   ['', 'Không gắn danh sách'],
+   ...lists.map(l => [l.id, listBadge(l)])
+  ];
+  return `<div class="q12-ar ${a.done ? 'done' : ''}" data-aid="${a.id}" draggable="true" data-q12drag="${a.id}">
    <div class="q12-ac-main">
     <button type="button" class="ck p1 ${a.done ? 'dn' : ''}" data-a="q12ack" data-id="${a.id}" aria-label="Hoàn thành"></button>
     <div class="q12-at-wrap">
      <button type="button" class="q12-at" data-a="q12aedit" data-id="${a.id}" title="Chạm để sửa">${esc(a.t)}</button>
      ${mins > 0 ? `<small class="q12-afoc">${fmt(mins)} đã tập trung</small>` : ''}
     </div>
+   </div>
+   <div class="q12-ac-list">
+    ${dd({ key: `q12al:${a.id}`, val: al.id === 'inbox' ? '' : al.id, ph: 'Danh sách', cls: 'q12-dd-al', opts: rowListOpts })}
    </div>
    <div class="q12-ac-goal">
     ${dd({ key: `q12ag:${a.id}`, val: g ? g.id : '', ph: 'Chọn mục tiêu', cls: 'q12-dd-ag', opts: rowGoalOpts })}
@@ -420,7 +448,10 @@ function q12ActionsPanelHtml(cycle, sm) {
  if (Q12ST.goalFilter) {
   scopeParts.push(Q12ST.goalFilter === '__none__' ? 'Chưa gắn mục tiêu' : (goalMap.get(Q12ST.goalFilter)?.title || 'Mục tiêu'));
  }
- const hasAnyFilter = !!(Q12ST.wkFilter || Q12ST.goalFilter || Q12ST.doneFilter !== 'all' || Q12ST.search.trim());
+ if (Q12ST.listFilter) {
+  scopeParts.push(Q12ST.listFilter === '__none__' ? 'Chưa gắn danh sách' : (listMap.get(Q12ST.listFilter)?.n || 'Danh sách'));
+ }
+ const hasAnyFilter = !!(Q12ST.wkFilter || Q12ST.goalFilter || Q12ST.listFilter || Q12ST.doneFilter !== 'all' || Q12ST.search.trim());
 
  return `<section class="card q12-actions-panel">
   <div class="q12-sec-h">
@@ -439,6 +470,7 @@ function q12ActionsPanelHtml(cycle, sm) {
   </div>
 
   <div class="q12-fbar">
+   ${dd({ key: 'q12fldd', val: Q12ST.listFilter, cls: 'q12-dd-fl', opts: listFilterOpts })}
    ${dd({ key: 'q12fgdd', val: Q12ST.goalFilter, cls: 'q12-dd-fg', opts: goalFilterOpts })}
    ${dd({ key: 'q12fwdd', val: String(Q12ST.wkFilter), cls: 'q12-dd-fw', opts: wkFilterOpts })}
    <div class="q12-srch">${ic('search')}<input id="q12-search" autocomplete="off" value="${esc(Q12ST.search)}" placeholder="Tìm hành động…"></div>
@@ -447,6 +479,7 @@ function q12ActionsPanelHtml(cycle, sm) {
   <div class="q12-qadd">
    <div class="add q12-qadd-inp">${ic('plus', 'add-ic')}<input id="q12-add-inp" autocomplete="off" placeholder="Thêm hành động tuần, nhấn Enter…" enterkeyhint="done"></div>
    <div class="q12-qadd-meta">
+    ${dd({ key: 'q12addl', val: defaultAddLid, ph: 'Danh sách', cls: 'q12-dd-addl', opts: addListOpts })}
     ${dd({ key: 'q12addg', val: defaultAddGid, ph: 'Mục tiêu', cls: 'q12-dd-addg', opts: addGoalOpts })}
     ${dd({ key: 'q12addw', val: String(defaultAddWk), cls: 'q12-dd-addw', opts: addWkOpts })}
     <button type="button" class="pri q12-add-btn" data-a="q12aadd">Thêm</button>
@@ -456,6 +489,7 @@ function q12ActionsPanelHtml(cycle, sm) {
   ${filtered.length ? `<div class="q12-atbl">
    <div class="q12-ah">
     <span>Hành động</span>
+    <span>Danh sách</span>
     <span>Mục tiêu</span>
     <span>Tuần</span>
     <span></span>
@@ -543,7 +577,7 @@ function q12HistoryDetailHtml(cycle) {
     const g = a.gid ? goalMap.get(a.gid) : null;
     return `<li class="${a.done ? 'done' : ''}">
      <span class="q12-hd-dot">${a.done ? '✓' : '○'}</span>
-     <span class="q12-hd-at">${esc(a.t)}</span>
+     <span class="q12-hd-at">${chip(listOf(a))}${esc(a.t)}</span>
      ${g ? `<small>${esc(g.icon || '')} ${esc(g.title)}</small>` : ''}
     </li>`;
    }).join('')}</ul>
@@ -687,6 +721,9 @@ function q12Render() {
  if (Q12ST.addWeek > sm.wkCount) Q12ST.addWeek = 0;
  if (Q12ST.goalFilter && Q12ST.goalFilter !== '__none__' && !cycle.goals.some(g => g.id === Q12ST.goalFilter)) {
   Q12ST.goalFilter = '';
+ }
+ if (Q12ST.listFilter && Q12ST.listFilter !== '__none__' && !visibleLists().some(l => l.id === Q12ST.listFilter)) {
+  Q12ST.listFilter = '';
  }
 
  if (Q12ST.tab === 'history') {
@@ -877,10 +914,33 @@ function q12ReviewModal(cid, closeMode) {
  $('#q12-rform textarea[name="win"]')?.focus();
 }
 
+function q12AssignList(aid, lid, silent = false) {
+ const cycle = q12Cur();
+ const a = cycle.actions.find(x => x.id === aid);
+ if (!a) return;
+ if (!lid || lid === 'inbox') {
+  if (listOf(a).id === 'inbox') { if (!silent) toast('Hành động chưa gắn danh sách nào', 'info'); return; }
+  a.l = 'inbox';
+  if (a.tid) { const tk = task(a.tid); if (tk) tk.l = 'inbox'; }
+  save(); render();
+  if (!silent) toast('Đã bỏ khỏi danh sách', 'ok');
+  return;
+ }
+ const L = visibleLists().find(x => x.id === lid);
+ if (!L) return;
+ if (listOf(a).id === lid) { if (!silent) toast('Hành động đã nằm trong “' + L.n + '”', 'info'); return; }
+ a.l = lid;
+ if (a.tid) { const tk = task(a.tid); if (tk) tk.l = lid; }
+ save(); render();
+ if (!silent) toast('Đã chuyển vào “' + L.n + '”', 'ok');
+}
+
 function q12ActionModal(aid) {
  const cycle = q12Cur();
  const a = cycle.actions.find(x => x.id === aid);
  if (!a) return;
+ const lCur = listOf(a).id === 'inbox' ? '' : listOf(a).id;
+ const lOpts = [['', 'Không gắn danh sách'], ...visibleLists().map(l => [l.id, `<b class="ldot" style="background:${esc(l.c)}"></b>${esc(l.n)}`])];
  const gOpts = [['', 'Không gắn mục tiêu'], ...cycle.goals.map(g => [g.id, `${g.icon ? esc(g.icon) + ' ' : `<b class="ldot" style="background:${esc(g.c)}"></b>`}${esc(g.title)}`])];
  const wkCount = q12WeekCount(cycle);
  const wOpts = [...Array(wkCount)].map((_, i) => {
@@ -895,6 +955,10 @@ function q12ActionModal(aid) {
   </div>
   <label>Tên hành động
    <input type="text" name="t" value="${esc(a.t)}" required maxlength="180">
+  </label>
+  <label>Danh sách
+   ${dd({ key: 'q12am_l', val: lCur, ph: 'Không gắn danh sách', opts: lOpts })}
+   <input type="hidden" name="l" value="${esc(lCur)}">
   </label>
   <label>Mục tiêu quý
    ${dd({ key: 'q12am_g', val: a.gid || '', ph: 'Không gắn mục tiêu', opts: gOpts })}
@@ -926,7 +990,11 @@ function q12AddActionFromBar() {
  const gid = (Q12ST.addGoalId && cycle.goals.some(g => g.id === Q12ST.addGoalId))
   ? Q12ST.addGoalId
   : (Q12ST.goalFilter && Q12ST.goalFilter !== '__none__' && cycle.goals.some(g => g.id === Q12ST.goalFilter) ? Q12ST.goalFilter : (cycle.goals[0]?.id || ''));
- cycle.actions.push({ id: uid(), t: val, gid, wk, done: false, tid: '' });
+ const lists = visibleLists();
+ const lid = (Q12ST.addListId && lists.some(l => l.id === Q12ST.addListId))
+  ? Q12ST.addListId
+  : (Q12ST.listFilter && Q12ST.listFilter !== '__none__' && lists.some(l => l.id === Q12ST.listFilter) ? Q12ST.listFilter : 'inbox');
+ cycle.actions.push({ id: uid(), t: val, l: lid, gid, wk, done: false, tid: '' });
  if (Q12ST.doneFilter === 'done') Q12ST.doneFilter = 'all';
  inp.value = '';
  save();
@@ -940,7 +1008,13 @@ function q12OnDropdown(k, id, d, b) {
   S.q12.cur = id;
   Q12ST.wkFilter = 0;
   Q12ST.goalFilter = '';
+  Q12ST.listFilter = '';
   save(); render(); return true;
+ }
+ if (k === 'q12fldd') {
+  Q12ST.listFilter = id;
+  Q12ST.addListId = id && id !== '__none__' ? id : '';
+  render(); return true;
  }
  if (k === 'q12fgdd') {
   Q12ST.goalFilter = id;
@@ -948,6 +1022,10 @@ function q12OnDropdown(k, id, d, b) {
  }
  if (k === 'q12fwdd') {
   Q12ST.wkFilter = +id || 0;
+  render(); return true;
+ }
+ if (k === 'q12addl') {
+  Q12ST.addListId = id;
   render(); return true;
  }
  if (k === 'q12addg') {
@@ -958,10 +1036,10 @@ function q12OnDropdown(k, id, d, b) {
   Q12ST.addWeek = +id || 1;
   render(); return true;
  }
- if (k === 'q12gm_st' || k === 'q12am_g' || k === 'q12am_w') {
+ if (k === 'q12gm_st' || k === 'q12am_l' || k === 'q12am_g' || k === 'q12am_w') {
   const fm = d.closest('form');
   if (!fm) return true;
-  const name = k === 'q12gm_st' ? 'status' : k === 'q12am_g' ? 'gid' : 'wk';
+  const name = k === 'q12gm_st' ? 'status' : k === 'q12am_l' ? 'l' : k === 'q12am_g' ? 'gid' : 'wk';
   const inp = fm.querySelector(`input[name="${name}"]`);
   const btn = d.querySelector('.dd-b'), sp = btn?.querySelector('span');
   if (inp) inp.value = id;
@@ -978,6 +1056,11 @@ function q12OnDropdown(k, id, d, b) {
   const gid = k.slice(6);
   const g = cycle.goals.find(x => x.id === gid);
   if (g) { g.status = id; save(); render(); }
+  return true;
+ }
+ if (k.startsWith('q12al:')) {
+  const aid = k.slice(6);
+  q12AssignList(aid, id || 'inbox', true);
   return true;
  }
  if (k.startsWith('q12ag:')) {
@@ -1003,7 +1086,7 @@ async function q12DeleteCycle(cid) {
  S.q12.cycles = S.q12.cycles.filter(c => c.id !== cycle.id);
  if (S.q12.cur === cycle.id) S.q12.cur = S.q12.cycles[0].id;
  if (Q12ST.histOpenId === cycle.id) Q12ST.histOpenId = '';
- Q12ST.wkFilter = 0; Q12ST.goalFilter = '';
+ Q12ST.wkFilter = 0; Q12ST.goalFilter = ''; Q12ST.listFilter = ''; Q12ST.addListId = '';
  $('#dl').open && $('#dl').close();
  save(); render(); toast('Đã xóa chu kỳ', 'ok');
 }
@@ -1018,6 +1101,8 @@ Object.assign(A, {
   Q12ST.tab = 'exec';
   Q12ST.wkFilter = 0;
   Q12ST.goalFilter = '';
+  Q12ST.listFilter = '';
+  Q12ST.addListId = '';
   save(); render();
  },
  q12togarch: id => {
@@ -1064,7 +1149,7 @@ Object.assign(A, {
   render();
  },
  q12fd: id => { Q12ST.doneFilter = id || 'all'; render(); },
- q12fclr: () => { Q12ST.wkFilter = 0; Q12ST.goalFilter = ''; Q12ST.addWeek = 0; Q12ST.addGoalId = ''; Q12ST.doneFilter = 'all'; Q12ST.search = ''; render(); },
+ q12fclr: () => { Q12ST.wkFilter = 0; Q12ST.goalFilter = ''; Q12ST.listFilter = ''; Q12ST.addWeek = 0; Q12ST.addGoalId = ''; Q12ST.addListId = ''; Q12ST.doneFilter = 'all'; Q12ST.search = ''; render(); },
  q12aadd: () => q12AddActionFromBar(),
  q12aedit: id => q12ActionModal(id),
  q12ack: (id, b) => {
@@ -1105,11 +1190,12 @@ Object.assign(A, {
    return;
   }
   const g = a.gid ? cycle.goals.find(x => x.id === a.gid) : null;
+  const aLid = listOf(a).id;
   t = {
    id: uid(),
    t: a.t,
    done: !!a.done,
-   l: 'inbox',
+   l: aLid !== 'inbox' ? aLid : 'inbox',
    p: 2,
    imp: true,
    u: false,
@@ -1258,8 +1344,10 @@ document.addEventListener('submit', e => {
    Q12ST.tab = 'exec';
    Q12ST.wkFilter = 0;
    Q12ST.goalFilter = '';
+   Q12ST.listFilter = '';
    Q12ST.addWeek = 0;
    Q12ST.addGoalId = '';
+   Q12ST.addListId = '';
    toast(`Đã tạo “${name}”`, 'ok');
   } else {
    cur.name = name;
@@ -1300,7 +1388,7 @@ document.addEventListener('submit', e => {
     });
    }
    const newActions = carryOver
-    ? cycle.actions.filter(a => !a.done).map(a => ({ id: uid(), t: a.t, gid: gidMap.get(a.gid) || '', wk: 1, done: false, tid: '' }))
+    ? cycle.actions.filter(a => !a.done).map(a => ({ id: uid(), t: a.t, l: a.l || 'inbox', gid: gidMap.get(a.gid) || '', wk: 1, done: false, tid: '' }))
     : [];
    const ncid = uid();
    S.q12.cycles.push({
@@ -1313,8 +1401,10 @@ document.addEventListener('submit', e => {
    Q12ST.tab = 'exec';
    Q12ST.wkFilter = 0;
    Q12ST.goalFilter = '';
+   Q12ST.listFilter = '';
    Q12ST.addWeek = 0;
    Q12ST.addGoalId = '';
+   Q12ST.addListId = '';
    toast(`Đã lưu trữ “${cycle.name}” & mở “${nextName}”`, 'ok');
   } else {
    toast('Đã lưu tổng kết quý', 'ok');
@@ -1328,12 +1418,14 @@ document.addEventListener('submit', e => {
   if (!a) return;
   const t = String(fd.get('t') || '').trim();
   if (!t) return;
+  const lid = String(fd.get('l') || '').trim() || 'inbox';
   a.t = t;
+  a.l = lid;
   a.gid = String(fd.get('gid') || '');
   a.wk = Math.max(1, Math.min(q12WeekCount(cycle), +fd.get('wk') || a.wk));
   if (a.tid) {
    const tk = task(a.tid);
-   if (tk) tk.t = t;
+   if (tk) { tk.t = t; tk.l = lid; }
   }
   $('#dl').close(); save(); render(); toast('Đã cập nhật hành động', 'ok');
  }
