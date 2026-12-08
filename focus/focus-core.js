@@ -69,9 +69,20 @@ const dd=o=>{const cur=o.opts.find(x=>String(x[0])===String(o.val)),lb=cur&&cur[
  return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
 const KEY='focus-v1',SYNC_KEY=KEY+'-sync';let CFG=null;
-const q12QuarterBounds=(y,q)=>{const yr=Math.max(2000,Math.min(2100,+y||new Date().getFullYear())),qn=Math.max(1,Math.min(4,+q||1)),sm=(qn-1)*3;return{y:yr,q:qn,start:ds(new Date(yr,sm,1)),end:ds(new Date(yr,sm+3,0)),name:`Quý ${qn} / ${yr}`}};
-const q12CalQuarter=ymd=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(ymd||'')?toD(ymd):new Date();return q12QuarterBounds(d.getFullYear(),Math.floor(d.getMonth()/3)+1)};
+const q12WeekMonday=d=>{const x=typeof d==='string'?toD(d):new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const q12QuarterBounds=(y,q)=>{
+ const yr=Math.max(2000,Math.min(2100,+y||new Date().getFullYear())),qn=Math.max(1,Math.min(4,+q||1)),sm=(qn-1)*3;
+ const calS=new Date(yr,sm,1),calE=new Date(yr,sm+3,0);
+ const firstMon=q12WeekMonday(calS),thu1=new Date(firstMon);thu1.setDate(thu1.getDate()+3);
+ if(thu1<calS)firstMon.setDate(firstMon.getDate()+7);
+ const lastMon=q12WeekMonday(calE),thu2=new Date(lastMon);thu2.setDate(thu2.getDate()+3);
+ if(thu2>calE)lastMon.setDate(lastMon.getDate()-7);
+ const lastSun=new Date(lastMon);lastSun.setDate(lastSun.getDate()+6);
+ return{y:yr,q:qn,start:ds(firstMon),end:ds(lastSun),name:`Quý ${qn} / ${yr}`};
+};
+const q12CalQuarter=ymd=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(ymd||'')?toD(ymd):new Date();const mon=q12WeekMonday(d),thu=new Date(mon);thu.setDate(thu.getDate()+3);return q12QuarterBounds(thu.getFullYear(),Math.floor(thu.getMonth()/3)+1)};
 const q12AutoName=ymd=>q12CalQuarter(ymd).name;
+const q12LegacyStdMatch=(s,e)=>{const m=/^(\d{4})-(01|04|07|10)-01$/.exec(s||'');if(!m)return null;const yr=+m[1],qn=({'01':1,'04':2,'07':3,'10':4})[m[2]],le=ds(new Date(yr,qn*3,0));return(!e||e===le)?q12QuarterBounds(yr,qn):null};
 const normQ12=q=>{
  const raw=q&&typeof q==='object'?q:{};
  const curQ=q12CalQuarter();
@@ -80,12 +91,16 @@ const normQ12=q=>{
   if(isBlankLegacy){
    return {id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:c?.status==='archived'?'archived':'active',closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]};
   }
-  const start=/^\d{4}-\d{2}-\d{2}$/.test(c?.start||'')?c.start:curQ.start;
+  const rawStart=/^\d{4}-\d{2}-\d{2}$/.test(c?.start||'')?c.start:curQ.start;
+  const rawEnd=/^\d{4}-\d{2}-\d{2}$/.test(c?.end||'')?c.end:'';
+  const legacyUp=q12LegacyStdMatch(rawStart,rawEnd);
+  const start=legacyUp?legacyUp.start:rawStart;
+  const end=legacyUp?legacyUp.end:rawEnd;
   return {
    id:String(c?.id||'c'+(i+1)),
    name:String(c?.name||q12AutoName(start)),
    start,
-   end:/^\d{4}-\d{2}-\d{2}$/.test(c?.end||'')?c.end:'',
+   end,
    status:c?.status==='archived'?'archived':'active',
    closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',
    review:{win:String(c?.review?.win||''),lesson:String(c?.review?.lesson||''),nextFocus:String(c?.review?.nextFocus||'')},

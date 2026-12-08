@@ -3349,8 +3349,16 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-wcell.tone-pri .q12-wbar i { background: var(--pri); }
 .q12-wcell.tone-warn .q12-wbar i { background: #f59e0b; }
 .q12-wc-bot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
   font-size: 11px;
   color: var(--mut);
+}
+.q12-wc-d {
+  font-size: 10px;
+  opacity: .78;
 }
 
 /* --- Không gian thực thi 2 cột (Trái: Mục tiêu trọng tâm · Phải: Hành động) --- */
