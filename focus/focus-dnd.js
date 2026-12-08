@@ -7,7 +7,7 @@
 let D=null,dsup=0;
 const DSNAP=15,DHOLD=260,DMV=5;
 const dsn=m=>Math.round(m/DSNAP)*DSNAP;
-const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"]'),mc:e.closest('.mc'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('[data-list]'),rw:e.closest('.row[data-drag]')}};
+const dtgt=(x,y)=>{const e=document.elementFromPoint(x,y);if(!e)return{};return{wk:e.closest('.wk > button[data-a="day"], .wkc-dh'),q:e.closest('.quad'),tg:e.closest('.tg'),li:e.closest('[data-list]'),rw:e.closest('.row[data-drag]')}};
 const dclr=()=>$$('.dnd-over,.dnd-before,.dnd-after').forEach(x=>x.classList.remove('dnd-over','dnd-before','dnd-after'));
 const hm=m=>pad(m/60|0)+':'+pad(m%60);
 
@@ -27,11 +27,12 @@ function dbegin(){
 function dupd(){
  if(!D||!D.on)return;dclr();const T=dtgt(D.x,D.y);
  if(D.ghost)D.ghost.style.transform=`translate(${D.x+14}px,${D.y+14}px)`;
- const over=T.wk||T.mc||(D.k==='task'?(T.q||T.li):null);if(over)over.classList.add('dnd-over');
+ const colHover=D.k==='blk'&&T.tg&&T.tg.dataset.day&&T.tg.dataset.day!==D.b.day?T.tg:null;
+ const over=T.wk||colHover||(D.k==='task'?(T.q||T.li):null);if(over)over.classList.add('dnd-over');
  const dy=(D.y-D.y0)+((D.wrap?D.wrap.scrollTop:0)-D.sc0);
  if(D.k==='blk'){
   D.ns=Math.max(0,Math.min(1440-D.d0,dsn(D.s0+dy)));
-  if(!T.wk){D.el.style.top=D.ns+'px';D.el.style.opacity='';const sm=D.el.querySelector('small');if(sm)sm.textContent=hm(D.ns)+'–'+hm(D.ns+D.d0)}
+  if(!T.wk){D.el.style.top=D.ns+'px';D.el.style.opacity=colHover?'.7':'';const sm=D.el.querySelector('small');if(sm)sm.textContent=hm(D.ns)+'–'+hm(D.ns+D.d0)}
   else D.el.style.opacity='.45';
  }else if(D.k==='top'){
   D.ns=Math.max(0,Math.min(D.s0+D.d0-15,dsn(D.s0+dy)));D.nd=D.s0+D.d0-D.ns;
@@ -60,16 +61,16 @@ function dend(cancel){
  if(cancel){render(true);return}
  const T=dtgt(d.x,d.y);let ch=false;
  if(d.k==='blk'){
-  if(T.wk&&T.wk.dataset.id!==d.b.day){const oldDay=d.b.day,newDay=T.wk.dataset.id;d.b.day=newDay;const bt=task(d.b.tid);if(bt&&!bt.rep&&bt.due===oldDay&&!S.blocks.some(x=>x.id!==d.b.id&&x.tid===bt.id&&x.day===oldDay))bt.due=newDay;ch=true}
-  else if(!T.wk&&d.ns!==d.s0){d.b.s=d.ns;ch=true}
+  const targetDay=(T.wk&&T.wk.dataset.id)||(T.tg&&T.tg.dataset.day)||'';
+  if(targetDay&&targetDay!==d.b.day){const oldDay=d.b.day,newDay=targetDay;d.b.day=newDay;const bt=task(d.b.tid);if(bt&&!bt.rep&&bt.due===oldDay&&!S.blocks.some(x=>x.id!==d.b.id&&x.tid===bt.id&&x.day===oldDay))bt.due=newDay;ch=true}
+  if(!T.wk&&d.ns!==d.s0){d.b.s=d.ns;ch=true}
   if(ch)d.b.mu=Date.now();
  }else if(d.k==='top'){
   if(d.ns!==d.s0||d.nd!==d.d0){d.b.s=d.ns;d.b.d=d.nd;d.b.mu=Date.now();ch=true}
  }else{
   const t=task(d.id);if(!t){render(true);return}
-  if(T.tg){const r=T.tg.getBoundingClientRect();place(d.id,d.y-r.top);return}
+  if(T.tg){const r=T.tg.getBoundingClientRect();place(d.id,d.y-r.top,T.tg.dataset.day);return}
   if(T.wk){setTaskDue(t,T.wk.dataset.id);ch=true}
-  else if(T.mc){setTaskDue(t,T.mc.dataset.id);ch=true}
   else if(T.li){assignList(d.id,T.li.dataset.list);return}
   else if(T.q){applyQuad(t,+T.q.dataset.q);ch=true}
   else if(d.ins){reorderInGroup(d.id,d.ins.dst,d.ins.after,d.lst);return}

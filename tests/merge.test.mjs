@@ -476,3 +476,58 @@ test('Android APK project contains manifest, bridge, minimal overlay service, an
   assert.ok(overlayXml.includes('floatingTime'));
   assert.equal(overlayXml.includes('<Button'), false, 'Floating timer overlay must remain time-only with zero buttons');
 });
+
+test('Week Calendar replaces Month Calendar with 7-day timeline columns and multi-day scheduling', () => {
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const focusCss = read('focus/focus.css');
+
+  assert.equal(/\bcal\(\)\{/.test(views), false, 'Legacy Month calendar V.cal() must be removed');
+  assert.equal(views.includes('data-id="m">Tháng'), false, 'Month switcher button must be replaced');
+  assert.ok(views.includes('data-id="w">Tuần') || views.includes('data-id="w" class="on">Tuần'), 'Tuần switcher button must exist');
+  assert.equal(focusCss.includes('.cmg'), false, 'Month grid CSS must be removed');
+  assert.ok(focusCss.includes('.wkc-card'), 'Week Calendar CSS must exist');
+
+  const core = read('focus/focus-core.js');
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    EXT: [
+      { t: 'Họp giao ban', s: new Date('2026-12-08T08:00:00').getTime(), e: new Date('2026-12-08T09:00:00').getTime(), ad: false },
+      { t: 'Sự kiện cả ngày', s: new Date('2026-12-10T00:00:00').getTime(), e: new Date('2026-12-11T00:00:00').getTime(), ad: true }
+    ],
+    ST: {},
+    dstr: () => '2026-12-08',
+    playState: () => ({ on: false, run: false, title: '', label: 'Tập trung' }),
+    pmFull: () => '',
+    q12Render: () => '',
+    extDay: () => '',
+    title: () => 'Lịch',
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    setTimeout,
+    clearTimeout,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    URLSearchParams
+  };
+
+  vm.runInNewContext(`${core}\n${views}\n;day='2026-12-08';cmode='w';S.tasks=[{id:'t1',t:'Hóa Đại Cương',done:false,l:'l1',p:3,due:'2026-12-08',est:120},{id:'t2',t:'Ngủ trưa',done:false,l:'inbox',p:0,due:'2026-12-09',est:30}];S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Đại cương',c:'#ef4444'}];S.blocks=[{id:'b1',tid:'t1',day:'2026-12-08',s:450,d:120}];this.__html=V.plan();this.__planDay=V.planDay();`, ctx);
+
+  assert.ok(ctx.__planDay.includes('data-id="w">Tuần'), 'Day view toggle must switch to Tuần');
+  assert.ok(ctx.__html.includes('wkc-card'), 'V.plan() in week mode must render Week Calendar card');
+  assert.ok(ctx.__html.includes('data-day="2026-12-07"') && ctx.__html.includes('data-day="2026-12-13"'), 'Week Calendar must span Mon 2026-12-07 through Sun 2026-12-13');
+  assert.ok(ctx.__html.includes('Hóa Đại Cương'), 'Week Calendar must render scheduled block');
+  assert.ok(ctx.__html.includes('Họp giao ban'), 'Week Calendar must render timed Google Calendar events');
+  assert.ok(ctx.__html.includes('wkc-allday') && ctx.__html.includes('Ngủ trưa') && ctx.__html.includes('Sự kiện cả ngày'), 'Week Calendar must show untimed due tasks and all-day events in all-day strip');
+  assert.ok(actions.includes('targetDay=day'), 'place() must support target day column in Week Calendar');
+});
+

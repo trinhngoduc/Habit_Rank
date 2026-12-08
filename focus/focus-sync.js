@@ -272,7 +272,7 @@ navigator.serviceWorker?.register(_swPath,{updateViaCache:'none'}).catch(()=>{})
 
 /* Thanh thời gian hiện tại + qua ngày: tự cập nhật mỗi 15 giây, không cần tải lại */
 let lastDay=dstr();
-function tickClock(){const n=new Date(),el=$('.tl .now');if(el)el.style.top=(n.getHours()*60+n.getMinutes())+'px';
+function tickClock(){const n=new Date(),m=n.getHours()*60+n.getMinutes();$$('.tl .now, .wkc-now').forEach(el=>el.style.top=m+'px');
  if(dstr()!==lastDay){const was=day===lastDay;lastDay=dstr();if(was)day=lastDay;setDt();render('bg')}}
 setInterval(tickClock,15000);
 document.addEventListener('visibilitychange',()=>{

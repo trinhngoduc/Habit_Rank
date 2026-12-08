@@ -82,7 +82,7 @@ function assignList(tid,lid){const t=task(tid);if(!t)return;
  if(listOf(t).id===lid)return toast('Việc đã nằm trong “'+L.n+'”','info');
  t.l=lid;save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
-const place=(tid,m)=>{const t=task(tid);if(!t)return;const dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;save();render()};
+const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;save();render()};
 function setTaskDue(t,newDue){
  if(!t)return;
  const oldDue=t.due||'';
@@ -161,7 +161,7 @@ ck:(id,b)=>{const t=task(id);if(!t)return;
  setTimeout(apply,560)},
 pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>{const t=task(sel),x=t&&t.sub&&t.sub[+id];if(!x)return;x.d=!x.d;sortSubtasks(t);save();render()},sd:id=>{task(sel).sub.splice(+id,1);save();render()},
 rmv:()=>delTask(sel),
-cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id;render()},
+cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id==='w'||id==='m'?'w':'d';if(typeof _tlS!=='undefined')_tlS=null;render()},
 play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)return;
  const same=P.tid===id&&P.mode==='f',dirty=isDirty();
  if(same){P.run?pPause():pStart();render();return}
@@ -171,7 +171,19 @@ play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)r
  pStart();render()},
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';ptab='tl';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
-slot:(id,b,e)=>{if(pick)place(pick,minOf(e,b))},blk:id=>openBlock(id),
+slot:async(id,b,e)=>{
+ const dKey=b?.dataset?.day||id||day,m=minOf(e,b);
+ if(pick){place(pick,m,dKey);return}
+ if(cmode!=='w')return;
+ const s=Math.max(0,Math.min(1425,Math.round(m/15)*15));
+ const r=await uiDialog({icon:'calendar',title:'Thêm lịch trình',msg:`${fmtDate(dKey)} · ${tfm(s)}`,fields:[{name:'t',label:'Tên công việc',ph:'Vd: Học bài, Họp nhóm…',req:true,max:80},{name:'d',type:'number',label:'Thời lượng (phút)',value:'60',req:true}],ok:'Thêm vào lịch'});
+ if(!r||r.__x)return;
+ const dur=Math.max(15,Math.min(480,Math.round(+r.d||60)));
+ const o={id:uid(),t:r.t.trim(),done:false,l:'inbox',p:0,tags:[],due:dKey,est:dur};
+ applyPri(o,0);S.tasks.push(o);
+ S.blocks.push({id:uid(),tid:o.id,day:dKey,s:Math.min(s,1440-dur),d:dur,mu:Date.now()});
+ save();render();
+},blk:id=>openBlock(id),
 bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
@@ -284,7 +296,7 @@ const clearRowDnd=()=>$$('.dnd-before,.dnd-after').forEach(x=>x.classList.remove
 const clearAllDnd=()=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));clearRowDnd();tgPreviewClear()};
 document.addEventListener('dragstart',e=>{const c=e.target.closest('[data-drag]');if(c){dragTid=c.dataset.drag;e.dataTransfer.setData('text/plain',dragTid)}});
 document.addEventListener('dragend',()=>{dragTid=null;clearAllDnd()});
-const DZ='.wk > button[data-a="day"],.mc,[data-list]';
+const DZ='.wk > button[data-a="day"],.wkc-dh,[data-list]';
 document.addEventListener('dragover',e=>{
  const q=e.target.closest('.quad'),w=e.target.closest(DZ),g=e.target.closest('.tg'),rw=e.target.closest('.row[data-drag]'),lst=rw&&rw.closest('.lst[data-grp]');
  const sameGrp=!!(dragTid&&rw&&lst&&rw.dataset.drag!==dragTid&&lst.querySelector(`:scope > .row[data-drag="${dragTid}"]`));
@@ -306,7 +318,7 @@ document.addEventListener('drop',e=>{
  const id=e.dataTransfer.getData('text/plain')||dragTid,t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);
  clearAllDnd();dragTid=null;if(!t)return;e.preventDefault();
  if(q){applyQuad(t,+q.dataset.q);save();render()}
- else if(g)place(id,minOf(e,g));
+ else if(g)place(id,minOf(e,g),g.dataset.day);
  else if(w&&w.dataset.list)assignList(id,w.dataset.list);
  else if(w){setTaskDue(t,w.dataset.id);save();render()}
  else if(rw&&lst&&rw.dataset.drag!==id&&lst.querySelector(`:scope > .row[data-drag="${id}"]`)){reorderInGroup(id,rw.dataset.drag,after,lst)}
