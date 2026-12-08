@@ -527,9 +527,11 @@ test('Week Calendar replaces Month Calendar with 7-day timeline columns and mult
     URLSearchParams
   };
 
-  vm.runInNewContext(`${core}\n${views}\n;day='2026-12-08';cmode='w';S.tasks=[{id:'t1',t:'Hóa Đại Cương',done:false,l:'l1',p:3,due:'2026-12-08',est:120},{id:'t2',t:'Ngủ trưa',done:false,l:'inbox',p:0,due:'2026-12-09',est:30}];S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Đại cương',c:'#ef4444'}];S.blocks=[{id:'b1',tid:'t1',day:'2026-12-08',s:450,d:120}];this.__html=V.plan();this.__planDay=V.planDay();`, ctx);
+  vm.runInNewContext(`${core}\n${views}\n;day='2026-12-08';cmode='w';S.tasks=[{id:'t1',t:'Hóa Đại Cương',done:false,l:'l1',p:3,due:'2026-12-08',est:120},{id:'t2',t:'Ngủ trưa',done:false,l:'inbox',p:0,due:'2026-12-09',est:30},{id:'t3',t:'Lý thuyết Bài 3',done:false,l:'l1',p:3,due:'2026-12-07'}];S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Đại cương',c:'#ef4444'}];S.blocks=[{id:'b1',tid:'t1',day:'2026-12-08',s:450,d:120}];this.__html=V.plan();this.__planDay=V.planDay();`, ctx);
 
   assert.ok(ctx.__planDay.includes('data-id="w">Tuần'), 'Day view toggle must switch to Tuần');
+  assert.ok(ctx.__planDay.includes('<span class="late">07/12</span>'), 'Day view must display overdue task dates like Nhiệm vụ view');
+  assert.ok(ctx.__planDay.includes('<span class="">Hôm nay</span>'), 'Day view must display today task dates like Nhiệm vụ view');
   assert.ok(ctx.__html.includes('wkc-card'), 'V.plan() in week mode must render Week Calendar card');
   assert.ok(ctx.__html.includes('data-day="2026-12-07"') && ctx.__html.includes('data-day="2026-12-13"'), 'Week Calendar must span Mon 2026-12-07 through Sun 2026-12-13');
   assert.ok(ctx.__html.includes('Hóa Đại Cương'), 'Week Calendar must render scheduled block');

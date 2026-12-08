@@ -4,7 +4,7 @@
 const qph=d=>innerWidth<720?'Thêm việc…':d;
 const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane;
  return `<div class="row ${t.done?'done':''} ${on?'sel':''} ${sp&&pick===t.id?'picking':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${priOf(t)} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
- <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due&&!sp?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
+ <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
  ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}<button class="pk pk-more" data-a="rowmenu" data-id="${t.id}" aria-label="Tùy chọn">${ic('more')}</button></div>${on?bubble(t):''}`};
 
 /* Chi tiết việc: bong bóng sổ ngay dưới dòng việc được bấm */
