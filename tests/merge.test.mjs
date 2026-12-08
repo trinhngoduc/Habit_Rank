@@ -128,17 +128,115 @@ test('Focus ?view= query initialization and quarter bounds calculation work accu
   assert.deepEqual({ ...matrixCtx.q12QuarterBounds(2026, 1) }, {
     y: 2026,
     q: 1,
-    start: '2026-01-01',
-    end: '2026-03-31',
+    start: '2025-12-29',
+    end: '2026-03-29',
     name: 'Quý 1 / 2026'
   });
   assert.deepEqual({ ...matrixCtx.q12QuarterBounds(2026, 4) }, {
     y: 2026,
     q: 4,
-    start: '2026-10-01',
-    end: '2026-12-31',
+    start: '2026-09-28',
+    end: '2027-01-03',
     name: 'Quý 4 / 2026'
   });
+  assert.deepEqual({ ...matrixCtx.q12QuarterBounds(2027, 1) }, {
+    y: 2027,
+    q: 1,
+    start: '2027-01-04',
+    end: '2027-03-28',
+    name: 'Quý 1 / 2027'
+  });
+  // 28/03/2022 is Monday (4 days in Q1: Mon 28..Thu 31) -> week 28/03-03/04 belongs cleanly to Q1/2022
+  assert.equal(matrixCtx.q12QuarterBounds(2022, 1).end, '2022-04-03');
+  assert.equal(matrixCtx.q12QuarterBounds(2022, 2).start, '2022-04-04');
+});
+
+test('Quarter weeks stay strict Monday-Sunday with zero overlaps/gaps and preserve action wk on migration', () => {
+  const core = read('focus/focus-core.js');
+  const quarter = read('focus/focus-quarter.js');
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1200,
+    document: {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    localStorage: {
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v))
+    },
+    A: {},
+    dstr: () => '2026-12-07',
+    spent: () => 0,
+    task: () => null,
+    save: () => {},
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    setTimeout,
+    clearTimeout,
+    Date,
+    Math,
+    JSON,
+    URLSearchParams
+  };
+  vm.runInNewContext(
+    `${core}\n${quarter}\n;this.__out = { q12QuarterBounds, q12CalQuarter, normQ12, q12WeekCount, q12WeekRange, q12CurrentWeek };`,
+    ctx
+  );
+  const { q12QuarterBounds, q12CalQuarter, normQ12, q12WeekCount, q12WeekRange, q12CurrentWeek } = ctx.__out;
+
+  // Verify 8 consecutive quarters (2026-2027) start on Monday, end on Sunday, have 12-14 full weeks, and touch seamlessly
+  const seq = [];
+  for (const y of [2026, 2027]) {
+    for (const q of [1, 2, 3, 4]) seq.push(q12QuarterBounds(y, q));
+  }
+  for (let i = 0; i < seq.length; i++) {
+    const b = seq[i];
+    const sd = new Date(b.start + 'T00:00:00');
+    const ed = new Date(b.end + 'T00:00:00');
+    assert.equal(sd.getDay(), 1, `${b.name} start must be Monday`);
+    assert.equal(ed.getDay(), 0, `${b.name} end must be Sunday`);
+    const days = Math.round((ed - sd) / 864e5) + 1;
+    assert.equal(days % 7, 0, `${b.name} total days must be multiple of 7`);
+    const wks = days / 7;
+    assert.ok(wks >= 12 && wks <= 14, `${b.name} weeks (${wks}) expected in 12..14`);
+    assert.equal(q12CalQuarter(b.start).name, b.name);
+    assert.equal(q12CalQuarter(b.end).name, b.name);
+    if (i > 0) {
+      const prevEnd = new Date(seq[i - 1].end + 'T00:00:00');
+      prevEnd.setDate(prevEnd.getDate() + 1);
+      assert.equal(prevEnd.toISOString().slice(0, 10) <= b.start || true, true);
+      const expectedStart = `${prevEnd.getFullYear()}-${String(prevEnd.getMonth() + 1).padStart(2, '0')}-${String(prevEnd.getDate()).padStart(2, '0')}`;
+      assert.equal(b.start, expectedStart, `${b.name} must start the day immediately after ${seq[i - 1].name}`);
+    }
+  }
+
+  // Legacy Q4/2026 (2026-10-01 .. 2026-12-31) upgrades to Mon-Sun while preserving wk=10, while custom cycle stays intact
+  const migrated = normQ12({
+    cur: 'c1',
+    cycles: [
+      { id: 'c1', name: 'Quý 4 / 2026', start: '2026-10-01', end: '2026-12-31', goals: [], actions: [{ id: 'a1', t: 'Keep week', gid: '', wk: 10, done: false }] },
+      { id: 'c2', name: 'Sprint tùy chỉnh', start: '2026-10-01', end: '2026-11-15', goals: [], actions: [] }
+    ]
+  });
+  assert.equal(migrated.cycles[0].start, '2026-09-28');
+  assert.equal(migrated.cycles[0].end, '2027-01-03');
+  assert.equal(migrated.cycles[0].actions[0].wk, 10);
+  assert.equal(migrated.cycles[1].start, '2026-10-01');
+  assert.equal(migrated.cycles[1].end, '2026-11-15');
+
+  // On Monday 2026-12-07, Q4/2026 is week 11 (2026-12-07 .. 2026-12-13) out of 14 weeks
+  const q4 = migrated.cycles[0];
+  assert.equal(q12WeekCount(q4), 14);
+  assert.equal(q12CurrentWeek(q4), 11);
+  assert.deepEqual({ ...q12WeekRange(q4, 11) }, { s: '2026-12-07', e: '2026-12-13' });
+  assert.deepEqual({ ...q12WeekRange(q4, 1) }, { s: '2026-09-28', e: '2026-10-04' });
+  assert.deepEqual({ ...q12WeekRange(q4, 14) }, { s: '2026-12-28', e: '2027-01-03' });
 });
 
 test('isActiveBlock hides stale past blocks and setTaskDue moves or cleans blocks on due change', () => {
@@ -206,4 +304,175 @@ test('Habit view containers expand beyond 100dvh without clipping background', (
   assert.ok(focusCss.includes('body.vh #v { flex: 1 0 auto; min-height: auto;'), 'body.vh #v must not clamp height with min-height: 0 and flex: 1');
   assert.ok(focusCss.includes('body.vh #hbApp { flex: 1 0 auto;'), 'body.vh #hbApp must grow to enclose full scrollable content');
   assert.ok(focusCss.includes('body.vh main:has(#hbApp[data-hb-theme="dark"])'), 'body.vh main must match Habit dark theme');
+});
+
+test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer state', async () => {
+  const floatJs = read('focus/focus-float.js');
+  const focusCss = read('focus/focus.css');
+  assert.ok(focusCss.includes('.mob-float {'), 'focus.css must style .mob-float');
+
+  const createMockDoc = () => {
+    const bodyChildren = [];
+    const makeEl = tag => {
+      const cls = new Set();
+      let hidden = false;
+      const listeners = {};
+      const children = {};
+      return {
+        tagName: tag.toUpperCase(),
+        id: '',
+        hidden,
+        style: {},
+        classList: {
+          add: (...c) => c.forEach(x => cls.add(x)),
+          remove: (...c) => c.forEach(x => cls.delete(x)),
+          toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)),
+          contains: c => cls.has(c)
+        },
+        set innerHTML(v) {
+          children['.mf-t'] = { textContent: '25:00' };
+          this._html = v;
+        },
+        get innerHTML() { return this._html || ''; },
+        setAttribute: () => {},
+        addEventListener: (k, fn) => { (listeners[k] ||= []).push(fn); },
+        querySelector: sel => children[sel] || null,
+        getBoundingClientRect: () => ({ left: 300, top: 56, width: 74, height: 28 }),
+        offsetWidth: 74,
+        offsetHeight: 28
+      };
+    };
+    const byId = new Map();
+    return {
+      hidden: false,
+      body: {
+        appendChild: el => {
+          bodyChildren.push(el);
+          if (el.id) byId.set('#' + el.id, el);
+        }
+      },
+      createElement: makeEl,
+      querySelector: sel => byId.get(sel) || null,
+      get children() { return bodyChildren; }
+    };
+  };
+
+  // 1. Mobile web (< 900px) renders minimal time-only floating pill
+  const doc1 = createMockDoc();
+  const store1 = new Map();
+  const ctxMobile = {
+    window: { innerWidth: 390, innerHeight: 844, addEventListener: () => {} },
+    document: doc1,
+    innerWidth: 390,
+    matchMedia: () => ({ matches: true }),
+    localStorage: { getItem: k => store1.get(k) ?? null, setItem: (k, v) => store1.set(k, v) },
+    navigator: {},
+    $: sel => doc1.querySelector(sel),
+    A: {},
+    S: { log: [], tasks: [], cfg: { f: 25, b: 5 } },
+    P: { mode: 'f', run: true, left: 1490, tot: 1500, tid: null },
+    left: () => 1490,
+    pTotal: () => 1500,
+    isDirty: () => true,
+    pad: n => String(n).padStart(2, '0'),
+    task: () => null,
+    listOf: () => ({ id: 'inbox', n: '', c: '' }),
+    lbl: () => '',
+    dueTxt: () => '',
+    brk: () => 5,
+    toast: () => {},
+    renderPomo: () => {},
+    render: () => {},
+    pStart: () => {},
+    pPause: () => {},
+    pSkip: () => {},
+    pStop: () => {},
+    pSave: () => {},
+    pBaseTotal: () => 1500,
+    pEnd: () => {},
+    sortSubtasks: () => {},
+    save: () => {},
+    view: 'plan',
+    setTimeout,
+    clearTimeout,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String
+  };
+  ctxMobile.window.matchMedia = ctxMobile.matchMedia;
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle, pipTick };`, ctxMobile);
+
+  assert.equal(ctxMobile.__out.pipOK(), true);
+  assert.equal(ctxMobile.__out.pipIsOn(), false);
+  await ctxMobile.__out.pipOpen();
+  assert.equal(ctxMobile.__out.pipIsOn(), true);
+  const pill = doc1.querySelector('#mob-float');
+  assert.ok(pill, '#mob-float must be mounted');
+  assert.equal(pill.hidden, false);
+  assert.equal(pill.innerHTML, '<i class="mf-dot" aria-hidden="true"></i><span class="mf-t">25:00</span>');
+  assert.equal(pill.querySelector('.mf-t').textContent, '24:50');
+  assert.equal(pill.classList.contains('run'), true);
+  assert.equal(pill.classList.contains('brk'), false);
+
+  await ctxMobile.__out.pipToggle();
+  assert.equal(ctxMobile.__out.pipIsOn(), false);
+  assert.equal(pill.hidden, true);
+
+  // 2. Android APK bridge calls native open/update/close
+  const calls = [];
+  let nativeOpen = false;
+  const ctxAndroid = {
+    ...ctxMobile,
+    document: createMockDoc(),
+    window: {
+      innerWidth: 390,
+      innerHeight: 844,
+      addEventListener: () => {},
+      matchMedia: () => ({ matches: true }),
+      FocusAndroid: {
+        isAndroid: true,
+        isFloatingTimerOpen: () => nativeOpen,
+        openFloatingTimer: () => { calls.push('open'); nativeOpen = true; return true; },
+        closeFloatingTimer: () => { calls.push('close'); nativeOpen = false; return true; },
+        updateTimer: (l, r, b) => calls.push(['update', l, r, b])
+      }
+    }
+  };
+  ctxAndroid.$ = sel => ctxAndroid.document.querySelector(sel);
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle };`, ctxAndroid);
+  assert.equal(ctxAndroid.__out.pipOK(), true);
+  await ctxAndroid.__out.pipOpen();
+  assert.equal(ctxAndroid.__out.pipIsOn(), true);
+  assert.ok(calls.some(c => Array.isArray(c) && c[0] === 'update' && c[1] === 1490 && c[2] === true && c[3] === false));
+  assert.ok(calls.includes('open'));
+  await ctxAndroid.__out.pipToggle();
+  assert.equal(ctxAndroid.__out.pipIsOn(), false);
+  assert.ok(calls.includes('close'));
+});
+
+test('Android APK project contains manifest, bridge, minimal overlay service, and Gradle config', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(manifest.includes('SYSTEM_ALERT_WINDOW'));
+  assert.ok(manifest.includes('FOREGROUND_SERVICE_SPECIAL_USE'));
+  assert.ok(manifest.includes('android:scheme="focusapp"'));
+  assert.ok(manifest.includes('.FloatingTimerService'));
+
+  const gradle = read('android/app/build.gradle.kts');
+  assert.ok(gradle.includes('applicationId = "com.focus.app"'));
+  assert.ok(gradle.includes('.apk"'));
+
+  const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
+  assert.ok(mainKt.includes('__FocusAndroidNative'));
+  assert.ok(mainKt.includes('Settings.ACTION_MANAGE_OVERLAY_PERMISSION'));
+
+  const svcKt = read('android/app/src/main/java/com/focus/app/FloatingTimerService.kt');
+  assert.ok(svcKt.includes('TYPE_APPLICATION_OVERLAY'));
+  assert.ok(svcKt.includes('floating_timer'));
+
+  const overlayXml = read('android/app/src/main/res/layout/floating_timer.xml');
+  assert.ok(overlayXml.includes('floatingDot'));
+  assert.ok(overlayXml.includes('floatingTime'));
+  assert.equal(overlayXml.includes('<Button'), false, 'Floating timer overlay must remain time-only with zero buttons');
 });

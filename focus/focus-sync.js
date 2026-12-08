@@ -228,9 +228,17 @@ async function cloudBtn(){
     if(syncReady&&syncMeta.dirty&&!(await push()))return;
     unlisten();syncReady=false;await fb.Au.signOut(fb.auth);
    }
-  }else if(window.FocusDesktop?.signInWithGoogle){
+  }else if(window.FocusDesktop?.signInWithGoogle||window.FocusAndroid?.signInWithGoogle){
    status('Chờ trình duyệt...','cloud');
-   const r=await window.FocusDesktop.signInWithGoogle();
+   const r=window.FocusDesktop?.signInWithGoogle
+    ?await window.FocusDesktop.signInWithGoogle()
+    :await new Promise(res=>{
+     const nonce=Math.random().toString(36).slice(2)+Date.now().toString(36);
+     const done=val=>{delete window.__focusAndroidAuthResult;res(val)};
+     window.__focusAndroidAuthResult=done;
+     const ok=window.FocusAndroid.signInWithGoogle(nonce);
+     if(ok===false)done({ok:false,error:'open_browser_failed'});
+    });
    if(!r||!r.ok){
     status('Đăng nhập','cloud');
     if(!r?.cancelled){
@@ -288,19 +296,25 @@ A.deskupd=()=>{if(window.FocusDesktop?.checkForUpdates)void window.FocusDesktop.
 /* Cầu nối đăng nhập Google qua trình duyệt thật cho Focus Desktop */
 {
  const qp=new URLSearchParams(location.search);
- const port=Number(qp.get('port')),nonce=qp.get('nonce');
- if(qp.get('desktop_auth')==='1'&&Number.isInteger(port)&&port>=1024&&port<=65535&&nonce&&!window.FocusDesktop?.isDesktop){
+ const port=Number(qp.get('port')),nonce=qp.get('nonce'),isAnd=qp.get('android')==='1';
+ if(qp.get('desktop_auth')==='1'&&nonce&&!window.FocusDesktop?.isDesktop&&!window.FocusAndroid?.isAndroid&&(isAnd||(Number.isInteger(port)&&port>=1024&&port<=65535))){
+  const appLabel=isAnd?'Focus Android':'Focus Desktop';
   const box=document.createElement('div');
   box.className='desk-auth';
   box.innerHTML=`<div class="desk-auth-c">
-   <div class="desk-auth-h"><img src="/focus/focus-icon.svg" alt="" width="34" height="34"><h2>Đăng nhập Focus Desktop</h2></div>
-   <p id="deskAuthMsg">Bấm nút bên dưới để đăng nhập Google bằng trình duyệt này, sau đó ứng dụng Focus trên máy tính sẽ tự động đồng bộ.</p>
+   <div class="desk-auth-h"><img src="/focus/focus-icon.svg" alt="" width="34" height="34"><h2>Đăng nhập ${appLabel}</h2></div>
+   <p id="deskAuthMsg">Bấm nút bên dưới để đăng nhập Google bằng trình duyệt này, sau đó ứng dụng Focus sẽ tự động đồng bộ.</p>
    <button type="button" class="desk-auth-b" id="deskAuthBtn">Đăng nhập bằng Google</button>
    <p class="desk-auth-s" id="deskAuthSub">Google yêu cầu đăng nhập qua trình duyệt chuẩn (Chrome / Edge) để bảo mật.</p>
   </div>`;
   document.body.appendChild(box);
   const btn=$('#deskAuthBtn'),msgEl=$('#deskAuthMsg'),subEl=$('#deskAuthSub');
   const sendTokens=async payload=>{
+   if(isAnd){
+    const q=new URLSearchParams({nonce:payload.nonce||'',idToken:payload.idToken||'',accessToken:payload.accessToken||''});
+    location.href='focusapp://auth-callback?'+q.toString();
+    return true;
+   }
    const cbUrl=`http://127.0.0.1:${port}/auth-callback`;
    try{
     const resp=await fetch(cbUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -322,14 +336,14 @@ A.deskupd=()=>{if(window.FocusDesktop?.checkForUpdates)void window.FocusDesktop.
     const res=await fb.Au.signInWithPopup(fb.auth,p);
     const cred=fb.Au.GoogleAuthProvider.credentialFromResult(res);
     if(!cred||(!cred.idToken&&!cred.accessToken))throw new Error('Không lấy được mã xác thực Google.');
-    btn.textContent='Đang chuyển về Focus Desktop...';
+    btn.textContent='Đang chuyển về Focus...';
     const sent=await sendTokens({nonce,idToken:cred.idToken||'',accessToken:cred.accessToken||''});
     if(sent===true){
-     msgEl.textContent='Đăng nhập thành công! Bạn có thể đóng tab này và quay lại ứng dụng Focus Desktop.';
+     msgEl.textContent='Đăng nhập thành công! Bạn có thể quay lại ứng dụng Focus.';
      subEl.textContent='Phiên đăng nhập đã được chuyển sang ứng dụng.';
      btn.hidden=true;
      history.replaceState(null,'',location.pathname);
-     setTimeout(()=>{try{window.close()}catch(_){}},1200);
+     if(!isAnd)setTimeout(()=>{try{window.close()}catch(_){}},1200);
     }
    }catch(e){
     btn.disabled=false;btn.textContent='Thử đăng nhập lại bằng Google';

@@ -138,8 +138,8 @@ const qchips=(compact=false)=>{
  const curF=S.cfg.f,curB=bshort();
  return `<div class="pm-q ${compact?'compact':''}" role="group" aria-label="Chọn nhanh thời gian">${ps.map(p=>`<button type="button" data-a="qpreset" data-id="${p.f}:${p.b}" class="${p.f===curF&&p.b===curB&&P.mode==='f'?'on':''}" title="Tập trung ${p.f} phút · Nghỉ ${p.b} phút"><b>${p.f}p</b><span>${compact?`${p.b}p`:`nghỉ ${p.b}p`}</span></button>`).join('')}</div>`;
 };
-const pmFull=(inline=false)=>{const dirty=isDirty();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
-  ${inline?'':`<button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${isDesktop()?`<button class="pm-pip ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}`}
+const pmFull=(inline=false)=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
+  ${inline?'':`<button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${pOk?`<button class="pm-pip ${pOn?'on':''}" data-a="pip" title="Đồng hồ nổi">${ic('pip')}</button>`:''}`}
   <div class="pm-top">
     <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':'NGHỈ NGƠI'}</span>
     <div class="pm-task-row">
@@ -163,7 +163,7 @@ const pmFull=(inline=false)=>{const dirty=isDirty();return `<div class="pm-full 
   ${inline?`<button type="button" class="pm-cfg-b" data-a="pcustom">${ic('settings')}<span>Tùy chỉnh khung giờ, nghỉ & âm thanh</span></button>`:''}
 </div>`};
 
-const pmBar=()=>{const dirty=isDirty();return `<div class="pp-row">
+const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();return `<div class="pp-row">
   <div class="pp-main">
    <button type="button" class="ring mini" data-a="pp" title="${P.run?'Tạm dừng':'Bắt đầu'}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-ic">${P.run?ic('pause'):ic('play')}</span></button>
    <div class="pp-clock">
@@ -179,7 +179,7 @@ const pmBar=()=>{const dirty=isDirty();return `<div class="pp-row">
   <div class="pp-ctrl">
    <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
    ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
-   ${isDesktop()?`<button class="pp-ib ${DW?'on':''}" data-a="pip" title="Cửa sổ đồng hồ nổi">${ic('pip')}</button>`:''}
+   ${pOk?`<button class="pp-ib ${pOn?'on':''}" data-a="pip" title="Đồng hồ nổi">${ic('pip')}</button>`:''}
    ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
    <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
   </div>
@@ -190,6 +190,8 @@ function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!is
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
  const pmv=$('#v .pm-view');if(pmv)pmv.innerHTML=pmFull(true);
  $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});
+ const pOn=typeof pipIsOn==='function'&&pipIsOn();
+ $$('[data-a="pip"]').forEach(b=>b.classList.toggle('on',!!pOn));
  pipRender();tickPomo()}
 function tickPomo(){pipTick();const l=left(),T=pTotal(),s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>x.textContent=s);
  $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-l/T));document.title=P.run?`${s} · Focus`:'Focus'}

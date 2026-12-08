@@ -2335,7 +2335,52 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
 .pm-pip { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--mut); }
 .pm-pip:hover, .pm-pip.on { background: var(--hl); color: var(--pri); }
 .pm-pip .ic { width: 19px; height: 19px; }
-.pp-ib.on { color: var(--pri); background: var(--hl); }
+.pp-ib.on, .mhd-b.on { color: var(--pri); background: var(--hl); }
+
+/* Đồng hồ nổi tối giản trên điện thoại (chỉ hiện chấm trạng thái + thời gian nhỏ) */
+.mob-float {
+  position: fixed;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--elev) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--sh-md);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.mob-float[hidden] { display: none !important; }
+.mob-float.drag { cursor: grabbing; opacity: .94; transform: scale(1.03); }
+.mob-float .mf-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pri);
+  flex: none;
+}
+.mob-float.brk .mf-dot { background: var(--ok); }
+.mob-float.run .mf-dot { animation: mf-pulse 1.5s ease-in-out infinite; }
+body.has-mob-float .pomo:not(.open) { display: none !important; }
+body.has-mob-float #app { padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important; }
+body.has-mob-float.vpd #app { padding-bottom: calc(62px + env(safe-area-inset-bottom)) !important; }
+body.has-mob-float #toasts { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+@keyframes mf-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .4; transform: scale(.8); }
+}
 
 /* Cầu nối đăng nhập Google từ trình duyệt cho Focus Desktop */
 .desk-auth { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 20px; background: rgba(12, 17, 32, .52); backdrop-filter: blur(5px); }

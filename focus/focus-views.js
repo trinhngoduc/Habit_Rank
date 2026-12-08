@@ -378,7 +378,8 @@ function render(skip){
  $('#ttl').textContent=title();
  const mh=$('#mhd-r');
  if(mh){
-  mh.innerHTML=view==='pomo'?`<button type="button" class="mhd-b" data-a="pcustom" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>`:
+  const pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();
+  mh.innerHTML=view==='pomo'?`${pOk?`<button type="button" class="mhd-b ${pOn?'on':''}" data-a="pip" title="Đồng hồ nổi" aria-label="Đồng hồ nổi">${ic('pip')}</button>`:''}<button type="button" class="mhd-b" data-a="pcustom" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>`:
    view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&((cmode==='d'&&ptab==='tasks')||cmode==='m'))?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:

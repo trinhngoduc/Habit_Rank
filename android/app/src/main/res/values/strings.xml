@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Focus</string>
+    <string name="notif_channel_name">Đồng hồ nổi Focus</string>
+    <string name="notif_floating_running">Đồng hồ nổi đang hiển thị</string>
+    <string name="notif_close_action">Đóng</string>
+    <string name="overlay_permission_toast">Hãy bật quyền "Hiển thị trên các ứng dụng khác" cho Focus để hiện đồng hồ nổi.</string>
+</resources>

@@ -31,9 +31,14 @@ async function pSched(){try{if(!P.run||!TRIG()||Notification.permission!=='grant
 navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='pomo')return;pomoCmd(d.act)});
 function pomoCmd(act){if(P.run&&left()<=0)pEnd(true);pendClose();if(act==='next'&&!P.run)pStart();else if(act==='skip'&&P.mode==='b')pSkip();render()}
 
-/* ---------- Cửa sổ đồng hồ nổi (chỉ dùng trên Focus Desktop) ---------- */
-let DW=false,_lastDesktopSig='';
+/* ---------- Đồng hồ nổi (Focus Desktop · Android APK · Mobile Web tối giản chỉ hiện thời gian) ---------- */
+let DW=false,AW=false,MF=false,_lastDesktopSig='',_lastAndroidSig='';
 const isDesktop=()=>!!window.FocusDesktop?.isDesktop;
+const isAndroid=()=>!!window.FocusAndroid?.isAndroid;
+const isMobileWeb=()=>!isDesktop()&&!isAndroid()&&(window.innerWidth<900||matchMedia('(pointer: coarse)').matches);
+const pipOK=()=>isDesktop()||isAndroid()||isMobileWeb();
+const pipIsOn=()=>isDesktop()?DW:isAndroid()?AW:MF;
+const MF_POS_KEY='focus_mob_float_pos';
 function desktopStatePayload(){
  const d0=new Date();d0.setHours(0,0,0,0);const a=+d0,b=a+864e5;
  const logs=(S.log||[]).filter(l=>l.ts>=a&&l.ts<b);
@@ -73,6 +78,92 @@ function desktopSync(force=false){
  _lastDesktopSig=sig;
  window.FocusDesktop.sendTimerState?.(payload);
 }
+function androidSync(force=false){
+ if(!isAndroid())return;
+ const lft=left(),run=!!P.run,brk=P.mode==='b',sig=`${lft}|${run?1:0}|${brk?1:0}`;
+ if(!force&&sig===_lastAndroidSig)return;
+ _lastAndroidSig=sig;
+ window.FocusAndroid.updateTimer?.(lft,run,brk);
+}
+function mobFloatPosClamp(x,y,el){
+ const w=el?.offsetWidth||74,h=el?.offsetHeight||28;
+ const maxX=Math.max(8,window.innerWidth-w-8),maxY=Math.max(8,window.innerHeight-h-8);
+ return {x:Math.max(8,Math.min(maxX,Math.round(x))),y:Math.max(8,Math.min(maxY,Math.round(y)))};
+}
+function mobFloatEnsureEl(){
+ let el=$('#mob-float');
+ if(el)return el;
+ el=document.createElement('div');
+ el.id='mob-float';
+ el.className='mob-float';
+ el.hidden=true;
+ el.setAttribute('role','status');
+ el.setAttribute('aria-label','Đồng hồ nổi');
+ el.innerHTML='<i class="mf-dot" aria-hidden="true"></i><span class="mf-t">25:00</span>';
+ document.body.appendChild(el);
+ let drag=null;
+ el.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  const r=el.getBoundingClientRect();
+  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:r.left,oy:r.top,moved:false};
+  el.classList.add('drag');
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ el.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(Math.hypot(dx,dy)>5)drag.moved=true;
+  if(drag.moved){
+   const p=mobFloatPosClamp(drag.ox+dx,drag.oy+dy,el);
+   el.style.left=p.x+'px';el.style.top=p.y+'px';
+  }
+ });
+ const endDrag=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const moved=drag.moved;drag=null;
+  el.classList.remove('drag');
+  try{el.releasePointerCapture(e.pointerId)}catch(_){}
+  if(moved){
+   const r=el.getBoundingClientRect(),p=mobFloatPosClamp(r.left,r.top,el);
+   el.style.left=p.x+'px';el.style.top=p.y+'px';
+   try{localStorage.setItem(MF_POS_KEY,JSON.stringify(p))}catch(_){}
+  }else if(typeof view!=='undefined'&&view!=='pomo'&&!$('#pomo')?.classList.contains('open')){
+   A.go?.('pomo');
+  }
+ };
+ el.addEventListener('pointerup',endDrag);
+ el.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id){drag=null;el.classList.remove('drag')}});
+ return el;
+}
+function mobFloatPlace(el){
+ let saved=null;
+ try{saved=JSON.parse(localStorage.getItem(MF_POS_KEY)||'null')}catch(_){}
+ const defX=(window.innerWidth||390)-(el.offsetWidth||74)-12,defY=56;
+ const p=mobFloatPosClamp(Number.isFinite(saved?.x)?saved.x:defX,Number.isFinite(saved?.y)?saved.y:defY,el);
+ el.style.left=p.x+'px';el.style.top=p.y+'px';
+}
+function mobFloatSync(){
+ document.body?.classList?.toggle('has-mob-float',!!(MF||AW));
+ if(isDesktop()||isAndroid()){const old=$('#mob-float');if(old)old.hidden=true;return}
+ const el=$('#mob-float');
+ if(!MF){if(el)el.hidden=true;return}
+ const node=mobFloatEnsureEl();
+ const wasHidden=node.hidden;
+ node.hidden=false;
+ if(wasHidden)mobFloatPlace(node);
+ const l=left(),s=pad(Math.floor(l/60))+':'+pad(l%60);
+ const tm=node.querySelector('.mf-t');
+ if(tm&&tm.textContent!==s)tm.textContent=s;
+ node.classList.toggle('run',!!P.run);
+ node.classList.toggle('brk',P.mode==='b');
+}
+let _wasMobFloat=isMobileWeb();
+window.addEventListener('resize',()=>{
+ const el=$('#mob-float');
+ if(el&&!el.hidden)mobFloatPlace(el);
+ const nowMob=isMobileWeb();
+ if(nowMob!==_wasMobFloat){_wasMobFloat=nowMob;if(typeof render==='function')render('bg')}
+});
 function handleWidgetCommand(cmd){
  if(cmd==='toggle'){if(P.run)pPause();else pStart();return}
  if(cmd==='skip'){if(P.mode==='b')pSkip();return}
@@ -108,23 +199,51 @@ if(isDesktop()){
  window.FocusDesktop.onCommand?.(handleWidgetCommand);
  setTimeout(()=>desktopSync(true),0);
 }
-const pipOK=()=>isDesktop();
+if(isAndroid()){
+ window.__focusAndroidOverlayState=isOpen=>{AW=!!isOpen;renderPomo()};
+ window.__focusAndroidCommand=cmd=>{if(cmd==='openPomo'&&typeof A?.go==='function')A.go('pomo')};
+ try{AW=!!window.FocusAndroid.isFloatingTimerOpen?.()}catch(_){}
+ setTimeout(()=>androidSync(true),0);
+}
 async function pipOpen(){
- if(!isDesktop()||DW)return false;
- desktopSync(true);
- DW=true;
- try{
-  const ok=await window.FocusDesktop.openWidget?.();
-  if(ok===false){DW=false;return false}
- }catch(_){DW=false;return false}
- renderPomo();
- return true;
+ if(isDesktop()){
+  if(DW)return false;
+  desktopSync(true);DW=true;
+  try{
+   const ok=await window.FocusDesktop.openWidget?.();
+   if(ok===false){DW=false;return false}
+  }catch(_){DW=false;return false}
+  renderPomo();return true;
+ }
+ if(isAndroid()){
+  androidSync(true);
+  try{
+   const ok=!!window.FocusAndroid.openFloatingTimer?.();
+   AW=ok;renderPomo();
+   return ok;
+  }catch(_){AW=false;return false}
+ }
+ if(isMobileWeb()){
+  if(MF)return false;
+  MF=true;mobFloatSync();renderPomo();return true;
+ }
+ return false;
 }
 async function pipToggle(){
- if(!isDesktop())return;
- if(DW){await window.FocusDesktop.closeWidget?.();DW=false;renderPomo()}
- else await pipOpen();
+ if(isDesktop()){
+  if(DW){await window.FocusDesktop.closeWidget?.();DW=false;renderPomo()}
+  else await pipOpen();
+  return;
+ }
+ if(isAndroid()){
+  if(AW){window.FocusAndroid.closeFloatingTimer?.();AW=false;renderPomo()}
+  else await pipOpen();
+  return;
+ }
+ if(isMobileWeb()){
+  MF=!MF;mobFloatSync();renderPomo();
+ }
 }
-function pipRender(){desktopSync(true)}
-function pipTick(){desktopSync()}
+function pipRender(){desktopSync(true);androidSync(true);mobFloatSync()}
+function pipTick(){desktopSync();androidSync();mobFloatSync()}
 A.pip=()=>pipToggle();

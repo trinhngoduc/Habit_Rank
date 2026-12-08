@@ -33,7 +33,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
   <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
    ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
-   ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động mở cửa sổ đồng hồ nổi khi bắt đầu chạy Pomodoro (Focus Desktop)')}
+   ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}><div class="gl">
    ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
