@@ -192,8 +192,9 @@ function renderPomo(){const t=task(P.tid);$('#pomo').classList.toggle('idle',!is
  $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});
  const pOn=typeof pipIsOn==='function'&&pipIsOn();
  $$('[data-a="pip"]').forEach(b=>b.classList.toggle('on',!!pOn));
- pipRender();tickPomo()}
-function tickPomo(){pipTick();const l=left(),T=pTotal(),s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>x.textContent=s);
- $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-l/T));document.title=P.run?`${s} · Focus`:'Focus'}
+ pipRender();tickPomo(true)}
+let _pomoTickSig='';
+function tickPomo(force=false){pipTick();const l=left(),T=pTotal(),sig=`${l}|${T}|${P.run?1:0}`;if(!force&&sig===_pomoTickSig)return;_pomoTickSig=sig;const s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>{if(x.textContent!==s)x.textContent=s});
+ $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-l/T));const ttl=P.run?`${s} · Focus`:'Focus';if(document.title!==ttl)document.title=ttl}
 setInterval(()=>{if(P.run){const l=left();if(l<=0)pEnd();else{tickPomo();if(l!==lastT&&tickOn()){lastT=l;tick()}}}},500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.run){lock();tickPomo()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.run){lock();tickPomo(true)}});

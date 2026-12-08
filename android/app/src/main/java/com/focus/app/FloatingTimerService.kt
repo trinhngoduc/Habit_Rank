@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -41,12 +42,29 @@ class FloatingTimerService : Service() {
     private var anchorElapsedMs: Long = 0L
     private var isRunning: Boolean = false
     private var isBreakMode: Boolean = false
+    private var isForegroundStarted: Boolean = false
+    private var lastRenderedSec: Int = -1
+    private var lastRenderedBreak: Boolean? = null
+    private var pendingFrameUpdate: Boolean = false
+
+    private val choreographer: Choreographer by lazy { Choreographer.getInstance() }
+    private val frameCallback = Choreographer.FrameCallback {
+        pendingFrameUpdate = false
+        val v = overlayView ?: return@FrameCallback
+        val lp = layoutParams ?: return@FrameCallback
+        try {
+            windowManager.updateViewLayout(v, lp)
+        } catch (_: Exception) {
+        }
+    }
 
     private val tickRunnable = object : Runnable {
         override fun run() {
             renderOverlayTime()
             if (isRunning && computeLeftSec() > 0) {
-                handler.postDelayed(this, 500L)
+                val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
+                val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(40L, 1000L)
+                handler.postDelayed(this, delayMs)
             }
         }
     }
@@ -77,8 +95,8 @@ class FloatingTimerService : Service() {
         renderOverlayTime()
 
         handler.removeCallbacks(tickRunnable)
-        if (isRunning) {
-            handler.postDelayed(tickRunnable, 500L)
+        if (isRunning && computeLeftSec() > 0) {
+            handler.postDelayed(tickRunnable, 1000L)
         }
 
         isOverlayActive = true
@@ -89,6 +107,7 @@ class FloatingTimerService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(tickRunnable)
         removeOverlay()
+        isForegroundStarted = false
         isOverlayActive = false
         sendOverlayBroadcast(false)
         super.onDestroy()
@@ -97,6 +116,7 @@ class FloatingTimerService : Service() {
     private fun stopSelfClean() {
         handler.removeCallbacks(tickRunnable)
         removeOverlay()
+        isForegroundStarted = false
         isOverlayActive = false
         sendOverlayBroadcast(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -165,12 +185,14 @@ class FloatingTimerService : Service() {
     }
 
     private fun ensureForeground() {
+        if (isForegroundStarted) return
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIF_ID, notification)
         }
+        isForegroundStarted = true
     }
 
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
@@ -214,6 +236,11 @@ class FloatingTimerService : Service() {
         var startY = 0
         var moved = false
 
+        var maxX = dm.widthPixels - dp(76)
+        var maxY = dm.heightPixels - dp(40)
+        var cachedW = dp(76)
+        var cachedH = dp(28)
+
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -222,6 +249,11 @@ class FloatingTimerService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
+                    cachedW = if (v.width > 0) v.width else dp(76)
+                    cachedH = if (v.height > 0) v.height else dp(28)
+                    val curDm = resources.displayMetrics
+                    maxX = max(dp(4), curDm.widthPixels - cachedW - dp(4))
+                    maxY = max(dp(12), curDm.heightPixels - cachedH - dp(8))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -231,16 +263,24 @@ class FloatingTimerService : Service() {
                         moved = true
                     }
                     if (moved) {
-                        val w = if (v.width > 0) v.width else dp(76)
-                        val h = if (v.height > 0) v.height else dp(28)
-                        val curDm = resources.displayMetrics
-                        params.x = max(dp(4), min(curDm.widthPixels - w - dp(4), (startX + dx).toInt()))
-                        params.y = max(dp(12), min(curDm.heightPixels - h - dp(8), (startY + dy).toInt()))
-                        windowManager.updateViewLayout(v, params)
+                        params.x = max(dp(4), min(maxX, (startX + dx).toInt()))
+                        params.y = max(dp(12), min(maxY, (startY + dy).toInt()))
+                        if (!pendingFrameUpdate) {
+                            pendingFrameUpdate = true
+                            choreographer.postFrameCallback(frameCallback)
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    if (pendingFrameUpdate) {
+                        choreographer.removeFrameCallback(frameCallback)
+                        pendingFrameUpdate = false
+                        try {
+                            windowManager.updateViewLayout(v, params)
+                        } catch (_: Exception) {
+                        }
+                    }
                     if (moved) {
                         prefs.edit().putInt(PREF_X, params.x).putInt(PREF_Y, params.y).apply()
                     } else {
@@ -249,6 +289,13 @@ class FloatingTimerService : Service() {
                             putExtra(MainActivity.EXTRA_COMMAND, "openPomo")
                         }
                         startActivity(openApp)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (pendingFrameUpdate) {
+                        choreographer.removeFrameCallback(frameCallback)
+                        pendingFrameUpdate = false
                     }
                     true
                 }
@@ -262,6 +309,10 @@ class FloatingTimerService : Service() {
     }
 
     private fun removeOverlay() {
+        if (pendingFrameUpdate) {
+            choreographer.removeFrameCallback(frameCallback)
+            pendingFrameUpdate = false
+        }
         val v = overlayView ?: return
         try {
             windowManager.removeView(v)
@@ -271,6 +322,8 @@ class FloatingTimerService : Service() {
         layoutParams = null
         dotView = null
         timeTextView = null
+        lastRenderedSec = -1
+        lastRenderedBreak = null
     }
 
     private fun computeLeftSec(): Int {
@@ -281,11 +334,17 @@ class FloatingTimerService : Service() {
 
     private fun renderOverlayTime() {
         val sec = computeLeftSec()
-        val m = sec / 60
-        val r = sec % 60
-        timeTextView?.text = String.format("%02d:%02d", m, r)
-        val dotBg = dotView?.background as? GradientDrawable
-        dotBg?.setColor(if (isBreakMode) 0xFF34D399.toInt() else 0xFF6482FF.toInt())
+        if (sec != lastRenderedSec) {
+            lastRenderedSec = sec
+            val m = sec / 60
+            val r = sec % 60
+            timeTextView?.text = String.format("%02d:%02d", m, r)
+        }
+        if (isBreakMode != lastRenderedBreak) {
+            lastRenderedBreak = isBreakMode
+            val dotBg = dotView?.background as? GradientDrawable
+            dotBg?.setColor(if (isBreakMode) 0xFF34D399.toInt() else 0xFF6482FF.toInt())
+        }
     }
 
     private fun dp(value: Int): Int {

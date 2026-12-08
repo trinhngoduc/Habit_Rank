@@ -415,16 +415,19 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
   assert.equal(pill.querySelector('.mf-t').textContent, '24:50');
   assert.equal(pill.classList.contains('run'), true);
   assert.equal(pill.classList.contains('brk'), false);
+  assert.match(pill.style.transform, /^translate3d\(\d+px,\d+px,0\)$/);
 
   await ctxMobile.__out.pipToggle();
   assert.equal(ctxMobile.__out.pipIsOn(), false);
   assert.equal(pill.hidden, true);
 
-  // 2. Android APK bridge calls native open/update/close
+  // 2. Android APK bridge calls native open/update/close without 1s IPC spam
   const calls = [];
   let nativeOpen = false;
+  let androidLeft = 1490;
   const ctxAndroid = {
     ...ctxMobile,
+    left: () => androidLeft,
     document: createMockDoc(),
     window: {
       innerWidth: 390,
@@ -441,12 +444,16 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
     }
   };
   ctxAndroid.$ = sel => ctxAndroid.document.querySelector(sel);
-  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle };`, ctxAndroid);
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle, pipTick };`, ctxAndroid);
   assert.equal(ctxAndroid.__out.pipOK(), true);
   await ctxAndroid.__out.pipOpen();
   assert.equal(ctxAndroid.__out.pipIsOn(), true);
+  const updatesAfterOpen = calls.filter(c => Array.isArray(c) && c[0] === 'update').length;
   assert.ok(calls.some(c => Array.isArray(c) && c[0] === 'update' && c[1] === 1490 && c[2] === true && c[3] === false));
   assert.ok(calls.includes('open'));
+  androidLeft = 1489;
+  ctxAndroid.__out.pipTick();
+  assert.equal(calls.filter(c => Array.isArray(c) && c[0] === 'update').length, updatesAfterOpen, 'normal 1s tick must not spam native IPC');
   await ctxAndroid.__out.pipToggle();
   assert.equal(ctxAndroid.__out.pipIsOn(), false);
   assert.ok(calls.includes('close'));

@@ -2631,6 +2631,8 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
 /* Đồng hồ nổi tối giản trên điện thoại (chỉ hiện chấm trạng thái + thời gian nhỏ) */
 .mob-float {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 65;
   display: inline-flex;
   align-items: center;
@@ -2638,11 +2640,9 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--elev) 92%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--elev);
   border: 1px solid var(--line-2);
-  box-shadow: var(--sh-md);
+  box-shadow: var(--sh-sm);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
@@ -2651,10 +2651,11 @@ dialog:has(#pform) { width: min(94vw, 456px); padding: 0; overflow: hidden; bord
   font-variant-numeric: tabular-nums;
   user-select: none;
   touch-action: none;
+  will-change: transform;
   cursor: grab;
 }
 .mob-float[hidden] { display: none !important; }
-.mob-float.drag { cursor: grabbing; opacity: .94; transform: scale(1.03); }
+.mob-float.drag { cursor: grabbing; opacity: .94; border-color: color-mix(in srgb, var(--pri) 55%, var(--line-2)); }
 .mob-float .mf-dot {
   width: 6px;
   height: 6px;
