@@ -102,6 +102,7 @@
     .hb-root .stat b {
       display: block;
       font-size: 18px;
+      font-variant-numeric: tabular-nums;
       color: var(--ink);
     }
 
@@ -326,8 +327,9 @@
     .hb-root .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(10, 15, 22, 0.55);
-      backdrop-filter: blur(3px);
+      background: rgba(10, 15, 24, 0.48);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: grid;
       place-items: center;
       padding: 14px;

@@ -289,7 +289,9 @@
 .hb-root .slot-hd i { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 99px; color: #fff; background: var(--tc, var(--ink)); }
 .hb-root .slot-hd em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
 .hb-root .slot-hd.now { color: var(--ink); }
-.hb-root .slot-opts .opt { flex: 1; min-width: 0; justify-content: center; text-align: center; }
+.hb-root .slot-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.hb-root .slot-opts .opt { min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 4px; border-radius: 12px; font-size: 12.5px; line-height: 1.2; text-align: center; white-space: nowrap; }
+@media (max-width: 359px) { .hb-root .slot-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .hb-root .off-wrap { margin-top: 14px; }
 .hb-root .off-toggle {

@@ -645,4 +645,29 @@ test('Quarter actions support list assignment, filtering, sidebar drag-drop, and
   assert.equal(listOf(S.q12.cycles[0].actions[0]).id, 'en');
 });
 
+test('ColorOS 17 UI polish, collision fixes, and timeline morning framing stay intact', () => {
+  const views = read('focus/focus-views.js');
+  const focusCss = read('focus/focus.css');
+  const habitStatsCss = read('habit/css/stats.css');
+  const habitThemesCss = read('habit/css/themes.css');
+
+  // Detail bubble gives date+time a full row before Repeat + List row
+  assert.ok(views.includes('<div class="fl full"><label>Hạn</label><div class="two">'), 'Bubble due row must be full-width fl full');
+  // Stats footer uses stacked .tl24-tod-lbl and .tl24-tod-sub instead of colliding .tl24-tod-top
+  const trStatsLine = views.split('\n').find(l => l.includes('tr-stats')) || '';
+  const ygStatsLine = views.split('\n').find(l => l.includes('yg-stats')) || '';
+  assert.ok(trStatsLine.includes('tl24-tod-lbl') && trStatsLine.includes('tl24-tod-sub') && !trStatsLine.includes('tl24-tod-top'));
+  assert.ok(ygStatsLine.includes('tl24-tod-lbl') && ygStatsLine.includes('tl24-tod-sub') && !ygStatsLine.includes('tl24-tod-top'));
+  // Initial timeline scroll clamps upward when morning active blocks or EXT events exist
+  assert.ok(views.includes('if(minS<Infinity)target=Math.min(target,Math.max(0,minS-36))'));
+  // Mobile segmented toggle & focus-visible / reduced-motion polish in focus.css
+  assert.ok(focusCss.includes('.st-hd.sub .st-seg button { flex: 0 0 auto; white-space: nowrap; }'));
+  assert.ok(focusCss.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(focusCss.includes(':focus-visible'));
+  // Habit mobile slot chips stay equal single-line grid without glowing sync badge ring
+  assert.ok(habitStatsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
+  assert.equal(/\.sync-badge\.(in|out)\s*\{[^}]*box-shadow:/.test(habitThemesCss), false, 'Sync badge dot must not have glowing box-shadow');
+});
+
+
 

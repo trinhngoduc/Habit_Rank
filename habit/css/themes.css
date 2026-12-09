@@ -919,13 +919,14 @@
       border-radius: 99px;
       gap: 6px;
       font-size: 12px;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
     }
     .hb-root #syncBtn .sync-label { font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
-    .hb-root #syncBtn .sync-badge { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-    .hb-root #syncBtn .sync-badge.in { background: #1fa463; box-shadow: 0 0 0 3px color-mix(in srgb, #1fa463 25%, transparent); }
-    .hb-root #syncBtn .sync-badge.out { background: #e8a317; box-shadow: 0 0 0 3px color-mix(in srgb, #e8a317 25%, transparent); }
-    .hb-root #syncBtn.is-in { border-color: color-mix(in srgb, #1fa463 55%, var(--line)); color: #168a52; }
-    .hb-root #syncBtn.is-out { border-color: color-mix(in srgb, #e8a317 60%, var(--line)); color: #a86f00; }
+    .hb-root #syncBtn .sync-badge { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+    .hb-root #syncBtn .sync-badge.in { background: #1fa463; }
+    .hb-root #syncBtn .sync-badge.out { background: #d9820b; }
+    .hb-root #syncBtn.is-in { border-color: color-mix(in srgb, #1fa463 38%, var(--line)); color: #168a52; }
+    .hb-root #syncBtn.is-out { border-color: color-mix(in srgb, #d9820b 38%, var(--line)); color: #9a6000; }
     .hb-root[data-hb-theme="dark"] #syncBtn.is-in { color: #5fd9a0; }
     .hb-root[data-hb-theme="dark"] #syncBtn.is-out { color: #f2c35a; }
     @media (prefers-color-scheme: dark) {
@@ -1327,13 +1328,13 @@ body:not(.vh) #hbModals .preview-wrap {
 
 @media (max-width: 899px) {
   .hb-root .hb-main-inner {
-    padding: 10px 12px calc(96px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px calc(118px + env(safe-area-inset-bottom, 0px));
   }
   body.vh:has(.pomo:not(.idle):not(.open)) .hb-root .hb-main-inner {
-    padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(174px + env(safe-area-inset-bottom, 0px));
   }
   body.vh.hb-previewing .hb-root .hb-main-inner {
-    padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(230px + env(safe-area-inset-bottom, 0px));
   }
   .hb-root #addbtn.fab {
     right: 16px;

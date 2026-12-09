@@ -3,11 +3,11 @@
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
       color-scheme: light;
-      --bg: #EDF0F3;
+      --bg: #EFF2F7;
       --card: #FFFFFF;
-      --ink: #17222D;
+      --ink: #131826;
       --mut: #64748B;
-      --line: #DCE3EA;
+      --line: #E2E7F0;
       --empty: #E6EBF0;
       --ok: #12A37F;
       --fire: #FF6A2B;
@@ -154,9 +154,11 @@
       gap: 8px;
       padding: 10px;
       border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--card);
-      box-shadow: 0 8px 24px #0002;
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .18);
     }
 
     .hb-root .settings-action {
