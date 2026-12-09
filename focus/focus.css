@@ -3948,7 +3948,7 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-atbl { overflow: visible; }
 .q12-ah {
   display: grid;
-  grid-template-columns: minmax(170px, 1.8fr) minmax(118px, .95fr) minmax(130px, 1.1fr) 92px 62px;
+  grid-template-columns: minmax(190px, 1.9fr) minmax(135px, 1.15fr) 92px 62px;
   gap: 8px;
   padding: 0 8px 8px;
   border-bottom: 1px solid var(--line);
@@ -3959,7 +3959,7 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-ar {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(170px, 1.8fr) minmax(118px, .95fr) minmax(130px, 1.1fr) 92px 62px;
+  grid-template-columns: minmax(190px, 1.9fr) minmax(135px, 1.15fr) 92px 62px;
   gap: 8px;
   align-items: center;
   min-height: 44px;
@@ -4005,7 +4005,6 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   color: var(--pri);
   font-variant-numeric: tabular-nums;
 }
-.q12-dd-al .dd-b,
 .q12-dd-ag .dd-b,
 .q12-dd-aw .dd-b {
   padding: 5px 9px;
@@ -4014,18 +4013,14 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   background: transparent;
   border-color: transparent;
 }
-.q12-ar:hover .q12-dd-al .dd-b,
 .q12-ar:hover .q12-dd-ag .dd-b,
 .q12-ar:hover .q12-dd-aw .dd-b,
-.q12-dd-al.open .dd-b,
 .q12-dd-ag.open .dd-b,
 .q12-dd-aw.open .dd-b {
   background: var(--card);
   border-color: var(--line);
 }
-.q12-dd-al .dd-m,
 .q12-dd-ag .dd-m { max-width: min(300px, 84vw); }
-.q12-ac-list,
 .q12-ac-goal,
 .q12-ac-wk { min-width: 0; }
 .q12-ac-acts {
@@ -4439,10 +4434,8 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
   }
   .q12-ac-main { grid-column: 1; }
   .q12-ac-acts { grid-column: 2; grid-row: 1; }
-  .q12-ac-list { grid-column: 1 / -1; min-width: 0; }
   .q12-ac-goal { grid-column: 1; min-width: 0; }
   .q12-ac-wk { grid-column: 2; min-width: 94px; }
-  .q12-dd-al .dd-b,
   .q12-dd-ag .dd-b,
   .q12-dd-aw .dd-b {
     background: var(--bg);

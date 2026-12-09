@@ -527,13 +527,13 @@ test('Week Calendar replaces Month Calendar with 7-day timeline columns and mult
     URLSearchParams
   };
 
-  vm.runInNewContext(`${core}\n${views}\n;day='2026-12-08';cmode='w';S.tasks=[{id:'t1',t:'Hóa Đại Cương',done:false,l:'l1',p:3,due:'2026-12-08',est:120},{id:'t2',t:'Ngủ trưa',done:false,l:'inbox',p:0,due:'2026-12-09',est:30},{id:'t3',t:'Lý thuyết Bài 3',done:false,l:'l1',p:3,due:'2026-12-07'}];S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Đại cương',c:'#ef4444'}];S.blocks=[{id:'b1',tid:'t1',day:'2026-12-08',s:450,d:120}];this.__html=V.plan();this.__planDay=V.planDay();`, ctx);
+  vm.runInNewContext(`${core}\n${views}\n;const _td=dstr(),_yest=dstr(-1),_tmr=dstr(1);day=_td;cmode='w';S.tasks=[{id:'t1',t:'Hóa Đại Cương',done:false,l:'l1',p:3,due:_td,est:120},{id:'t2',t:'Ngủ trưa',done:false,l:'inbox',p:0,due:_tmr,est:30},{id:'t3',t:'Lý thuyết Bài 3',done:false,l:'l1',p:3,due:_yest}];S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Đại cương',c:'#ef4444'}];S.blocks=[{id:'b1',tid:'t1',day:_td,s:450,d:120}];const _d0=toD(_td),_mon=new Date(_d0);_mon.setDate(_d0.getDate()-((_d0.getDay()+6)%7));const _sun=new Date(_mon);_sun.setDate(_mon.getDate()+6);this.__mon=ds(_mon);this.__sun=ds(_sun);this.__yestLbl=dueTxt(_yest);this.__html=V.plan();this.__planDay=V.planDay();`, ctx);
 
   assert.ok(ctx.__planDay.includes('data-id="w">Tuần'), 'Day view toggle must switch to Tuần');
-  assert.ok(ctx.__planDay.includes('<span class="late">07/12</span>'), 'Day view must display overdue task dates like Nhiệm vụ view');
+  assert.ok(ctx.__planDay.includes(`<span class="late">${ctx.__yestLbl}</span>`), 'Day view must display overdue task dates like Nhiệm vụ view');
   assert.ok(ctx.__planDay.includes('<span class="">Hôm nay</span>'), 'Day view must display today task dates like Nhiệm vụ view');
   assert.ok(ctx.__html.includes('wkc-card'), 'V.plan() in week mode must render Week Calendar card');
-  assert.ok(ctx.__html.includes('data-day="2026-12-07"') && ctx.__html.includes('data-day="2026-12-13"'), 'Week Calendar must span Mon 2026-12-07 through Sun 2026-12-13');
+  assert.ok(ctx.__html.includes(`data-day="${ctx.__mon}"`) && ctx.__html.includes(`data-day="${ctx.__sun}"`), 'Week Calendar must span Mon through Sun');
   assert.ok(ctx.__html.includes('Hóa Đại Cương'), 'Week Calendar must render scheduled block');
   assert.ok(ctx.__html.includes('Họp giao ban'), 'Week Calendar must render timed Google Calendar events');
   assert.ok(ctx.__html.includes('wkc-allday') && ctx.__html.includes('Ngủ trưa') && ctx.__html.includes('Sự kiện cả ngày'), 'Week Calendar must show untimed due tasks and all-day events in all-day strip');
@@ -544,10 +544,9 @@ test('Quarter actions support list assignment, filtering, sidebar drag-drop, and
   const core = read('focus/focus-core.js');
   const actions = read('focus/focus-actions.js');
   const quarter = read('focus/focus-quarter.js');
-  const focusCss = read('focus/focus.css');
 
   assert.ok(actions.includes('syncQ12TaskList') && actions.includes('dragQ12Id'), 'focus-actions.js must support syncing task lists and dragging quarter actions to sidebar lists');
-  assert.ok(focusCss.includes('.q12-ac-list') && focusCss.includes('.q12-dd-al'), 'focus.css must style quarter action list column and dropdown');
+  assert.equal(quarter.includes('q12-ac-list'), false, 'Quarter action list badge should display inline before title rather than as a separate column');
 
   const store = new Map();
   const toasts = [];
@@ -617,12 +616,12 @@ test('Quarter actions support list assignment, filtering, sidebar drag-drop, and
   assert.equal(S.q12.cycles[0].actions[0].l, 'jp');
   assert.equal(S.q12.cycles[0].actions[1].l, 'inbox');
 
-  // Filtering by list renders only matching actions
+  // Filtering by list renders only matching actions and puts the list chip inline before title
   const cyc = q12Cur();
   const sm = q12CycleSummary(cyc);
   Q12ST.listFilter = 'jp';
   const jpHtml = q12ActionsPanelHtml(cyc, sm);
-  assert.ok(jpHtml.includes('Ôn Kanji N4'), 'List filter should keep matching action');
+  assert.ok(jpHtml.includes('<span class="lt" style="--lc:#a855f7">Tiếng Nhật</span>Ôn Kanji N4'), 'List chip must render inline in front of action title');
   assert.equal(jpHtml.includes('Luyện nghe TOEIC'), false, 'List filter should hide non-matching action');
 
   Q12ST.listFilter = '__none__';

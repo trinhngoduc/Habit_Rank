@@ -412,20 +412,13 @@ function q12ActionsPanelHtml(cycle, sm) {
    ['', 'Chưa gắn mục tiêu'],
    ...cycle.goals.map(x => [x.id, goalBadge(x)])
   ];
-  const rowListOpts = [
-   ['', 'Không gắn danh sách'],
-   ...lists.map(l => [l.id, listBadge(l)])
-  ];
   return `<div class="q12-ar ${a.done ? 'done' : ''}" data-aid="${a.id}" draggable="true" data-q12drag="${a.id}">
    <div class="q12-ac-main">
     <button type="button" class="ck p1 ${a.done ? 'dn' : ''}" data-a="q12ack" data-id="${a.id}" aria-label="Hoàn thành"></button>
     <div class="q12-at-wrap">
-     <button type="button" class="q12-at" data-a="q12aedit" data-id="${a.id}" title="Chạm để sửa">${esc(a.t)}</button>
+     <button type="button" class="q12-at" data-a="q12aedit" data-id="${a.id}" title="Chạm để sửa">${chip(al)}${esc(a.t)}</button>
      ${mins > 0 ? `<small class="q12-afoc">${fmt(mins)} đã tập trung</small>` : ''}
     </div>
-   </div>
-   <div class="q12-ac-list">
-    ${dd({ key: `q12al:${a.id}`, val: al.id === 'inbox' ? '' : al.id, ph: 'Danh sách', cls: 'q12-dd-al', opts: rowListOpts })}
    </div>
    <div class="q12-ac-goal">
     ${dd({ key: `q12ag:${a.id}`, val: g ? g.id : '', ph: 'Chọn mục tiêu', cls: 'q12-dd-ag', opts: rowGoalOpts })}
@@ -489,7 +482,6 @@ function q12ActionsPanelHtml(cycle, sm) {
   ${filtered.length ? `<div class="q12-atbl">
    <div class="q12-ah">
     <span>Hành động</span>
-    <span>Danh sách</span>
     <span>Mục tiêu</span>
     <span>Tuần</span>
     <span></span>
