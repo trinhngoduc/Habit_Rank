@@ -660,8 +660,10 @@ test('ColorOS 17 UI polish, collision fixes, and timeline morning framing stay i
   assert.ok(ygStatsLine.includes('tl24-tod-lbl') && ygStatsLine.includes('tl24-tod-sub') && !ygStatsLine.includes('tl24-tod-top'));
   // Initial timeline scroll clamps upward when morning active blocks or EXT events exist
   assert.ok(views.includes('if(minS<Infinity)target=Math.min(target,Math.max(0,minS-36))'));
-  // Mobile segmented toggle & focus-visible / reduced-motion polish in focus.css
+  // Mobile segmented toggle, Quarter edge-to-edge controls & focus-visible / reduced-motion polish in focus.css
   assert.ok(focusCss.includes('.st-hd.sub .st-seg button { flex: 0 0 auto; white-space: nowrap; }'));
+  assert.ok(focusCss.includes('.q12-qadd-inp { flex: 1 0 100%; min-width: 0; margin-bottom: 0; }'));
+  assert.ok(focusCss.includes('.q12-head-r { flex-direction: column; align-items: stretch; gap: 8px; }'));
   assert.ok(focusCss.includes('@media (prefers-reduced-motion: reduce)'));
   assert.ok(focusCss.includes(':focus-visible'));
   // Habit mobile slot chips stay equal single-line grid without glowing sync badge ring

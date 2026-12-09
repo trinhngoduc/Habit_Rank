@@ -3948,14 +3948,13 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   margin-bottom: 12px;
 }
 .q12-qadd:has(.dd.open) { z-index: 31; }
-.q12-qadd-inp { flex: 1 1 280px; min-width: 240px; margin-bottom: 0; }
+.q12-qadd-inp { flex: 1 0 100%; min-width: 0; margin-bottom: 0; }
 .q12-qadd-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 auto;
+  width: 100%;
   flex-wrap: wrap;
-  justify-content: flex-end;
 }
 .q12-dd-addl .dd-b,
 .q12-dd-addg .dd-b,
@@ -3965,10 +3964,10 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   font-size: 12.5px;
   border-radius: var(--r-md);
 }
-.q12-dd-addl { flex: 1 1 124px; min-width: 118px; max-width: 185px; }
-.q12-dd-addg { flex: 1 1 155px; min-width: 140px; max-width: 225px; }
-.q12-dd-addw { flex: 0 0 96px; min-width: 96px; }
-.q12-add-btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.q12-dd-addl { flex: 1 1 120px; min-width: 0; max-width: none; }
+.q12-dd-addg { flex: 1.4 1 160px; min-width: 0; max-width: none; }
+.q12-dd-addw { flex: 0 0 98px; min-width: 96px; }
+.q12-add-btn { min-height: 36px; padding: 0 14px; font-size: 13px; flex: 0 0 auto; }
 
 .q12-atbl { overflow: visible; }
 .q12-ah {
@@ -4444,12 +4443,28 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 }
 @media (max-width: 720px) {
   .q12-wgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .q12-head-r { justify-content: space-between; }
+  .q12-head-r { flex-direction: column; align-items: stretch; gap: 8px; }
+  .q12-head-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .q12-tool-b { justify-content: center; }
+  .q12-mode-seg { width: 100%; height: auto; }
+  .q12-mode-seg button { flex: 1; justify-content: center; }
+  .q12-head-r .q12-new-b { width: 100%; justify-content: center; }
   .q12-fbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .q12-qadd-meta { width: 100%; }
-  .q12-dd-addl { flex: 1 1 115px; max-width: none; }
-  .q12-dd-addg { flex: 1 1 130px; max-width: none; }
-  .q12-dd-addw { flex: 0 0 96px; }
+  .q12-qadd-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .q12-dd-addl,
+  .q12-dd-addg,
+  .q12-dd-addw { flex: none; width: 100%; min-width: 0; max-width: none; }
+  .q12-add-btn { width: 100%; justify-content: center; }
 
   .q12-ah { display: none; }
   .q12-ar {
@@ -4480,17 +4495,19 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
     min-height: 44px;
   }
   .q12-hc-acts .pk { min-width: 44px; }
-  .q12-mode-seg { height: auto; }
   .q12-mode-seg button,
   .q12-yr-seg button { min-height: 40px; }
   .q12-gtarget,
   .q12-gi-meta { padding-left: 0; }
   .q12-gitem .q12-bar { margin-left: 0; }
 }
+@media (max-width: 520px) {
+  .q12-act-tools { width: 100%; }
+  .q12-dseg { width: 100%; }
+  .q12-dseg button { flex: 1; justify-content: center; }
+}
 @media (max-width: 440px) {
   .q12-wgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .q12-head-acts { width: 100%; }
-  .q12-head-r .q12-new-b { flex: 1; justify-content: center; }
 }
 @media (max-width: 420px) {
   #bt.side button { font-size: 9.2px; padding: 5px 0; }
