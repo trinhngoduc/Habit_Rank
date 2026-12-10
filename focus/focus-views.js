@@ -126,6 +126,7 @@ weekCal(){
    <b class="wkc-ttl">${wkLbl}</b>
   </div>
   <div class="wkc-right">
+   <button type="button" class="lm qs-add" data-a="qsched" data-id="${day}" title="Thêm lịch trình nhanh">${ic('plus')}<span>Thêm lịch</span></button>
    ${hasAnyBlk?`<button type="button" class="lm wkc-sync" data-a="gday" title="Đồng bộ Google Calendar">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
    <div class="seg"><button type="button" data-a="cmode" data-id="d">Ngày</button><button type="button" data-a="cmode" data-id="w" class="on">Tuần</button></div>
   </div>
@@ -184,12 +185,15 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
   <section class="plan-right ${ptab==='tl'?'m-on':''}">
    <div class="plan-rh">
     <h4>Lịch · ${day===td?'Hôm nay':dayLbl}</h4>
-    ${bs.length?`<button class="lm" data-a="gday">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
+    <div class="plan-rh-acts">
+     <button type="button" class="lm qs-add" data-a="qsched" data-id="${day}" title="Thêm lịch trình nhanh">${ic('plus')}<span>Thêm lịch</span></button>
+     ${bs.length?`<button type="button" class="lm" data-a="gday">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
+    </div>
    </div>
    ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm giờ bên dưới</span><button data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
    <div class="tl-wrap">
     <div class="tl">${[...Array(24)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i)}:00</span>`).join('')}
-     <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid);return `<button class="blk" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${Math.max(b.d,24)}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}<small>${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
+     <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
      ${day===td&&nm>=0&&nm<1440?`<div class="now" style="top:${nm}px"></div>`:''}
     </div>
    </div>
@@ -437,7 +441,7 @@ function render(skip){
    view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&cmode==='d'&&ptab==='tasks')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
-   (view==='plan'&&(cmode==='w'||ptab==='tl')&&S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b)))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:'';
+   (view==='plan'&&(cmode==='w'||ptab==='tl'))?`<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
  }
  const twl=tw&&tw.classList.contains('wkc-scroll')?tw.scrollLeft:null;
  const hb=document.getElementById('hbApp'),pool=document.getElementById('hb-pool');

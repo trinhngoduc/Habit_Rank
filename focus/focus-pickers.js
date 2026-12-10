@@ -5,7 +5,8 @@ let POP=null,popBlock=0;
 function popClose(){if(!POP)return;const p=POP;POP=null;p.el.remove();p.onClose&&p.onClose()}
 function popOpen(html,o={}){popClose();const el=document.createElement('div');el.className='pop '+(o.cls||'');el.innerHTML=html;document.body.appendChild(el);POP={el,anchor:o.anchor||null,onClose:o.onClose};popPlace(o);return el}
 function popPlace(o){const el=POP.el,W=innerWidth,H=innerHeight,r=el.getBoundingClientRect();let l,t;
- if(o.anchor){const a=o.anchor.getBoundingClientRect();l=a.left;t=a.bottom+6;if(t+r.height>H-8&&a.top-6-r.height>8)t=a.top-6-r.height}else{l=o.x||0;t=o.y||0}
+ if(o.anchor){const a=o.anchor.getBoundingClientRect();l=o.align==='right'?a.right-r.width:a.left;t=a.bottom+6;if(t+r.height>H-8&&a.top-6-r.height>8)t=a.top-6-r.height}
+ else{l=o.x||0;t=o.y||0;if(t+r.height>H-8&&t-r.height>=8)t=t-r.height;if(l+r.width>W-8&&l-r.width>=8)l=l-r.width}
  el.style.left=Math.max(8,Math.min(l,W-r.width-8))+'px';el.style.top=Math.max(8,Math.min(t,H-r.height-8))+'px'}
 document.addEventListener('pointerdown',e=>{if(!POP||POP.el.contains(e.target))return;if(POP.anchor&&POP.anchor.contains(e.target))popBlock=Date.now();popClose()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
@@ -49,19 +50,19 @@ function tpOpen(anchor,o){if(Date.now()-popBlock<250)return;
 
 /* ---------- Menu chuột phải cho nhiệm vụ ---------- */
 let cmT=null;
-function cmOpen(tid,x,y,anchor){const t=task(tid);if(!t)return;cmT=tid;const q=quickDates();
+function cmOpen(tid,x,y,anchor,align){const t=task(tid);if(!t)return;cmT=tid;const q=quickDates(),L=listOf(t);
+ const qa=(k,i,n)=>`<button type="button" class="cm-act" data-k="${k}">${ic(i)}<span>${n}</span></button>`;
  const it=(k,i,n,cls='')=>`<button type="button" class="cm-i ${cls}" data-k="${k}">${ic(i)}<span>${n}</span></button>`;
- const html=`<div class="cm-h">${chip(listOf(t))}${esc(t.t)}</div>
-  ${it('open','edit','Mở chi tiết')}${t.done?'':it('play','play','Bắt đầu tập trung')+it('sched','clock','Xếp vào lịch')}
-  <div class="cm-s">Hạn</div>
+ const html=`<div class="cm-h">${L.id!=='inbox'?`<span class="cm-h-l" style="--lc:${L.c}"><i></i>${esc(L.n)}</span>`:''}<div class="cm-h-t">${esc(t.t)}</div></div>
+  <div class="cm-acts${t.done?' cm-acts-1':''}">${qa('open','edit','Mở chi tiết')}${t.done?'':qa('play','play','Tập trung')+qa('sched','clock','Xếp vào lịch')}</div>
+  <div class="cm-sh"><span>Hạn</span>${t.due?'<button type="button" class="cm-clr" data-k="nodue">Bỏ hạn</button>':''}</div>
   <div class="cm-q">${q.slice(0,2).concat(q[3]).map(x=>`<button type="button" class="${t.due===x.k?'on':''}" data-k="due" data-v="${x.k}"><b>${x.n}</b><small>${x.w}</small></button>`).join('')}<button type="button" data-k="pick">${ic('calendar')}<b>Chọn…</b></button></div>
-  ${t.due?it('nodue','x','Bỏ hạn'):''}
-  <div class="cm-s">Ưu tiên</div>
-  <div class="cm-pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" class="p${i} ${priOf(t)===i?'on':''}" data-k="pri" data-v="${i}">${i?ic('flag'):''}${n}</button>`).join('')}</div>
-  ${visibleLists().length?`<div class="cm-s">Danh sách</div><div class="cm-ls"><button type="button" class="${listOf(t).id==='inbox'?'on':''}" style="--lc:#94a3b8" data-k="list" data-v="inbox"><i></i>Không có</button>${visibleLists().map(l=>`<button type="button" class="${listOf(t).id===l.id?'on':''}" style="--lc:${l.c}" data-k="list" data-v="${l.id}"><i></i>${esc(l.n)}</button>`).join('')}</div>`:''}
+  <div class="cm-sh"><span>Ưu tiên</span></div>
+  <div class="cm-pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" class="p${i} ${priOf(t)===i?'on':''}" data-k="pri" data-v="${i}">${i?ic('flag'):''}<span>${n}</span></button>`).join('')}</div>
+  ${visibleLists().length?`<div class="cm-sh"><span>Danh sách</span></div><div class="cm-ls"><button type="button" class="${L.id==='inbox'?'on':''}" style="--lc:#64748b" data-k="list" data-v="inbox"><i></i><span>Không có</span></button>${visibleLists().map(l=>`<button type="button" class="${L.id===l.id?'on':''}" style="--lc:${l.c}" data-k="list" data-v="${l.id}"><i></i><span>${esc(l.n)}</span></button>`).join('')}</div>`:''}
   <div class="cm-sep"></div>
-  ${it('done',t.done?'repeat':'checkCircle',t.done?'Mở lại việc':'Đánh dấu hoàn thành')}${it('dup','copy','Nhân bản')}${it('del','trash','Xóa việc','dg')}`;
- const el=popOpen(html,{anchor,x,y,cls:'cmk'});
+  <div class="cm-foot">${it('done',t.done?'repeat':'checkCircle',t.done?'Mở lại việc':'Đánh dấu hoàn thành')}<div class="cm-foot2">${it('dup','copy','Nhân bản')}${it('del','trash','Xóa việc','dg')}</div></div>`;
+ const el=popOpen(html,{anchor,align,x,y,cls:'cmk'});
  el.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k,v=b.dataset.v,t=task(cmT);if(!t)return;
   if(k==='pick'){const r=el.getBoundingClientRect();popClose();dpOpen(null,{x:r.left,y:r.top,value:t.due,onPick:d=>{t.due=d;save();render();if(d)toast('Đã đặt hạn: '+dueTxt(d),'ok')}});return}
   popClose();

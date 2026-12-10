@@ -93,6 +93,57 @@ function openLogEdit(id){
  if(dm)dm.innerHTML=(needSearch?`<div class="dd-srch">${ic('search')}<input type="search" id="log-dd-q" autocomplete="off" placeholder="Tìm nhiệm vụ…"></div>`:'')+`<div class="dd-list">${logDdMenuHtml(curTid,'',false)}</div>`;
  $('#dl').showModal();
 }
+let lastQsDur=60;
+function qsTaskMenuHtml(curTid,q=''){
+ const qr=(q||'').trim().toLowerCase(),todoAll=S.tasks.filter(x=>!x.done).sort(cmp);
+ const rows=qr?todoAll.filter(x=>x.t.toLowerCase().includes(qr)).slice(0,30):todoAll;
+ if(!rows.length)return '<div class="dd-empty">Không tìm thấy nhiệm vụ nào</div>';
+ return rows.map(x=>{const L=listOf(x),on=String(x.id)===String(curTid),lb=(L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.due?`<em class="dd-sub">${esc(dueTxt(x.due))}</em>`:'');return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(x.id)}"><span>${lb}</span>${on?ic('check'):''}</button>`}).join('');
+}
+function qsSyncRange(f){
+ if(!f)return;
+ const dVal=f.querySelector('input[name="day"]')?.value||day;
+ const stVal=f.querySelector('input[name="st"]')?.value||'08:00';
+ const parts=/^(\d{1,2}):(\d{2})$/.exec(stVal);
+ const sm=parts?Math.max(0,Math.min(1425,(+parts[1])*60+(+parts[2]))):480;
+ const dur=Math.max(15,Math.min(480,Math.round(+(f.querySelector('input[name="d"]')?.value||60))));
+ const end=Math.min(1440,sm+dur),sClamped=Math.min(sm,1440-dur);
+ const sub=$('#qs-range');if(sub)sub.textContent=`${fmtDate(dVal)} · ${tfm(sClamped)} – ${tfm(end)} (${dur} phút)`;
+ f.querySelectorAll('.qs-dur').forEach(b=>b.classList.toggle('on',+b.dataset.id===dur));
+}
+function openQuickSched(dKey,startMin,customDur){
+ const key=/^\d{4}-\d{2}-\d{2}$/.test(dKey||'')?dKey:day;
+ const dur=Math.max(15,Math.min(480,Math.round(+customDur||lastQsDur||60)));
+ const s=Math.max(0,Math.min(1440-dur,Math.round((+startMin||0)/15)*15));
+ const todo=S.tasks.filter(x=>!x.done).sort(cmp),ls=visibleLists();
+ const listOpts=[['','Không có danh sách'],...ls.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])];
+ $('#dl').innerHTML=`<form class="fm" id="qsform" novalidate>
+  <div class="pmf-h"><span class="pmf-ic">${ic('calendar')}</span><h3>Thêm lịch trình</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
+  <p class="hint qs-sub" id="qs-range">${fmtDate(key)} · ${tfm(s)} – ${tfm(Math.min(1440,s+dur))} (${dur} phút)</p>
+  ${todo.length?`<div class="pm-seg2"><button type="button" class="on" data-a="qsmode" data-id="new">Việc mới</button><button type="button" data-a="qsmode" data-id="pick">Việc có sẵn (${todo.length})</button></div>`:''}
+  <input type="hidden" name="mode" value="new">
+  <div class="qs-new-wrap">
+   <label>Tên công việc<input type="text" name="t" placeholder="Vd: Học từ vựng, Họp nhóm…" maxlength="80" autocomplete="off"></label>
+   <div class="fr qs-meta-row">
+    <label>Danh sách${dd({key:'qslist',val:'',ph:'Không có danh sách',opts:listOpts})}<input type="hidden" name="l" value="inbox"></label>
+    <div class="qs-pri-f"><span class="qs-lb">Ưu tiên</span><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" data-a="qspri" data-id="${i}" class="p${i} ${i===0?'on':''}">${n}</button>`).join('')}</div><input type="hidden" name="p" value="0"></div>
+   </div>
+  </div>
+  ${todo.length?`<div class="qs-pick-wrap" hidden><label>Chọn việc có sẵn${dd({key:'qstask',val:'',ph:'Chọn một công việc…',opts:[['','Chọn một công việc…']]})}<input type="hidden" name="tid" value=""></label></div>`:''}
+  <div class="fr">
+   <label>Ngày<input type="date" name="day" value="${esc(key)}" required></label>
+   <label>Giờ bắt đầu<input type="time" name="st" value="${tfm(s)}" step="300" required></label>
+  </div>
+  <div class="qs-dur-f"><span class="qs-lb">Thời lượng (phút)</span><div class="qs-dur-row"><div class="qs-durs">${[15,30,45,60,90].map(v=>`<button type="button" class="qs-dur ${v===dur?'on':''}" data-a="qsdur" data-id="${v}">${v}p</button>`).join('')}</div><label class="qs-d-inp"><input type="number" name="d" inputmode="numeric" min="15" max="480" value="${dur}" required><span>phút</span></label></div></div>
+  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Thêm vào lịch</button></div>
+ </form>`;
+ const dm=$('#qsform [data-dd="qstask"] .dd-m');
+ if(dm)dm.innerHTML=(todo.length>5?`<div class="dd-srch">${ic('search')}<input type="search" id="qs-dd-q" autocomplete="off" placeholder="Tìm nhiệm vụ…"></div>`:'')+`<div class="dd-list">${qsTaskMenuHtml('','')}</div>`;
+ const dl=$('#dl');
+ if(dl&&!dl.dataset.qsBound){dl.dataset.qsBound='1';dl.addEventListener('close',()=>$$('.blk.dnd-create').forEach(x=>x.remove()))}
+ dl.showModal();
+ $('#qsform input[name="t"]')?.focus();
+}
 
 async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used=visibleLists().map(x=>x.c),col=l?l.c:(LCOL.find(c=>!used.includes(c))||LCOL[visibleLists().length%LCOL.length]);
  const r=await uiDialog({icon:'tag',title:l?'Sửa danh sách':'Danh sách mới',msg:l?'':'Đặt tên và chọn màu. Kéo việc vào danh sách ở thanh bên, tên nhóm sẽ tự hiện trước tên việc.',
@@ -136,8 +187,9 @@ function tgPreview(tg,clientY,tid){
  const s=Math.max(0,Math.min(1440-dur,Math.round((clientY-r.top)/15)*15)),end=s+dur;
  let pv=tg.querySelector('.blk.dnd-preview');
  if(!pv){pv=document.createElement('div');pv.className='blk dnd-preview';tg.appendChild(pv)}
- pv.style.setProperty('--c',pcolVar(t));pv.style.top=s+'px';pv.style.height=Math.max(dur,24)+'px';
- pv.innerHTML=`<span>${t?esc(t.t):'Nhiệm vụ'}</span><small>${pad(s/60|0)}:${pad(s%60)}–${pad(end/60|0)}:${pad(end%60)}</small>`;
+ const h=Math.max(dur,24);pv.className='blk dnd-preview'+(h<42?' compact':'');
+ pv.style.setProperty('--c',pcolVar(t));pv.style.top=s+'px';pv.style.height=h+'px';
+ pv.innerHTML=`<span class="blk-bt">${t?esc(t.t):'Nhiệm vụ'}</span><small>${pad(s/60|0)}:${pad(s%60)}–${pad(end/60|0)}:${pad(end%60)}</small>`;
 }
 function tgPreviewClear(){$$('.blk.dnd-preview').forEach(x=>x.remove())}
 function reorderInGroup(srcId,dstId,after,lstEl){
@@ -154,7 +206,7 @@ const minOf=(e,el)=>e.clientY-el.getBoundingClientRect().top;
 const A={
 pdate:(id,b)=>{const t=task(sel);if(!t)return;dpOpen(b,{value:t.due,onPick:v=>{setTaskDue(t,v);save();render()}})},
 ptime:(id,b)=>{const t=task(sel);if(!t)return;let ch=false;tpOpen(b,{value:t.tm,onPick:v=>{t.tm=v;ch=true;b.classList.toggle('empty',!v);b.querySelector('span').textContent=v||'Chọn giờ';save(1)},onClose:()=>{if(ch)render()}})},
-rowmenu:(id,b)=>{const r=b.getBoundingClientRect();cmOpen(id,r.right-232,r.bottom+4)},
+rowmenu:(id,b)=>cmOpen(id,0,0,b,'right'),
 srng:id=>{ST.rng=id;ST.off=0;render()},soff:id=>{ST.off=Math.min(0,ST.off+ +id);render()},sgrp:id=>{ST.grp=id;render()},
 str:id=>{ST.tr=id;ST.toff=0;render()},stoff:id=>{ST.toff=Math.min(0,ST.toff+ +id);render()},shmore:()=>{ST.hn+=15;render()},
 scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v;if(ST.ce&&ST.ce<v)ST.ce=v;render()}}}),
@@ -168,13 +220,21 @@ resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmod
  if(!hadAny){render();return toast('Danh sách đã theo thứ tự Cao → Thấp','info')}
  list.forEach(t=>{delete t.ord});save();render();toast('Đã sắp xếp lại theo mức ưu tiên Cao → Thấp','ok')},
 logdone:(id)=>{const f=$('#logform');if(!f)return;const tid=f.querySelector('input[name="tid"]')?.value||'',lst=f.querySelector('.dd-list'),dm=f.querySelector('.dd-m');if(!lst)return;const show=id==='1';lst.dataset.done=show?'1':'0';lst.innerHTML=logDdMenuHtml(tid,f.querySelector('#log-dd-q')?.value||'',show);if(dm)dm.scrollTop=show?dm.scrollTop:0},
-ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o){d.classList.add('open');if(d.dataset.dd==='logtask'&&innerWidth>=900)d.querySelector('#log-dd-q')?.focus()}},
+ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o){d.classList.add('open');if(d.dataset.dd==='logtask'&&innerWidth>=900)d.querySelector('#log-dd-q')?.focus();if(d.dataset.dd==='qstask'&&innerWidth>=900)d.querySelector('#qs-dd-q')?.focus()}},
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
  if(k&&k.startsWith('q12')&&typeof q12OnDropdown==='function'&&q12OnDropdown(k,id,d,b))return;
  if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
  if(k==='logtask'){const f=$('#logform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),nw=f.querySelector('.log-n-wrap'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không gắn việc / Nhập tên riêng';
   if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
   d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
+ if(k==='qslist'){const f=$('#qsform');if(!f)return;const inp=f.querySelector('input[name="l"]'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không có danh sách';
+  if(inp)inp.value=id||'inbox';btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
+  d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
+ if(k==='qstask'){const f=$('#qsform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Chọn một công việc…',t=id&&task(id);
+  if(inp)inp.value=id||'';btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
+  d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});
+  if(t&&t.est>=15){const di=f.querySelector('input[name="d"]');if(di){di.value=Math.min(480,t.est);qsSyncRange(f)}}
+  return}
  const t=task(sel);if(!t)return;setF(t,k,{value:id});save();render()},
 go:id=>{if(id==='focus')id='plan';if(id==='matrix'){view='today';tmode='matrix'}else if(id==='tasks'){view='today';tmode='list'}else if(id==='all'||id.startsWith('l:')){view='today';tmode='list';flt=id}else view=id;sel=null;selPane='l';$('#sb').classList.remove('open');$('#scrim').classList.remove('on');render()},
 tmode:id=>{tmode=id==='matrix'?'matrix':'list';sel=null;selPane=tmode==='matrix'?'m':'l';render()},
@@ -203,18 +263,35 @@ play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)r
  pStart();render()},
 sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';ptab='tl';sel=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
-slot:async(id,b,e)=>{
+slot:(id,b,e)=>{
  const dKey=b?.dataset?.day||id||day,m=minOf(e,b);
  if(pick){place(pick,m,dKey);return}
- if(cmode!=='w')return;
  const s=Math.max(0,Math.min(1425,Math.round(m/15)*15));
- const r=await uiDialog({icon:'calendar',title:'Thêm lịch trình',msg:`${fmtDate(dKey)} · ${tfm(s)}`,fields:[{name:'t',label:'Tên công việc',ph:'Vd: Học bài, Họp nhóm…',req:true,max:80},{name:'d',type:'number',label:'Thời lượng (phút)',value:'60',req:true}],ok:'Thêm vào lịch'});
- if(!r||r.__x)return;
- const dur=Math.max(15,Math.min(480,Math.round(+r.d||60)));
- const o={id:uid(),t:r.t.trim(),done:false,l:'inbox',p:0,tags:[],due:dKey,est:dur};
- applyPri(o,0);S.tasks.push(o);
- S.blocks.push({id:uid(),tid:o.id,day:dKey,s:Math.min(s,1440-dur),d:dur,mu:Date.now()});
- save();render();
+ openQuickSched(dKey,s);
+},
+qsched:id=>{
+ const dKey=/^\d{4}-\d{2}-\d{2}$/.test(id||'')?id:day,now=new Date();
+ const s=dKey===dstr()?Math.min(1425,Math.ceil((now.getHours()*60+now.getMinutes())/15)*15):480;
+ openQuickSched(dKey,s);
+},
+qsmode:(id,b)=>{
+ const f=$('#qsform');if(!f)return;const m=id==='pick'?'pick':'new';
+ const mi=f.querySelector('input[name="mode"]');if(mi)mi.value=m;
+ const nw=f.querySelector('.qs-new-wrap'),pw=f.querySelector('.qs-pick-wrap');
+ if(nw)nw.hidden=m==='pick';if(pw)pw.hidden=m!=='pick';
+ f.querySelectorAll('.pm-seg2 button').forEach(x=>x.classList.toggle('on',x.dataset.id===m));
+ if(m==='new')f.querySelector('input[name="t"]')?.focus();
+ else f.querySelector('[data-dd="qstask"] .dd-b')?.focus();
+},
+qspri:(id,b)=>{
+ const f=$('#qsform');if(!f)return;const p=Math.max(0,Math.min(3,+id||0));
+ const pi=f.querySelector('input[name="p"]');if(pi)pi.value=String(p);
+ f.querySelectorAll('.qs-pri-f .pr button').forEach(x=>x.classList.toggle('on',+x.dataset.id===p));
+},
+qsdur:(id,b)=>{
+ const f=$('#qsform');if(!f)return;const d=Math.max(15,Math.min(480,+id||60));
+ const di=f.querySelector('input[name="d"]');if(di)di.value=String(d);
+ qsSyncRange(f);
 },blk:id=>openBlock(id),
 bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
 bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
@@ -249,8 +326,33 @@ rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa h
  S.cfg.rm=!S.cfg.rm;save();render();
  toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
 prev:id=>chime(id==='b'?CH_BRK:CH_FOC)};
-document.addEventListener('click',e=>{if(e.target.closest('.rz'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
+document.addEventListener('click',e=>{if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='qsform'){
+  e.preventDefault();const f=e.target,fd=new FormData(f),mode=String(fd.get('mode')||'new');
+  const dKey=/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get('day')||''))?String(fd.get('day')):day;
+  const stParts=/^(\d{1,2}):(\d{2})$/.exec(String(fd.get('st')||''));
+  const rawS=stParts?(+stParts[1])*60+(+stParts[2]):480;
+  const dur=Math.max(15,Math.min(480,Math.round(+fd.get('d')||60)));
+  const sVal=Math.max(0,Math.min(1440-dur,rawS));
+  let tid='';
+  if(mode==='pick'){
+   tid=String(fd.get('tid')||'').trim();const t=tid&&task(tid);
+   if(!t){f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return toast('Chọn một nhiệm vụ để xếp lịch','warn')}
+   if(!t.due)t.due=dKey;
+  }else{
+   const title=String(fd.get('t')||'').trim();
+   if(!title){f.querySelector('input[name="t"]')?.focus();f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return}
+   const lid=String(fd.get('l')||'').trim()||'inbox',pri=Math.max(0,Math.min(3,+fd.get('p')||0));
+   const o={id:uid(),t:title,done:false,l:lid,p:pri,tags:[],due:dKey,est:dur};
+   applyPri(o,pri);S.tasks.push(o);tid=o.id;
+  }
+  lastQsDur=dur;
+  S.blocks.push({id:uid(),tid,day:dKey,s:sVal,d:dur,mu:Date.now()});
+  day=dKey;save();$('#dl').close();render();
+  toast(`Đã thêm vào lịch · ${tfm(sVal)}–${tfm(sVal+dur)}`,'ok');
+  return;
+ }
  if(e.target.id==='logform'){
   e.preventDefault();const l=S.log.find(x=>String(x.id||x.ts)===String(e.target.dataset.id));if(!l)return;
   const fd=new FormData(e.target),tid=String(fd.get('tid')||'').trim(),m=Math.max(1,Math.min(480,Math.round(+fd.get('m')||l.m))),t=tid&&task(tid);
@@ -271,6 +373,8 @@ document.addEventListener('submit',async e=>{
  $('#dl').close();renderPomo()});
 document.addEventListener('input',e=>{
  if(e.target.id==='log-dd-q'){const f=$('#logform'),lst=f?.querySelector('.dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=logDdMenuHtml(tid,e.target.value,lst.dataset.done==='1');return}
+ if(e.target.id==='qs-dd-q'){const f=$('#qsform'),lst=f?.querySelector('[data-dd="qstask"] .dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=qsTaskMenuHtml(tid,e.target.value);return}
+ if(e.target.closest('#qsform')&&['day','st','d'].includes(e.target.name)){qsSyncRange($('#qsform'));return}
  if(e.target.classList.contains('vol-r')){const v=+e.target.value;S.cfg.vol=v;e.target.style.setProperty('--p',v+'%');const lbl=e.target.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%';save(1)}
 });
 document.addEventListener('change',e=>{

@@ -3,8 +3,10 @@
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 let rz=null;
 document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
-document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));rz.bl.style.height=Math.max(rz.b.d,24)+'px'});
-document.addEventListener('pointerup',()=>{if(rz){rz.b.mu=Date.now();rz=null;save();render()}});
+document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));const h=Math.max(rz.b.d,24);rz.bl.style.height=h+'px';rz.bl.classList.toggle('compact',h<42);if(rz.bl.classList.contains('wk-blk'))rz.bl.classList.toggle('tall',h>=90);const sm=rz.bl.querySelector('small');if(sm){const sep=rz.bl.classList.contains('wk-blk')?' – ':'–';sm.textContent=tfm(rz.b.s)+sep+tfm(Math.min(1440,rz.b.s+rz.b.d))}});
+const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(typeof dsup!=='undefined')dsup=Date.now();if(cancel){cur.b.d=cur.d;render(true);return}if(cur.b.d!==cur.d){cur.b.mu=Date.now();save();render()}else render(true)};
+document.addEventListener('pointerup',()=>rzEnd(false));
+document.addEventListener('pointercancel',()=>rzEnd(true));
 
 let tms=[];const TRIG=()=>'Notification' in window&&'showTrigger' in Notification.prototype&&typeof TimestampTrigger!=='undefined';
 async function remind(){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
@@ -20,7 +22,7 @@ const gtitle=b=>{const t=task(b.tid);return t?lbl(t):'Giờ học'};
 const GC={0:'8',1:'9',2:'6',3:'11'},gcol=b=>{const t=task(b.tid);return GC[t?priOf(t):0]};
 const gcb=m=>{const b=$('#gcb');if(b)b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'')},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
 async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
-function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=t.getHours()*60+t.getMinutes();return `<div class="blk ext" style="top:${Math.max(0,m)}px;height:${Math.max(Math.round((x.e-x.s)/6e4),24)}px">${esc(x.t)}<small>Google Calendar</small></div>`}).join('')}
+function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=Math.max(0,t.getHours()*60+t.getMinutes()),rawD=Math.max(15,Math.round((x.e-x.s)/6e4)),h=Math.max(rawD,24),compact=h<42?' compact':'',end=Math.min(1440,m+rawD),tm=`${pad(m/60|0)}:${pad(m%60)}–${pad(end/60|0)}:${pad(end%60)}`;return `<div class="blk ext${compact}" style="top:${m}px;height:${h}px"><span class="blk-bt">${esc(x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`}).join('')}
 async function gSync(quiet){if(!S.gs)return quiet?0:A.gset();if(gBusy)return;gBusy=true;gcb('…');
  try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let ch=0;
   if((S.dead||[]).length){await gpost('del',{ids:S.dead});S.dead=[];ch++}

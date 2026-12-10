@@ -906,6 +906,34 @@ test('Focus Firestore sharding splits large multi-year history safely with incre
   assert.equal(legHyd.state.tasks.length, bigTasks.length);
 });
 
+test('Timeline renders compact 30m blocks cleanly, centers resize handles, and supports Day + Week quick-add', () => {
+  const css = read('focus/focus.css');
+  const views = read('focus/focus-views.js');
+  const cal = read('focus/focus-calendar.js');
+  const actions = read('focus/focus-actions.js');
+  const dnd = read('focus/focus-dnd.js');
 
+  // 1. Center-only resize hitzones (never full width left:0; right:0)
+  const rzRule = css.match(/\.blk \.rz\s*\{[^}]+\}/)?.[0] || '';
+  const rztRule = css.match(/\.blk \.rzt\s*\{[^}]+\}/)?.[0] || '';
+  assert.ok(rzRule.includes('left: 50%') && rzRule.includes('translateX(-50%)'), '.blk .rz must be centered only on the dash');
+  assert.ok(!/right:\s*0/.test(rzRule), '.blk .rz must not span full width');
+  assert.ok(rztRule.includes('left: 50%') && rztRule.includes('translateX(-50%)'), '.blk .rzt must be centered only on the dash');
+  assert.ok(!/right:\s*0/.test(rztRule), '.blk .rzt must not span full width');
+  assert.ok(css.includes('.blk:not(.wk-blk).compact'), 'Day view must style .compact blocks on a single horizontal row');
 
+  // 2. Day view, Week view, Google Calendar extDay, and live resize toggle .compact on < 42px
+  assert.ok(views.includes('compact=h<42?\' compact\':'), 'Day view planDay must apply .compact on < 42px blocks');
+  assert.ok(views.includes('<span class="blk-bt">'), 'Day view blocks must wrap title inside .blk-bt');
+  assert.ok(cal.includes('compact=h<42?\' compact\':'), 'Google Calendar extDay must apply .compact on < 42px blocks');
+  assert.ok(cal.includes('classList.toggle(\'compact\',h<42)'), 'Bottom resize must toggle .compact dynamically');
+  assert.ok(dnd.includes('classList.toggle(\'compact\',h<42)'), 'Top resize must toggle .compact dynamically');
 
+  // 3. Quick-add + drag-to-create works on both Day and Week timelines
+  assert.ok(!actions.includes("if(cmode!=='w')return"), 'A.slot must not early-return on Day view');
+  assert.ok(actions.includes('function openQuickSched(dKey,startMin,customDur)'), 'openQuickSched must accept custom dragged duration');
+  assert.ok(actions.includes('qsched:id=>'), 'qsched quick-add action must exist');
+  assert.ok(views.includes('data-a="qsched"'), 'Quick-add schedule buttons must be rendered in calendar headers');
+  assert.ok(dnd.includes("dinit(e,'create'") && dnd.includes('openQuickSched(d.id,d.ns,d.nd)'), 'focus-dnd must support drag-to-create on Day and Week .tg slots');
+  assert.ok(css.includes('.blk.dnd-create') && css.includes('body.dnd-create'), 'focus.css must style live drag-to-create preview and cursor');
+});
