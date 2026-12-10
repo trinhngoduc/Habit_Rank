@@ -65,8 +65,8 @@ const ICO={
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
 /* Dropdown tùy chỉnh (thay <select> gốc của trình duyệt): opts=[[giá trị, nhãn đã esc],...] */
-const dd=o=>{const cur=o.opts.find(x=>String(x[0])===String(o.val)),lb=cur&&cur[0]!==''?cur[1]:(o.ph||(cur?cur[1]:''));
- return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
+const dd=o=>{const cur=o.opts.find(x=>x[0]!=='__sep__'&&String(x[0])===String(o.val)),lb=cur&&cur[0]!==''?cur[1]:(o.ph||(cur?cur[1]:''));
+ return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{if(v==='__sep__')return `<div class="dd-sep" role="presentation">${n}</div>`;const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
 const KEY='focus-v1',SYNC_KEY=KEY+'-sync';let CFG=null;
 const q12WeekMonday=d=>{const x=typeof d==='string'?toD(d):new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};

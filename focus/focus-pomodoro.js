@@ -127,7 +127,7 @@ function tick(soft=P.mode==='b'){try{const o=ac||(ac=new AudioContext());if(o.st
  s.type=soft?'sine':'triangle';s.frequency.value=soft?(tkAlt?392:523):(tkAlt?760:1120);tkAlt^=1;s.connect(g);g.connect(o.destination);
  g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime((soft?.4:.45)*v,t0+(soft?.006:.003));g.gain.exponentialRampToValueAtTime(.0001,t0+(soft?.14:.05));s.start(t0);s.stop(t0+(soft?.16:.06))}catch(e){}}
 
-const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).map(x=>[x.id,esc(lbl(x))])]});
+const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).sort((a,b)=>(a.done===b.done?cmp(a,b):a.done?1:-1)).map(x=>{const L=listOf(x);return [x.id,(L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.done?'<em class="dd-sub">Đã xong</em>':'')]})]});
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
 function pSetTask(id){if(P.tid===id)return true;if(isDirty())return false;

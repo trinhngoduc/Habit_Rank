@@ -51,7 +51,13 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
 function openLogEdit(id){
  const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;
  const s=new Date(l.ts),f=new Date(l.e||l.ts+l.m*6e4),curTid=l.tid&&task(l.tid)?l.tid:'';
- const opts=[['','Không gắn việc / Nhập tên riêng'],...S.tasks.map(x=>[x.id,(listOf(x).id!=='inbox'?`<b class="ldot" style="background:${listOf(x).c}"></b>`:'')+esc(x.t)+(x.done?' (đã xong)':'')])];
+ const fmtOpt=x=>{const L=listOf(x);return [x.id,(L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.done?'<em class="dd-sub">Đã xong</em>':'')]};
+ const todo=S.tasks.filter(x=>!x.done).sort(cmp);
+ const done=S.tasks.filter(x=>x.done).sort((a,b)=>(a.id===curTid?-1:b.id===curTid?1:0)||cmp(a,b));
+ const opts=[['','Không gắn việc / Nhập tên riêng'],
+  ...(todo.length?[['__sep__',`Đang làm (${todo.length})`],...todo.map(fmtOpt)]:[]),
+  ...(done.length?[['__sep__',`Đã hoàn thành (${done.length})`],...done.map(fmtOpt)]:[])
+ ];
  $('#dl').innerHTML=`<form class="fm" id="logform" data-id="${esc(l.id||l.ts)}">
   <div class="pmf-h"><span class="pmf-ic">${ic('history')}</span><h3>Sửa phiên tập trung</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
   <p class="hint" style="margin:0">${fmtDate(ds(s))} · ${tfm(s.getHours()*60+s.getMinutes())} – ${tfm(f.getHours()*60+f.getMinutes())}</p>

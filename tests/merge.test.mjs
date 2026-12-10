@@ -669,6 +669,12 @@ test('ColorOS 17 UI polish, collision fixes, and timeline morning framing stay i
   // Habit mobile slot chips stay equal single-line grid without glowing sync badge ring
   assert.ok(habitStatsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
   assert.equal(/\.sync-badge\.(in|out)\s*\{[^}]*box-shadow:/.test(habitThemesCss), false, 'Sync badge dot must not have glowing box-shadow');
+  // Dropdown menus clamp grid track width with overflow-x hidden and group active vs completed tasks in openLogEdit
+  const core = read('focus/focus-core.js');
+  const actions = read('focus/focus-actions.js');
+  assert.ok(core.includes("v==='__sep__'"));
+  assert.ok(actions.includes('Đang làm (${todo.length})') && actions.includes('Đã hoàn thành (${done.length})'));
+  assert.ok(focusCss.includes('grid-template-columns: minmax(0, 1fr)') && focusCss.includes('overflow-y: auto; overflow-x: hidden;'));
 });
 
 
