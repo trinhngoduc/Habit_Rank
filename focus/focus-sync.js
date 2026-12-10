@@ -1,12 +1,175 @@
 'use strict';
-/* focus-sync.js — Đồng bộ Firebase (đăng nhập, lưu đám mây) và khởi chạy app.
+/* focus-sync.js — Đồng bộ Firebase (tách shard chống giới hạn 1 MB, đăng nhập, lưu đám mây) và khởi chạy app.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 let fb=null,user=null,saveT=0,syncReady=false,resolvingConflict=false,pushChain=Promise.resolve();
 const CID=Date.now()+'-'+Math.random().toString(36).slice(2);
 const status=(m,k='cloud')=>{const el=$('#sync');if(el)el.innerHTML=ic(k)+`<span>${esc(m)}</span>`};
 const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||Object.keys(s.cfg||{}).length>1||(s.cfg&&s.cfg.f!==25)));
-const syncComparable=s=>{const c={...norm(s)};delete c.upd;return JSON.stringify(c)};
+
+/* ---------- Chia tách dữ liệu thành nhiều document nhỏ (tránh giới hạn 1 MB/document của Firestore) ---------- */
+const SHARD_MAX_ITEMS=350,SHARD_MAX_BYTES=260000,CORE_OVERFLOW_BYTES=240000;
+function cleanForFirestore(v){
+ if(v===undefined||typeof v==='function'||typeof v==='symbol')return undefined;
+ if(v===null||typeof v==='boolean'||typeof v==='string')return v;
+ if(typeof v==='number')return Number.isFinite(v)?v:null;
+ if(Array.isArray(v))return v.map(x=>{const c=cleanForFirestore(x);return c===undefined?null:c});
+ if(typeof v==='object'){
+  const out={};
+  for(const [k,val] of Object.entries(v)){const c=cleanForFirestore(val);if(c!==undefined)out[k]=c}
+  return out;
+ }
+ return null;
+}
+function focusDigest(str){
+ let h1=0x811c9dc5,h2=0x9e3779b9;
+ for(let i=0;i<str.length;i++){
+  const ch=str.charCodeAt(i);
+  h1^=ch;h1=Math.imul(h1,0x01000193);
+  h2^=ch+i;h2=Math.imul(h2,0x85ebca6b);
+ }
+ return (h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0');
+}
+function packShardGroups(prefix,kind,groupsMap,shardsOut,manifestOut){
+ const keys=[...groupsMap.keys()].sort((a,b)=>a==='legacy'?-1:b==='legacy'?1:a.localeCompare(b));
+ for(const bkey of keys){
+  const list=groupsMap.get(bkey)||[];
+  let chunk=[],bytes=2,idx=0;
+  const flush=()=>{
+   if(!chunk.length)return;
+   const sid=`${prefix}_${bkey}_${idx++}`.replace(/[^a-zA-Z0-9_-]/g,'_');
+   const hash=focusDigest(JSON.stringify(chunk));
+   shardsOut[sid]={kind,items:chunk,hash};
+   manifestOut[sid]={k:kind,h:hash,n:chunk.length};
+   chunk=[];bytes=2;
+  };
+  for(const raw of list){
+   const item=cleanForFirestore(raw);
+   if(!item||typeof item!=='object'||Array.isArray(item))continue;
+   const sz=JSON.stringify(item).length+2;
+   if(chunk.length&&(chunk.length>=SHARD_MAX_ITEMS||bytes+sz>SHARD_MAX_BYTES))flush();
+   chunk.push(item);bytes+=sz;
+  }
+  flush();
+ }
+}
+function splitCoreOverflow(items,prefix,kind,shardsOut,manifestOut){
+ const kept=[],overflow=[];
+ let bytes=2;
+ for(const raw of items){
+  const sz=JSON.stringify(raw).length+2;
+  if(!overflow.length&&bytes+sz<=CORE_OVERFLOW_BYTES){kept.push(raw);bytes+=sz}
+  else overflow.push(raw);
+ }
+ if(overflow.length)packShardGroups(prefix,kind,new Map([['0',overflow]]),shardsOut,manifestOut);
+ return kept;
+}
+function partitionFocusState(s,curYear){
+ const clean=norm(s),yrNow=curYear||new Date().getFullYear(),shards={},manifest={};
+ const activeTasks=clean.tasks.filter(t=>!t.done);
+ const doneTasks=clean.tasks.filter(t=>t.done);
+ const coreTasks=splitCoreOverflow(activeTasks,'tasks_active','tasks',shards,manifest);
+ if(doneTasks.length){
+  const doneMap=new Map();
+  for(const t of doneTasks){
+   const y=(t.doneAt&&Number.isFinite(+t.doneAt))?String(new Date(+t.doneAt).getFullYear()):(/^(\d{4})-/.exec(t.due||'')?.[1]||'legacy');
+   if(!doneMap.has(y))doneMap.set(y,[]);
+   doneMap.get(y).push(t);
+  }
+  packShardGroups('tasks_done','tasks',doneMap,shards,manifest);
+ }
+ const sortedLogs=[...clean.log].sort((a,b)=>(Number(a.ts)||0)-(Number(b.ts)||0)||String(a.id||'').localeCompare(String(b.id||'')));
+ if(sortedLogs.length){
+  const logMap=new Map();
+  for(const l of sortedLogs){
+   const y=(l.ts&&Number.isFinite(+l.ts))?String(new Date(+l.ts).getFullYear()):'legacy';
+   if(!logMap.has(y))logMap.set(y,[]);
+   logMap.get(y).push(l);
+  }
+  packShardGroups('log','log',logMap,shards,manifest);
+ }
+ const curYearPrefix=yrNow+'-01-01';
+ const sortedBlocks=[...clean.blocks].sort((a,b)=>String(a.day||'').localeCompare(String(b.day||''))||(Number(a.s)||0)-(Number(b.s)||0)||String(a.id||'').localeCompare(String(b.id||'')));
+ const activeBlocks=sortedBlocks.filter(b=>!b.day||b.day>=curYearPrefix);
+ const pastBlocks=sortedBlocks.filter(b=>b.day&&b.day<curYearPrefix);
+ const coreBlocks=splitCoreOverflow(activeBlocks,'blocks_active','blocks',shards,manifest);
+ if(pastBlocks.length){
+  const blkMap=new Map();
+  for(const b of pastBlocks){
+   const y=/^\d{4}/.exec(b.day||'')?.[0]||'legacy';
+   if(!blkMap.has(y))blkMap.set(y,[]);
+   blkMap.get(y).push(b);
+  }
+  packShardGroups('blocks','blocks',blkMap,shards,manifest);
+ }
+ const curCid=clean.q12?.cur||'';
+ const allCycles=Array.isArray(clean.q12?.cycles)?clean.q12.cycles:[];
+ const activeCycles=allCycles.filter(c=>c.status!=='archived'||c.id===curCid);
+ const archCycles=allCycles.filter(c=>c.status==='archived'&&c.id!==curCid);
+ if(archCycles.length){
+  const qMap=new Map();
+  for(const c of archCycles){
+   const y=/^\d{4}/.exec(c.closedAt||c.start||'')?.[0]||'legacy';
+   if(!qMap.has(y))qMap.set(y,[]);
+   qMap.get(y).push(c);
+  }
+  packShardGroups('q12_arch','q12',qMap,shards,manifest);
+ }
+ const core={
+  v:2,
+  tasks:coreTasks,
+  blocks:coreBlocks,
+  log:[],
+  cfg:clean.cfg,
+  lists:clean.lists,
+  q12:{cur:curCid,cycles:activeCycles},
+  upd:clean.upd||0,
+  shards:manifest
+ };
+ if(clean.gs)core.gs=clean.gs;
+ if(clean.gk)core.gk=clean.gk;
+ return{core,shards,manifest};
+}
+function shardIdSort(a,b){
+ const pa=a.match(/^(.*)_([^_]+)_(\d+)$/),pb=b.match(/^(.*)_([^_]+)_(\d+)$/);
+ if(pa&&pb){
+  if(pa[1]!==pb[1])return pa[1].localeCompare(pb[1]);
+  if(pa[2]!==pb[2])return pa[2]==='legacy'?-1:pb[2]==='legacy'?1:pa[2].localeCompare(pb[2]);
+  return Number(pa[3])-Number(pb[3]);
+ }
+ return a.localeCompare(b);
+}
+function reassembleFocusState(coreRaw,shardDocs){
+ if(!coreRaw||typeof coreRaw!=='object')return norm({});
+ if(!coreRaw.v||coreRaw.v<2||!coreRaw.shards)return norm(coreRaw);
+ const ids=Object.keys(coreRaw.shards).sort(shardIdSort);
+ const taskOverflow=[],doneTasks=[],logs=[],pastBlocks=[],activeBlocksOverflow=[],archCycles=[];
+ for(const id of ids){
+  const doc=shardDocs[id];
+  if(!doc||!Array.isArray(doc.items))continue;
+  if(id.startsWith('tasks_active_'))taskOverflow.push(...doc.items);
+  else if(id.startsWith('tasks_done_'))doneTasks.push(...doc.items);
+  else if(id.startsWith('log_'))logs.push(...doc.items);
+  else if(id.startsWith('blocks_active_'))activeBlocksOverflow.push(...doc.items);
+  else if(id.startsWith('blocks_'))pastBlocks.push(...doc.items);
+  else if(id.startsWith('q12_arch_'))archCycles.push(...doc.items);
+ }
+ const full={
+  tasks:[...(Array.isArray(coreRaw.tasks)?coreRaw.tasks:[]),...taskOverflow,...doneTasks],
+  blocks:[...pastBlocks,...(Array.isArray(coreRaw.blocks)?coreRaw.blocks:[]),...activeBlocksOverflow],
+  log:[...logs,...(Array.isArray(coreRaw.log)?coreRaw.log:[])],
+  cfg:coreRaw.cfg,
+  lists:coreRaw.lists,
+  q12:{cur:coreRaw.q12?.cur,cycles:[...(Array.isArray(coreRaw.q12?.cycles)?coreRaw.q12.cycles:[]),...archCycles]},
+  upd:coreRaw.upd||0
+ };
+ if(coreRaw.gs)full.gs=coreRaw.gs;
+ if(coreRaw.gk)full.gk=coreRaw.gk;
+ return norm(full);
+}
+const syncComparable=s=>{const p=partitionFocusState(s);delete p.core.upd;return JSON.stringify(p.core)};
 const ref=()=>fb.F.doc(fb.db,'focus',user.uid);
+const shardsColRef=()=>fb.F.collection(fb.db,'focus',user.uid,'shards');
+const shardRef=id=>fb.F.doc(fb.db,'focus',user.uid,'shards',id);
 function reportFirestoreError(error,operationType,path){
  const u=fb?.auth?.currentUser;
  const errInfo={
@@ -26,9 +189,56 @@ function reportFirestoreError(error,operationType,path){
  return errInfo;
 }
 function applyRemoteData(d,remoteRev,msg='Đã đồng bộ'){
- S=norm(d);localStorage.setItem(KEY,JSON.stringify(S));
+ S=norm(d);
+ if(typeof safeStorageSet==='function')safeStorageSet(KEY,JSON.stringify(S));
+ else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
  syncMeta={uid:user?.uid||null,rev:remoteRev,dirty:false};saveSyncMeta();
  render('bg');remind();status(msg,'cloudCheck');
+}
+async function hydrateRemoteDoc(rd,localState){
+ const core=JSON.parse(rd.json);
+ if(!core||core.v!==2||!core.shards||typeof core.shards!=='object'){
+  return{state:norm(core),isLegacy:true,manifest:{}};
+ }
+ const remoteManifest=core.shards;
+ const localShards=partitionFocusState(localState).shards;
+ const shardDocs={};
+ const missingIds=[];
+ for(const [id,meta] of Object.entries(remoteManifest)){
+  if(localShards[id]&&localShards[id].hash===meta?.h){
+   shardDocs[id]=localShards[id];
+  }else{
+   missingIds.push(id);
+  }
+ }
+ if(missingIds.length){
+  if(missingIds.length<=8||typeof fb.F.getDocs!=='function'){
+   const snaps=await Promise.all(missingIds.map(id=>typeof fb.F.getDocFromServer==='function'?fb.F.getDocFromServer(shardRef(id)):fb.F.getDoc(shardRef(id))));
+   missingIds.forEach((id,i)=>{
+    const sp=snaps[i];
+    if(!sp.exists())throw new Error('Thiếu phân mảnh dữ liệu '+id);
+    shardDocs[id]=sp.data();
+   });
+  }else{
+   const qSnap=await fb.F.getDocs(shardsColRef());
+   const found=new Map();
+   qSnap.forEach(d=>found.set(d.id,d.data()));
+   const stillMissing=[];
+   for(const id of missingIds){
+    if(found.has(id))shardDocs[id]=found.get(id);
+    else stillMissing.push(id);
+   }
+   if(stillMissing.length){
+    const snaps=await Promise.all(stillMissing.map(id=>typeof fb.F.getDocFromServer==='function'?fb.F.getDocFromServer(shardRef(id)):fb.F.getDoc(shardRef(id))));
+    stillMissing.forEach((id,i)=>{
+     const sp=snaps[i];
+     if(!sp.exists())throw new Error('Thiếu phân mảnh dữ liệu '+id);
+     shardDocs[id]=sp.data();
+    });
+   }
+  }
+ }
+ return{state:reassembleFocusState(core,shardDocs),isLegacy:false,manifest:remoteManifest};
 }
 async function resolveFocusConflict(d,remoteRev){
  if(resolvingConflict||!user)return false;
@@ -52,43 +262,119 @@ async function resolveFocusConflict(d,remoteRev){
   return true;
  }finally{resolvingConflict=false}
 }
+async function pushLegacyFallback(uid,legacyJson){
+ const res=await fb.F.runTransaction(fb.db,async tx=>{
+  const snap=await tx.get(ref());
+  let remoteRev=0;
+  if(snap.exists()){
+   const rd=snap.data();
+   remoteRev=Number.isFinite(Number(rd?.rev))?Number(rd.rev):0;
+   if(syncMeta.uid!==uid||syncMeta.rev!==remoteRev)return{conflict:true,data:rd,remoteRev};
+  }
+  const nextRev=remoteRev+1;
+  tx.set(ref(),{json:legacyJson,upd:S.upd,rev:nextRev,writer:CID});
+  return{conflict:false,rev:nextRev};
+ });
+ return res;
+}
+async function commitLargeShardPlan(uid,part,coreJson,toWrite,toDelete,initialRemoteRev,docExists){
+ let curRev=initialRemoteRev;
+ if(!docExists){
+  const shellCore={...part.core,shards:{}};
+  curRev=1;
+  await fb.F.setDoc(ref(),{json:JSON.stringify(shellCore),upd:S.upd,rev:curRev,writer:CID});
+ }
+ const nextRev=curRev+1;
+ const ops=[];
+ for(const [id,sh] of toWrite)ops.push({type:'set',id,sh});
+ for(const id of toDelete)ops.push({type:'del',id});
+ for(let i=0;i<ops.length;i+=400){
+  const batch=fb.F.writeBatch(fb.db);
+  for(const op of ops.slice(i,i+400)){
+   if(op.type==='set'){
+    batch.set(shardRef(op.id),{kind:op.sh.kind,items:op.sh.items,hash:op.sh.hash,rev:nextRev,writer:CID,updatedAt:fb.F.serverTimestamp()});
+   }else{
+    batch.delete(shardRef(op.id));
+   }
+  }
+  await batch.commit();
+ }
+ await fb.F.setDoc(ref(),{json:coreJson,upd:S.upd,rev:nextRev,writer:CID});
+ return{conflict:false,rev:nextRev};
+}
 async function push(){
  if(!user||!fb||!syncReady||resolvingConflict)return false;
  const uid=user.uid;
  clearTimeout(saveT);saveT=0;
+ const part=partitionFocusState(S),coreJson=JSON.stringify(part.core);
  const run=pushChain.catch(()=>{}).then(async()=>{
   if(typeof fb.F.runTransaction==='function'){
-   return fb.F.runTransaction(fb.db,async tx=>{
-    const snap=await tx.get(ref());
-    let remoteRev=0;
-    if(snap.exists()){
-     const rd=snap.data();
-     remoteRev=Number.isFinite(Number(rd?.rev))?Number(rd.rev):0;
-     if(syncMeta.uid!==uid||syncMeta.rev!==remoteRev){
-      return{conflict:true,data:rd,remoteRev};
+   try{
+    return await fb.F.runTransaction(fb.db,async tx=>{
+     const snap=await tx.get(ref());
+     let remoteRev=0,prevManifest={};
+     if(snap.exists()){
+      const rd=snap.data();
+      remoteRev=Number.isFinite(Number(rd?.rev))?Number(rd.rev):0;
+      if(syncMeta.uid!==uid||syncMeta.rev!==remoteRev){
+       return{conflict:true,data:rd,remoteRev};
+      }
+      try{
+       const prevCore=JSON.parse(rd.json||'{}');
+       if(prevCore?.v>=2&&prevCore.shards&&typeof prevCore.shards==='object')prevManifest=prevCore.shards;
+      }catch(_){}
+     }
+     const toWrite=[];
+     for(const [id,sh] of Object.entries(part.shards)){
+      if(prevManifest[id]?.h!==sh.hash)toWrite.push([id,sh]);
+     }
+     const toDelete=Object.keys(prevManifest).filter(id=>!part.shards[id]);
+     if(1+toWrite.length+toDelete.length>450){
+      return{needsChunked:true,toWrite,toDelete,remoteRev,docExists:snap.exists()};
+     }
+     const nextRev=remoteRev+1;
+     tx.set(ref(),{json:coreJson,upd:S.upd,rev:nextRev,writer:CID});
+     for(const [id,sh] of toWrite){
+      tx.set(shardRef(id),{kind:sh.kind,items:sh.items,hash:sh.hash,rev:nextRev,writer:CID,updatedAt:fb.F.serverTimestamp()});
+     }
+     for(const id of toDelete){
+      tx.delete(shardRef(id));
+     }
+     return{conflict:false,rev:nextRev};
+    });
+   }catch(err){
+    const msg=String(err?.code||err?.message||'');
+    if(/permission-denied/i.test(msg)){
+     const legacyJson=JSON.stringify(S);
+     if(legacyJson.length<=880000){
+      console.warn('Shards subcollection denied, falling back to single-doc sync.');
+      return await pushLegacyFallback(uid,legacyJson);
      }
     }
-    const nextRev=remoteRev+1;
-    tx.set(ref(),{json:JSON.stringify(S),upd:S.upd,rev:nextRev,writer:CID});
-    return{conflict:false,rev:nextRev};
-   });
+    throw err;
+   }
   }
   const nextRev=(syncMeta.uid===uid?syncMeta.rev:0)+1;
-  await fb.F.setDoc(ref(),{json:JSON.stringify(S),upd:S.upd,rev:nextRev,writer:CID});
+  await fb.F.setDoc(ref(),{json:coreJson,upd:S.upd,rev:nextRev,writer:CID});
   return{conflict:false,rev:nextRev};
+ }).then(async res=>{
+  if(res?.needsChunked){
+   return await commitLargeShardPlan(uid,part,coreJson,res.toWrite,res.toDelete,res.remoteRev,res.docExists);
+  }
+  return res;
  });
  pushChain=run;
  try{
   const res=await run;
   if(!user||user.uid!==uid)return false;
   if(res?.conflict){
-   const d=norm(JSON.parse(res.data.json));
-   if(syncComparable(S)===syncComparable(d)){
+   const hyd=await hydrateRemoteDoc(res.data,S);
+   if(syncComparable(S)===syncComparable(hyd.state)){
     syncMeta={uid,rev:res.remoteRev,dirty:false};saveSyncMeta();
     status('Đã đồng bộ','cloudCheck');
     return true;
    }
-   return await resolveFocusConflict(d,res.remoteRev);
+   return await resolveFocusConflict(hyd.state,res.remoteRev);
   }
   syncMeta={uid,rev:res?.rev??syncMeta.rev+1,dirty:false};saveSyncMeta();
   status('Đã đồng bộ','cloudCheck');
@@ -113,15 +399,25 @@ async function pull(){
    }
    return true;
   }
-  const rd=r.data(),d=norm(JSON.parse(rd.json)),remoteRev=Number.isFinite(Number(rd.rev))?Number(rd.rev):0;
+  const rd=r.data(),remoteRev=Number.isFinite(Number(rd.rev))?Number(rd.rev):0;
+  const hyd=await hydrateRemoteDoc(rd,S);
+  if(!user||user.uid!==uid)return false;
+  const d=hyd.state;
+  const scheduleLegacyUpgrade=()=>{
+   if(hyd.isLegacy&&Object.keys(partitionFocusState(S).shards).length>0){
+    setTimeout(()=>{if(user?.uid===uid&&syncReady&&!resolvingConflict&&!syncMeta.dirty){syncMeta={uid,rev:remoteRev,dirty:true};saveSyncMeta();void push()}},1200);
+   }
+  };
   if(syncComparable(S)===syncComparable(d)){
    syncMeta={uid,rev:remoteRev,dirty:false};saveSyncMeta();
    syncReady=true;status('Đã đồng bộ','cloudCheck');
+   scheduleLegacyUpgrade();
    return true;
   }
   if(!syncMeta.dirty||!hasFocusData(S)){
    applyRemote(d,remoteRev);
    syncReady=true;
+   scheduleLegacyUpgrade();
    return true;
   }
   if(syncMeta.uid===uid&&syncMeta.rev===remoteRev&&remoteRev>0){
@@ -191,17 +487,22 @@ function cloudInit(){
  return fbPromise;
 }
 /* Đồng bộ thời gian thực: nghe thay đổi từ thiết bị / tab khác, không cần tải lại trang */
-let unsub=null,rtT=0;
+let unsub=null,rtT=0,listenSeq=0;
 function listen(){
  if(unsub||!fb||!user||!syncReady)return;
- unsub=fb.F.onSnapshot(ref(),snap=>{
-  if(snap.metadata.hasPendingWrites||snap.metadata.fromCache||!snap.exists()||resolvingConflict)return;
+ const uid=user.uid;
+ unsub=fb.F.onSnapshot(ref(),async snap=>{
+  if(snap.metadata.hasPendingWrites||snap.metadata.fromCache||!snap.exists()||resolvingConflict||user?.uid!==uid)return;
   const rd=snap.data();
   const remoteRev=Number.isFinite(Number(rd.rev))?Number(rd.rev):0;
   if(rd.writer===CID&&remoteRev<=syncMeta.rev)return;
-  let d;try{d=norm(JSON.parse(rd.json))}catch(e){return}
+  const seq=++listenSeq;
+  let hyd;
+  try{hyd=await hydrateRemoteDoc(rd,S)}catch(e){reportFirestoreError(e,'get','focus/'+uid);return}
+  if(seq!==listenSeq||user?.uid!==uid||resolvingConflict)return;
+  const d=hyd.state;
   if(syncComparable(S)===syncComparable(d)){
-   syncMeta={uid:user.uid,rev:Math.max(syncMeta.rev,remoteRev),dirty:false};saveSyncMeta();
+   syncMeta={uid,rev:Math.max(syncMeta.rev,remoteRev),dirty:false};saveSyncMeta();
    status('Đã đồng bộ','cloudCheck');return;
   }
   if(remoteRev>syncMeta.rev||(!remoteRev&&d.upd>S.upd)){
@@ -210,7 +511,7 @@ function listen(){
   }
  },err=>{reportFirestoreError(err,'get',user?'focus/'+user.uid:'focus');status('Mất kết nối','cloudOff')});
 }
-function unlisten(){if(unsub){unsub();unsub=null}}
+function unlisten(){listenSeq++;if(unsub){unsub();unsub=null}}
 function applyRemote(d,remoteRev=syncMeta.rev){
  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog');
  if(typing){clearTimeout(rtT);rtT=setTimeout(()=>applyRemote(d,remoteRev),1500);return}

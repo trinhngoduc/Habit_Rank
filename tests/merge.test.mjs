@@ -669,13 +669,243 @@ test('ColorOS 17 UI polish, collision fixes, and timeline morning framing stay i
   // Habit mobile slot chips stay equal single-line grid without glowing sync badge ring
   assert.ok(habitStatsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'));
   assert.equal(/\.sync-badge\.(in|out)\s*\{[^}]*box-shadow:/.test(habitThemesCss), false, 'Sync badge dot must not have glowing box-shadow');
-  // Dropdown menus clamp grid track width with overflow-x hidden and group active vs completed tasks in openLogEdit
+  // Dropdown menus clamp grid track width with overflow-x hidden and keep completed tasks lazy/capped in openLogEdit
   const core = read('focus/focus-core.js');
   const actions = read('focus/focus-actions.js');
   assert.ok(core.includes("v==='__sep__'"));
-  assert.ok(actions.includes('Đang làm (${todo.length})') && actions.includes('Đã hoàn thành (${done.length})'));
+  assert.ok(actions.includes('Đang làm (${todo.length})') && actions.includes('Xem việc đã xong (${extraDone.length})') && actions.includes('const cap=25'));
   assert.ok(focusCss.includes('grid-template-columns: minmax(0, 1fr)') && focusCss.includes('overflow-y: auto; overflow-x: hidden;'));
+  // Edit focus session dialog & dropdown are enlarged cleanly
+  assert.ok(focusCss.includes('dialog:has(#logform)') && focusCss.includes('width: min(94vw, 560px)'));
+  assert.ok(focusCss.includes('max-height: min(360px, 46dvh)'));
 });
+
+test('Focus Firestore sharding splits large multi-year history safely with incremental reads and writes', async () => {
+  const core = read('focus/focus-core.js');
+  const sync = read('focus/focus-sync.js');
+  const rules = read('firestore.rules');
+  const blueprint = JSON.parse(read('firebase-blueprint.json'));
+
+  assert.ok(rules.includes('match /shards/{shardId}') && rules.includes('isValidFocusShard'));
+  assert.ok(blueprint.entities.FocusShard && blueprint.firestore['/focus/{userId}/shards/{shardId}']);
+
+  const store = new Map();
+  const dummyEl = () => ({ textContent: '', innerHTML: '', hidden: false, classList: { add() {}, remove() {}, toggle() {} }, style: {} });
+  const ctx = {
+    window: {},
+    location: { search: '', pathname: '/', hostname: 'localhost', origin: 'http://localhost:3000' },
+    history: { replaceState() {} },
+    innerWidth: 1280,
+    matchMedia: () => ({ matches: false }),
+    navigator: {},
+    document: {
+      hidden: false,
+      activeElement: null,
+      body: { appendChild() {} },
+      querySelector: () => dummyEl(),
+      querySelectorAll: () => [],
+      addEventListener() {},
+      createElement: () => dummyEl()
+    },
+    localStorage: {
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v))
+    },
+    addEventListener() {},
+    A: {},
+    render() {},
+    remind() {},
+    gSync() {},
+    uiDialog: async () => null,
+    uiConfirm: async () => false,
+    toast() {},
+    setTimeout: () => 0,
+    clearTimeout() {},
+    setInterval: () => 0,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    Object,
+    Number,
+    String,
+    Promise
+  };
+
+  vm.runInNewContext(
+    `${core}\n${sync}\n;this.__sync = { partitionFocusState, reassembleFocusState, syncComparable, hydrateRemoteDoc, push, setFb: v => { fb = v; }, setUser: v => { user = v; }, setReady: v => { syncReady = v; }, setState: v => { S = norm(v); }, getState: () => S, setMeta: v => { syncMeta = v; }, getMeta: () => syncMeta };`,
+    ctx
+  );
+  const api = ctx.__sync;
+
+  // Build large multi-year dataset (> 1,200 done tasks, > 2,200 logs, multi-year blocks, archived quarters)
+  const bigTasks = [
+    { id: 'act1', t: 'Đang học Kanji', done: false, l: 'jp', p: 2, due: '2026-12-10', est: 45, undefProp: undefined },
+    { id: 'act2', t: 'Ôn ngữ pháp', done: false, l: 'en', p: 1, due: '2026-12-11', est: 30 }
+  ];
+  for (let i = 0; i < 650; i++) {
+    bigTasks.push({
+      id: 'd25_' + i,
+      t: `Hoàn thành bài ${i} năm 2025`,
+      done: true,
+      doneAt: new Date(2025, i % 12, (i % 28) + 1).getTime(),
+      l: 'jp',
+      p: i % 4,
+      due: '2025-06-15',
+      est: 25
+    });
+  }
+  for (let i = 0; i < 600; i++) {
+    bigTasks.push({
+      id: 'd26_' + i,
+      t: `Hoàn thành bài ${i} năm 2026`,
+      done: true,
+      doneAt: new Date(2026, i % 11, (i % 28) + 1).getTime(),
+      l: 'en',
+      p: 2,
+      due: '2026-08-20',
+      est: 30
+    });
+  }
+  const bigLogs = [];
+  for (let i = 0; i < 1200; i++) {
+    const ts = new Date(2025, 0, 1).getTime() + i * 3600 * 1000 * 6;
+    bigLogs.push({ id: 'l25_' + i, ts, e: ts + 1500000, m: 25, tid: 'd25_' + (i % 650), n: 'Bài cũ' });
+  }
+  for (let i = 0; i < 1000; i++) {
+    const ts = new Date(2026, 0, 1).getTime() + i * 3600 * 1000 * 6;
+    bigLogs.push({ id: 'l26_' + i, ts, e: ts + 1500000, m: 25, tid: i === 0 ? 'act1' : 'd26_' + (i % 600), n: 'Học tập' });
+  }
+  const bigBlocks = [
+    { id: 'b25', tid: 'd25_1', day: '2025-05-01', s: 540, d: 60 },
+    { id: 'b26', tid: 'act1', day: '2026-12-10', s: 600, d: 45 }
+  ];
+  const bigQ12 = {
+    cur: 'c2',
+    cycles: [
+      { id: 'c1', name: 'Quý 4 / 2025', start: '2025-09-29', end: '2025-12-28', status: 'archived', closedAt: '2025-12-28', goals: [{ id: 'g0', title: 'Xong N4', status: 'done' }], actions: [{ id: 'qa0', t: 'Thi thử', gid: 'g0', wk: 12, done: true, tid: 'd25_0' }] },
+      { id: 'c2', name: 'Quý 4 / 2026', start: '2026-09-28', end: '2027-01-03', status: 'active', goals: [{ id: 'g1', title: 'Đạt 8.5+', status: 'doing' }], actions: [{ id: 'qa1', t: 'Kanji', gid: 'g1', wk: 11, done: false, tid: 'act1' }] }
+    ]
+  };
+  const bigState = {
+    tasks: bigTasks,
+    blocks: bigBlocks,
+    log: bigLogs,
+    lists: [{ id: 'inbox', n: 'Hộp thư', c: '#4466f2' }, { id: 'jp', n: 'Tiếng Nhật', c: '#a855f7' }, { id: 'en', n: 'English', c: '#ec4899' }],
+    cfg: { f: 25, b: 5 },
+    q12: bigQ12,
+    upd: 1700000000000
+  };
+
+  const part = api.partitionFocusState(bigState, 2026);
+  const shardEntries = Object.entries(part.shards);
+  assert.ok(shardEntries.length >= 6, 'Large multi-year dataset must split into multiple bounded shards');
+  assert.ok(JSON.stringify(part.core).length < 50000, 'Core document stays compact even with thousands of historical items');
+  for (const [sid, sh] of shardEntries) {
+    assert.match(sid, /^[a-zA-Z0-9_-]+$/);
+    assert.ok(sh.items.length <= 350, `Shard ${sid} item count (${sh.items.length}) must stay <= 350`);
+    const bytes = Buffer.byteLength(JSON.stringify(sh), 'utf8');
+    assert.ok(bytes < 300000, `Shard ${sid} size (${bytes} bytes) must stay well under 1 MiB`);
+    assert.equal(JSON.stringify(sh).includes('undefined'), false);
+  }
+
+  // Round-trip reassembly preserves every task, log, block, and quarter cycle
+  const reassembled = api.reassembleFocusState(part.core, part.shards);
+  assert.equal(reassembled.tasks.length, bigTasks.length);
+  assert.equal(reassembled.log.length, bigLogs.length);
+  assert.equal(reassembled.blocks.length, bigBlocks.length);
+  assert.equal(reassembled.q12.cycles.length, 2);
+  assert.equal(api.syncComparable(reassembled), api.syncComparable(bigState));
+
+  // Verify transactional push only writes modified shards and incremental hydration skips unchanged shards
+  const remoteDb = new Map();
+  let shardReads = 0, shardWrites = 0;
+  const makeRef = p => ({ path: p });
+  const fakeF = {
+    doc: (_db, ...segs) => makeRef(segs.join('/')),
+    collection: (_db, ...segs) => makeRef(segs.join('/')),
+    serverTimestamp: () => 'SERVER_TS',
+    getDocFromServer: async r => {
+      if (r.path.includes('/shards/')) shardReads++;
+      const d = remoteDb.get(r.path);
+      return { exists: () => !!d, data: () => d, metadata: { fromCache: false } };
+    },
+    getDocs: async col => {
+      const prefix = col.path + '/';
+      const docs = [];
+      for (const [k, v] of remoteDb.entries()) {
+        if (k.startsWith(prefix)) {
+          shardReads++;
+          docs.push({ id: k.slice(prefix.length), data: () => v });
+        }
+      }
+      return { forEach: fn => docs.forEach(fn) };
+    },
+    runTransaction: async (_db, fn) => {
+      const ops = [];
+      const tx = {
+        get: async r => {
+          const d = remoteDb.get(r.path);
+          return { exists: () => !!d, data: () => d };
+        },
+        set: (r, val) => ops.push(['set', r.path, val]),
+        delete: r => ops.push(['del', r.path])
+      };
+      const out = await fn(tx);
+      for (const [op, p, val] of ops) {
+        if (op === 'set') {
+          if (p.includes('/shards/')) shardWrites++;
+          remoteDb.set(p, val);
+        } else {
+          remoteDb.delete(p);
+        }
+      }
+      return out;
+    }
+  };
+  api.setFb({ F: fakeF, db: {}, auth: { currentUser: { uid: 'u1' } } });
+  api.setUser({ uid: 'u1' });
+  api.setMeta({ uid: null, rev: 0, dirty: true });
+  api.setReady(true);
+  api.setState(JSON.parse(JSON.stringify(bigState)));
+
+  assert.equal(await api.push(), true);
+  assert.equal(shardWrites, shardEntries.length);
+
+  // Edit ONLY an active task -> 0 shard writes!
+  shardWrites = 0;
+  const st2 = api.getState();
+  st2.tasks.find(t => t.id === 'act1').t = 'Đang học Kanji N3';
+  api.setState(st2);
+  assert.equal(await api.push(), true);
+  assert.equal(shardWrites, 0, 'Active task edit must write only core doc and 0 shards');
+
+  // Add 1 new 2026 log -> only 1 shard written!
+  const st2Snap = JSON.parse(JSON.stringify(st2));
+  shardWrites = 0;
+  const st3 = api.getState();
+  const newTs = new Date(2026, 11, 10, 9, 0).getTime();
+  st3.log.push({ id: 'l_new', ts: newTs, e: newTs + 1500000, m: 25, tid: 'act1', n: 'Đang học Kanji N3' });
+  api.setState(st3);
+  assert.equal(await api.push(), true);
+  assert.equal(shardWrites, 1, 'Adding 1 log must rewrite only its 1 shard, leaving all 2025 & earlier shards untouched');
+
+  // Another device already having st2Snap hydrates st3 -> only reads the 1 changed shard!
+  shardReads = 0;
+  const coreRemote = remoteDb.get('focus/u1');
+  const hyd = await api.hydrateRemoteDoc(coreRemote, st2Snap);
+  assert.equal(shardReads, 1, 'Incremental hydration must reuse local shards and fetch only the 1 changed shard');
+  assert.equal(hyd.state.log.length, bigLogs.length + 1);
+
+  // Legacy single-doc v1 format still hydrates cleanly
+  const legHyd = await api.hydrateRemoteDoc({ json: JSON.stringify(bigState), upd: 1, rev: 1, writer: 'old' }, {});
+  assert.equal(legHyd.isLegacy, true);
+  assert.equal(legHyd.state.tasks.length, bigTasks.length);
+});
+
 
 
 

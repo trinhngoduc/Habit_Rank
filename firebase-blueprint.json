@@ -76,6 +76,51 @@
         "rev",
         "writer"
       ]
+    },
+    "FocusShard": {
+      "title": "FocusShard",
+      "description": "Partitioned Focus data shard (completed tasks, Pomodoro logs, past blocks, or archived quarters) stored under a user's Focus namespace.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["tasks", "log", "blocks", "q12"],
+          "maxLength": 16,
+          "description": "Category of records stored in this shard."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded native list of records belonging to this shard."
+        },
+        "hash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Deterministic content digest used to avoid redundant writes and reads."
+        },
+        "rev": {
+          "type": "number",
+          "description": "Parent Focus sync revision counter when this shard was written."
+        },
+        "writer": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client writer identifier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last shard update."
+        }
+      },
+      "required": [
+        "kind",
+        "items",
+        "hash",
+        "rev",
+        "writer",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -85,7 +130,11 @@
     },
     "/focus/{userId}": {
       "schema": { "$ref": "#/entities/FocusState" },
-      "description": "Per-user Focus planner and Pomodoro sync document."
+      "description": "Per-user Focus core state and shard manifest sync document."
+    },
+    "/focus/{userId}/shards/{shardId}": {
+      "schema": { "$ref": "#/entities/FocusShard" },
+      "description": "Per-user partitioned Focus shards keeping each Firestore document well under 1 MiB."
     }
   }
 }

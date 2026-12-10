@@ -1152,7 +1152,11 @@ Object.assign(A, {
    a.done = !a.done;
    if (a.tid) {
     const t = task(a.tid);
-    if (t) t.done = a.done;
+    if (t) {
+     t.done = a.done;
+     if (t.done) t.doneAt = Date.now();
+     else delete t.doneAt;
+    }
    }
    save(); render();
   };

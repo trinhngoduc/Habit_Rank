@@ -2054,6 +2054,28 @@ dialog::backdrop { background: rgba(9, 13, 24, .48); backdrop-filter: blur(8px);
 .dd.up.open .dd-m { animation-name: ddup; }
 @keyframes ddin { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes ddup { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+.dd-srch {
+  position: sticky; top: -5px; z-index: 2; display: flex; align-items: center; gap: 7px;
+  margin: -5px -5px 4px; padding: 7px 7px 6px;
+  background: color-mix(in srgb, var(--elev) 98%, transparent);
+  border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--r-lg) - 4px) calc(var(--r-lg) - 4px) 0 0;
+}
+.dd-srch .ic { position: absolute; left: 16px; width: 14px; height: 14px; color: var(--mut); pointer-events: none; }
+.dd-srch input {
+  width: 100%; height: 32px; padding: 4px 10px 4px 28px;
+  border-radius: 9px; font-size: 13px; background: var(--bg);
+}
+.dd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.dd-more {
+  width: 100%; margin-top: 4px; padding: 7px 10px; border-radius: 9px;
+  font-size: 12.5px; font-weight: 600; color: var(--pri); text-align: center;
+  background: color-mix(in srgb, var(--pri) 8%, transparent);
+}
+.dd-more:hover { background: var(--hl); }
+.dd-note, .dd-empty {
+  padding: 8px 10px; font-size: 12px; color: var(--mut); text-align: center; line-height: 1.4;
+}
 .dd-sep {
   padding: 6px 10px 3px; font-size: 11px; font-weight: 700; color: var(--mut);
   letter-spacing: .02em; user-select: none;
@@ -2379,8 +2401,23 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 .hs-x:hover { color: var(--q1); background: color-mix(in srgb, var(--q1) 10%, transparent); }
 .hs-x .ic { width: 14px; height: 14px; }
 @media (hover: none) { .hs-e, .hs-x { opacity: 1; } }
-dialog:has(#logform) { overflow: visible; }
-#logform .dd-m { width: 100%; min-width: 0; max-width: 100%; max-height: 196px; }
+dialog:has(#logform) {
+  overflow: visible;
+  width: min(94vw, 560px);
+  padding: 24px 26px;
+}
+#logform { gap: 14px; }
+#logform .pmf-h h3 { font-size: 18px; }
+#logform .dd-b { min-height: 44px; padding: 10px 13px; font-size: 14px; }
+#logform input[type="text"],
+#logform input[type="number"] { min-height: 42px; font-size: 14px; }
+#logform .dd-m { width: 100%; min-width: 0; max-width: 100%; max-height: min(360px, 46dvh); }
+#logform .dd-o { padding: 9px 11px; font-size: 14px; }
+#logform .fb { margin-top: 6px; }
+#logform .fb button { min-height: 40px; padding: 9px 18px; font-size: 14px; }
+@media (max-height: 680px) {
+  #logform .dd-m { max-height: 230px; }
+}
 .more-b { width: 100%; margin-top: 10px; padding: 9px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--pri); background: var(--hl); }
 
 /* Các nút tròn trên dòng việc: cùng cỡ, thẳng hàng */

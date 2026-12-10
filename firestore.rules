@@ -74,6 +74,26 @@ service cloud.firestore {
         && data.writer.size() <= 100;
     }
 
+    function isValidFocusShard(data) {
+      return data.keys().hasAll(['kind', 'items', 'hash', 'rev', 'writer', 'updatedAt'])
+        && data.keys().hasOnly(['kind', 'items', 'hash', 'rev', 'writer', 'updatedAt'])
+        && data.kind is string
+        && data.kind.size() <= 16
+        && data.kind in ['tasks', 'log', 'blocks', 'q12']
+        && data.items is list
+        && data.items.size() <= 600
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.hash is string
+        && data.hash.size() >= 1
+        && data.hash.size() <= 32
+        && data.rev is int
+        && data.rev >= 1
+        && data.writer is string
+        && data.writer.size() <= 100
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
     match /users/{userId} {
       allow get: if isVerifiedOwner(userId);
       allow create: if isVerifiedOwner(userId) && isValidUserDoc(incoming());
@@ -102,6 +122,23 @@ service cloud.firestore {
         && incoming().rev > existing().rev
         && incoming().diff(existing()).affectedKeys().hasOnly(['json', 'upd', 'rev', 'writer']);
       allow delete: if isVerifiedOwner(userId);
+
+      match /shards/{shardId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(shardId);
+        allow list: if isVerifiedOwner(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(shardId)
+          && isValidFocusShard(incoming())
+          && existsAfter(/databases/$(database)/documents/focus/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(shardId)
+          && isValidFocusShard(incoming())
+          && existsAfter(/databases/$(database)/documents/focus/$(userId))
+          && incoming().kind == existing().kind
+          && incoming().rev > existing().rev
+          && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'hash', 'rev', 'writer', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(shardId);
+      }
     }
   }
 }
