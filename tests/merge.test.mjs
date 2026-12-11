@@ -947,7 +947,7 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
   const dnd = read('focus/focus-dnd.js');
 
   assert.ok(actions.includes('q12ReorderAction') && actions.includes('q12ReorderGoal'), 'Desktop drag-drop must wire action and goal reordering');
-  assert.ok(dnd.includes("dinit(e,'q12a'") && dnd.includes("dinit(e,'q12g'"), 'Touch drag must support Quarter action and goal grips');
+  assert.ok(dnd.includes("dinit(e,'q12a'") && dnd.includes("dinit(e,'q12g'"), 'Touch drag must support Quarter actions and goals');
 
   const store = new Map();
   const ctx = {
@@ -1049,8 +1049,8 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
   q12SortGoalsAuto();
   assert.deepEqual(Array.from(cyc.goals, g => g.id), ['g1', 'g2']);
 
-  // UI renders sort controls and clickable column headers
+  // UI renders sort controls and clickable column headers without 6-dot grips
   const html = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
-  assert.ok(html.includes('data-a="q12asort"') && html.includes('data-dd="q12sort"') && html.includes('data-a="q12scol"'));
+  assert.ok(html.includes('data-a="q12asort"') && html.includes('data-dd="q12sort"') && html.includes('data-a="q12scol"') && !html.includes('q12-grip'));
 });
 

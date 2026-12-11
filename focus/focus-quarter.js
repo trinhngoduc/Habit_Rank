@@ -441,7 +441,6 @@ function q12GoalsPanelHtml(cycle, sm) {
 
   return `<article class="q12-gitem ${active ? 'active' : ''}" data-gid="${g.id}" draggable="true" data-q12gdrag="${g.id}">
    <div class="q12-gi-top">
-    <span class="q12-grip q12-ggrip" title="Kéo để sắp xếp mục tiêu" aria-hidden="true">${ic('grip')}</span>
     <button type="button" class="q12-glink" data-a="q12fg" data-id="${g.id}" title="Lọc hành động theo mục tiêu này">
      <span class="q12-gic" style="--gc:${esc(g.c)}">${g.icon ? esc(g.icon) : `<b class="ldot" style="background:${esc(g.c)}"></b>`}</span>
      <span class="q12-gt">${esc(g.title)}</span>
@@ -557,7 +556,6 @@ function q12ActionsPanelHtml(cycle, sm) {
   ];
   return `<div class="q12-ar ${a.done ? 'done' : ''}" data-aid="${a.id}" draggable="true" data-q12drag="${a.id}">
    <div class="q12-ac-main">
-    <span class="q12-grip q12-agrip" title="Kéo để sắp xếp thứ tự hoặc thả vào danh sách" aria-hidden="true">${ic('grip')}</span>
     <button type="button" class="ck p1 ${a.done ? 'dn' : ''}" data-a="q12ack" data-id="${a.id}" aria-label="Hoàn thành"></button>
     <div class="q12-at-wrap">
      <button type="button" class="q12-at" data-a="q12aedit" data-id="${a.id}" title="Chạm để sửa">${chip(al)}${esc(a.t)}</button>

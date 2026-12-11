@@ -18,7 +18,7 @@ function dinit(e,k,id,el){
  if(k==='blk'||k==='top'){const b=S.blocks.find(x=>x.id===id);if(!b){D=null;return}D.b=b;D.s0=b.s;D.d0=b.d;D.ns=b.s;D.nd=b.d}
  else if(k==='create'){const r=el.getBoundingClientRect();D.s0=Math.max(0,Math.min(1425,dsn(e.clientY-r.top)));D.ns=D.s0;D.nd=15}
  if(k==='top'){dbegin();return}
- if(D.touch)D.tm=setTimeout(()=>{if(D&&!D.on)dbegin()},k==='q12a'||k==='q12g'?110:DHOLD);
+ if(D.touch)D.tm=setTimeout(()=>{if(D&&!D.on)dbegin()},DHOLD);
 }
 function dbegin(){
  D.on=true;document.body.classList.add(D.k==='create'?'dnd-create':'dnd');if(D.k!=='create')D.el.classList.add('dragging');
@@ -129,17 +129,14 @@ document.addEventListener('pointerdown',e=>{
  const tg=e.target.closest('.tg');
  if(tg&&!(typeof pick!=='undefined'&&pick)&&!e.target.closest('.blk')){dinit(e,'create',tg.dataset.day||day,tg);return}
  if(e.pointerType==='touch'){
-  const grip=e.target.closest('.q12-grip');
-  if(grip){
-   const ar=grip.closest('.q12-ar[data-aid]');if(ar){dinit(e,'q12a',ar.dataset.aid,ar);return}
-   const gi=grip.closest('.q12-gitem[data-gid]');if(gi){dinit(e,'q12g',gi.dataset.gid,gi);return}
-  }
+  const ar=e.target.closest('.q12-ar[data-aid]');if(ar&&!e.target.closest('button,.dd')){dinit(e,'q12a',ar.dataset.aid,ar);return}
+  const gi=e.target.closest('.q12-gitem[data-gid]');if(gi&&!e.target.closest('button,.dd')){dinit(e,'q12g',gi.dataset.gid,gi);return}
   const r=e.target.closest('.row[data-drag]');if(r&&!e.target.closest('button'))dinit(e,'task',r.dataset.drag,r)
  }
 });
 document.addEventListener('pointermove',e=>{
  if(!D||e.pointerId!==D.pid)return;D.x=e.clientX;D.y=e.clientY;
- if(!D.on){const m=Math.hypot(D.x-D.x0,D.y-D.y0);if(D.touch){if(m>10&&D.k!=='q12a'&&D.k!=='q12g')dabort();else if(m>DMV&&(D.k==='q12a'||D.k==='q12g'))dbegin()}else if(m>DMV)dbegin();return}
+ if(!D.on){const m=Math.hypot(D.x-D.x0,D.y-D.y0);if(D.touch){if(m>10)dabort()}else if(m>DMV)dbegin();return}
  e.preventDefault();dupd();
 });
 document.addEventListener('pointerup',e=>{if(D&&e.pointerId===D.pid){D.x=e.clientX;D.y=e.clientY;dend(false)}});

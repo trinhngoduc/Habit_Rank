@@ -4648,23 +4648,6 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-gitem.dnd-before::before { top: -2px; }
 .q12-ar.dnd-after::after,
 .q12-gitem.dnd-after::after { bottom: -2px; }
-.q12-grip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 20px;
-  flex-shrink: 0;
-  color: var(--mut);
-  opacity: .34;
-  cursor: grab;
-  touch-action: none;
-  transition: opacity .14s ease, color .14s ease;
-}
-.q12-grip .ic { width: 13px; height: 13px; }
-.q12-ar:hover .q12-grip,
-.q12-gitem:hover .q12-grip { opacity: .85; color: var(--ink-2); }
-.q12-ggrip { margin-top: 3px; }
 .q12-ac-main {
   display: flex;
   align-items: flex-start;
@@ -4672,7 +4655,6 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   min-width: 0;
 }
 .q12-ac-main .ck { margin-top: 2px; }
-.q12-ac-main .q12-agrip { margin-top: 1px; margin-left: -2px; }
 .q12-at-wrap {
   display: grid;
   gap: 2px;
@@ -5167,7 +5149,6 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
   .q12-hc-acts .pk { min-width: 44px; }
   .q12-mode-seg button,
   .q12-yr-seg button { min-height: 40px; }
-  .q12-grip { opacity: .65; width: 20px; height: 26px; }
   .q12-act-tools .lm,
   .q12-dd-sort .dd-b { min-height: 40px; }
   .q12-dd-sort { flex: 1 1 150px; min-width: 0; }
