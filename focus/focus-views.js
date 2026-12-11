@@ -7,20 +7,20 @@ const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),lat
  <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
  ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}<button class="pk pk-more" data-a="rowmenu" data-id="${t.id}" aria-label="Tùy chọn">${ic('more')}</button></div>${on?bubble(t):''}`};
 
-/* Chi tiết việc: bong bóng sổ ngay dưới dòng việc được bấm */
+/* Chi tiết việc: thẻ nổi đồng nhất kích thước trên mọi màn hình */
 function bubble(t,solo){const sb=t.sub||[],ps=playState(t.id),curL=listOf(t).id,curP=priOf(t),ls=visibleLists();
- return `<div class="dbub ${solo?'solo':''}" data-bub="${t.id}">
- <div class="db-h"><input autocomplete="off" class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button class="x" data-a="back" aria-label="Đóng">${ic('x')}</button></div>
- <div class="db-g">
+ return `<div class="dbub-backdrop" data-a="dbback"></div><div class="dbub ${solo?'solo':''}" data-bub="${t.id}" role="dialog" aria-label="Chi tiết nhiệm vụ">
+ <div class="db-h"><button type="button" class="ck p${curP} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button><input autocomplete="off" class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button type="button" class="x" data-a="back" aria-label="Đóng">${ic('x')}</button></div>
+ <div class="db-body"><div class="db-g">
   <div class="fl full"><label>Hạn</label><div class="two"><button type="button" class="pickb ${t.due?'':'empty'}" data-a="pdate">${ic('calendar')}<span>${t.due?fmtDate(t.due):'Chọn ngày'}</span></button><button type="button" class="pickb ${t.tm?'':'empty'}" data-a="ptime">${ic('clock')}<span>${t.tm||'Chọn giờ'}</span></button></div></div>
   <div class="fl"><label>Lặp lại</label>${dd({key:'rep',val:t.rep||'',opts:[['','Không lặp'],['d','Hằng ngày'],['w','Hằng tuần'],['m','Hằng tháng']]})}</div>
   <div class="fl"><label>Danh sách</label>${dd({key:'l',val:curL==='inbox'?'':curL,ph:'Không có danh sách',opts:[['','Không có danh sách'],...ls.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])]})}</div>
-  <div class="fl full"><label>Ưu tiên</label><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${n}</button>`).join('')}</div></div>
-  <div class="fl full"><label>Việc con</label>${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><textarea autocomplete="off" class="sk-inp" rows="1" data-sk="${i}" data-orig="${esc(x.t)}">${esc(x.t)}</textarea><button class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}<input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
+  <div class="fl full"><label>Ưu tiên</label><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${n}</button>`).join('')}</div></div>
+  <div class="fl full"><label>Việc con</label><div class="db-sks">${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button type="button" class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><textarea autocomplete="off" class="sk-inp" rows="1" data-sk="${i}" data-orig="${esc(x.t)}">${esc(x.t)}</textarea><button type="button" class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}</div><input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
   <div class="fl full"><label>Ghi chú</label><textarea data-f="note" rows="3" placeholder="Mô tả…">${esc(t.note||'')}</textarea></div>
- </div>
- <div class="db-f"><button class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button><button data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button></div></div>`}
-const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?`<div class="solo-w"><div class="solo-h">Đang mở · <b>${chip(listOf(t))}${esc(t.t)}</b></div>${bubble(t,true)}</div>`:''};
+ </div></div>
+ <div class="db-f"><button type="button" class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
+const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?bubble(t,true):''};
 const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
 
 const ST={rng:'d',off:0,grp:'t',tr:'w',toff:0,cs:'',ce:'',hn:15};

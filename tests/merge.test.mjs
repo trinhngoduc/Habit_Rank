@@ -937,4 +937,5 @@ test('Timeline renders compact 30m blocks cleanly, centers resize handles, and s
   assert.ok(dnd.includes("dinit(e,'create'") && dnd.includes('openQuickSched(d.id,d.ns,d.nd)'), 'focus-dnd must support drag-to-create on Day and Week .tg slots');
   assert.ok(css.includes('.blk.dnd-create') && css.includes('body.dnd-create'), 'focus.css must style live drag-to-create preview and cursor');
   assert.ok(css.includes('width: min(376px, calc(100vw - 16px))') && css.includes('#qsform .qs-d-inp'), 'focus.css must widen .cmk task menu and align #qsform controls');
+  assert.ok(css.includes('.dbub-backdrop') && !css.includes('.nv-right .dbub'), '.dbub must use unified floating layout across all views');
 });

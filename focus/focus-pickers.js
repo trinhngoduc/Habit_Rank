@@ -1,8 +1,8 @@
 'use strict';
 /* focus-pickers.js — Popover dùng chung: chọn ngày, chọn giờ, menu chuột phải cho nhiệm vụ.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
-let POP=null,popBlock=0;
-function popClose(){if(!POP)return;const p=POP;POP=null;p.el.remove();p.onClose&&p.onClose()}
+let POP=null,popBlock=0,popClosedAt=0;
+function popClose(){if(!POP)return;const p=POP;POP=null;popClosedAt=Date.now();p.el.remove();p.onClose&&p.onClose()}
 function popOpen(html,o={}){popClose();const el=document.createElement('div');el.className='pop '+(o.cls||'');el.innerHTML=html;document.body.appendChild(el);POP={el,anchor:o.anchor||null,onClose:o.onClose};popPlace(o);return el}
 function popPlace(o){const el=POP.el,W=innerWidth,H=innerHeight,r=el.getBoundingClientRect();let l,t;
  if(o.anchor){const a=o.anchor.getBoundingClientRect();l=o.align==='right'?a.right-r.width:a.left;t=a.bottom+6;if(t+r.height>H-8&&a.top-6-r.height>8)t=a.top-6-r.height}
