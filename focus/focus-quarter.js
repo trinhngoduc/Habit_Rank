@@ -468,10 +468,9 @@ function q12GoalsPanelHtml(cycle, sm) {
     <h3>Mục tiêu trọng tâm</h3>
     <span class="q12-sub-hint">${cycle.goals.length} mục tiêu</span>
    </div>
-   <div class="q12-gacts">
-    ${cycle.goals.length > 1 ? `<button type="button" class="lm" data-a="q12gsort" title="Tự động sắp xếp mục tiêu theo trạng thái & tiến độ">${ic('sort')}<span>Sắp xếp</span></button>` : ''}
-    ${Q12ST.goalFilter && Q12ST.goalFilter !== '__none__' ? `<button type="button" class="lm" data-a="q12fg" data-id="">${ic('x')}<span>Tất cả</span></button>` : ''}
-   </div>
+   ${cycle.goals.length > 1 ? `<div class="q12-gacts">
+    <button type="button" class="lm" data-a="q12gsort" title="Tự động sắp xếp mục tiêu theo trạng thái & tiến độ">${ic('sort')}<span>Sắp xếp</span></button>
+   </div>` : ''}
   </div>
 
   ${cycle.goals.length > 3 ? `<p class="q12-advice">Đang có ${cycle.goals.length} mục tiêu. Giữ 1–3 mục tiêu trọng tâm mỗi quý giúp tỷ lệ hoàn thành cao hơn.</p>` : ''}

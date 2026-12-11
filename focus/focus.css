@@ -2996,7 +2996,7 @@ dialog:has(#qsform) {
 
 /* thống kê gọn trên máy tính */
 body.vs main { max-width: none; }
-.stg { display: grid; gap: 10px; max-width: 1440px; width: 100%; margin: 0 auto; }
+.stg { display: grid; gap: 10px; max-width: none; width: 100%; margin: 0; }
 .stg > .tiles { margin-bottom: 0; gap: 10px; }
 .stg > .tiles .card { padding: 10px 8px; }
 .stg > .st-c { margin-bottom: 0; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; }
@@ -3997,9 +3997,9 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-page {
   display: grid;
   gap: 14px;
-  max-width: 1320px;
+  max-width: none;
   width: 100%;
-  margin: 0 auto 32px;
+  margin: 0 0 32px;
 }
 
 /* --- Thanh điều khiển đầu trang --- */
@@ -4183,7 +4183,9 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   flex: 1 1 170px;
   flex-wrap: wrap;
 }
-.q12-actions-panel .q12-sec-t { flex-wrap: nowrap; }
+.q12-actions-panel .q12-sec-t,
+.q12-goals-panel .q12-sec-t { flex-wrap: nowrap; }
+.q12-goals-panel .q12-sec-h { flex-wrap: nowrap; }
 .q12-sec-t h3 {
   margin: 0;
   font-size: 15.5px;
@@ -4316,9 +4318,9 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   gap: 14px;
   align-items: start;
 }
-@media (min-width: 1020px) {
+@media (min-width: 1120px) {
   .q12-workspace {
-    grid-template-columns: 370px minmax(0, 1fr);
+    grid-template-columns: clamp(360px, 24vw, 430px) minmax(0, 1fr);
     gap: 16px;
   }
 }
