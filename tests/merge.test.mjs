@@ -33,6 +33,7 @@ test('index.html has no duplicate element IDs and includes Focus + Habit contain
   const scriptSrcs = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(scriptSrcs, [
     'focus/focus-core.js',
+    'focus/focus-sound.js',
     'focus/focus-ui.js',
     'focus/focus-pickers.js',
     'focus/focus-views.js',
@@ -45,6 +46,7 @@ test('index.html has no duplicate element IDs and includes Focus + Habit contain
     'focus/focus-sync.js',
     'app.js'
   ]);
+  assert.ok(seen.has('sndb'), 'Missing quick sound button #sndb');
 });
 
 test('Habit CSS files are scoped under .hb-root with no global selector leaks', () => {
@@ -1053,4 +1055,130 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
   const html = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
   assert.ok(html.includes('data-a="q12asort"') && html.includes('data-dd="q12sort"') && html.includes('data-a="q12scol"') && !html.includes('q12-grip'));
 });
+
+test('FocusSound normalizes legacy & custom settings, gates events cleanly, and keeps empty workspace clean for sync', () => {
+  const core = read('focus/focus-core.js');
+  const sound = read('focus/focus-sound.js');
+  const sync = read('focus/focus-sync.js');
+  const actions = read('focus/focus-actions.js');
+  const quarter = read('focus/focus-quarter.js');
+  const habitAct = read('habit/js/actions.js');
+  const habitUi = read('habit/js/ui.js');
+
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    navigator: {},
+    matchMedia: () => ({ matches: false }),
+    A: {},
+    document: { querySelector: () => ({ textContent: '', innerHTML: '', classList: { toggle: () => {}, add: () => {}, remove: () => {} }, setAttribute: () => {} }), querySelectorAll: () => [], addEventListener: () => {} },
+    addEventListener: () => {},
+    render: () => {},
+    renderPomo: () => {},
+    tickPomo: () => {},
+    setInterval: () => 0,
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    setTimeout, clearTimeout, Date, Math, JSON, Set, Map, Array, Object, Number, String, Promise, URLSearchParams
+  };
+  ctx.window = ctx;
+  const vmCtx = vm.createContext(ctx);
+  vm.runInContext(core, vmCtx);
+  vm.runInContext(sound, vmCtx);
+  vm.runInContext(sync, vmCtx);
+  vm.runInContext(';this.__out = { S, norm, normSoundCfg, canPlaySoundEvent, shouldAmbientPlay, hasFocusData, SOUND_PACKS, POMO_RINGTONES, AMBIENT_MODES };', vmCtx);
+
+  const { S, norm, normSoundCfg, canPlaySoundEvent, shouldAmbientPlay, hasFocusData, SOUND_PACKS, POMO_RINGTONES, AMBIENT_MODES } = ctx.__out;
+  assert.equal(SOUND_PACKS.length, 4);
+  assert.equal(POMO_RINGTONES.length, 5);
+  assert.equal(AMBIENT_MODES.length, 4);
+
+  // Fresh normalized empty workspace must not trigger hasFocusData
+  const emptyNorm = norm({});
+  assert.equal(emptyNorm.cfg.soundPack, 'crisp');
+  assert.equal(emptyNorm.cfg.ringtone, 'classic');
+  assert.equal(emptyNorm.cfg.ambient, 'off');
+  assert.equal(hasFocusData(emptyNorm), false, 'Default SOUND_CFG_DEF keys must not look like custom user data');
+
+  // Legacy tk=2 migration and clamping
+  const migrated = normSoundCfg({ tk: 2, vol: 140, ambientVol: -10, soundPack: 'unknown', ringtone: 'bad', ambient: 'bad' });
+  assert.equal(migrated.tkf, true);
+  assert.equal(migrated.tkb, true);
+  assert.equal(migrated.vol, 100);
+  assert.equal(migrated.ambientVol, 0);
+  assert.equal(migrated.soundPack, 'crisp');
+  assert.equal(migrated.ringtone, 'classic');
+  assert.equal(migrated.ambient, 'off');
+
+  // Custom sound setting IS detected by hasFocusData
+  const customized = norm({ cfg: { f: 25, soundPack: 'zen' } });
+  assert.equal(hasFocusData(customized), true);
+
+  // Event gating respects mute, zero volume, and category toggles
+  const base = normSoundCfg({});
+  assert.equal(canPlaySoundEvent(base, 'taskCheck'), true);
+  assert.equal(canPlaySoundEvent(base, 'habitRankUp'), true);
+  assert.equal(canPlaySoundEvent(base, 'tickFocus'), false);
+  assert.equal(canPlaySoundEvent(base, 'tickBreak'), true);
+
+  assert.equal(canPlaySoundEvent({ ...base, muted: true }, 'taskCheck'), false);
+  assert.equal(canPlaySoundEvent({ ...base, vol: 0 }, 'habitCheck'), false);
+  assert.equal(canPlaySoundEvent({ ...base, sfxTask: false }, 'subtaskCheck'), false);
+  assert.equal(canPlaySoundEvent({ ...base, sfxHabit: false }, 'habitAllDone'), false);
+  assert.equal(canPlaySoundEvent({ ...base, sfxUi: false }, 'uiSchedule'), false);
+  assert.equal(canPlaySoundEvent({ ...base, sfxPomoAct: false }, 'pomoStart'), false);
+
+  // Ambient playback rules
+  assert.equal(shouldAmbientPlay(base, false), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: false }, false), true);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, false), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, true), true);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'brown', muted: true }, true), false);
+
+  // Verify sound hooks are wired across Focus, Quarter, and Habit modules
+  assert.ok(actions.includes("FocusSound?.play?.('taskCheck')") && actions.includes("'subtaskCheck'"));
+  assert.ok(quarter.includes("FocusSound.play('taskCheck')") && quarter.includes("FocusSound.play('uiAdd')"));
+  assert.ok(habitAct.includes('"habitCheck"') && habitAct.includes('"habitAllDone"') && habitUi.includes('"habitRankUp"'));
+  assert.ok(S && typeof S.cfg === 'object');
+
+  // Verify Web Audio synthesis runs cleanly across all 4 packs & all 5 ringtones
+  const oscCalls = [];
+  ctx.AudioContext = function MockAudioContext() {
+    const param = () => ({ value: 0, setValueAtTime: () => {}, linearRampToValueAtTime: () => {}, exponentialRampToValueAtTime: () => {}, setTargetAtTime: () => {}, cancelScheduledValues: () => {} });
+    const node = () => ({ connect: () => {}, disconnect: () => {}, gain: param(), frequency: param(), delayTime: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), Q: param() });
+    return {
+      currentTime: 1.5,
+      sampleRate: 44100,
+      state: 'running',
+      destination: {},
+      createDynamicsCompressor: () => node(),
+      createGain: () => node(),
+      createBiquadFilter: () => node(),
+      createDelay: () => node(),
+      createBuffer: (ch, len) => ({ getChannelData: () => new Float32Array(len) }),
+      createBufferSource: () => ({ ...node(), buffer: null, start: () => {}, stop: () => {} }),
+      createOscillator: () => {
+        const o = { ...node(), type: 'sine', start: t => oscCalls.push(t), stop: () => {} };
+        return o;
+      }
+    };
+  };
+  vm.runInContext('this.__FocusSound = FocusSound;', vmCtx);
+  for (const pack of ['crisp', 'zen', 'wood', 'arcade']) {
+    for (const ev of ['taskCheck', 'subtaskCheck', 'habitCheck', 'habitAllDone', 'habitRankUp', 'uncheck', 'uiAdd', 'uiSchedule', 'uiDelete', 'uiWarn', 'pomoStart', 'pomoPause', 'pomoReset', 'tickFocus', 'tickBreak']) {
+      const before = oscCalls.length;
+      assert.equal(ctx.__FocusSound.play(ev, { force: true, ignoreMute: true, pack }), true, `${pack}/${ev} should play cleanly`);
+      assert.ok(oscCalls.length > before, `${pack}/${ev} should trigger oscillators`);
+      assert.equal(oscCalls[before], 1.5, `${pack}/${ev} should strike immediately at t0 without delay`);
+    }
+  }
+  for (const ringtone of ['classic', 'zen', 'marimba', 'crystal', 'beep']) {
+    assert.equal(ctx.__FocusSound.playRingtone('f', { force: true, ignoreMute: true, ringtone }), true, `${ringtone}/f should play cleanly`);
+    assert.equal(ctx.__FocusSound.playRingtone('b', { force: true, ignoreMute: true, ringtone }), true, `${ringtone}/b should play cleanly`);
+  }
+});
+
 

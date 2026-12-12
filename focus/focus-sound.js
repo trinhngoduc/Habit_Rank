@@ -3,7 +3,7 @@
    Không phụ thuộc tệp âm thanh ngoài: hoạt động offline, PWA và Android WebView. */
 
 var SOUND_PACKS = [
-  { id: 'crisp', name: 'Trong trẻo', desc: 'Sáng gọn, độ nảy rõ' },
+  { id: 'crisp', name: 'Trong trẻo', desc: 'Tiếng teng sáng, vui tai' },
   { id: 'zen', name: 'Chuông ấm', desc: 'Êm dịu, hợp ban đêm' },
   { id: 'wood', name: 'Gõ gỗ', desc: 'Mộc khô gọn, tối giản' },
   { id: 'arcade', name: 'Vui tai', desc: 'Nhịp sáng giàu động lực' }
@@ -136,6 +136,8 @@ if (typeof S !== 'undefined' && S && typeof S === 'object') {
 const FocusSound = (() => {
   let ctx = null;
   let masterBus = null;
+  let sfxBus = null;
+  let clickNoiseBuf = null;
   let tkAlt = 0;
   const lastAt = Object.create(null);
 
@@ -150,14 +152,58 @@ const FocusSound = (() => {
     try {
       if (!ctx) {
         ctx = new AC();
+        // Transparent studio safety limiter (preserves natural transient dynamics)
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.knee.value = 18;
-        comp.ratio.value = 6;
-        comp.attack.value = 0.003;
-        comp.release.value = 0.12;
+        comp.threshold.value = -4;
+        comp.knee.value = 12;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.16;
         comp.connect(ctx.destination);
         masterBus = comp;
+
+        // Pre-master SFX bus with subtle feedback-free early reflections for natural room air
+        const bus = ctx.createGain();
+        bus.gain.value = 1;
+        bus.connect(masterBus);
+        if (typeof ctx.createDelay === 'function') {
+          const roomIn = ctx.createGain();
+          roomIn.gain.value = 0.16;
+          const damp = ctx.createBiquadFilter();
+          damp.type = 'lowpass';
+          damp.frequency.value = 2400;
+          damp.Q.value = 0.707;
+          const d1 = ctx.createDelay(0.1);
+          const d2 = ctx.createDelay(0.1);
+          d1.delayTime.value = 0.014;
+          d2.delayTime.value = 0.029;
+          const g1 = ctx.createGain();
+          const g2 = ctx.createGain();
+          g1.gain.value = 0.65;
+          g2.gain.value = 0.45;
+          bus.connect(roomIn);
+          roomIn.connect(damp);
+          damp.connect(d1);
+          damp.connect(d2);
+          d1.connect(g1);
+          d2.connect(g2);
+          g1.connect(masterBus);
+          g2.connect(masterBus);
+        }
+        sfxBus = bus;
+
+        // Pre-compute smoothed 60ms impulse noise buffer for physical mallet contact
+        if (typeof ctx.createBuffer === 'function') {
+          const sr = ctx.sampleRate || 44100;
+          const len = Math.max(256, Math.floor(sr * 0.06));
+          const buf = ctx.createBuffer(1, len, sr);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.exp(-i / (sr * 0.008));
+            ch[i] = (Math.random() * 2 - 1) * env;
+          }
+          clickNoiseBuf = buf;
+        }
       }
       if (ctx.state === 'suspended') {
         const p = ctx.resume();
@@ -180,6 +226,32 @@ const FocusSound = (() => {
     return normSoundCfg(raw);
   }
 
+  // Fletcher-Munson equal-loudness compensation for crisp 800-2400 Hz UI chimes
+  function eqGain(freq) {
+    return Math.min(1.05, Math.pow(820 / Math.max(420, freq), 0.36));
+  }
+
+  // Physical felt/acrylic mallet contact transient (replaces harsh pitch sweeps)
+  function malletTap(o, dest, freq, delay = 0, peak = 0.04) {
+    if (!clickNoiseBuf || typeof o.createBufferSource !== 'function' || peak <= 0.001) return;
+    const t0 = o.currentTime + delay;
+    const src = o.createBufferSource();
+    src.buffer = clickNoiseBuf;
+    const bp = o.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(Math.min(3400, Math.max(700, freq)), t0);
+    bp.Q.setValueAtTime(1.4, t0);
+    const g = o.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.018);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(dest);
+    src.start(t0);
+    src.stop(t0 + 0.025);
+  }
+
   function tone(o, dest, opts) {
     const {
       type = 'sine',
@@ -187,23 +259,24 @@ const FocusSound = (() => {
       f1 = f0,
       delay = 0,
       dur = 0.14,
-      attack = 0.006,
-      peak = 0.28,
-      filterFreq = 0,
-      filterQ = 1
+      attack = 0.005,
+      peak = 0.24,
+      filterFreq = 3200,
+      filterQ = 0.707
     } = opts;
     const t0 = o.currentTime + delay;
     const osc = o.createOscillator();
     const g = o.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(30, f0), t0);
+    osc.frequency.setValueAtTime(Math.max(40, f0), t0);
     if (f1 !== f0) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t0 + dur * 0.85);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur * 0.8);
     }
-    const safePeak = Math.max(0.0005, peak);
+    const safePeak = Math.max(0.0005, peak * eqGain(Math.max(f0, f1)));
+    const safeAtt = Math.max(0.0035, attack);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(safePeak, t0 + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.gain.linearRampToValueAtTime(safePeak, t0 + safeAtt);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(safeAtt + 0.02, dur));
 
     if (filterFreq > 0) {
       const flt = o.createBiquadFilter();
@@ -220,25 +293,131 @@ const FocusSound = (() => {
     osc.stop(t0 + dur + 0.04);
   }
 
-  function woodHit(o, dest, freq, delay = 0, dur = 0.06, peak = 0.3) {
+  // Modal resonator bell/celesta voice: fast-damping upper partials + Butterworth warmth
+  function bellChime(o, dest, freq, opts = {}) {
+    const {
+      delay = 0,
+      dur = 0.38,
+      peak = 0.26,
+      attack = 0.004,
+      warm = false,
+      mallet = false,
+      filterFreq = warm ? 2300 : 3600
+    } = opts;
     const t0 = o.currentTime + delay;
-    const osc = o.createOscillator();
+    const compPeak = peak * eqGain(freq);
+
+    const bus = o.createBiquadFilter();
+    bus.type = 'lowpass';
+    bus.frequency.setValueAtTime(filterFreq, t0);
+    bus.Q.setValueAtTime(0.707, t0);
+    bus.connect(dest);
+
+    // Physics-accurate modal damping: upper partials decay much faster than fundamental
+    const partials = warm
+      ? [[1, 1, 1], [2, 0.2, 0.36]]
+      : [[1, 1, 1], [2, 0.26, 0.38], [3, 0.055, 0.2]];
+
+    partials.forEach(([mult, amp, decayRatio]) => {
+      const f = freq * mult;
+      if (f > 4400) return; // Stay below harsh 4.5-6 kHz ear-fatigue peak
+      const osc = o.createOscillator();
+      const g = o.createGain();
+      const d = Math.max(0.045, dur * decayRatio);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(Math.max(0.0005, compPeak * amp), t0 + Math.max(0.0035, attack));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(t0);
+      osc.stop(t0 + d + 0.04);
+    });
+
+    if (mallet) {
+      malletTap(o, dest, Math.min(2400, freq * 1.8), delay, compPeak * 0.16);
+    }
+  }
+
+  // Physical rosewood marimba bar synthesis
+  function marimbaHit(o, dest, freq, opts = {}) {
+    const {
+      delay = 0,
+      dur = 0.14,
+      peak = 0.26,
+      filterFreq = 2000
+    } = opts;
+    const t0 = o.currentTime + delay;
+    const compPeak = peak * eqGain(freq);
+
+    const lp = o.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(filterFreq, t0);
+    lp.Q.setValueAtTime(0.707, t0);
+    lp.connect(dest);
+
+    const fund = o.createOscillator();
+    const fg = o.createGain();
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, t0);
+    fg.gain.setValueAtTime(0.0001, t0);
+    fg.gain.linearRampToValueAtTime(Math.max(0.0005, compPeak), t0 + 0.004);
+    fg.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    fund.connect(fg);
+    fg.connect(lp);
+    fund.start(t0);
+    fund.stop(t0 + dur + 0.03);
+
+    // Classic marimba 4th harmonic transient (decays in ~24ms)
+    const ovFreq = freq * 3.98;
+    if (ovFreq < 4600) {
+      const ov = o.createOscillator();
+      const og = o.createGain();
+      ov.type = 'sine';
+      ov.frequency.setValueAtTime(ovFreq, t0);
+      og.gain.setValueAtTime(0.0001, t0);
+      og.gain.linearRampToValueAtTime(Math.max(0.0005, compPeak * 0.24), t0 + 0.003);
+      og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+      ov.connect(og);
+      og.connect(lp);
+      ov.start(t0);
+      ov.stop(t0 + 0.04);
+    }
+
+    malletTap(o, dest, Math.min(1200, freq * 1.15), delay, compPeak * 0.22);
+  }
+
+  // Smooth Rhodes/kalimba synth pluck for Arcade pack (zero harsh square buzz)
+  function arcadePluck(o, dest, freq, opts = {}) {
+    const {
+      delay = 0,
+      dur = 0.24,
+      peak = 0.22,
+      filterFreq = 2600
+    } = opts;
+    const t0 = o.currentTime + delay;
+    const compPeak = peak * eqGain(freq);
     const flt = o.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(Math.min(4000, filterFreq * 1.4), t0);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(900, filterFreq * 0.65), t0 + dur * 0.75);
+    flt.Q.setValueAtTime(0.707, t0);
+    flt.connect(dest);
+
+    const osc = o.createOscillator();
     const g = o.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq * 1.45, t0);
-    osc.frequency.exponentialRampToValueAtTime(freq, t0 + 0.018);
-    flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(freq * 1.4, t0);
-    flt.Q.setValueAtTime(2.6, t0);
+    osc.frequency.setValueAtTime(freq, t0);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(Math.max(0.0005, peak), t0 + 0.003);
+    g.gain.linearRampToValueAtTime(Math.max(0.0005, compPeak), t0 + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(flt);
-    flt.connect(g);
-    g.connect(dest);
+    osc.connect(g);
+    g.connect(flt);
     osc.start(t0);
     osc.stop(t0 + dur + 0.03);
+
+    malletTap(o, dest, Math.min(2600, freq * 1.6), delay, compPeak * 0.14);
   }
 
   function playNotes(o, dest, notes, vScale, defaults = {}) {
@@ -249,239 +428,239 @@ const FocusSound = (() => {
         f1: f1 || f0,
         delay: delay || 0,
         dur: dur || defaults.dur || 0.16,
-        attack: defaults.attack || 0.006,
-        peak: (peak ?? 0.25) * vScale,
-        filterFreq: defaults.filterFreq || 0
+        attack: defaults.attack || 0.005,
+        peak: (peak ?? 0.22) * vScale,
+        filterFreq: defaults.filterFreq || 3200
       });
     });
   }
 
   function playEventRecipe(o, dest, ev, pack, v) {
-    // Ticks remain crisp/soft regardless of pack, subtly shaped by pack character
+    // Escapement / studio metronome ticks
     if (ev === 'tickFocus') {
       tkAlt ^= 1;
       if (pack === 'wood') {
-        woodHit(o, dest, tkAlt ? 700 : 940, 0, 0.038, 0.34 * v);
+        marimbaHit(o, dest, tkAlt ? 660 : 880, { dur: 0.045, peak: 0.24 * v, filterFreq: 1700 });
       } else if (pack === 'zen') {
-        tone(o, dest, { type: 'sine', f0: tkAlt ? 520 : 660, dur: 0.055, attack: 0.004, peak: 0.22 * v });
+        bellChime(o, dest, tkAlt ? 520 : 640, { dur: 0.06, peak: 0.14 * v, warm: true, filterFreq: 1600 });
       } else {
-        tone(o, dest, { type: 'triangle', f0: tkAlt ? 760 : 1120, dur: 0.048, attack: 0.003, peak: 0.38 * v });
+        malletTap(o, dest, tkAlt ? 1500 : 2100, 0, 0.14 * v);
+        tone(o, dest, { type: 'sine', f0: tkAlt ? 680 : 920, dur: 0.026, attack: 0.0035, peak: 0.16 * v, filterFreq: 2200 });
       }
       return;
     }
     if (ev === 'tickBreak') {
       tkAlt ^= 1;
-      tone(o, dest, { type: 'sine', f0: tkAlt ? 392 : 523.25, dur: 0.13, attack: 0.006, peak: 0.32 * v });
+      bellChime(o, dest, tkAlt ? 392 : 523.25, { dur: 0.14, peak: 0.18 * v, warm: true, filterFreq: 1800 });
       return;
     }
 
-    // Pack-specific recipes
+    // 1. Zen (Chuông ấm — singing bowl & warm acoustic chime)
     if (pack === 'zen') {
       switch (ev) {
         case 'taskCheck':
-          playNotes(o, dest, [[440, 440, 0, 0.22, 0.24], [659.25, 659.25, 0.055, 0.28, 0.26]], v, { type: 'sine', attack: 0.01 });
+          bellChime(o, dest, 587.33, { delay: 0, dur: 0.16, peak: 0.11 * v, attack: 0.006, warm: true });
+          bellChime(o, dest, 880, { delay: 0.024, dur: 0.46, peak: 0.26 * v, attack: 0.005, warm: true, mallet: true });
           return;
         case 'subtaskCheck':
-          playNotes(o, dest, [[587.33, 620, 0, 0.13, 0.2]], v, { type: 'sine', attack: 0.008 });
+          bellChime(o, dest, 783.99, { delay: 0, dur: 0.26, peak: 0.2 * v, attack: 0.005, warm: true, mallet: true });
           return;
         case 'uncheck':
-          playNotes(o, dest, [[392, 293.66, 0, 0.12, 0.16]], v, { type: 'sine', attack: 0.008 });
+          marimbaHit(o, dest, 392, { delay: 0, dur: 0.09, peak: 0.13 * v, filterFreq: 1400 });
           return;
         case 'habitCheck':
-          playNotes(o, dest, [[523.25, 523.25, 0, 0.2, 0.22], [783.99, 783.99, 0.065, 0.3, 0.26]], v, { type: 'sine', attack: 0.01 });
+          bellChime(o, dest, 659.25, { delay: 0, dur: 0.16, peak: 0.11 * v, attack: 0.006, warm: true });
+          bellChime(o, dest, 987.77, { delay: 0.024, dur: 0.5, peak: 0.27 * v, attack: 0.005, warm: true, mallet: true });
           return;
         case 'habitAllDone':
-          playNotes(o, dest, [[392, 392, 0, 0.24, 0.2], [493.88, 493.88, 0.09, 0.26, 0.22], [587.33, 587.33, 0.18, 0.3, 0.24], [783.99, 783.99, 0.28, 0.45, 0.26]], v, { type: 'sine', attack: 0.012 });
+          [392, 493.88, 587.33, 783.99].forEach((f, i) => bellChime(o, dest, f, { delay: i * 0.075, dur: 0.42, peak: 0.2 * v, warm: true }));
           return;
         case 'habitRankUp':
-          playNotes(o, dest, [[293.66, 293.66, 0, 0.5, 0.22], [440, 440, 0.09, 0.5, 0.22], [587.33, 587.33, 0.18, 0.55, 0.24], [880, 880, 0.29, 0.75, 0.25]], v, { type: 'sine', attack: 0.014 });
+          [293.66, 440, 587.33, 880].forEach((f, i) => bellChime(o, dest, f, { delay: i * 0.09, dur: 0.65, peak: 0.21 * v, warm: true }));
           return;
         case 'pomoStart':
-          playNotes(o, dest, [[392, 392, 0, 0.16, 0.2], [523.25, 523.25, 0.07, 0.24, 0.22]], v, { type: 'sine', attack: 0.01 });
+          bellChime(o, dest, 392, { delay: 0, dur: 0.2, peak: 0.18 * v, warm: true });
+          bellChime(o, dest, 523.25, { delay: 0.07, dur: 0.3, peak: 0.2 * v, warm: true });
           return;
         case 'pomoPause':
-          playNotes(o, dest, [[523.25, 392, 0, 0.18, 0.18]], v, { type: 'sine', attack: 0.01 });
+          bellChime(o, dest, 523.25, { delay: 0, dur: 0.16, peak: 0.16 * v, warm: true });
+          bellChime(o, dest, 392, { delay: 0.065, dur: 0.24, peak: 0.16 * v, warm: true });
           return;
         case 'pomoReset':
-          playNotes(o, dest, [[349.23, 293.66, 0, 0.15, 0.16]], v, { type: 'sine', attack: 0.008 });
+          tone(o, dest, { type: 'sine', f0: 349.23, f1: 293.66, dur: 0.14, peak: 0.15 * v, filterFreq: 1800 });
           return;
         case 'uiAdd':
-          playNotes(o, dest, [[523.25, 659.25, 0, 0.08, 0.14]], v, { type: 'sine', attack: 0.006 });
+          bellChime(o, dest, 659.25, { delay: 0, dur: 0.11, peak: 0.12 * v, warm: true });
           return;
         case 'uiSchedule':
-          playNotes(o, dest, [[440, 587.33, 0, 0.09, 0.15]], v, { type: 'sine', attack: 0.006 });
+          bellChime(o, dest, 587.33, { delay: 0, dur: 0.14, peak: 0.14 * v, warm: true });
           return;
         case 'uiDelete':
-          playNotes(o, dest, [[246.94, 174.61, 0, 0.11, 0.15]], v, { type: 'sine', attack: 0.006 });
+          marimbaHit(o, dest, 246.94, { delay: 0, dur: 0.1, peak: 0.15 * v, filterFreq: 1100 });
           return;
         case 'uiWarn':
-          playNotes(o, dest, [[392, 392, 0, 0.09, 0.15], [329.63, 329.63, 0.1, 0.12, 0.14]], v, { type: 'sine', attack: 0.008 });
+          marimbaHit(o, dest, 392, { delay: 0, dur: 0.09, peak: 0.16 * v, filterFreq: 1600 });
+          marimbaHit(o, dest, 329.63, { delay: 0.09, dur: 0.12, peak: 0.15 * v, filterFreq: 1400 });
           return;
       }
     }
 
+    // 2. Wood (Gõ gỗ — rosewood marimba physical bar model)
     if (pack === 'wood') {
       switch (ev) {
         case 'taskCheck':
-          woodHit(o, dest, 660, 0, 0.055, 0.3 * v);
-          woodHit(o, dest, 990, 0.055, 0.08, 0.34 * v);
+          marimbaHit(o, dest, 659.25, { delay: 0, dur: 0.08, peak: 0.14 * v, filterFreq: 1900 });
+          marimbaHit(o, dest, 987.77, { delay: 0.022, dur: 0.2, peak: 0.28 * v, filterFreq: 2300 });
           return;
         case 'subtaskCheck':
-          woodHit(o, dest, 860, 0, 0.05, 0.26 * v);
+          marimbaHit(o, dest, 880, { delay: 0, dur: 0.12, peak: 0.22 * v, filterFreq: 2100 });
           return;
         case 'uncheck':
-          woodHit(o, dest, 460, 0, 0.055, 0.22 * v);
+          marimbaHit(o, dest, 440, { delay: 0, dur: 0.075, peak: 0.16 * v, filterFreq: 1500 });
           return;
         case 'habitCheck':
-          woodHit(o, dest, 740, 0, 0.055, 0.28 * v);
-          woodHit(o, dest, 1110, 0.06, 0.09, 0.32 * v);
+          marimbaHit(o, dest, 783.99, { delay: 0, dur: 0.085, peak: 0.14 * v, filterFreq: 2000 });
+          marimbaHit(o, dest, 1174.66, { delay: 0.024, dur: 0.24, peak: 0.28 * v, filterFreq: 2400 });
           return;
         case 'habitAllDone':
-          [587.33, 739.99, 880, 1174.66].forEach((f, i) => woodHit(o, dest, f, i * 0.065, 0.11, 0.32 * v));
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => marimbaHit(o, dest, f, { delay: i * 0.06, dur: 0.22, peak: 0.24 * v, filterFreq: 2400 }));
           return;
         case 'habitRankUp':
-          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => woodHit(o, dest, f, i * 0.075, 0.15, 0.34 * v));
+          [440, 587.33, 659.25, 880, 1174.66].forEach((f, i) => marimbaHit(o, dest, f, { delay: i * 0.07, dur: 0.28, peak: 0.26 * v, filterFreq: 2500 }));
           return;
         case 'pomoStart':
-          woodHit(o, dest, 587.33, 0, 0.06, 0.26 * v);
-          woodHit(o, dest, 880, 0.07, 0.09, 0.28 * v);
+          marimbaHit(o, dest, 587.33, { delay: 0, dur: 0.1, peak: 0.22 * v });
+          marimbaHit(o, dest, 880, { delay: 0.065, dur: 0.16, peak: 0.24 * v });
           return;
         case 'pomoPause':
-          woodHit(o, dest, 784, 0, 0.06, 0.24 * v);
-          woodHit(o, dest, 523.25, 0.07, 0.08, 0.22 * v);
+          marimbaHit(o, dest, 784, { delay: 0, dur: 0.1, peak: 0.2 * v });
+          marimbaHit(o, dest, 523.25, { delay: 0.065, dur: 0.14, peak: 0.18 * v });
           return;
         case 'pomoReset':
-          woodHit(o, dest, 523.25, 0, 0.05, 0.22 * v);
-          woodHit(o, dest, 392, 0.06, 0.07, 0.2 * v);
+          marimbaHit(o, dest, 493.88, { delay: 0, dur: 0.09, peak: 0.18 * v });
           return;
         case 'uiAdd':
-          woodHit(o, dest, 820, 0, 0.04, 0.18 * v);
+          marimbaHit(o, dest, 740, { delay: 0, dur: 0.06, peak: 0.16 * v });
           return;
         case 'uiSchedule':
-          woodHit(o, dest, 690, 0, 0.045, 0.2 * v);
+          marimbaHit(o, dest, 659.25, { delay: 0, dur: 0.08, peak: 0.18 * v });
           return;
         case 'uiDelete':
-          woodHit(o, dest, 280, 0, 0.06, 0.22 * v);
+          marimbaHit(o, dest, 261.63, { delay: 0, dur: 0.08, peak: 0.18 * v, filterFreq: 1200 });
           return;
         case 'uiWarn':
-          woodHit(o, dest, 440, 0, 0.05, 0.2 * v);
-          woodHit(o, dest, 370, 0.08, 0.07, 0.2 * v);
+          marimbaHit(o, dest, 440, { delay: 0, dur: 0.08, peak: 0.18 * v });
+          marimbaHit(o, dest, 349.23, { delay: 0.08, dur: 0.1, peak: 0.18 * v });
           return;
       }
     }
 
+    // 3. Arcade (Vui tai — silky Rhodes/kalimba synth, zero harsh square waves)
     if (pack === 'arcade') {
       switch (ev) {
         case 'taskCheck':
-          playNotes(o, dest, [[587.33, 587.33, 0, 0.065, 0.18], [783.99, 783.99, 0.048, 0.07, 0.19], [1174.66, 1174.66, 0.096, 0.14, 0.21]], v, { type: 'square', attack: 0.003, filterFreq: 2600 });
+          arcadePluck(o, dest, 783.99, { delay: 0, dur: 0.12, peak: 0.14 * v, filterFreq: 2400 });
+          arcadePluck(o, dest, 1174.66, { delay: 0.022, dur: 0.28, peak: 0.22 * v, filterFreq: 2800 });
+          bellChime(o, dest, 1174.66, { delay: 0.022, dur: 0.34, peak: 0.16 * v, filterFreq: 3200 });
           return;
         case 'subtaskCheck':
-          playNotes(o, dest, [[783.99, 1046.5, 0, 0.08, 0.16]], v, { type: 'square', attack: 0.003, filterFreq: 2400 });
+          arcadePluck(o, dest, 1046.5, { delay: 0, dur: 0.18, peak: 0.2 * v, filterFreq: 2600 });
           return;
         case 'uncheck':
-          playNotes(o, dest, [[493.88, 329.63, 0, 0.085, 0.14]], v, { type: 'triangle', attack: 0.003, filterFreq: 2000 });
+          arcadePluck(o, dest, 493.88, { delay: 0, dur: 0.09, peak: 0.14 * v, filterFreq: 1600 });
           return;
         case 'habitCheck':
-          playNotes(o, dest, [[659.25, 659.25, 0, 0.065, 0.18], [987.77, 987.77, 0.055, 0.15, 0.2]], v, { type: 'square', attack: 0.003, filterFreq: 2600 });
+          arcadePluck(o, dest, 880, { delay: 0, dur: 0.12, peak: 0.14 * v, filterFreq: 2400 });
+          arcadePluck(o, dest, 1318.51, { delay: 0.024, dur: 0.32, peak: 0.22 * v, filterFreq: 2900 });
+          bellChime(o, dest, 1318.51, { delay: 0.024, dur: 0.38, peak: 0.16 * v, filterFreq: 3300 });
           return;
         case 'habitAllDone':
-          playNotes(o, dest, [[523.25, 523.25, 0, 0.08, 0.18], [659.25, 659.25, 0.06, 0.08, 0.18], [783.99, 783.99, 0.12, 0.08, 0.19], [1046.5, 1046.5, 0.18, 0.22, 0.22]], v, { type: 'square', attack: 0.003, filterFreq: 2800 });
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => arcadePluck(o, dest, f, { delay: i * 0.055, dur: 0.26, peak: 0.2 * v, filterFreq: 2800 }));
           return;
         case 'habitRankUp':
-          playNotes(o, dest, [[523.25, 523.25, 0, 0.09, 0.18], [659.25, 659.25, 0.07, 0.09, 0.18], [783.99, 783.99, 0.14, 0.09, 0.19], [987.77, 987.77, 0.21, 0.1, 0.2], [1174.66, 1174.66, 0.28, 0.28, 0.22]], v, { type: 'square', attack: 0.004, filterFreq: 3000 });
+          [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+            arcadePluck(o, dest, f, { delay: i * 0.065, dur: 0.32, peak: 0.21 * v, filterFreq: 3000 });
+          });
           return;
         case 'pomoStart':
-          playNotes(o, dest, [[440, 440, 0, 0.065, 0.16], [659.25, 659.25, 0.06, 0.11, 0.18]], v, { type: 'square', attack: 0.003, filterFreq: 2400 });
+          arcadePluck(o, dest, 523.25, { delay: 0, dur: 0.12, peak: 0.18 * v });
+          arcadePluck(o, dest, 783.99, { delay: 0.06, dur: 0.22, peak: 0.2 * v });
           return;
         case 'pomoPause':
-          playNotes(o, dest, [[659.25, 659.25, 0, 0.06, 0.15], [440, 440, 0.06, 0.1, 0.15]], v, { type: 'triangle', attack: 0.003 });
+          arcadePluck(o, dest, 783.99, { delay: 0, dur: 0.11, peak: 0.16 * v });
+          arcadePluck(o, dest, 523.25, { delay: 0.06, dur: 0.18, peak: 0.16 * v });
           return;
         case 'pomoReset':
-          playNotes(o, dest, [[440, 293.66, 0, 0.11, 0.16]], v, { type: 'triangle', attack: 0.003 });
+          arcadePluck(o, dest, 440, { delay: 0, dur: 0.12, peak: 0.15 * v, filterFreq: 1800 });
           return;
         case 'uiAdd':
-          playNotes(o, dest, [[700, 960, 0, 0.055, 0.14]], v, { type: 'triangle', attack: 0.003 });
+          arcadePluck(o, dest, 783.99, { delay: 0, dur: 0.075, peak: 0.14 * v });
           return;
         case 'uiSchedule':
-          playNotes(o, dest, [[587.33, 880, 0, 0.065, 0.15]], v, { type: 'triangle', attack: 0.003 });
+          arcadePluck(o, dest, 659.25, { delay: 0, dur: 0.1, peak: 0.15 * v });
           return;
         case 'uiDelete':
-          playNotes(o, dest, [[280, 140, 0, 0.09, 0.16]], v, { type: 'triangle', attack: 0.004 });
+          arcadePluck(o, dest, 261.63, { delay: 0, dur: 0.09, peak: 0.16 * v, filterFreq: 1300 });
           return;
         case 'uiWarn':
-          playNotes(o, dest, [[360, 360, 0, 0.06, 0.16], [280, 280, 0.075, 0.09, 0.16]], v, { type: 'square', attack: 0.003, filterFreq: 1800 });
+          arcadePluck(o, dest, 392, { delay: 0, dur: 0.08, peak: 0.16 * v, filterFreq: 1800 });
+          arcadePluck(o, dest, 311.13, { delay: 0.08, dur: 0.12, peak: 0.15 * v, filterFreq: 1600 });
           return;
       }
     }
 
-    // Default: 'crisp' (Trong trẻo kiểu TickTick)
+    // 4. Default: 'crisp' (Trong trẻo chuẩn studio — độ nảy G5→D6 kiểu TickTick, êm tai & tinh tế)
     switch (ev) {
       case 'taskCheck':
-        playNotes(o, dest, [
-          [783.99, 880, 0, 0.09, 0.22, 'triangle'],
-          [1174.66, 1318.51, 0.045, 0.17, 0.25, 'sine']
-        ], v, { attack: 0.003 });
+        // Silky two-stage bloom in 800-1200 Hz sweet spot: G5 tactile bloom -> D6 celesta "teng!"
+        bellChime(o, dest, 783.99, { delay: 0, dur: 0.13, peak: 0.12 * v, attack: 0.004, warm: true });
+        bellChime(o, dest, 1174.66, { delay: 0.022, dur: 0.42, peak: 0.28 * v, attack: 0.0035, mallet: true, filterFreq: 3600 });
         return;
       case 'subtaskCheck':
-        playNotes(o, dest, [[987.77, 1318.51, 0, 0.085, 0.2, 'sine']], v, { attack: 0.003 });
+        bellChime(o, dest, 1046.5, { delay: 0, dur: 0.24, peak: 0.22 * v, attack: 0.0035, mallet: true, filterFreq: 3400 });
         return;
       case 'uncheck':
-        playNotes(o, dest, [[587.33, 392, 0, 0.085, 0.16, 'sine']], v, { attack: 0.004 });
+        marimbaHit(o, dest, 523.25, { delay: 0, dur: 0.065, peak: 0.14 * v, filterFreq: 1700 });
+        marimbaHit(o, dest, 392, { delay: 0.022, dur: 0.09, peak: 0.12 * v, filterFreq: 1500 });
         return;
       case 'habitCheck':
-        playNotes(o, dest, [
-          [783.99, 783.99, 0, 0.1, 0.22, 'sine'],
-          [1174.66, 1174.66, 0.055, 0.19, 0.24, 'sine']
-        ], v, { attack: 0.004 });
+        bellChime(o, dest, 880, { delay: 0, dur: 0.14, peak: 0.12 * v, attack: 0.004, warm: true });
+        bellChime(o, dest, 1318.51, { delay: 0.024, dur: 0.45, peak: 0.28 * v, attack: 0.0035, mallet: true, filterFreq: 3600 });
         return;
       case 'habitAllDone':
-        playNotes(o, dest, [
-          [523.25, 523.25, 0, 0.15, 0.2, 'sine'],
-          [659.25, 659.25, 0.07, 0.16, 0.21, 'sine'],
-          [783.99, 783.99, 0.14, 0.18, 0.22, 'sine'],
-          [1046.5, 1046.5, 0.21, 0.34, 0.26, 'sine']
-        ], v, { attack: 0.005 });
+        [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, i) => {
+          bellChime(o, dest, f, { delay: i * 0.055, dur: i === 4 ? 0.55 : 0.3, peak: (i === 4 ? 0.25 : 0.19) * v, mallet: i === 0 || i === 4, filterFreq: 3500 });
+        });
         return;
       case 'habitRankUp':
-        playNotes(o, dest, [
-          [392, 392, 0, 0.22, 0.18, 'triangle'],
-          [493.88, 493.88, 0.075, 0.22, 0.2, 'sine'],
-          [587.33, 587.33, 0.15, 0.25, 0.22, 'sine'],
-          [783.99, 783.99, 0.225, 0.32, 0.24, 'sine'],
-          [1174.66, 1174.66, 0.31, 0.55, 0.24, 'sine']
-        ], v, { attack: 0.006, filterFreq: 4200 });
+        [392, 587.33, 783.99, 987.77, 1174.66].forEach((f, i) => {
+          bellChime(o, dest, f, { delay: i * 0.07, dur: i === 4 ? 0.72 : 0.36, peak: (i === 4 ? 0.26 : 0.2) * v, mallet: i === 0 || i === 4, filterFreq: 3600 });
+        });
         return;
       case 'pomoStart':
-        playNotes(o, dest, [
-          [523.25, 523.25, 0, 0.1, 0.18, 'sine'],
-          [783.99, 783.99, 0.06, 0.16, 0.22, 'sine']
-        ], v, { attack: 0.004 });
+        bellChime(o, dest, 523.25, { delay: 0, dur: 0.16, peak: 0.16 * v, warm: true });
+        bellChime(o, dest, 783.99, { delay: 0.055, dur: 0.28, peak: 0.22 * v, mallet: true, filterFreq: 3200 });
         return;
       case 'pomoPause':
-        playNotes(o, dest, [
-          [659.25, 659.25, 0, 0.09, 0.17, 'sine'],
-          [493.88, 493.88, 0.055, 0.14, 0.17, 'sine']
-        ], v, { attack: 0.004 });
+        bellChime(o, dest, 659.25, { delay: 0, dur: 0.14, peak: 0.15 * v, warm: true });
+        bellChime(o, dest, 493.88, { delay: 0.055, dur: 0.22, peak: 0.16 * v, warm: true });
         return;
       case 'pomoReset':
-        playNotes(o, dest, [
-          [440, 329.63, 0, 0.1, 0.15, 'triangle']
-        ], v, { attack: 0.004 });
+        marimbaHit(o, dest, 440, { delay: 0, dur: 0.09, peak: 0.15 * v, filterFreq: 1700 });
         return;
       case 'uiAdd':
-        playNotes(o, dest, [[698.46, 932.33, 0, 0.06, 0.14, 'sine']], v, { attack: 0.003 });
+        bellChime(o, dest, 783.99, { delay: 0, dur: 0.1, peak: 0.13 * v, warm: true, mallet: true });
         return;
       case 'uiSchedule':
-        playNotes(o, dest, [[587.33, 880, 0, 0.07, 0.15, 'sine']], v, { attack: 0.003 });
+        bellChime(o, dest, 659.25, { delay: 0, dur: 0.12, peak: 0.14 * v, warm: true });
+        bellChime(o, dest, 880, { delay: 0.02, dur: 0.18, peak: 0.16 * v, warm: true });
         return;
       case 'uiDelete':
-        playNotes(o, dest, [[260, 145, 0, 0.09, 0.16, 'triangle']], v, { attack: 0.004 });
+        marimbaHit(o, dest, 261.63, { delay: 0, dur: 0.085, peak: 0.15 * v, filterFreq: 1200 });
         return;
       case 'uiWarn':
-        playNotes(o, dest, [
-          [440, 440, 0, 0.08, 0.16, 'triangle'],
-          [349.23, 349.23, 0.095, 0.11, 0.16, 'triangle']
-        ], v, { attack: 0.004 });
+        marimbaHit(o, dest, 440, { delay: 0, dur: 0.085, peak: 0.16 * v, filterFreq: 1800 });
+        marimbaHit(o, dest, 349.23, { delay: 0.085, dur: 0.12, peak: 0.16 * v, filterFreq: 1600 });
         return;
     }
   }
@@ -527,7 +706,7 @@ const FocusSound = (() => {
       const seq = isBreakDone
         ? [[523.25, 0], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.34]]
         : [[783.99, 0], [659.25, 0.13], [587.33, 0.26], [523.25, 0.4]];
-      seq.forEach(([f, dly]) => woodHit(o, out, f, dly, 0.28, 0.65));
+      seq.forEach(([f, dly]) => marimbaHit(o, out, f, { delay: dly, dur: 0.3, peak: 0.52, filterFreq: 2400 }));
       return;
     }
 
@@ -537,14 +716,15 @@ const FocusSound = (() => {
         : [[1318.51, 0, 1.2], [1046.5, 0.2, 1.2], [783.99, 0.4, 1.8]];
       seq.forEach(([f, t, d]) => {
         const t0 = o.currentTime + t;
-        [[1, 0.85], [2, 0.35], [4, 0.12]].forEach(([m, a]) => {
+        [[1, 0.85, 1], [2, 0.28, 0.45], [3, 0.08, 0.25]].forEach(([m, a, dr]) => {
+          if (f * m > 4400) return;
           const s = o.createOscillator(), g = o.createGain();
           s.type = 'sine'; s.frequency.value = f * m;
           g.gain.setValueAtTime(0.0001, t0);
-          g.gain.exponentialRampToValueAtTime(0.38 * a, t0 + 0.008);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+          g.gain.exponentialRampToValueAtTime(0.36 * a * eqGain(f), t0 + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + d * dr);
           s.connect(g); g.connect(out);
-          s.start(t0); s.stop(t0 + d + 0.05);
+          s.start(t0); s.stop(t0 + d * dr + 0.05);
         });
       });
       return;
@@ -593,7 +773,7 @@ const FocusSound = (() => {
     const v = clampPct(opts.vol ?? cfg.vol, SOUND_CFG_DEF.vol) / 100;
     if (v <= 0) return false;
     try {
-      playEventRecipe(o, masterBus, ev, pack, v);
+      playEventRecipe(o, sfxBus || masterBus, ev, pack, v);
       return true;
     } catch (_) {
       return false;
