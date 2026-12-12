@@ -1122,7 +1122,8 @@ test('FocusSound normalizes legacy & custom settings, gates events cleanly, and 
   assert.equal(canPlaySoundEvent(base, 'taskCheck'), true);
   assert.equal(canPlaySoundEvent(base, 'habitRankUp'), true);
   assert.equal(canPlaySoundEvent(base, 'tickFocus'), false);
-  assert.equal(canPlaySoundEvent(base, 'tickBreak'), true);
+  assert.equal(canPlaySoundEvent(base, 'tickBreak'), false);
+  assert.equal(canPlaySoundEvent({ ...base, tkb: true }, 'tickBreak'), true);
 
   assert.equal(canPlaySoundEvent({ ...base, muted: true }, 'taskCheck'), false);
   assert.equal(canPlaySoundEvent({ ...base, vol: 0 }, 'habitCheck'), false);
@@ -1266,6 +1267,196 @@ test('taskDayInfo and task pickers show clear unclipped day labels (Hôm nay, Ng
   assert.ok(css.includes('.dd-o > span:not(.dd-meta)') && css.includes('.dd-b > span:not(.dd-meta)') && css.includes('.dd-meta-today') && css.includes('ddin-m'));
   assert.ok(css.includes('#gcb:has(span), #gcb.has-txt') && css.includes('.sb-tools button { flex: 1 1 0; min-width: 0; overflow: hidden;'));
 });
+
+test('Break sound & ambient settings work independently and end-of-timer ringtones never overlap or duplicate', () => {
+  const core = read('focus/focus-core.js');
+  const sound = read('focus/focus-sound.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const actions = read('focus/focus-actions.js');
+  const sync = read('focus/focus-sync.js');
+
+  const store = new Map();
+  const stoppedOscs = [];
+  const fbZeroed = [];
+  let nowClock = 1000;
+  class FakeDate extends Date {
+    static now() { return nowClock; }
+  }
+
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    navigator: {},
+    matchMedia: () => ({ matches: false }),
+    A: {},
+    document: { querySelector: () => ({ textContent: '', innerHTML: '', classList: { toggle: () => {}, add: () => {}, remove: () => {} }, setAttribute: () => {} }), querySelectorAll: () => [], addEventListener: () => {} },
+    addEventListener: () => {},
+    render: () => {},
+    renderPomo: () => {},
+    tickPomo: () => {},
+    pendClose: () => {},
+    pSave: () => {},
+    pSched: () => {},
+    pUnsched: () => {},
+    pNotify: () => {},
+    pipOK: () => false,
+    pipIsOn: () => false,
+    pipRender: () => {},
+    pipTick: () => {},
+    pipOpen: () => {},
+    toast: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    setTimeout, clearTimeout, Date: FakeDate, Math, JSON, Set, Map, Array, Object, Number, String, Promise, URLSearchParams
+  };
+  ctx.window = ctx;
+  let oscId = 0;
+  let delayIdx = 0;
+  ctx.AudioContext = function MockAudioContext() {
+    const param = (trackZero = false) => ({
+      value: 0,
+      setValueAtTime: v => { if (trackZero && v === 0) fbZeroed.push(true); },
+      linearRampToValueAtTime: () => {},
+      exponentialRampToValueAtTime: () => {},
+      setTargetAtTime: () => {},
+      cancelScheduledValues: () => {}
+    });
+    const node = () => ({ connect: () => {}, disconnect: () => {}, gain: param(), frequency: param(), delayTime: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), Q: param() });
+    return {
+      currentTime: 2.0,
+      sampleRate: 44100,
+      state: 'running',
+      destination: {},
+      createDynamicsCompressor: () => node(),
+      createGain: () => {
+        const idx = delayIdx++;
+        return { connect: () => {}, disconnect: () => {}, gain: param(idx >= 0) };
+      },
+      createBiquadFilter: () => node(),
+      createDelay: () => node(),
+      createBuffer: (ch, len) => ({ getChannelData: () => new Float32Array(len) }),
+      createBufferSource: () => ({ ...node(), buffer: null, start: () => {}, stop: () => {} }),
+      createOscillator: () => {
+        const id = ++oscId;
+        return { ...node(), id, type: 'sine', start: () => {}, stop: () => { stoppedOscs.push(id); } };
+      }
+    };
+  };
+
+  const vmCtx = vm.createContext(ctx);
+  vm.runInContext(core, vmCtx);
+  vm.runInContext(sound, vmCtx);
+  vm.runInContext(sync, vmCtx);
+  vm.runInContext(pomo, vmCtx);
+  vm.runInContext(';this.__out = { S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, pStart, tickOn, AMBIENT_BREAK_MODES };', vmCtx);
+
+  const { S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, tickOn, AMBIENT_BREAK_MODES } = ctx.__out;
+
+  // 1. Defaults, legacy migration, and clean empty workspace
+  assert.equal(AMBIENT_BREAK_MODES.length, 6);
+  assert.equal(AMBIENT_BREAK_MODES[0].id, 'tick');
+  const def = normSoundCfg({});
+  assert.equal(def.sndFocus, true);
+  assert.equal(def.sndBreak, true);
+  assert.equal(def.tkb, false);
+  assert.equal(def.ringFocus, 'classic');
+  assert.equal(def.ringBreak, 'crystal');
+  assert.equal(def.ambientBreak, 'tick');
+  assert.equal(hasFocusData(norm({})), false);
+
+  const legRing = normSoundCfg({ ringtone: 'zen', snd: false });
+  assert.equal(legRing.ringFocus, 'zen');
+  assert.equal(legRing.ringBreak, 'zen');
+  assert.equal(legRing.sndFocus, false);
+  assert.equal(legRing.sndBreak, false);
+
+  // 2. Independent focus vs break ringtone gating
+  assert.equal(canPlaySoundEvent({ ...def, sndFocus: false, sndBreak: true }, 'ringFocus'), false);
+  assert.equal(canPlaySoundEvent({ ...def, sndFocus: false, sndBreak: true }, 'ringBreak'), true);
+  assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringFocus'), true);
+  assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringBreak'), false);
+
+  // 3. Break ambient resolution (including default pleasant 'tick' mode and double-tick suppression)
+  assert.equal(resolveAmbientMode(def, true, 'b'), 'tick');
+  assert.equal(shouldAmbientPlay(def, true, 'b'), true);
+  assert.equal(resolveAmbientMode(def, false, 'b'), 'off');
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), 'off');
+  assert.equal(shouldAmbientPlay({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), false);
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientBreak: 'same' }, true, 'b'), 'rain');
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'b'), 'wind');
+  assert.equal(shouldAmbientPlay({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'b'), true);
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'f'), 'off');
+
+  // Break ambient 'tick' activates smoothly and suppresses redundant tickBreak interval ticks even when tkb=true
+  P.run = true; P.mode = 'b';
+  S.cfg.ambientBreak = 'tick'; S.cfg.tkb = true;
+  assert.equal(FocusSound.syncAmbient(), true);
+  assert.equal(FocusSound.isAmbientActive(), true);
+  assert.equal(tickOn(), false, 'tickOn must suppress redundant tickBreak when break ambient tick is already active');
+  S.cfg.ambientBreak = 'rain';
+  assert.equal(tickOn(), true, 'tickOn should allow tickBreak over non-tick break ambient when tkb is explicitly ON');
+  assert.equal(FocusSound.previewBreakTick(), true);
+  FocusSound.stopAmbient(true);
+  S.cfg.ambientBreak = 'tick'; S.cfg.tkb = false; P.run = false; P.mode = 'f';
+
+  // 4. Ringtone cancellation + 500ms dedupe guard
+  stoppedOscs.length = 0;
+  fbZeroed.length = 0;
+  assert.equal(FocusSound.playRingtone('f', { force: false }), true);
+  assert.equal(FocusSound.playRingtone('f', { force: false }), false, 'Non-forced duplicate ringtone within 500ms must be suppressed');
+  nowClock += 600;
+  assert.equal(FocusSound.playRingtone('b', { force: false }), true, 'Subsequent ringtone stops old oscillators before playing');
+  assert.ok(stoppedOscs.length > 0, 'Previous ringtone oscillators must be explicitly stopped');
+  assert.ok(fbZeroed.length > 0, 'Previous ringtone delay feedback gain must be zeroed');
+
+  // 5. pEnd(true) auto-transition plays pre-flip ringtone once and starts break quietly without pomoStart overlap
+  const playCalls = [];
+  const ringCalls = [];
+  const origPlay = FocusSound.play;
+  const origRing = FocusSound.playRingtone;
+  FocusSound.play = (ev, opts) => { playCalls.push([ev, opts]); return origPlay(ev, opts); };
+  FocusSound.playRingtone = (m, opts) => { ringCalls.push([m, opts]); return origRing(m, opts); };
+
+  nowClock += 1000;
+  S.cfg.ab = true;
+  S.cfg.af = true;
+  P.mode = 'f';
+  P.run = true;
+  P.tot = 1500;
+  P.left = 0;
+  P.end = nowClock;
+  P.st = nowClock - 1500000;
+
+  pEnd(true);
+  assert.deepEqual(ringCalls, [['f', undefined]], 'Focus completion must ring focus-end tone once');
+  assert.equal(playCalls.some(([ev]) => ev === 'pomoStart'), false, 'Auto-transition into break must be quiet so pomoStart does not overlap ding');
+  assert.equal(P.mode, 'b');
+  assert.equal(P.run, true);
+
+  // Break completion rings break-end tone and enters focus quietly
+  nowClock += 1000;
+  ringCalls.length = 0;
+  playCalls.length = 0;
+  pEnd(true);
+  assert.deepEqual(ringCalls, [['b', undefined]], 'Break completion must ring break-end tone once');
+  assert.equal(playCalls.some(([ev]) => ev === 'pomoStart'), false, 'Auto-transition into focus must be quiet so pomoStart does not overlap ding');
+  assert.equal(P.mode, 'f');
+
+  // 6. UI & controls check
+  for (const heading of ['Chung &amp; Chất âm', 'Trong lúc Tập trung', 'Trong lúc Nghỉ ngơi', 'Điều khiển Tiếng nền &amp; Đồng hồ', 'Nhiệm vụ &amp; Thói quen']) {
+    assert.ok(actions.includes(heading), `Audio settings tab missing group: ${heading}`);
+  }
+  for (const attr of ['sndFocus', 'sndBreak', 'sndringf', 'sndringb', 'sndambb']) {
+    assert.ok(actions.includes(attr), `Audio UI/actions missing handler/key: ${attr}`);
+  }
+  assert.ok(actions.includes("prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')}"));
+  assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true})'));
+});
+
 
 
 

@@ -3125,8 +3125,8 @@ body.vs main { max-width: none; }
 .pm-q.compact button span { font-size: 11px; opacity: .88; }
 
 /* hộp Cài đặt Pomodoro */
-dialog:has(#pform) { width: min(94vw, 492px); padding: 0; overflow: hidden; border-radius: 22px; }
-#pform.pmf { display: flex; flex-direction: column; max-height: min(88dvh, 720px); gap: 0; }
+dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; border-radius: 22px; }
+#pform.pmf { display: flex; flex-direction: column; max-height: min(88dvh, 740px); gap: 0; }
 .pmf-top { flex: none; display: grid; gap: 10px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); background: var(--elev); }
 .pmf-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .pmf-body::-webkit-scrollbar { width: 6px; }
@@ -3244,6 +3244,17 @@ dialog:has(#pform) { width: min(94vw, 492px); padding: 0; overflow: hidden; bord
 .snd-opt b { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.25; }
 .snd-opt small { font-size: 11px; color: var(--mut); line-height: 1.3; }
 .snd-opt.on b { color: var(--pri); }
+.snd-grp { display: grid; gap: 6px; }
+.snd-grp-h { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0; }
+.snd-grp-h b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.snd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.snd-chip {
+  padding: 6px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600; line-height: 1.25;
+  color: var(--ink-2); background: var(--card); border: 1.5px solid var(--line);
+  transition: border-color .14s ease, background .14s ease, color .14s ease;
+}
+.snd-chip:hover { border-color: var(--line-2); color: var(--ink); }
+.snd-chip.on { border-color: var(--pri); background: var(--hl); color: var(--pri); }
 
 /* Quick Sound Popover */
 .snd-pop {

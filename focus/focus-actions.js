@@ -12,7 +12,7 @@ const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="swit
 function syncSoundButtons(){
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
  const muted=!!cfg.muted;
- const ambOn=!muted&&cfg.ambient&&cfg.ambient!=='off'&&(!cfg.ambientAuto||(typeof P!=='undefined'&&P.run));
+ const ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(cfg,typeof P!=='undefined'&&!!P.run,typeof P!=='undefined'&&P.mode?P.mode:'f'):(!muted&&cfg.ambient&&cfg.ambient!=='off'&&(!cfg.ambientAuto||(typeof P!=='undefined'&&P.run)));
  [$('#sndb'),$('#mhd-snd')].forEach(el=>{
   if(!el)return;
   el.innerHTML=ic(muted?'volumeX':'volume2');
@@ -26,12 +26,14 @@ function renderSoundPopoverHtml(){
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
  const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[];
  const ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
+ const brkAmbs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[];
  const muted=!!cfg.muted,vol=cfg.vol??60,ambVol=cfg.ambientVol??35;
  return `<div class="snd-pop-hd"><b>Âm thanh</b><button type="button" class="snd-mute-b ${muted?'muted':'on'}" data-a="sndmute" aria-pressed="${muted}">${ic(muted?'volumeX':'volume2')}<span>${muted?'Đang tắt tiếng':'Đang bật'}</span></button></div>
  <label class="gr vol snd-pop-vol"><span><b>Hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền tập trung</span><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div></div>
- ${cfg.ambient!=='off'?`<label class="gr vol snd-pop-vol"><span><b>Âm lượng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>`:''}
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền lúc nghỉ</span><div class="snd-pop-chips">${brkAmbs.map(m=>`<button type="button" class="${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div></div>
+ ${(cfg.ambient!=='off'||(cfg.ambientBreak&&cfg.ambientBreak!=='off'))?`<label class="gr vol snd-pop-vol"><span><b>Âm lượng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>`:''}
  <button type="button" class="snd-pop-more" data-a="openaudio">${ic('settings')}<span>Cài đặt âm thanh chi tiết</span></button>`;
 }
 function openSoundPopover(anchor){
@@ -55,7 +57,7 @@ let pmTab='t';
 function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab;
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():S.cfg;
  const vol=cfg.vol??60,ambVol=cfg.ambientVol??35,muted=!!cfg.muted;
- const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[],rings=typeof FocusSound!=='undefined'?FocusSound.RINGTONES:[],ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
+ const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[],rings=typeof FocusSound!=='undefined'?FocusSound.RINGTONES:[],ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[],ambsBrk=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[];
  $('#dl').innerHTML=`<form class="fm pmf" id="pform">
  <div class="pmf-top">
   <div class="pmf-h"><span class="pmf-ic">${ic('timer')}</span><h3>Cài đặt Pomodoro</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
@@ -81,38 +83,67 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>
-   <div class="gl">
-    <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt để im lặng mọi hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
-    <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
-    <div class="snd-sec">
-     <div class="snd-sec-h"><span><b>Chất âm thanh</b><small>Áp dụng cho tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe tiếng tích</span></button></div>
-     <div class="snd-grid packs">${packs.map(p=>`<button type="button" class="snd-opt ${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
+   <div class="snd-grp">
+    <div class="snd-grp-h"><b>Chung &amp; Chất âm</b></div>
+    <div class="gl">
+     <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt để im lặng mọi hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
+     <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+     <div class="snd-sec">
+      <div class="snd-sec-h"><span><b>Chất âm tương tác</b><small>Áp dụng cho tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-grid packs">${packs.map(p=>`<button type="button" class="snd-opt ${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
+     </div>
     </div>
    </div>
-   <div class="gl">
-    ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
-    <div class="snd-sec">
-     <div class="snd-sec-h"><span><b>Kiểu chuông hết giờ</b><small>Bấm vào kiểu để nghe thử ngay</small></span></div>
-     <div class="snd-grid rings">${rings.map(r=>`<button type="button" class="snd-opt ${cfg.ringtone===r.id?'on':''}" data-a="sndring" data-id="${r.id}"><b>${esc(r.name)}</b><small>${esc(r.desc)}</small></button>`).join('')}</div>
+
+   <div class="snd-grp">
+    <div class="snd-grp-h"><b>Trong lúc Tập trung</b></div>
+    <div class="gl">
+     ${swH('tkf','Tích tắc khi tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
+     <div class="snd-sec">
+      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Tổng hợp trực tiếp, dùng được khi ngoại tuyến</small></span></div>
+      <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
+     </div>
+     ${swH('sndFocus','Chuông báo hết giờ tập trung','Báo khi hoàn thành phiên để chuyển sang nghỉ')}
+     <div class="snd-sec">
+      <div class="snd-sec-h"><span><b>Kiểu chuông hết tập trung</b><small>Bấm chọn để nghe thử ngay</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="f">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-chips" data-ring-kind="f">${rings.map(r=>`<button type="button" class="snd-chip ${cfg.ringFocus===r.id?'on':''}" data-a="sndringf" data-id="${r.id}" title="${esc(r.desc)}">${esc(r.name)}</button>`).join('')}</div>
+     </div>
     </div>
-    ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
-    ${swH('tkf','Tích tắc lúc tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
-    ${swH('tkb','Tích tắc lúc nghỉ','Nhịp trầm nhẹ hơn để thư giãn')}
-    ${swH('sfxPomoAct','Âm bấm đồng hồ','Phản hồi khi Bắt đầu, Tạm dừng hoặc Đặt lại')}
    </div>
-   <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe báo hết tập trung</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe báo hết nghỉ</span></button></div>
-   <div class="gl">
-    ${swH('sfxTask','Tích Nhiệm vụ, Việc con &amp; 12 Tuần','Âm tích giòn khi hoàn thành và âm nhẹ khi bỏ tích')}
-    ${swH('sfxHabit','Thói quen &amp; Thăng cấp quân hàm','Âm tích thói quen, xong 100% ngày và chúc mừng thăng cấp')}
-    ${swH('sfxUi','Phản hồi thao tác nhẹ','Thêm việc nhanh, kéo thả xếp lịch, xóa và cảnh báo')}
-   </div>
-   <div class="gl">
-    <div class="snd-sec">
-     <div class="snd-sec-h"><span><b>Âm thanh nền tập trung</b><small>Tổng hợp trực tiếp, dùng được khi ngoại tuyến</small></span></div>
-     <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
+
+   <div class="snd-grp">
+    <div class="snd-grp-h"><b>Trong lúc Nghỉ ngơi</b></div>
+    <div class="gl">
+     <div class="snd-sec">
+      <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Mặc định là tiếng tích tắc êm dịu, hoặc tự đổi khi vào giờ nghỉ</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe Tích tắc</span></button></div>
+      <div class="snd-chips" data-amb-kind="b">${ambsBrk.map(m=>`<button type="button" class="snd-chip ${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
+     </div>
+     ${swH('tkb','Tích tắc khi nghỉ','Phát thêm nhịp tích tắc nhẹ nếu nền nghỉ là Mưa, Gió hoặc Tắt')}
+     ${swH('sndBreak','Chuông báo hết giờ nghỉ','Báo khi hết giờ nghỉ để quay lại tập trung')}
+     <div class="snd-sec">
+      <div class="snd-sec-h"><span><b>Kiểu chuông hết nghỉ</b><small>Bấm chọn để nghe thử ngay</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="b">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-chips" data-ring-kind="b">${rings.map(r=>`<button type="button" class="snd-chip ${cfg.ringBreak===r.id?'on':''}" data-a="sndringb" data-id="${r.id}" title="${esc(r.desc)}">${esc(r.name)}</button>`).join('')}</div>
+     </div>
     </div>
-    <label class="gr vol"><span><b>Âm lượng tiếng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
-    ${swH('ambientAuto','Chỉ phát khi Pomodoro đang chạy','Tự bật khi bắt đầu đếm giờ và tắt dần khi tạm dừng')}
+   </div>
+
+   <div class="snd-grp">
+    <div class="snd-grp-h"><b>Điều khiển Tiếng nền &amp; Đồng hồ</b></div>
+    <div class="gl">
+     <label class="gr vol"><span><b>Âm lượng tiếng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
+     ${swH('ambientAuto','Chỉ phát khi Pomodoro đang chạy','Tự bật khi bắt đầu đếm giờ và tắt dần khi tạm dừng')}
+     ${swH('sfxPomoAct','Âm bấm đồng hồ','Phản hồi khi Bắt đầu, Tạm dừng hoặc Đặt lại')}
+     ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
+    </div>
+   </div>
+
+   <div class="snd-grp">
+    <div class="snd-grp-h"><b>Nhiệm vụ &amp; Thói quen</b></div>
+    <div class="gl">
+     ${swH('sfxTask','Tích Nhiệm vụ, Việc con &amp; 12 Tuần','Âm tích giòn khi hoàn thành và âm nhẹ khi bỏ tích')}
+     ${swH('sfxHabit','Thói quen &amp; Thăng cấp quân hàm','Âm tích thói quen, xong 100% ngày và chúc mừng thăng cấp')}
+     ${swH('sfxUi','Phản hồi thao tác nhẹ','Thêm việc nhanh, kéo thả xếp lịch, xóa và cảnh báo')}
+    </div>
    </div>
   </div>
  </div>
@@ -286,7 +317,7 @@ scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v
 sce:(id,b)=>dpOpen(b,{value:ST.ce||dstr(),clear:false,onPick:v=>{if(v){ST.ce=v;if(ST.cs&&ST.cs>v)ST.cs=v;render()}}}),
 logedit:id=>openLogEdit(id),
 logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;FocusSound?.play?.('uiDelete');S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
-tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
+tog:(id,b)=>{S.cfg[id]=!pc(id);if(id==='sndFocus'||id==='sndBreak')S.cfg.snd=!!(pc('sndFocus')||pc('sndBreak'));save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sndFocus'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringFocus||'classic','f');if(id==='sndBreak'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringBreak||'crystal','b');if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
 pskip:()=>pSkip(),
 resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
@@ -319,7 +350,7 @@ menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
 madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
 addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)),
 open:(id,b)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selPane===pane){sel=null;render();return}sel=id;selPane=pane;const t=task(id);if(t&&!t.done)pSetTask(id);render()},
-back:()=>{sel=null;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';render()},close:()=>$('#dl').close(),
+back:()=>{sel=null;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';render()},close:()=>{FocusSound?.stopRingtone?.();$('#dl').close()},
 ck:(id,b)=>{const t=task(id);if(!t)return;
  const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
  if(t.done||!b||b.dataset.busy){FocusSound?.play?.(t.done?'uncheck':'taskCheck');apply();return}
@@ -399,8 +430,9 @@ rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa h
  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return toast('Bạn chưa cho phép thông báo trong trình duyệt','warn');
  S.cfg.rm=!S.cfg.rm;save();render();
  toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
-prev:id=>FocusSound?.previewRingtone?.(S.cfg.ringtone||'classic',id==='b'?'f':'b'),
+prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')},
 prevtick:()=>FocusSound?.previewPack?.(S.cfg.soundPack||'crisp'),
+prevambb:()=>FocusSound?.previewBreakTick?.(),
 sndpop:(id,b)=>openSoundPopover(b),
 sndmute:()=>{
  const muted=FocusSound?.toggleMute?.();
@@ -416,9 +448,19 @@ sndpack:(id,b)=>{
  other?.querySelectorAll('[data-a="sndpack"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
  FocusSound?.previewPack?.(id);
 },
+sndringf:(id,b)=>{
+ S.cfg.ringFocus=id;S.cfg.ringtone=id;save(1);
+ b?.closest('.snd-chips,.snd-grid')?.querySelectorAll('[data-a="sndringf"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ FocusSound?.previewRingtone?.(id,'f');
+},
+sndringb:(id,b)=>{
+ S.cfg.ringBreak=id;save(1);
+ b?.closest('.snd-chips,.snd-grid')?.querySelectorAll('[data-a="sndringb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ FocusSound?.previewRingtone?.(id,'b');
+},
 sndring:(id,b)=>{
- S.cfg.ringtone=id;save(1);
- b?.closest('.snd-grid')?.querySelectorAll('[data-a="sndring"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ S.cfg.ringFocus=id;S.cfg.ringtone=id;save(1);
+ b?.closest('.snd-chips,.snd-grid')?.querySelectorAll('[data-a="sndringf"],[data-a="sndring"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
  FocusSound?.previewRingtone?.(id,'f');
 },
 sndamb:(id,b)=>{
@@ -427,6 +469,14 @@ sndamb:(id,b)=>{
  syncSoundButtons();
  const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
  b?.closest('.snd-grid')?.querySelectorAll('[data-a="sndamb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+},
+sndambb:(id,b)=>{
+ S.cfg.ambientBreak=id;save(1);
+ FocusSound?.syncAmbient?.();
+ syncSoundButtons();
+ const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
+ b?.closest('.snd-chips,.snd-grid')?.querySelectorAll('[data-a="sndambb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ if(id==='tick'&&!(typeof P!=='undefined'&&P.run&&P.mode==='b'))FocusSound?.previewBreakTick?.();
 },
 openaudio:()=>{closeSoundPopover();openPomoCustom('s')}};
 document.addEventListener('click',e=>{if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});

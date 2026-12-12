@@ -24,6 +24,15 @@ var AMBIENT_MODES = [
   { id: 'wind', name: 'Gió nhẹ', desc: 'Không gian sâu êm ái' }
 ];
 
+var AMBIENT_BREAK_MODES = [
+  { id: 'tick', name: 'Tích tắc dịu' },
+  { id: 'off', name: 'Tắt khi nghỉ' },
+  { id: 'same', name: 'Như tập trung' },
+  { id: 'rain', name: 'Mưa rơi' },
+  { id: 'wind', name: 'Gió nhẹ' },
+  { id: 'brown', name: 'Brown Noise' }
+];
+
 var SOUND_CFG_DEF = {
   minrec: 5,
   recp: true,
@@ -31,18 +40,23 @@ var SOUND_CFG_DEF = {
   af: false,
   afloat: false,
   snd: true,
+  sndFocus: true,
+  sndBreak: true,
   vib: true,
   tkf: false,
-  tkb: true,
+  tkb: false,
   vol: 60,
   muted: false,
   soundPack: 'crisp',
   ringtone: 'classic',
+  ringFocus: 'classic',
+  ringBreak: 'crystal',
   sfxTask: true,
   sfxHabit: true,
   sfxUi: true,
   sfxPomoAct: true,
   ambient: 'off',
+  ambientBreak: 'tick',
   ambientVol: 35,
   ambientAuto: false
 };
@@ -50,6 +64,7 @@ var SOUND_CFG_DEF = {
 var SOUND_PACK_IDS = new Set(SOUND_PACKS.map(x => x.id));
 var POMO_RINGTONE_IDS = new Set(POMO_RINGTONES.map(x => x.id));
 var AMBIENT_MODE_IDS = new Set(AMBIENT_MODES.map(x => x.id));
+var AMBIENT_BREAK_IDS = new Set(AMBIENT_BREAK_MODES.map(x => x.id));
 
 function clampPct(v, fb) {
   const n = Number(v);
@@ -68,7 +83,10 @@ function normSoundCfg(raw) {
   src.vol = clampPct(src.vol, SOUND_CFG_DEF.vol);
   src.ambientVol = clampPct(src.ambientVol, SOUND_CFG_DEF.ambientVol);
   src.muted = src.muted === true;
-  src.snd = src.snd !== undefined ? !!src.snd : SOUND_CFG_DEF.snd;
+  const legacySnd = src.snd !== undefined ? !!src.snd : SOUND_CFG_DEF.snd;
+  src.sndFocus = src.sndFocus !== undefined ? !!src.sndFocus : legacySnd;
+  src.sndBreak = src.sndBreak !== undefined ? !!src.sndBreak : legacySnd;
+  src.snd = src.sndFocus || src.sndBreak;
   src.vib = src.vib !== undefined ? !!src.vib : SOUND_CFG_DEF.vib;
   src.tkf = src.tkf !== undefined ? !!src.tkf : SOUND_CFG_DEF.tkf;
   src.tkb = src.tkb !== undefined ? !!src.tkb : SOUND_CFG_DEF.tkb;
@@ -78,8 +96,12 @@ function normSoundCfg(raw) {
   src.sfxPomoAct = src.sfxPomoAct !== undefined ? !!src.sfxPomoAct : SOUND_CFG_DEF.sfxPomoAct;
   src.ambientAuto = src.ambientAuto === true;
   src.soundPack = SOUND_PACK_IDS.has(src.soundPack) ? src.soundPack : SOUND_CFG_DEF.soundPack;
-  src.ringtone = POMO_RINGTONE_IDS.has(src.ringtone) ? src.ringtone : SOUND_CFG_DEF.ringtone;
+  const legacyRing = POMO_RINGTONE_IDS.has(src.ringtone) ? src.ringtone : '';
+  src.ringFocus = POMO_RINGTONE_IDS.has(src.ringFocus) ? src.ringFocus : (legacyRing || SOUND_CFG_DEF.ringFocus);
+  src.ringBreak = POMO_RINGTONE_IDS.has(src.ringBreak) ? src.ringBreak : (legacyRing || SOUND_CFG_DEF.ringBreak);
+  src.ringtone = src.ringFocus;
   src.ambient = AMBIENT_MODE_IDS.has(src.ambient) ? src.ambient : SOUND_CFG_DEF.ambient;
+  src.ambientBreak = AMBIENT_BREAK_IDS.has(src.ambientBreak) ? src.ambientBreak : SOUND_CFG_DEF.ambientBreak;
   return src;
 }
 
@@ -103,9 +125,10 @@ function canPlaySoundEvent(cfg, ev) {
       return !!cfg.tkf;
     case 'tickBreak':
       return !!cfg.tkb;
-    case 'ringBreak':
     case 'ringFocus':
-      return !!cfg.snd;
+      return cfg.sndFocus !== undefined ? !!cfg.sndFocus : !!cfg.snd;
+    case 'ringBreak':
+      return cfg.sndBreak !== undefined ? !!cfg.sndBreak : !!cfg.snd;
     case 'uiAdd':
     case 'uiSchedule':
     case 'uiDelete':
@@ -116,12 +139,21 @@ function canPlaySoundEvent(cfg, ev) {
   }
 }
 
-function shouldAmbientPlay(cfg, pomoRun) {
-  if (!cfg || cfg.muted) return false;
-  if (!cfg.ambient || cfg.ambient === 'off') return false;
-  if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return false;
-  if (cfg.ambientAuto && !pomoRun) return false;
-  return true;
+function resolveAmbientMode(cfg, pomoRun, pomoMode = 'f') {
+  if (!cfg || cfg.muted) return 'off';
+  if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return 'off';
+  if (pomoRun && pomoMode === 'b') {
+    const brk = cfg.ambientBreak || SOUND_CFG_DEF.ambientBreak;
+    if (brk === 'tick') return 'tick';
+    const resolved = brk === 'same' ? cfg.ambient : brk;
+    return AMBIENT_MODE_IDS.has(resolved) ? resolved : 'off';
+  }
+  if (cfg.ambientAuto && !pomoRun) return 'off';
+  return AMBIENT_MODE_IDS.has(cfg.ambient) ? cfg.ambient : 'off';
+}
+
+function shouldAmbientPlay(cfg, pomoRun, pomoMode = 'f') {
+  return resolveAmbientMode(cfg, pomoRun, pomoMode) !== 'off';
 }
 
 function scfg(k) {
@@ -139,11 +171,15 @@ const FocusSound = (() => {
   let sfxBus = null;
   let clickNoiseBuf = null;
   let tkAlt = 0;
+  let lastRingAt = 0;
+  let activeRing = null;
   const lastAt = Object.create(null);
 
   // Ambient engine state
   let ambState = null; // { mode, src, lfo, master, nodes }
   let rainDropTimer = 0;
+  let ambTickTimer = 0;
+  let ambTickAlt = 0;
 
   function ensureCtx() {
     if (typeof window === 'undefined') return null;
@@ -435,6 +471,38 @@ const FocusSound = (() => {
     });
   }
 
+  // Pleasant, warm felt/wood escapement tick-tock for break relaxation
+  function softClockTick(o, dest, alt, volScale, delay = 0) {
+    const t0 = o.currentTime + delay;
+    if (clickNoiseBuf && typeof o.createBufferSource === 'function') {
+      const src = o.createBufferSource();
+      src.buffer = clickNoiseBuf;
+      const bp = o.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(alt ? 780 : 1080, t0);
+      bp.Q.setValueAtTime(1.6, t0);
+      const ng = o.createGain();
+      ng.gain.setValueAtTime(0.0001, t0);
+      ng.gain.linearRampToValueAtTime(Math.max(0.0005, 0.14 * volScale), t0 + 0.002);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.016);
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(dest);
+      src.start(t0);
+      src.stop(t0 + 0.024);
+    }
+    tone(o, dest, {
+      type: 'sine',
+      f0: alt ? 235 : 295,
+      f1: alt ? 145 : 185,
+      delay,
+      dur: 0.042,
+      attack: 0.0035,
+      peak: 0.12 * volScale,
+      filterFreq: 950
+    });
+  }
+
   function playEventRecipe(o, dest, ev, pack, v) {
     // Escapement / studio metronome ticks
     if (ev === 'tickFocus') {
@@ -451,7 +519,7 @@ const FocusSound = (() => {
     }
     if (ev === 'tickBreak') {
       tkAlt ^= 1;
-      bellChime(o, dest, tkAlt ? 392 : 523.25, { dur: 0.14, peak: 0.18 * v, warm: true, filterFreq: 1800 });
+      softClockTick(o, dest, tkAlt, v);
       return;
     }
 
@@ -665,7 +733,40 @@ const FocusSound = (() => {
     }
   }
 
+  function stopRingtone(immediate = false) {
+    if (!activeRing) return;
+    const st = activeRing;
+    activeRing = null;
+    if (st.timer) {
+      clearTimeout(st.timer);
+      st.timer = 0;
+    }
+    try {
+      const now = ctx ? ctx.currentTime : 0;
+      if (st.fb?.gain && ctx) {
+        st.fb.gain.cancelScheduledValues(now);
+        st.fb.gain.setValueAtTime(0, now);
+      }
+      [st.out, st.wet].forEach(node => {
+        if (node?.gain && ctx) {
+          node.gain.cancelScheduledValues(now);
+          node.gain.setValueAtTime(node.gain.value, now);
+          node.gain.linearRampToValueAtTime(0.0001, now + (immediate ? 0.018 : 0.08));
+        }
+      });
+    } catch (_) {}
+    st.oscs.forEach(s => {
+      try { s.stop(); } catch (_) {}
+      try { s.disconnect(); } catch (_) {}
+    });
+    try { st.dl?.disconnect(); } catch (_) {}
+    try { st.fb?.disconnect(); } catch (_) {}
+    try { st.wet?.disconnect(); } catch (_) {}
+    try { st.out?.disconnect(); } catch (_) {}
+  }
+
   function playRingtoneSeq(o, ringId, isBreakDone, volPct) {
+    stopRingtone(true);
     const out = o.createGain();
     const v = clampPct(volPct, 60) / 100;
     out.gain.value = 0.55 * v;
@@ -682,6 +783,11 @@ const FocusSound = (() => {
     dl.connect(wet);
     wet.connect(masterBus || o.destination);
 
+    const oscs = [];
+    const regOsc = s => { oscs.push(s); return s; };
+    const ringHandle = { out, wet, dl, fb, oscs, timer: 0 };
+    activeRing = ringHandle;
+
     // isBreakDone === false means Focus ended -> transition to break (soothing/resolving)
     // isBreakDone === true means Break ended -> transition back to focus (bright/ascending)
     if (ringId === 'zen') {
@@ -689,7 +795,7 @@ const FocusSound = (() => {
       freqs.forEach((f, idx) => {
         const t0 = o.currentTime + idx * 0.42;
         [[1, 1], [2.76, 0.28], [5.4, 0.08]].forEach(([m, a]) => {
-          const s = o.createOscillator(), g = o.createGain();
+          const s = regOsc(o.createOscillator()), g = o.createGain();
           s.type = 'sine';
           s.frequency.value = f * m;
           g.gain.setValueAtTime(0.0001, t0);
@@ -699,18 +805,12 @@ const FocusSound = (() => {
           s.start(t0); s.stop(t0 + 2.2);
         });
       });
-      return;
-    }
-
-    if (ringId === 'marimba') {
+    } else if (ringId === 'marimba') {
       const seq = isBreakDone
         ? [[523.25, 0], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.34]]
         : [[783.99, 0], [659.25, 0.13], [587.33, 0.26], [523.25, 0.4]];
       seq.forEach(([f, dly]) => marimbaHit(o, out, f, { delay: dly, dur: 0.3, peak: 0.52, filterFreq: 2400 }));
-      return;
-    }
-
-    if (ringId === 'crystal') {
+    } else if (ringId === 'crystal') {
       const seq = isBreakDone
         ? [[783.99, 0, 1.1], [987.77, 0.15, 1.1], [1174.66, 0.3, 1.2], [1567.98, 0.46, 1.8]]
         : [[1318.51, 0, 1.2], [1046.5, 0.2, 1.2], [783.99, 0.4, 1.8]];
@@ -718,7 +818,7 @@ const FocusSound = (() => {
         const t0 = o.currentTime + t;
         [[1, 0.85, 1], [2, 0.28, 0.45], [3, 0.08, 0.25]].forEach(([m, a, dr]) => {
           if (f * m > 4400) return;
-          const s = o.createOscillator(), g = o.createGain();
+          const s = regOsc(o.createOscillator()), g = o.createGain();
           s.type = 'sine'; s.frequency.value = f * m;
           g.gain.setValueAtTime(0.0001, t0);
           g.gain.exponentialRampToValueAtTime(0.36 * a * eqGain(f), t0 + 0.008);
@@ -727,35 +827,43 @@ const FocusSound = (() => {
           s.start(t0); s.stop(t0 + d * dr + 0.05);
         });
       });
-      return;
-    }
-
-    if (ringId === 'beep') {
+    } else if (ringId === 'beep') {
       const seq = isBreakDone
         ? [[880, 0, 0.11], [880, 0.15, 0.11], [1174.66, 0.34, 0.18]]
         : [[783.99, 0, 0.12], [783.99, 0.17, 0.12], [587.33, 0.38, 0.22]];
       seq.forEach(([f, dly, dur]) => {
-        tone(o, out, { type: 'triangle', f0: f, delay: dly, dur, attack: 0.004, peak: 0.55, filterFreq: 3200 });
+        const t0 = o.currentTime + dly;
+        const s = regOsc(o.createOscillator()), g = o.createGain(), flt = o.createBiquadFilter();
+        s.type = 'triangle'; s.frequency.setValueAtTime(f, t0);
+        flt.type = 'lowpass'; flt.frequency.setValueAtTime(3200, t0); flt.Q.setValueAtTime(0.707, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.55 * eqGain(f), t0 + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        s.connect(flt); flt.connect(g); g.connect(out);
+        s.start(t0); s.stop(t0 + dur + 0.04);
       });
-      return;
+    } else {
+      // Default: 'classic'
+      const seq = isBreakDone
+        ? [[523.25, 0, 1.2], [659.25, 0.17, 1.2], [783.99, 0.34, 1.2], [1046.5, 0.54, 2]]
+        : [[783.99, 0, 1.6], [659.25, 0.26, 1.6], [523.25, 0.52, 2.4]];
+      seq.forEach(([f, t, d]) => {
+        const t0 = o.currentTime + t;
+        [[1, 1], [2, 0.26], [3, 0.09]].forEach(([m, a]) => {
+          const s = regOsc(o.createOscillator()), g = o.createGain();
+          s.type = 'sine'; s.frequency.value = f * m;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.5 * a, t0 + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+          s.connect(g); g.connect(out);
+          s.start(t0); s.stop(t0 + d + 0.05);
+        });
+      });
     }
 
-    // Default: 'classic' (matches existing CH_BRK / CH_FOC signature)
-    const seq = isBreakDone
-      ? [[523.25, 0, 1.2], [659.25, 0.17, 1.2], [783.99, 0.34, 1.2], [1046.5, 0.54, 2]]
-      : [[783.99, 0, 1.6], [659.25, 0.26, 1.6], [523.25, 0.52, 2.4]];
-    seq.forEach(([f, t, d]) => {
-      const t0 = o.currentTime + t;
-      [[1, 1], [2, 0.26], [3, 0.09]].forEach(([m, a]) => {
-        const s = o.createOscillator(), g = o.createGain();
-        s.type = 'sine'; s.frequency.value = f * m;
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.5 * a, t0 + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-        s.connect(g); g.connect(out);
-        s.start(t0); s.stop(t0 + d + 0.05);
-      });
-    });
+    ringHandle.timer = setTimeout(() => {
+      if (activeRing === ringHandle) activeRing = null;
+    }, 3600);
   }
 
   function play(ev, opts = {}) {
@@ -782,12 +890,17 @@ const FocusSound = (() => {
 
   function playRingtone(mode = 'f', opts = {}) {
     const cfg = currentCfg();
-    if (!opts.force && (!cfg.snd || cfg.muted)) return false;
+    const isBreakDone = mode === 'b';
+    const evKey = isBreakDone ? 'ringBreak' : 'ringFocus';
+    if (!opts.force && !canPlaySoundEvent(cfg, evKey)) return false;
     if (cfg.muted && !opts.ignoreMute) return false;
+    const nowMs = Date.now();
+    if (!opts.force && nowMs - lastRingAt < 500) return false;
+    lastRingAt = nowMs;
     const o = ensureCtx();
     if (!o) return false;
-    const ringId = POMO_RINGTONE_IDS.has(opts.ringtone) ? opts.ringtone : cfg.ringtone;
-    const isBreakDone = mode === 'b';
+    const fallbackRing = isBreakDone ? cfg.ringBreak : cfg.ringFocus;
+    const ringId = POMO_RINGTONE_IDS.has(opts.ringtone) ? opts.ringtone : fallbackRing;
     try {
       playRingtoneSeq(o, ringId, isBreakDone, opts.vol ?? cfg.vol);
       return true;
@@ -847,6 +960,10 @@ const FocusSound = (() => {
       clearInterval(rainDropTimer);
       rainDropTimer = 0;
     }
+    if (ambTickTimer) {
+      clearInterval(ambTickTimer);
+      ambTickTimer = 0;
+    }
     if (!ambState) return;
     const st = ambState;
     ambState = null;
@@ -874,7 +991,7 @@ const FocusSound = (() => {
     const master = o.createGain();
     const targetGain = (clampPct(ambVol, 35) / 100) * 0.42;
     master.gain.setValueAtTime(0.0001, o.currentTime);
-    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + 0.45);
+    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + (mode === 'tick' ? 0.2 : 0.45));
     master.connect(masterBus);
 
     const src = o.createBufferSource();
@@ -884,7 +1001,33 @@ const FocusSound = (() => {
     const nodes = [master, src];
     let lfo = null;
 
-    if (mode === 'brown') {
+    if (mode === 'tick') {
+      // Ultra-soft warm room air + rhythmic pleasant felt/wood tick-tock every 1s
+      const roomLp = o.createBiquadFilter();
+      roomLp.type = 'lowpass';
+      roomLp.frequency.value = 300;
+      const airGain = o.createGain();
+      airGain.gain.value = 0.05;
+      src.connect(roomLp);
+      roomLp.connect(airGain);
+      airGain.connect(master);
+      nodes.push(roomLp, airGain);
+
+      const tickBus = o.createGain();
+      tickBus.gain.value = 4.4;
+      tickBus.connect(master);
+      nodes.push(tickBus);
+
+      ambTickAlt = 0;
+      softClockTick(o, tickBus, ambTickAlt, 1.15, 0.14);
+      ambTickTimer = setInterval(() => {
+        if (!ambState || ambState.mode !== 'tick' || !ctx || ctx.state !== 'running') return;
+        ambTickAlt ^= 1;
+        try {
+          softClockTick(ctx, tickBus, ambTickAlt, 1.15, 0);
+        } catch (_) {}
+      }, 1000);
+    } else if (mode === 'brown') {
       const lp = o.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 340;
@@ -939,19 +1082,20 @@ const FocusSound = (() => {
   function syncAmbient() {
     const cfg = currentCfg();
     const pomoRun = typeof P !== 'undefined' && !!P?.run;
-    const active = shouldAmbientPlay(cfg, pomoRun);
-    if (!active) {
+    const pomoMode = typeof P !== 'undefined' && P?.mode ? P.mode : 'f';
+    const nextMode = resolveAmbientMode(cfg, pomoRun, pomoMode);
+    if (nextMode === 'off') {
       if (ambState) stopAmbient(false);
       return false;
     }
-    if (ambState && ambState.mode === cfg.ambient) {
+    if (ambState && ambState.mode === nextMode) {
       if (ctx && ambState.master) {
         const target = (clampPct(cfg.ambientVol, 35) / 100) * 0.42;
         ambState.master.gain.setTargetAtTime(Math.max(0.001, target), ctx.currentTime, 0.08);
       }
       return true;
     }
-    return startAmbient(cfg.ambient, cfg.ambientVol);
+    return startAmbient(nextMode, cfg.ambientVol);
   }
 
   function toggleMute() {
@@ -961,22 +1105,37 @@ const FocusSound = (() => {
     if (typeof save === 'function') save(1);
     syncAmbient();
     if (!S.cfg.muted) play('uiAdd', { force: true });
+    else stopRingtone(true);
     return S.cfg.muted;
+  }
+
+  function previewBreakTick() {
+    const o = ensureCtx();
+    if (!o || !masterBus) return false;
+    const cfg = currentCfg();
+    const v = Math.max(0.18, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 0.72);
+    softClockTick(o, sfxBus || masterBus, 0, v, 0);
+    softClockTick(o, sfxBus || masterBus, 1, v, 0.5);
+    return true;
   }
 
   return {
     PACKS: SOUND_PACKS,
     RINGTONES: POMO_RINGTONES,
     AMBIENTS: AMBIENT_MODES,
+    AMBIENTS_BREAK: AMBIENT_BREAK_MODES,
     DEF: SOUND_CFG_DEF,
     normSoundCfg,
     canPlaySoundEvent,
+    resolveAmbientMode,
     shouldAmbientPlay,
     unlock,
     play,
     playRingtone,
+    stopRingtone,
     previewPack,
     previewRingtone,
+    previewBreakTick,
     syncAmbient,
     stopAmbient,
     toggleMute,
