@@ -279,8 +279,18 @@ main {
 #inst[hidden], #deskUpd[hidden] { display: none; }
 #inst { color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
 #inst .ic { color: var(--pri); }
-.sb-tools button { flex: 1; min-width: 0; padding: 7px 6px; }
-#sync .ic, #deskUpd .ic, #sndb .ic, #rmb .ic, #gcb .ic, #gsetb .ic { width: 15px; height: 15px; color: var(--mut); }
+.sb-tools button { flex: 1 1 0; min-width: 0; overflow: hidden; padding: 7px 6px; }
+#sync .ic, #deskUpd .ic, #sndb .ic, #rmb .ic, #gcb .ic, #gsetb .ic { flex: none; width: 15px; height: 15px; color: var(--mut); }
+#gcb:has(span), #gcb.has-txt {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 96px;
+  padding: 7px 9px;
+  gap: 5px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+#gcb span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sync:hover, #deskUpd:hover, #sndb:hover, #rmb:hover, #gcb:hover, #gsetb:hover { border-color: var(--line-2); background: var(--bg); color: var(--ink); }
 #rmb.on, #sndb.on { border-color: color-mix(in srgb, var(--pri) 35%, transparent); background: var(--hl); color: var(--pri); }
 #rmb.on .ic, #sndb.on .ic { color: var(--pri); }

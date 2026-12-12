@@ -20,7 +20,7 @@ let EXT=[],lastExtSig='[]',gBusy=false,gT=0;
 /* Màu Google Calendar theo mức ưu tiên: Không Graphite(8) · Thấp Blueberry(9) · Vừa Tangerine(6) · Cao Tomato(11) */
 const gtitle=b=>{const t=task(b.tid);return t?lbl(t):'Giờ học'};
 const GC={0:'8',1:'9',2:'6',3:'11'},gcol=b=>{const t=task(b.tid);return GC[t?priOf(t):0]};
-const gcb=m=>{const b=$('#gcb');if(b)b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'')},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
+const gcb=m=>{const b=$('#gcb');if(!b)return;b.innerHTML=ic('calendar')+(m?`<span>${esc(m)}</span>`:'');b.classList.toggle('has-txt',!!m);b.title=m&&m!=='…'&&m!=='Lỗi'?`Đồng bộ Google Calendar (lần cuối: ${m})`:'Đồng bộ Google Calendar (2 chiều)'},gDel=b=>{if(b&&b.ev)(S.dead=S.dead||[]).push(b.ev)};
 async function gpost(op,data={}){const r=await fetch(S.gs,{method:'POST',body:JSON.stringify({k:S.gk,op,...data})}),j=await r.json();if(j.err)throw new Error(j.err);return j}
 function extDay(d){return EXT.filter(x=>!x.ad&&ds(new Date(x.s))===d).map(x=>{const t=new Date(x.s),m=Math.max(0,t.getHours()*60+t.getMinutes()),rawD=Math.max(15,Math.round((x.e-x.s)/6e4)),h=Math.max(rawD,24),compact=h<42?' compact':'',end=Math.min(1440,m+rawD),tm=`${pad(m/60|0)}:${pad(m%60)}–${pad(end/60|0)}:${pad(end%60)}`;return `<div class="blk ext${compact}" style="top:${m}px;height:${h}px"><span class="blk-bt">${esc(x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`}).join('')}
 async function gSync(quiet){if(!S.gs)return quiet?0:A.gset();if(gBusy)return;gBusy=true;gcb('…');

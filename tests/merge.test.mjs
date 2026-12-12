@@ -1264,6 +1264,7 @@ test('taskDayInfo and task pickers show clear unclipped day labels (Hôm nay, Ng
   assert.ok(ddHtml.includes('</span><span class="dd-meta dd-meta-none">Chưa xếp ngày</span>'));
   assert.ok(actions.includes('taskDayMetaHtml(x)') && actions.includes('syncBtnMeta(btn,id?b:null)'));
   assert.ok(css.includes('.dd-o > span:not(.dd-meta)') && css.includes('.dd-b > span:not(.dd-meta)') && css.includes('.dd-meta-today') && css.includes('ddin-m'));
+  assert.ok(css.includes('#gcb:has(span), #gcb.has-txt') && css.includes('.sb-tools button { flex: 1 1 0; min-width: 0; overflow: hidden;'));
 });
 
 
