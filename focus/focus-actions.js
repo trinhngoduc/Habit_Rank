@@ -9,8 +9,53 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
 
 const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="switch" aria-checked="${!!pc(k)}" data-a="tog" data-id="${k}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`;
+function syncSoundButtons(){
+ const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
+ const muted=!!cfg.muted;
+ const ambOn=!muted&&cfg.ambient&&cfg.ambient!=='off'&&(!cfg.ambientAuto||(typeof P!=='undefined'&&P.run));
+ [$('#sndb'),$('#mhd-snd')].forEach(el=>{
+  if(!el)return;
+  el.innerHTML=ic(muted?'volumeX':'volume2');
+  el.classList.toggle('muted',muted);
+  el.classList.toggle('on',!muted&&!!ambOn);
+  el.title=muted?'Đang tắt tiếng (bấm để bật)':ambOn?'Âm thanh · Đang phát tiếng nền':'Âm thanh & Tiếng nền';
+ });
+}
+function closeSoundPopover(){const el=$('#sndpop');if(el){el.remove();if(typeof popClosedAt!=='undefined')popClosedAt=Date.now()}}
+function renderSoundPopoverHtml(){
+ const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
+ const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[];
+ const ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
+ const muted=!!cfg.muted,vol=cfg.vol??60,ambVol=cfg.ambientVol??35;
+ return `<div class="snd-pop-hd"><b>Âm thanh</b><button type="button" class="snd-mute-b ${muted?'muted':'on'}" data-a="sndmute" aria-pressed="${muted}">${ic(muted?'volumeX':'volume2')}<span>${muted?'Đang tắt tiếng':'Đang bật'}</span></button></div>
+ <label class="gr vol snd-pop-vol"><span><b>Hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền tập trung</span><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div></div>
+ ${cfg.ambient!=='off'?`<label class="gr vol snd-pop-vol"><span><b>Âm lượng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>`:''}
+ <button type="button" class="snd-pop-more" data-a="openaudio">${ic('settings')}<span>Cài đặt âm thanh chi tiết</span></button>`;
+}
+function openSoundPopover(anchor){
+ const existing=$('#sndpop');
+ if(existing){closeSoundPopover();return}
+ const pop=document.createElement('div');
+ pop.id='sndpop';pop.className='snd-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Điều khiển âm thanh nhanh');
+ pop.innerHTML=renderSoundPopoverHtml();
+ document.body.appendChild(pop);
+ const r=anchor?anchor.getBoundingClientRect():{left:16,right:60,top:innerHeight-60,bottom:innerHeight-20};
+ const pw=pop.offsetWidth||284,ph=pop.offsetHeight||280;
+ const isMobile=innerWidth<900||r.top<120;
+ let left=isMobile?Math.min(innerWidth-pw-10,Math.max(10,r.right-pw)):Math.min(innerWidth-pw-12,Math.max(10,r.left));
+ let top=isMobile?Math.min(innerHeight-ph-12,r.bottom+8):Math.max(12,r.top-ph-8);
+ pop.style.left=left+'px';pop.style.top=top+'px';
+}
+document.addEventListener('pointerdown',e=>{const pop=$('#sndpop');if(pop&&!e.target.closest('#sndpop,#sndb,#mhd-snd'))closeSoundPopover()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sndpop'))closeSoundPopover()});
+
 let pmTab='t';
-function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab,vol=pc('vol');
+function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab;
+ const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():S.cfg;
+ const vol=cfg.vol??60,ambVol=cfg.ambientVol??35,muted=!!cfg.muted;
+ const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[],rings=typeof FocusSound!=='undefined'?FocusSound.RINGTONES:[],ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
  $('#dl').innerHTML=`<form class="fm pmf" id="pform">
  <div class="pmf-top">
   <div class="pmf-h"><span class="pmf-ic">${ic('timer')}</span><h3>Cài đặt Pomodoro</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
@@ -35,14 +80,41 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
    ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro')}
   </div></div>
-  <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}><div class="gl">
-   ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
-   ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
-   ${swH('tkf','Tích tắc lúc tập trung','Tiếng đồng hồ giòn, rõ')}
-   ${swH('tkb','Tích tắc lúc nghỉ','Tiếng gõ gỗ trầm, nhẹ nhàng')}
-   <label class="gr vol"><span><b>Âm lượng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+  <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>
+   <div class="gl">
+    <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt để im lặng mọi hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
+    <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+    <div class="snd-sec">
+     <div class="snd-sec-h"><span><b>Chất âm thanh</b><small>Áp dụng cho tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe tiếng tích</span></button></div>
+     <div class="snd-grid packs">${packs.map(p=>`<button type="button" class="snd-opt ${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
+    </div>
+   </div>
+   <div class="gl">
+    ${swH('snd','Âm báo khi hết giờ','Chuông riêng cho lúc chuyển sang nghỉ và quay lại tập trung')}
+    <div class="snd-sec">
+     <div class="snd-sec-h"><span><b>Kiểu chuông hết giờ</b><small>Bấm vào kiểu để nghe thử ngay</small></span></div>
+     <div class="snd-grid rings">${rings.map(r=>`<button type="button" class="snd-opt ${cfg.ringtone===r.id?'on':''}" data-a="sndring" data-id="${r.id}"><b>${esc(r.name)}</b><small>${esc(r.desc)}</small></button>`).join('')}</div>
+    </div>
+    ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
+    ${swH('tkf','Tích tắc lúc tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
+    ${swH('tkb','Tích tắc lúc nghỉ','Nhịp trầm nhẹ hơn để thư giãn')}
+    ${swH('sfxPomoAct','Âm bấm đồng hồ','Phản hồi khi Bắt đầu, Tạm dừng hoặc Đặt lại')}
+   </div>
+   <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe báo hết tập trung</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe báo hết nghỉ</span></button></div>
+   <div class="gl">
+    ${swH('sfxTask','Tích Nhiệm vụ, Việc con &amp; 12 Tuần','Âm tích giòn khi hoàn thành và âm nhẹ khi bỏ tích')}
+    ${swH('sfxHabit','Thói quen &amp; Thăng cấp quân hàm','Âm tích thói quen, xong 100% ngày và chúc mừng thăng cấp')}
+    ${swH('sfxUi','Phản hồi thao tác nhẹ','Thêm việc nhanh, kéo thả xếp lịch, xóa và cảnh báo')}
+   </div>
+   <div class="gl">
+    <div class="snd-sec">
+     <div class="snd-sec-h"><span><b>Âm thanh nền tập trung</b><small>Tổng hợp trực tiếp, dùng được khi ngoại tuyến</small></span></div>
+     <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
+    </div>
+    <label class="gr vol"><span><b>Âm lượng tiếng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
+    ${swH('ambientAuto','Chỉ phát khi Pomodoro đang chạy','Tự bật khi bắt đầu đếm giờ và tắt dần khi tạm dừng')}
+   </div>
   </div>
-  <div class="fa"><button type="button" data-a="prev" data-id="b">${ic('play')}<span>Nghe âm báo nghỉ</span></button><button type="button" data-a="prev" data-id="f">${ic('play')}<span>Nghe âm báo tập trung</span></button></div></div>
  </div>
  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
  $('#dl').showModal();
@@ -156,15 +228,16 @@ async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used
  if(l){l.n=n;l.c=r.c;save();render();toast('Đã lưu danh sách','ok')}else{const nid=uid();S.lists.push({id:nid,n,c:r.c});save();A.go('l:'+nid);toast('Đã tạo danh sách “'+n+'”','ok')}}
 function burst(b){for(let i=0;i<9;i++){const p=document.createElement('span'),a=i/9*2*Math.PI+Math.random()*.5,r=17+Math.random()*9;p.className='pt';p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.animationDelay=Math.random()*.06+'s';b.appendChild(p)}}
 async function delTask(id){const t=task(id);if(!t)return;if(!await uiConfirm('Xóa việc này?','“'+t.t+'” và các khối giờ của việc này sẽ bị xóa.','Xóa','dg'))return;
+ FocusSound?.play?.('uiDelete');
  S.blocks.filter(b=>b.tid===id).forEach(gDel);S.tasks=S.tasks.filter(x=>x.id!==id);S.blocks=S.blocks.filter(b=>b.tid!==id);if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===id)a.tid=''}));if(sel===id)sel=null;if(P.tid===id&&!P.run){P.tid=null;pSave()}save();render();toast('Đã xóa việc','ok')}
 function syncQ12TaskList(tid,lid){if(!S.q12?.cycles)return;S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===tid)a.l=lid||'inbox'}))}
 function assignList(tid,lid){const t=task(tid);if(!t)return;
- if(!lid||lid==='inbox'){if(listOf(t).id==='inbox')return toast('Việc chưa gắn danh sách nào','info');t.l='inbox';syncQ12TaskList(tid,'inbox');save();render();toast('Đã bỏ khỏi danh sách','ok');return}
+ if(!lid||lid==='inbox'){if(listOf(t).id==='inbox')return toast('Việc chưa gắn danh sách nào','info');t.l='inbox';syncQ12TaskList(tid,'inbox');FocusSound?.play?.('uiSchedule');save();render();toast('Đã bỏ khỏi danh sách','ok');return}
  const L=visibleLists().find(x=>x.id===lid);if(!L)return;
  if(listOf(t).id===lid)return toast('Việc đã nằm trong “'+L.n+'”','info');
- t.l=lid;syncQ12TaskList(tid,lid);save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
+ t.l=lid;syncQ12TaskList(tid,lid);FocusSound?.play?.('uiSchedule');save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
-const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;save();render()};
+const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;FocusSound?.play?.('uiSchedule');save();render()};
 function setTaskDue(t,newDue){
  if(!t)return;
  const oldDue=t.due||'';
@@ -200,7 +273,7 @@ function reorderInGroup(srcId,dstId,after,lstEl){
  const di=ids.indexOf(dstId);if(di<0)return false;
  ids.splice(after?di+1:di,0,srcId);
  ids.forEach((id,i)=>{const t=task(id);if(t)t.ord=i+1});
- save();render();return true;
+ FocusSound?.play?.('uiSchedule');save();render();return true;
 }
 const minOf=(e,el)=>e.clientY-el.getBoundingClientRect().top;
 const A={
@@ -212,8 +285,8 @@ str:id=>{ST.tr=id;ST.toff=0;render()},stoff:id=>{ST.toff=Math.min(0,ST.toff+ +id
 scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v;if(ST.ce&&ST.ce<v)ST.ce=v;render()}}}),
 sce:(id,b)=>dpOpen(b,{value:ST.ce||dstr(),clear:false,onPick:v=>{if(v){ST.ce=v;if(ST.cs&&ST.cs>v)ST.cs=v;render()}}}),
 logedit:id=>openLogEdit(id),
-logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
-tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false);if(id==='tkb'&&S.cfg[id])tick(true);if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
+logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;FocusSound?.play?.('uiDelete');S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
+tog:(id,b)=>{S.cfg[id]=!pc(id);save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
 pskip:()=>pSkip(),
 resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
@@ -248,10 +321,10 @@ open:(id,b)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selP
 back:()=>{sel=null;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;render()},edit:id=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';render()},close:()=>$('#dl').close(),
 ck:(id,b)=>{const t=task(id);if(!t)return;
  const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
- if(t.done||!b||b.dataset.busy){apply();return}
- b.dataset.busy='1';b.classList.add('anim');b.closest('.row,.sk,.dh,.db-h,.mq-row')?.classList.add('completing');burst(b);try{navigator.vibrate?.(12)}catch(e){}
+ if(t.done||!b||b.dataset.busy){FocusSound?.play?.(t.done?'uncheck':'taskCheck');apply();return}
+ b.dataset.busy='1';b.classList.add('anim');b.closest('.row,.sk,.dh,.db-h,.mq-row')?.classList.add('completing');burst(b);FocusSound?.play?.('taskCheck');try{navigator.vibrate?.(12)}catch(e){}
  setTimeout(apply,560)},
-pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>{const t=task(sel),x=t&&t.sub&&t.sub[+id];if(!x)return;x.d=!x.d;sortSubtasks(t);save();render()},sd:id=>{task(sel).sub.splice(+id,1);save();render()},
+pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>{const t=task(sel),x=t&&t.sub&&t.sub[+id];if(!x)return;x.d=!x.d;FocusSound?.play?.(x.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},sd:id=>{task(sel).sub.splice(+id,1);FocusSound?.play?.('uiDelete');save();render()},
 rmv:()=>delTask(sel),
 cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id==='w'||id==='m'?'w':'d';if(typeof _tlS!=='undefined')_tlS=null;render()},
 play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)return;
@@ -294,7 +367,7 @@ qsdur:(id,b)=>{
  qsSyncRange(f);
 },blk:id=>openBlock(id),
 bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);k.d=Math.max(15,k.d+ +b.dataset.v);k.mu=Date.now();save();openBlock(k.id);render()},
-bdel:()=>{gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
+bdel:()=>{FocusSound?.play?.('uiDelete');gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
 padj:id=>pAdj(+id),
@@ -325,7 +398,36 @@ rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa h
  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return toast('Bạn chưa cho phép thông báo trong trình duyệt','warn');
  S.cfg.rm=!S.cfg.rm;save();render();
  toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
-prev:id=>chime(id==='b'?CH_BRK:CH_FOC)};
+prev:id=>FocusSound?.previewRingtone?.(S.cfg.ringtone||'classic',id==='b'?'f':'b'),
+prevtick:()=>FocusSound?.previewPack?.(S.cfg.soundPack||'crisp'),
+sndpop:(id,b)=>openSoundPopover(b),
+sndmute:()=>{
+ const muted=FocusSound?.toggleMute?.();
+ const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
+ const sw=$('#pform [data-a="sndmute"]');
+ if(sw){sw.classList.toggle('on',!muted);sw.setAttribute('aria-checked',String(!muted))}
+ syncSoundButtons();
+},
+sndpack:(id,b)=>{
+ S.cfg.soundPack=id;save(1);
+ b?.closest('.snd-grid,.snd-pop-chips')?.querySelectorAll('[data-a="sndpack"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ const other=$(b?.closest('#sndpop')?'#pform':'#sndpop');
+ other?.querySelectorAll('[data-a="sndpack"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ FocusSound?.previewPack?.(id);
+},
+sndring:(id,b)=>{
+ S.cfg.ringtone=id;save(1);
+ b?.closest('.snd-grid')?.querySelectorAll('[data-a="sndring"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ FocusSound?.previewRingtone?.(id,'f');
+},
+sndamb:(id,b)=>{
+ S.cfg.ambient=id;save(1);
+ FocusSound?.syncAmbient?.();
+ syncSoundButtons();
+ const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
+ b?.closest('.snd-grid')?.querySelectorAll('[data-a="sndamb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+},
+openaudio:()=>{closeSoundPopover();openPomoCustom('s')}};
 document.addEventListener('click',e=>{if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{
  if(e.target.id==='qsform'){
@@ -338,17 +440,18 @@ document.addEventListener('submit',async e=>{
   let tid='';
   if(mode==='pick'){
    tid=String(fd.get('tid')||'').trim();const t=tid&&task(tid);
-   if(!t){f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return toast('Chọn một nhiệm vụ để xếp lịch','warn')}
+   if(!t){FocusSound?.play?.('uiWarn');f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return toast('Chọn một nhiệm vụ để xếp lịch','warn')}
    if(!t.due)t.due=dKey;
   }else{
    const title=String(fd.get('t')||'').trim();
-   if(!title){f.querySelector('input[name="t"]')?.focus();f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return}
+   if(!title){FocusSound?.play?.('uiWarn');f.querySelector('input[name="t"]')?.focus();f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return}
    const lid=String(fd.get('l')||'').trim()||'inbox',pri=Math.max(0,Math.min(3,+fd.get('p')||0));
    const o={id:uid(),t:title,done:false,l:lid,p:pri,tags:[],due:dKey,est:dur};
    applyPri(o,pri);S.tasks.push(o);tid=o.id;
   }
   lastQsDur=dur;
   S.blocks.push({id:uid(),tid,day:dKey,s:sVal,d:dur,mu:Date.now()});
+  FocusSound?.play?.('uiSchedule');
   day=dKey;save();$('#dl').close();render();
   toast(`Đã thêm vào lịch · ${tfm(sVal)}–${tfm(sVal+dur)}`,'ok');
   return;
@@ -375,10 +478,17 @@ document.addEventListener('input',e=>{
  if(e.target.id==='log-dd-q'){const f=$('#logform'),lst=f?.querySelector('.dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=logDdMenuHtml(tid,e.target.value,lst.dataset.done==='1');return}
  if(e.target.id==='qs-dd-q'){const f=$('#qsform'),lst=f?.querySelector('[data-dd="qstask"] .dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=qsTaskMenuHtml(tid,e.target.value);return}
  if(e.target.closest('#qsform')&&['day','st','d'].includes(e.target.name)){qsSyncRange($('#qsform'));return}
- if(e.target.classList.contains('vol-r')){const v=+e.target.value;S.cfg.vol=v;e.target.style.setProperty('--p',v+'%');const lbl=e.target.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%';save(1)}
+ if(e.target.classList.contains('vol-r')){
+  const v=+e.target.value,isAmb=e.target.classList.contains('amb-r');
+  if(isAmb)S.cfg.ambientVol=v;else S.cfg.vol=v;
+  const selCls=isAmb?'.vol-r.amb-r':'.vol-r:not(.amb-r)';
+  $$(selCls).forEach(r=>{r.value=v;r.style.setProperty('--p',v+'%');const lbl=r.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%'});
+  if(isAmb)FocusSound?.syncAmbient?.();
+  save(1);
+ }
 });
 document.addEventListener('change',e=>{
- if(e.target.classList.contains('vol-r'))tick(false);
+ if(e.target.classList.contains('vol-r')&&!e.target.classList.contains('amb-r'))FocusSound?.previewPack?.(S.cfg.soundPack||'crisp');
  if(e.target.classList.contains('qk-binp')){
   const qf=+e.target.dataset.qf,b=Math.max(1,Math.min(60,Math.round(+e.target.value||defBrk(qf))));
   e.target.value=b;
@@ -392,7 +502,7 @@ function qadd(v){const o={id:uid(),done:false,l:'inbox',p:0,tags:[],due:'',est:0
  applyPri(o,o.p);
  if(view==='plan')o.due=o.due||day;
  if(view==='today'&&flt.startsWith('l:'))o.l=flt.slice(2);
- o.t=v.trim();if(!o.t)return;S.tasks.push(o);save();render();$('#q')?.focus()}
+ o.t=v.trim();if(!o.t)return;S.tasks.push(o);FocusSound?.play?.('uiAdd');save();render();$('#q')?.focus()}
 document.addEventListener('keydown',e=>{
  if(e.target.classList.contains('sk-inp')&&sel){
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.target.blur()}
@@ -404,8 +514,8 @@ document.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
  const v=e.target.value?.trim();if(!v)return;
  if(e.target.id==='q'){e.target.value='';qadd(v)}
- else if(e.target.id==='sa'){const t=task(sel);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});sortSubtasks(t);save();render();$('#sa')?.focus()}
- else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q,lid=view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox',o=applyQuad({id:uid(),t:v,done:false,l:lid,p:0,tags:[],due:(q===1||q===3)?dstr():'',est:0},q);e.target.value='';S.tasks.push(o);save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input')?.focus()}}
+ else if(e.target.id==='sa'){const t=task(sel);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});FocusSound?.play?.('uiAdd');sortSubtasks(t);save();render();$('#sa')?.focus()}
+ else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q,lid=view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox',o=applyQuad({id:uid(),t:v,done:false,l:lid,p:0,tags:[],due:(q===1||q===3)?dstr():'',est:0},q);e.target.value='';S.tasks.push(o);FocusSound?.play?.('uiAdd');save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input')?.focus()}}
 });
 const setF=(t,f,el)=>{const v=el.value;if(f==='l')t.l=v||'inbox';else if(f==='due')setTaskDue(t,v);else t[f]=v};
 document.addEventListener('input',e=>{
@@ -510,10 +620,10 @@ document.addEventListener('drop',e=>{
  const rw=e.target.closest('.row[data-drag]'),lst=rw&&rw.closest('.lst[data-grp]'),rc=rw&&rw.getBoundingClientRect(),after=rc?e.clientY>rc.top+rc.height/2:false;
  const id=raw||dragTid,t=task(id),q=e.target.closest('.quad'),g=e.target.closest('.tg'),w=e.target.closest(DZ);
  clearAllDnd();dragTid=null;if(!t)return;e.preventDefault();
- if(q){applyQuad(t,+q.dataset.q);save();render()}
+ if(q){applyQuad(t,+q.dataset.q);FocusSound?.play?.('uiSchedule');save();render()}
  else if(g)place(id,minOf(e,g),g.dataset.day);
  else if(w&&w.dataset.list)assignList(id,w.dataset.list);
- else if(w){setTaskDue(t,w.dataset.id);save();render()}
+ else if(w){setTaskDue(t,w.dataset.id);FocusSound?.play?.('uiSchedule');save();render()}
  else if(rw&&lst&&rw.dataset.drag!==id&&lst.querySelector(`:scope > .row[data-drag="${id}"]`)){reorderInGroup(id,rw.dataset.drag,after,lst)}
 });
 /* Tắt gợi ý tự điền của trình duyệt ở mọi ô nhập */

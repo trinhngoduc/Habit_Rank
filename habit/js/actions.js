@@ -21,6 +21,7 @@ export function setLog(h, k, rank) {
   const l = h.logs[k];
   if (l && !l.frozen && !l.skipped && (h.type === "simple" || l.rank === rank)) {
     delete h.logs[k];
+    window.FocusSound?.play?.("uncheck");
     scheduleCloudSave();
     return false;
   }
@@ -39,15 +40,20 @@ export function celebrate(h, k, rect, pb, pc, prevInfo) {
   const curInfo = career.info;
   burst(rect, rk ? `var(--r${l.rank})` : "#12A37F");
   const dueNow = store.habits.filter(x => isDue(x, today) || isDone(x, tk));
-  if (prevInfo && curInfo.lv > prevInfo.lv) {
-    const promoted = curInfo.title !== prevInfo.title;
-    showPromotion(curInfo, promoted, career.xp);
+  const promoted = !!(prevInfo && curInfo.lv > prevInfo.lv);
+  const allDoneToday = k === tk && dueNow.length && dueNow.some(x => isDone(x, tk)) && dueNow.every(x => isDone(x, tk) || isFrozen(x, tk) || isSkipped(x, tk));
+  if (!promoted) {
+    window.FocusSound?.play?.(allDoneToday ? "habitAllDone" : "habitCheck");
+  }
+  if (promoted) {
+    const isNewTitle = curInfo.title !== prevInfo.title;
+    showPromotion(curInfo, isNewTitle, career.xp);
   } else if (rk && l.rank > pb && pb > 0) {
     toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
   } else if (flameTier(eq) > flameTier(pe) && flameTier(eq) >= 2) {
     const ft = flameTier(eq);
     toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
-  } else if (k === tk && dueNow.length && dueNow.some(x => isDone(x, tk)) && dueNow.every(x => isDone(x, tk) || isFrozen(x, tk) || isSkipped(x, tk))) {
+  } else if (allDoneToday) {
     toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
   }
 }
@@ -637,6 +643,7 @@ export function initActions() {
     const { k, rect } = store.sheetCtx;
     if (b.id === "rsClear") {
       delete h.logs[k];
+      window.FocusSound?.play?.("uncheck");
       scheduleCloudSave();
       closeRankSheet();
       render();
@@ -816,8 +823,11 @@ export function initActions() {
         return;
       } else if (t.dataset.wkclear) {
         const wkK = store.wkSel[h.id];
-        if (wkK) delete h.logs[wkK];
-        if (wkK) scheduleCloudSave();
+        if (wkK) {
+          delete h.logs[wkK];
+          window.FocusSound?.play?.("uncheck");
+          scheduleCloudSave();
+        }
         store.wkSel[h.id] = null;
         store.wkPos[h.id] = null;
         render();

@@ -60,7 +60,10 @@ const ICO={
   search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
   filter:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/>',
-  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'
+  fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>',
+  volume2:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  volumeX:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
@@ -114,7 +117,7 @@ const normQ12=q=>{
  const cur=cs.some(c=>c.id===raw.cur)?raw.cur:cs[0].id;
  return {cur,cycles:cs};
 };
-const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};base.q12=normQ12(base.q12);return base};
+const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};if(typeof normSoundCfg==='function')base.cfg=normSoundCfg(base.cfg);base.q12=normQ12(base.q12);return base};
 const safeStorageSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){console.warn('localStorage write failed:',e);return false}};
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return{uid:typeof r?.uid==='string'?r.uid:null,rev:Number.isFinite(r?.rev)?r.rev:0,dirty:!!r?.dirty}}catch{return{uid:null,rev:0,dirty:false}}};

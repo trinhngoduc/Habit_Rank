@@ -4,7 +4,8 @@
 let fb=null,user=null,saveT=0,syncReady=false,resolvingConflict=false,pushChain=Promise.resolve();
 const CID=Date.now()+'-'+Math.random().toString(36).slice(2);
 const status=(m,k='cloud')=>{const el=$('#sync');if(el)el.innerHTML=ic(k)+`<span>${esc(m)}</span>`};
-const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||Object.keys(s.cfg||{}).length>1||(s.cfg&&s.cfg.f!==25)));
+const hasCustomCfg=cfg=>{if(!cfg||typeof cfg!=='object')return false;const def=typeof SOUND_CFG_DEF!=='undefined'?{f:25,...SOUND_CFG_DEF}:{f:25};return Object.entries(cfg).some(([k,v])=>!(k in def)?v!==undefined:JSON.stringify(v)!==JSON.stringify(def[k]))};
+const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||hasCustomCfg(s.cfg)));
 
 /* ---------- Chia tách dữ liệu thành nhiều document nhỏ (tránh giới hạn 1 MB/document của Firestore) ---------- */
 const SHARD_MAX_ITEMS=350,SHARD_MAX_BYTES=260000,CORE_OVERFLOW_BYTES=240000;

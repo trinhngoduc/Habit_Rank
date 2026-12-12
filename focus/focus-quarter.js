@@ -1138,6 +1138,7 @@ function q12AddActionFromBar() {
  cycle.actions.push(item);
  if (Q12ST.doneFilter === 'done') Q12ST.doneFilter = 'all';
  inp.value = '';
+ if (typeof FocusSound !== 'undefined') FocusSound.play('uiAdd');
  save();
  render();
  $('#q12-add-inp')?.focus();
@@ -1321,10 +1322,14 @@ Object.assign(A, {
    }
    save(); render();
   };
-  if (a.done || !b || b.dataset.busy) { apply(); return; }
+  if (a.done || !b || b.dataset.busy) {
+   if (typeof FocusSound !== 'undefined') FocusSound.play(a.done ? 'uncheck' : 'taskCheck');
+   apply(); return;
+  }
   b.dataset.busy = '1'; b.classList.add('anim');
   b.closest('.q12-ar')?.classList.add('completing');
   burst(b);
+  if (typeof FocusSound !== 'undefined') FocusSound.play('taskCheck');
   try { navigator.vibrate?.(12); } catch (_) {}
   setTimeout(apply, 420);
  },
@@ -1335,6 +1340,7 @@ Object.assign(A, {
   if (!await uiConfirm('Xóa hành động?', `“${a.t}” sẽ bị xóa khỏi tuần ${a.wk}.`, 'Xóa', 'dg')) return;
   cycle.actions = cycle.actions.filter(x => x.id !== id);
   $('#dl').open && $('#dl').close();
+  if (typeof FocusSound !== 'undefined') FocusSound.play('uiDelete');
   save(); render(); toast('Đã xóa hành động', 'ok');
  },
  q12send: id => {

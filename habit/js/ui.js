@@ -273,6 +273,7 @@ export function showPromotion(info, promoted, xp) {
   $("promoSub").textContent = `Cấp ${info.lv} · ${xp.toLocaleString("vi-VN")} / ${info.nextXp.toLocaleString("vi-VN")} Quân công`;
   $("promoModal").hidden = false;
   updateModalScrollLock();
+  window.FocusSound?.play?.("habitRankUp");
   if (navigator.vibrate) navigator.vibrate([120, 50, 180]);
   requestAnimationFrame(() => $("closePromo").focus());
 }
