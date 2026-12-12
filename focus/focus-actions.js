@@ -120,9 +120,9 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
  $('#dl').showModal();
  if(T==='t'){const i=$('#pform input[name="m"]');if(i)i.focus()}
 }
-function logDdOptHtml(id,lbl,cur){const on=String(id)===String(cur);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(id)}"><span>${lbl}</span>${on?ic('check'):''}</button>`}
+function logDdOptHtml(id,lbl,cur,meta=''){const on=String(id)===String(cur);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(id)}"><span class="dd-t">${lbl}</span>${meta||''}${on?ic('check'):''}</button>`}
 function logDdMenuHtml(curTid,q='',showDone=false){
- const qr=(q||'').trim().toLowerCase(),fmtLbl=x=>{const L=listOf(x);return (L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.done?'<em class="dd-sub">Đã xong</em>':'')};
+ const qr=(q||'').trim().toLowerCase();
  const todoAll=S.tasks.filter(x=>!x.done).sort(cmp);
  const doneAll=S.tasks.filter(x=>x.done);
  const curDone=curTid?doneAll.find(x=>x.id===curTid):null;
@@ -130,18 +130,18 @@ function logDdMenuHtml(curTid,q='',showDone=false){
  let rows='';
  if(!qr)rows+=logDdOptHtml('','Không gắn việc / Nhập tên riêng',curTid);
  const todo=qr?todoAll.filter(x=>x.t.toLowerCase().includes(qr)).slice(0,30):todoAll;
- if(todo.length)rows+=`<div class="dd-sep" role="presentation">Đang làm (${todo.length})</div>`+todo.map(x=>logDdOptHtml(x.id,fmtLbl(x),curTid)).join('');
+ if(todo.length)rows+=`<div class="dd-sep" role="presentation">Đang làm (${todo.length})</div>`+todo.map(x=>logDdOptHtml(x.id,taskDdLabelHtml(x),curTid,taskDayMetaHtml(x))).join('');
  if(qr){
   const doneMatches=[...doneAll].reverse().filter(x=>x.t.toLowerCase().includes(qr)).slice(0,20);
-  if(doneMatches.length)rows+=`<div class="dd-sep" role="presentation">Đã hoàn thành (${doneMatches.length})</div>`+doneMatches.map(x=>logDdOptHtml(x.id,fmtLbl(x),curTid)).join('');
+  if(doneMatches.length)rows+=`<div class="dd-sep" role="presentation">Đã hoàn thành (${doneMatches.length})</div>`+doneMatches.map(x=>logDdOptHtml(x.id,taskDdLabelHtml(x),curTid,taskDayMetaHtml(x))).join('');
   if(!todo.length&&!doneMatches.length)rows+='<div class="dd-empty">Không tìm thấy nhiệm vụ nào</div>';
  }else if(showDone){
   const cap=25,rec=[...(curDone?[curDone]:[]),...extraDone.slice(-cap).reverse()];
-  if(rec.length)rows+=`<div class="dd-sep" role="presentation">Đã hoàn thành (${doneAll.length})</div>`+rec.map(x=>logDdOptHtml(x.id,fmtLbl(x),curTid)).join('');
+  if(rec.length)rows+=`<div class="dd-sep" role="presentation">Đã hoàn thành (${doneAll.length})</div>`+rec.map(x=>logDdOptHtml(x.id,taskDdLabelHtml(x),curTid,taskDayMetaHtml(x))).join('');
   if(extraDone.length>cap)rows+=`<div class="dd-note">Hiển thị ${cap} việc gần nhất · gõ tên để tìm trong ${doneAll.length} việc</div>`;
   rows+=`<button type="button" class="dd-more" data-a="logdone" data-id="0">Thu gọn việc đã xong</button>`;
  }else{
-  if(curDone)rows+=`<div class="dd-sep" role="presentation">Đang gắn với phiên</div>`+logDdOptHtml(curDone.id,fmtLbl(curDone),curTid);
+  if(curDone)rows+=`<div class="dd-sep" role="presentation">Đang gắn với phiên</div>`+logDdOptHtml(curDone.id,taskDdLabelHtml(curDone),curTid,taskDayMetaHtml(curDone));
   if(extraDone.length)rows+=`<button type="button" class="dd-more" data-a="logdone" data-id="1">Xem việc đã xong (${extraDone.length})</button>`;
  }
  return rows;
@@ -149,9 +149,9 @@ function logDdMenuHtml(curTid,q='',showDone=false){
 function openLogEdit(id){
  const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;
  const s=new Date(l.ts),f=new Date(l.e||l.ts+l.m*6e4),curTid=l.tid&&task(l.tid)?l.tid:'';
- const tCur=curTid?task(curTid):null,curLbl=tCur?((listOf(tCur).id!=='inbox'?`<b class="ldot" style="background:${listOf(tCur).c}"></b>`:'')+esc(tCur.t)+(tCur.done?'<em class="dd-sub">Đã xong</em>':'')):'';
+ const tCur=curTid?task(curTid):null,curLbl=tCur?taskDdLabelHtml(tCur):'',curMeta=tCur?taskDayMetaHtml(tCur):'';
  const needSearch=S.tasks.length>4||S.tasks.some(x=>x.done);
- const opts=[['','Không gắn việc / Nhập tên riêng'],...(tCur?[[tCur.id,curLbl]]:[])];
+ const opts=[['','Không gắn việc / Nhập tên riêng'],...(tCur?[[tCur.id,curLbl,curMeta]]:[])];
  $('#dl').innerHTML=`<form class="fm" id="logform" data-id="${esc(l.id||l.ts)}">
   <div class="pmf-h"><span class="pmf-ic">${ic('history')}</span><h3>Sửa phiên tập trung</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
   <p class="hint" style="margin:0">${fmtDate(ds(s))} · ${tfm(s.getHours()*60+s.getMinutes())} – ${tfm(f.getHours()*60+f.getMinutes())}</p>
@@ -170,7 +170,7 @@ function qsTaskMenuHtml(curTid,q=''){
  const qr=(q||'').trim().toLowerCase(),todoAll=S.tasks.filter(x=>!x.done).sort(cmp);
  const rows=qr?todoAll.filter(x=>x.t.toLowerCase().includes(qr)).slice(0,30):todoAll;
  if(!rows.length)return '<div class="dd-empty">Không tìm thấy nhiệm vụ nào</div>';
- return rows.map(x=>{const L=listOf(x),on=String(x.id)===String(curTid),lb=(L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.due?`<em class="dd-sub">${esc(dueTxt(x.due))}</em>`:'');return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(x.id)}"><span>${lb}</span>${on?ic('check'):''}</button>`}).join('');
+ return rows.map(x=>{const on=String(x.id)===String(curTid);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(x.id)}"><span class="dd-t">${taskDdLabelHtml(x)}</span>${taskDayMetaHtml(x)}${on?ic('check'):''}</button>`}).join('');
 }
 function qsSyncRange(f){
  if(!f)return;
@@ -295,16 +295,17 @@ resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmod
 logdone:(id)=>{const f=$('#logform');if(!f)return;const tid=f.querySelector('input[name="tid"]')?.value||'',lst=f.querySelector('.dd-list'),dm=f.querySelector('.dd-m');if(!lst)return;const show=id==='1';lst.dataset.done=show?'1':'0';lst.innerHTML=logDdMenuHtml(tid,f.querySelector('#log-dd-q')?.value||'',show);if(dm)dm.scrollTop=show?dm.scrollTop:0},
 ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.open').forEach(x=>x.classList.remove('open'));if(!o){d.classList.add('open');if(d.dataset.dd==='logtask'&&innerWidth>=900)d.querySelector('#log-dd-q')?.focus();if(d.dataset.dd==='qstask'&&innerWidth>=900)d.querySelector('#qs-dd-q')?.focus()}},
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
+ const syncBtnMeta=(btn,opt)=>{if(!btn)return;btn.querySelector('.dd-meta')?.remove();const m=opt?.querySelector('.dd-meta');if(m)btn.insertBefore(m.cloneNode(true),btn.querySelector('.ic')||null)};
  if(k&&k.startsWith('q12')&&typeof q12OnDropdown==='function'&&q12OnDropdown(k,id,d,b))return;
  if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
  if(k==='logtask'){const f=$('#logform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),nw=f.querySelector('.log-n-wrap'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không gắn việc / Nhập tên riêng';
-  if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
+  if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;syncBtnMeta(btn,id?b:null);
   d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
  if(k==='qslist'){const f=$('#qsform');if(!f)return;const inp=f.querySelector('input[name="l"]'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không có danh sách';
   if(inp)inp.value=id||'inbox';btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
   d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
  if(k==='qstask'){const f=$('#qsform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Chọn một công việc…',t=id&&task(id);
-  if(inp)inp.value=id||'';btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;
+  if(inp)inp.value=id||'';btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;syncBtnMeta(btn,id?b:null);
   d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});
   if(t&&t.est>=15){const di=f.querySelector('input[name="d"]');if(di){di.value=Math.min(480,t.est);qsSyncRange(f)}}
   return}

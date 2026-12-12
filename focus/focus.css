@@ -883,6 +883,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 
 .pp-dd { flex: 1 1 160px; min-width: 132px; }
 .pp-dd .dd-b { height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+.pp-dd .dd-m { min-width: max(100%, 280px); max-width: min(460px, calc(100vw - 24px)); }
 
 .pp-ctrl {
   display: flex;
@@ -1861,9 +1862,9 @@ body.vp .pomo:not(.open) { display: none; }
   min-width: 0;
 }
 .pm-dd {
-  flex: 0 1 220px;
-  min-width: 136px;
-  max-width: 240px;
+  flex: 0 1 268px;
+  min-width: 160px;
+  max-width: min(310px, 50vw);
   width: auto;
 }
 .pm-dd .dd-b {
@@ -1876,12 +1877,12 @@ body.vp .pomo:not(.open) { display: none; }
   font-size: 13.5px;
   font-weight: 600;
 }
-.pm-dd .dd-b span { flex: 1 1 auto; }
+.pm-dd .dd-b > span:not(.dd-meta) { flex: 1 1 0%; }
 .pm-dd .dd-b:hover { border-color: var(--pri); background: var(--hl); }
 .pm-dd .dd-m {
-  min-width: max(100%, 240px);
+  min-width: max(100%, 290px);
   width: max-content;
-  max-width: min(320px, calc(100vw - 32px));
+  max-width: min(390px, calc(100vw - 24px));
 }
 
 .pm-stage {
@@ -2091,10 +2092,10 @@ dialog::backdrop { background: rgba(9, 13, 24, .48); backdrop-filter: blur(8px);
   border: 1px solid var(--line); border-radius: var(--r-md);
   padding: 9px 12px; font-weight: 500;
 }
-.dd-b span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-b .ic { width: 15px; height: 15px; color: var(--mut); transition: transform .18s ease; }
+.dd-b > span:not(.dd-meta) { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-b .ic { flex: none; width: 15px; height: 15px; color: var(--mut); transition: transform .18s ease; }
 .dd-b:hover { border-color: var(--line-2); }
-.dd-b.empty span { color: var(--mut); font-weight: 400; }
+.dd-b.empty > span:not(.dd-meta) { color: var(--mut); font-weight: 400; }
 .dd.open .dd-b { border-color: var(--pri); background: var(--card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 16%, transparent); }
 .dd.open .dd-b .ic { transform: rotate(180deg); }
 .dd.dis .dd-b { opacity: 1; cursor: default; }
@@ -2152,8 +2153,48 @@ dialog::backdrop { background: rgba(9, 13, 24, .48); backdrop-filter: blur(8px);
   text-align: left; padding: 8px 10px; border-radius: 9px;
   font-size: 13.5px; font-weight: 500; color: var(--ink-2);
 }
-.dd-o span { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-o > span:not(.dd-meta) { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-o .ic { flex: none; width: 14px; height: 14px; }
+.dd-meta {
+  flex: none;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--mut);
+  background: color-mix(in srgb, var(--mut) 10%, transparent);
+}
+.dd-meta-today {
+  color: var(--pri);
+  background: var(--hl);
+}
+.dd-meta-soon {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.dd-meta-late {
+  color: var(--q1);
+  background: color-mix(in srgb, var(--q1) 12%, transparent);
+}
+.dd-meta-future {
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.dd-meta-none,
+.dd-meta-done {
+  color: var(--mut);
+  background: color-mix(in srgb, var(--mut) 9%, transparent);
+  font-weight: 500;
+}
+.dd-b .dd-meta {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
 .dd-sub { font-style: normal; font-size: 11px; color: var(--mut); margin-left: 6px; font-weight: 500; }
 .dd-o:hover { background: var(--bg); color: var(--ink); }
 .dd-o.on { background: var(--hl); color: var(--pri); font-weight: 600; }
@@ -3853,8 +3894,11 @@ body.has-mob-float #toasts { bottom: calc(76px + env(safe-area-inset-bottom)) !i
   .pomo.open .pm-full { padding: 24px 14px; gap: 16px; }
   .pm-top { gap: 10px; max-width: 100%; }
   .pm-task-row { flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-  .pm-dd { flex: none; width: min(290px, 100%); max-width: 100%; }
+  .pm-dd { flex: none; width: min(330px, 100%); max-width: 100%; }
   .pm-dd .dd-b { height: 38px; padding: 0 13px; font-size: 13px; gap: 6px; }
+  .pm-dd .dd-m { left: 50%; transform: translateX(-50%); min-width: max(100%, min(340px, calc(100vw - 24px))); }
+  .pm-dd.open .dd-m { animation-name: ddin-m; }
+  @keyframes ddin-m { from { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(.98); } to { opacity: 1; transform: translateX(-50%); } }
   .pm-stage { gap: 10px; }
   .pm-step { width: 44px; height: 44px; font-size: 20px; }
   .pm-full .ring, .pm-full.inline .ring { width: clamp(190px, 53vw, 224px); height: clamp(190px, 53vw, 224px); }

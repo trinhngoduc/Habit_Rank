@@ -67,9 +67,9 @@ const ICO={
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
-/* Dropdown tùy chỉnh (thay <select> gốc của trình duyệt): opts=[[giá trị, nhãn đã esc],...] */
-const dd=o=>{const cur=o.opts.find(x=>x[0]!=='__sep__'&&String(x[0])===String(o.val)),lb=cur&&cur[0]!==''?cur[1]:(o.ph||(cur?cur[1]:''));
- return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${cur&&cur[0]!==''?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span>${lb}</span>${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n])=>{if(v==='__sep__')return `<div class="dd-sep" role="presentation">${n}</div>`;const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span>${n}</span>${on?ic('check'):''}</button>`}).join('')}</div></div>`};
+/* Dropdown tùy chỉnh (thay <select> gốc của trình duyệt): opts=[[giá trị, nhãn đã esc, metaHtml?],...] */
+const dd=o=>{const cur=o.opts.find(x=>x[0]!=='__sep__'&&String(x[0])===String(o.val)),hasVal=!!(cur&&cur[0]!==''),lb=hasVal?cur[1]:(o.ph||(cur?cur[1]:'')),curMeta=hasVal&&cur[2]?cur[2]:'';
+ return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${hasVal?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span class="dd-t">${lb}</span>${curMeta}${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n,m])=>{if(v==='__sep__')return `<div class="dd-sep" role="presentation">${n}</div>`;const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span class="dd-t">${n}</span>${m||''}${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
 const KEY='focus-v1',SYNC_KEY=KEY+'-sync';let CFG=null;
 const q12WeekMonday=d=>{const x=typeof d==='string'?toD(d):new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
@@ -178,3 +178,28 @@ const DOW=['CN','T2','T3','T4','T5','T6','T7'];
 const quickDates=()=>{const add=n=>{const d=new Date();d.setDate(d.getDate()+n);return d},w=new Date().getDay();
  return [['Hôm nay','sun',add(0)],['Ngày mai','sunrise',add(1)],['Cuối tuần','calendarDays',add((6-w+7)%7||7)],['Tuần sau','arrowUpRight',add((8-w)%7||7)]].map(([n,i,d])=>({n,i,k:ds(d),w:DOW[d.getDay()]}))};
 const fmtDate=d=>{if(!d)return '';const x=toD(d),n=new Date();return d===dstr()?'Hôm nay':d===dstr(1)?'Ngày mai':d===dstr(-1)?'Hôm qua':DOW[x.getDay()]+', '+x.getDate()+' Th'+(x.getMonth()+1)+(x.getFullYear()!==n.getFullYear()?' '+x.getFullYear():'')};
+const shiftYmd=(ymd,n)=>{const d=toD(ymd);d.setDate(d.getDate()+n);return ds(d)};
+const taskDayInfo=(t,blocks=(typeof S!=='undefined'&&S?S.blocks:null),today=dstr())=>{
+ const td=/^\d{4}-\d{2}-\d{2}$/.test(today||'')?today:dstr();
+ const due=/^\d{4}-\d{2}-\d{2}$/.test(t?.due||'')?t.due:'';
+ const blks=Array.isArray(blocks)?blocks.filter(b=>b&&b.tid===t?.id&&/^\d{4}-\d{2}-\d{2}$/.test(b.day||'')&&!(t?.rep&&due&&b.day<due)&&!(b.day<td&&due!==b.day)).map(b=>b.day).sort():[];
+ let eff=due;
+ if(blks.includes(td))eff=td;
+ else if(!eff&&blks.length)eff=blks.find(d=>d>=td)||blks[blks.length-1];
+ if(!eff)return {day:'',text:'Chưa xếp ngày',tone:'none'};
+ if(eff===td)return {day:eff,text:'Hôm nay',tone:'today'};
+ if(eff===shiftYmd(td,1))return {day:eff,text:'Ngày mai',tone:'soon'};
+ if(eff===shiftYmd(td,-1))return {day:eff,text:'Hôm qua',tone:'late'};
+ const d=toD(eff),curY=toD(td).getFullYear();
+ return {day:eff,text:`${DOW[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth()+1)}${d.getFullYear()!==curY?'/'+d.getFullYear():''}`,tone:eff<td?'late':'future'};
+};
+const taskDayMetaHtml=(t,blocks,today)=>{
+ if(!t)return '';
+ const info=taskDayInfo(t,blocks,today);
+ if(t.done){
+  const txt=info.day?`Đã xong · ${info.text}`:'Đã xong';
+  return `<span class="dd-meta dd-meta-done">${esc(txt)}</span>`;
+ }
+ return `<span class="dd-meta dd-meta-${info.tone}">${esc(info.text)}</span>`;
+};
+const taskDdLabelHtml=t=>{const L=listOf(t);return (L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(t.t)};

@@ -120,7 +120,7 @@ let lastT=-1;
 const tickOn=()=>P.run&&(P.mode==='f'?pc('tkf'):pc('tkb'));
 function tick(soft=P.mode==='b',preview=false){FocusSound?.play?.(soft?'tickBreak':'tickFocus',preview?{force:true,ignoreMute:true}:{})}
 
-const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).sort((a,b)=>(a.done===b.done?cmp(a,b):a.done?1:-1)).map(x=>{const L=listOf(x);return [x.id,(L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(x.t)+(x.done?'<em class="dd-sub">Đã xong</em>':'')]})]});
+const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:'Chọn việc tập trung',opts:[['','Chọn việc tập trung'],...S.tasks.filter(x=>!x.done||x.id===P.tid).sort((a,b)=>(a.done===b.done?cmp(a,b):a.done?1:-1)).map(x=>[x.id,taskDdLabelHtml(x),taskDayMetaHtml(x)])]});
 
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
 function pSetTask(id){if(P.tid===id)return true;if(isDirty())return false;

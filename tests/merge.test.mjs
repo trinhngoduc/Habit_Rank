@@ -1181,4 +1181,90 @@ test('FocusSound normalizes legacy & custom settings, gates events cleanly, and 
   }
 });
 
+test('taskDayInfo and task pickers show clear unclipped day labels (Hôm nay, Ngày mai, Hôm qua, date, block fallback, unscheduled)', () => {
+  const core = read('focus/focus-core.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
+
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    navigator: {},
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    FocusSound: null,
+    pipOK: () => false,
+    pipIsOn: () => false,
+    pipRender: () => {},
+    pipTick: () => {},
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    Date, Math, JSON, Set, Map, Array, Object, Number, String, URLSearchParams
+  };
+  const vmCtx = vm.createContext(ctx);
+  vm.runInContext(core, vmCtx);
+  vm.runInContext(pomo, vmCtx);
+  vm.runInContext(`
+    this.__out = {
+      S, P, taskDayInfo, taskDayMetaHtml, ptDd,
+      setData: (tasks, blocks, lists, tid) => {
+        S.tasks = tasks; S.blocks = blocks; S.lists = lists; P.tid = tid; P.run = false;
+      }
+    };
+  `, vmCtx);
+
+  const { taskDayInfo, taskDayMetaHtml, ptDd, setData } = ctx.__out;
+  const today = '2026-12-12'; // Saturday
+
+  assert.deepEqual({ ...taskDayInfo({ id: 't1', due: '2026-12-12' }, [], today) }, { day: '2026-12-12', text: 'Hôm nay', tone: 'today' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't2', due: '2026-12-13' }, [], today) }, { day: '2026-12-13', text: 'Ngày mai', tone: 'soon' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't3', due: '2026-12-11' }, [], today) }, { day: '2026-12-11', text: 'Hôm qua', tone: 'late' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't4', due: '2026-12-14' }, [], today) }, { day: '2026-12-14', text: 'T2, 14/12', tone: 'future' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't5', due: '2026-12-09' }, [], today) }, { day: '2026-12-09', text: 'T4, 09/12', tone: 'late' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't6', due: '2027-01-03' }, [], today) }, { day: '2027-01-03', text: 'CN, 03/01/2027', tone: 'future' });
+  assert.deepEqual({ ...taskDayInfo({ id: 't7', due: '' }, [], today) }, { day: '', text: 'Chưa xếp ngày', tone: 'none' });
+
+  // Active block fallback when due is empty or task is scheduled onto today
+  assert.deepEqual(
+    { ...taskDayInfo({ id: 'b1', due: '' }, [{ id: 'x', tid: 'b1', day: '2026-12-15' }], today) },
+    { day: '2026-12-15', text: 'T3, 15/12', tone: 'future' }
+  );
+  assert.deepEqual(
+    { ...taskDayInfo({ id: 'b2', due: '2026-12-18' }, [{ id: 'x', tid: 'b2', day: '2026-12-12' }], today) },
+    { day: '2026-12-12', text: 'Hôm nay', tone: 'today' }
+  );
+  // Stale past block from another day does not override empty due
+  assert.deepEqual(
+    { ...taskDayInfo({ id: 'b3', due: '' }, [{ id: 'x', tid: 'b3', day: '2026-12-08' }], today) },
+    { day: '', text: 'Chưa xếp ngày', tone: 'none' }
+  );
+
+  // Completed task renders combined done + day label cleanly
+  assert.ok(taskDayMetaHtml({ id: 'd1', due: '2026-12-12', done: true }, [], today).includes('Đã xong · Hôm nay'));
+  assert.ok(taskDayMetaHtml({ id: 'd2', due: '', done: true }, [], today).includes('Đã xong'));
+
+  // ptDd keeps title inside .dd-t and date badge in sibling .dd-meta so long titles cannot truncate dates
+  const td = new Date();
+  const tdStr = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, '0')}-${String(td.getDate()).padStart(2, '0')}`;
+  setData(
+    [
+      { id: 't1', t: 'Kiến thức C', l: 'c', p: 3, due: tdStr, done: false },
+      { id: 't2', t: 'về vấn đề nhìn về hiện có và tương lai chỉ học từ quá khứ thay vì ngồi hối hận', l: 'inbox', p: 0, due: '', done: false }
+    ],
+    [],
+    [{ id: 'inbox', n: 'Hộp thư', c: '#4466f2' }, { id: 'c', n: 'C/C++', c: '#3b82f6' }],
+    't1'
+  );
+  const ddHtml = ptDd('pp-dd', true);
+  assert.ok(ddHtml.includes('<span class="dd-t"><b class="ldot" style="background:#3b82f6"></b>Kiến thức C</span><span class="dd-meta dd-meta-today">Hôm nay</span>'));
+  assert.ok(ddHtml.includes('</span><span class="dd-meta dd-meta-none">Chưa xếp ngày</span>'));
+  assert.ok(actions.includes('taskDayMetaHtml(x)') && actions.includes('syncBtnMeta(btn,id?b:null)'));
+  assert.ok(css.includes('.dd-o > span:not(.dd-meta)') && css.includes('.dd-b > span:not(.dd-meta)') && css.includes('.dd-meta-today') && css.includes('ddin-m'));
+});
+
+
 
