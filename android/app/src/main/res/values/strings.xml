@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Focus</string>
-    <string name="notif_channel_name">Đồng hồ nổi Focus</string>
-    <string name="notif_floating_running">Đồng hồ nổi đang hiển thị</string>
     <string name="notif_close_action">Đóng</string>
-    <string name="overlay_permission_toast">Hãy bật quyền "Hiển thị trên các ứng dụng khác" cho Focus để hiện đồng hồ nổi.</string>
     <string name="notif_alert_channel_name">Thông báo hết giờ Focus</string>
     <string name="notif_focus_done_title">Hết giờ tập trung!</string>
     <string name="notif_focus_done_body">Đã xong phiên tập trung, nghỉ một chút nhé.</string>
     <string name="notif_break_done_title">Hết giờ nghỉ!</string>
     <string name="notif_break_done_body">Quay lại tập trung cùng Focus nhé.</string>
     <string name="notif_live_channel_name">Live Alerts đếm giờ Focus</string>
-    <string name="notif_live_focus_title">Đang tập trung</string>
-    <string name="notif_live_break_title">Đang nghỉ ngơi</string>
-    <string name="notif_live_focus_paused">Tạm dừng tập trung</string>
-    <string name="notif_live_break_paused">Tạm dừng giờ nghỉ</string>
-    <string name="notif_live_tap_open">Chạm để mở Focus</string>
+    <string name="notif_live_focus_title">%s · Tập trung</string>
+    <string name="notif_live_break_title">%s · Nghỉ ngơi</string>
+    <string name="notif_live_focus_paused">Tạm dừng · %s</string>
+    <string name="notif_live_break_paused">Tạm dừng nghỉ · %s</string>
+    <string name="notif_live_tap_open">Đang tập trung · Chạm để mở Focus</string>
+    <string name="notif_live_break_tap_open">Đang nghỉ ngơi · Chạm để mở Focus</string>
     <string name="notif_live_paused_hint">Còn %s · Chạm Tiếp tục để đếm tiếp</string>
     <string name="notif_pause_action">Tạm dừng</string>
     <string name="notif_resume_action">Tiếp tục</string>

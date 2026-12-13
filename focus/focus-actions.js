@@ -80,9 +80,9 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
   <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
    ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
-   ${swH('liveAlert','Hiện trên Live Alerts / Thanh thông báo (Android)','Hiện bộ đếm giờ trên thanh Live Alerts (OPPO ColorOS 16+) và thông báo đếm ngược thay cho đồng hồ nổi')}
+   ${swH('liveAlert','Hiện trên Live Alerts / Thanh thông báo (Android)','Hiện thời gian đếm ngược trực tiếp trên Live Alerts (OPPO ColorOS 16+) với màu Tập trung / Nghỉ')}
    ${window.FocusAndroid?.isAndroid?`<div class="gr"><span><b>Quyền Live Alerts trên OPPO</b><small>${window.FocusAndroid?.getLiveAlertsCapability?.()==='promoted'?'Đã bật Live Alerts (Android 16 / ColorOS 16)':'ColorOS 16: bật mục Cảnh báo trực tiếp cho Focus · ColorOS 14/15: hiện ở thông báo &amp; màn hình khóa'}</small></span><button type="button" class="snd-prev-b" data-a="androidlivecfg">Mở cài đặt</button></div>`:''}
-   ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro')}
+   ${window.FocusDesktop?.isDesktop?swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro'):''}
    ${swH('syncTimer','Đồng bộ đồng hồ giữa các thiết bị','Tự động đồng bộ đếm ngược đang chạy giữa máy tính và điện thoại qua tài khoản Google')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>

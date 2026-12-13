@@ -1,6 +1,5 @@
 'use strict';
-/* focus-float.js — Thông báo hết phiên (bảng đè lên màn hình + thông báo hệ thống không tự tắt),
-   hẹn thông báo đúng giờ kết thúc, và cửa sổ đồng hồ nổi (Document Picture-in-Picture, Chrome/Edge 116+ trên máy tính).
+/* focus-float.js — Thông báo hết phiên, đồng bộ Android Live Alerts, và đồng hồ nổi trên Focus Desktop.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 
 /* ---------- Thông báo hết phiên ---------- */
@@ -11,7 +10,7 @@ const pnActs=()=>[{action:'next',title:P.mode==='b'?'Bắt đầu nghỉ':'Bắt
 
 function pendClose(){const e=$('#pend');if(e){try{e.hidePopover?.()}catch(_){}e.remove()}
  navigator.serviceWorker?.getRegistration().then(r=>r&&r.getNotifications({tag:'pomo-end'}).then(a=>a.forEach(n=>n.close()))).catch(()=>{})}
-/* Hết giờ tập trung / hết nghỉ: bỏ bảng che toàn màn hình, chỉ báo qua chuông + toast nhỏ ở góc dưới */
+/* Hết giờ tập trung / hết nghỉ: chỉ báo qua chuông + toast nhỏ ở góc dưới + thông báo hệ thống */
 async function pNotify(wasF){const x=pnText(wasF),started=P.run;pendClose();
  toast(`${x.t} ${x.b}${started?' Đã tự động chuyển phiên.':''}`,wasF?'ok':'info',5500);
  if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&(document.hidden||isMobileWeb())){
@@ -31,14 +30,13 @@ async function pSched(){try{if(!P.run||typeof TRIG!=='function'||!TRIG()||typeof
 navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='pomo')return;pomoCmd(d.act)});
 function pomoCmd(act){if(P.run&&left()<=0)pEnd(true);pendClose();if(act==='next'&&!P.run)pStart();else if(act==='skip'&&P.mode==='b')pSkip();render()}
 
-/* ---------- Đồng hồ nổi (Focus Desktop · Android APK · Mobile Web tối giản chỉ hiện thời gian) ---------- */
-let DW=false,AW=false,MF=false,_lastDesktopSig='',_lastAndroidSig='';
+/* ---------- Focus Desktop widget & Android Live Alerts sync ---------- */
+let DW=false,_lastDesktopSig='',_lastAndroidSig='';
 const isDesktop=()=>!!window.FocusDesktop?.isDesktop;
 const isAndroid=()=>!!window.FocusAndroid?.isAndroid;
 const isMobileWeb=()=>!isDesktop()&&!isAndroid()&&(window.innerWidth<900||matchMedia('(pointer: coarse)').matches);
-const pipOK=()=>isDesktop()||isAndroid()||isMobileWeb();
-const pipIsOn=()=>isDesktop()?DW:isAndroid()?AW:MF;
-const MF_POS_KEY='focus_mob_float_pos';
+const pipOK=()=>isDesktop();
+const pipIsOn=()=>isDesktop()&&DW;
 function desktopStatePayload(){
  const d0=new Date();d0.setHours(0,0,0,0);const a=+d0,b=a+864e5;
  const logs=(S.log||[]).filter(l=>l.ts>=a&&l.ts<b);
@@ -78,15 +76,15 @@ function desktopSync(force=false){
  _lastDesktopSig=sig;
  window.FocusDesktop.sendTimerState?.(payload);
 }
-let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidSyncMs=0,_lastAndroidDirty=null,_lastAndroidTitle=null,_lastAndroidLive=null;
+let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidTotal=null,_lastAndroidSyncMs=0,_lastAndroidDirty=null,_lastAndroidTitle=null,_lastAndroidLive=null;
 function androidSync(force=false){
  if(!isAndroid())return;
- const lft=left(),run=!!P.run,brk=P.mode==='b',now=Date.now();
+ const lft=left(),tot=typeof pTotal==='function'?Math.max(lft,Number(pTotal())||0):lft,run=!!P.run,brk=P.mode==='b',now=Date.now();
  const dirty=typeof isDirty==='function'?!!isDirty():run;
  const curT=typeof task==='function'?task(P.tid):null;
  const title=curT?(typeof lbl==='function'?lbl(curT):curT.t):(P.taskTitle||'');
  const liveOn=typeof pc==='function'?pc('liveAlert')!==false:(S?.cfg?.liveAlert!==false);
- const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk||dirty!==_lastAndroidDirty||title!==_lastAndroidTitle||liveOn!==_lastAndroidLive;
+ const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk||tot!==_lastAndroidTotal||dirty!==_lastAndroidDirty||title!==_lastAndroidTitle||liveOn!==_lastAndroidLive;
  const pausedChanged=!run&&lft!==_lastAndroidLeft;
  let drifted=false;
  if(run&&_lastAndroidLeft!==null){
@@ -94,109 +92,20 @@ function androidSync(force=false){
   if(Math.abs(est-lft)>=2||(now-_lastAndroidSyncMs)>=30000)drifted=true;
  }
  if(!force&&!stateChanged&&!pausedChanged&&!drifted&&_lastAndroidLeft!==null)return;
- _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;
- _lastAndroidSig=`${lft}|${run?1:0}|${brk?1:0}`;
- if(typeof window.FocusAndroid.updateTimerState==='function'){
+ _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidTotal=tot;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;
+ _lastAndroidSig=`${lft}|${tot}|${run?1:0}|${brk?1:0}`;
+ if(typeof window.FocusAndroid.updateLiveTimer==='function'){
+  window.FocusAndroid.updateLiveTimer(lft,tot,run,brk,dirty,title,liveOn);
+ }else if(typeof window.FocusAndroid.updateTimerState==='function'){
   window.FocusAndroid.updateTimerState(lft,run,brk,dirty,title,liveOn);
  }else{
   window.FocusAndroid.updateTimer?.(lft,run,brk);
  }
 }
-function mobFloatPosClamp(x,y,w,h,vw,vh){
- const maxX=Math.max(8,(vw||390)-(w||74)-8),maxY=Math.max(8,(vh||844)-(h||28)-8);
- return {x:Math.max(8,Math.min(maxX,Math.round(x))),y:Math.max(8,Math.min(maxY,Math.round(y)))};
-}
-function mobFloatSetPos(el,p){
- el._mfPos=p;
- el.style.transform=`translate3d(${p.x}px,${p.y}px,0)`;
-}
-function mobFloatEnsureEl(){
- let el=$('#mob-float');
- if(el)return el;
- el=document.createElement('div');
- el.id='mob-float';
- el.className='mob-float';
- el.hidden=true;
- el.setAttribute('role','status');
- el.setAttribute('aria-label','Đồng hồ nổi');
- el.innerHTML='<i class="mf-dot" aria-hidden="true"></i><span class="mf-t">25:00</span>';
- document.body.appendChild(el);
- let drag=null,rafId=0,pendingPos=null;
- const schedFrame=typeof requestAnimationFrame==='function'?requestAnimationFrame:fn=>(fn(),0);
- const cancelFrame=typeof cancelAnimationFrame==='function'?cancelAnimationFrame:()=>{};
- const flushPos=()=>{
-  rafId=0;
-  if(pendingPos){mobFloatSetPos(el,pendingPos);pendingPos=null}
- };
- el.addEventListener('pointerdown',e=>{
-  if(e.button!==0&&e.pointerType==='mouse')return;
-  const r=el.getBoundingClientRect();
-  const ox=el._mfPos?el._mfPos.x:r.left,oy=el._mfPos?el._mfPos.y:r.top;
-  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox,oy,w:r.width||el.offsetWidth||74,h:r.height||el.offsetHeight||28,vw:window.innerWidth||390,vh:window.innerHeight||844,moved:false};
-  el.classList.add('drag');
-  try{el.setPointerCapture(e.pointerId)}catch(_){}
- });
- el.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
-  if(!drag.moved&&Math.hypot(dx,dy)>5)drag.moved=true;
-  if(drag.moved){
-   pendingPos=mobFloatPosClamp(drag.ox+dx,drag.oy+dy,drag.w,drag.h,drag.vw,drag.vh);
-   if(!rafId)rafId=schedFrame(flushPos);
-  }
- });
- const endDrag=e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  const moved=drag.moved;drag=null;
-  if(rafId){cancelFrame(rafId);flushPos()}
-  el.classList.remove('drag');
-  try{el.releasePointerCapture(e.pointerId)}catch(_){}
-  if(moved){
-   const cur=el._mfPos||{x:12,y:56};
-   const p=mobFloatPosClamp(cur.x,cur.y,el.offsetWidth||74,el.offsetHeight||28,window.innerWidth,window.innerHeight);
-   mobFloatSetPos(el,p);
-   try{localStorage.setItem(MF_POS_KEY,JSON.stringify(p))}catch(_){}
-  }else if(typeof view!=='undefined'&&view!=='pomo'&&!$('#pomo')?.classList.contains('open')){
-   A.go?.('pomo');
-  }
- };
- el.addEventListener('pointerup',endDrag);
- el.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id){drag=null;pendingPos=null;if(rafId){cancelFrame(rafId);rafId=0}el.classList.remove('drag')}});
- return el;
-}
-function mobFloatPlace(el){
- let saved=null;
- try{saved=JSON.parse(localStorage.getItem(MF_POS_KEY)||'null')}catch(_){}
- const vw=window.innerWidth||390,vh=window.innerHeight||844,w=el.offsetWidth||74,h=el.offsetHeight||28;
- const defX=vw-w-12,defY=56;
- const p=mobFloatPosClamp(Number.isFinite(saved?.x)?saved.x:defX,Number.isFinite(saved?.y)?saved.y:defY,w,h,vw,vh);
- mobFloatSetPos(el,p);
-}
-let _lastMobSig='';
-function mobFloatSync(){
- const active=!!(MF||AW);
- if(document.body?.classList?.contains('has-mob-float')!==active)document.body?.classList?.toggle('has-mob-float',active);
- if(isDesktop()||isAndroid()){const old=$('#mob-float');if(old)old.hidden=true;return}
- const el=$('#mob-float');
- if(!MF){if(el)el.hidden=true;_lastMobSig='';return}
- const node=mobFloatEnsureEl();
- const wasHidden=node.hidden;
- node.hidden=false;
- if(wasHidden)mobFloatPlace(node);
- const l=left(),s=pad(Math.floor(l/60))+':'+pad(l%60),sig=`${s}|${P.run?1:0}|${P.mode}`;
- if(!wasHidden&&sig===_lastMobSig)return;
- _lastMobSig=sig;
- const tm=node.querySelector('.mf-t');
- if(tm&&tm.textContent!==s)tm.textContent=s;
- node.classList.toggle('run',!!P.run);
- node.classList.toggle('brk',P.mode==='b');
-}
-let _wasMobFloat=isMobileWeb();
+let _wasMobView=isMobileWeb();
 window.addEventListener('resize',()=>{
- const el=$('#mob-float');
- if(el&&!el.hidden)mobFloatPlace(el);
  const nowMob=isMobileWeb();
- if(nowMob!==_wasMobFloat){_wasMobFloat=nowMob;if(typeof render==='function')render('bg')}
+ if(nowMob!==_wasMobView){_wasMobView=nowMob;if(typeof render==='function')render('bg')}
 });
 function handleWidgetCommand(cmd){
  if(cmd==='toggle'){if(P.run)pPause();else pStart();return}
@@ -234,13 +143,11 @@ if(isDesktop()){
  setTimeout(()=>desktopSync(true),0);
 }
 if(isAndroid()){
- window.__focusAndroidOverlayState=isOpen=>{AW=!!isOpen;renderPomo()};
  window.__focusAndroidCommand=cmd=>{
   if(cmd==='openPomo'&&typeof A?.go==='function')A.go('pomo');
   else if(cmd==='togglePomo'){if(P.run)pPause();else pStart()}
   else if(cmd==='skipBreak'&&P.mode==='b')pSkip();
  };
- try{AW=!!window.FocusAndroid.isFloatingTimerOpen?.()}catch(_){}
  setTimeout(()=>androidSync(true),0);
 }
 async function pipOpen(){
@@ -253,18 +160,6 @@ async function pipOpen(){
   }catch(_){DW=false;return false}
   renderPomo();return true;
  }
- if(isAndroid()){
-  androidSync(true);
-  try{
-   const ok=!!window.FocusAndroid.openFloatingTimer?.();
-   AW=ok;renderPomo();
-   return ok;
-  }catch(_){AW=false;return false}
- }
- if(isMobileWeb()){
-  if(MF)return false;
-  MF=true;mobFloatSync();renderPomo();return true;
- }
  return false;
 }
 async function pipToggle(){
@@ -273,15 +168,7 @@ async function pipToggle(){
   else await pipOpen();
   return;
  }
- if(isAndroid()){
-  if(AW){window.FocusAndroid.closeFloatingTimer?.();AW=false;renderPomo()}
-  else await pipOpen();
-  return;
- }
- if(isMobileWeb()){
-  MF=!MF;mobFloatSync();renderPomo();
- }
 }
-function pipRender(){desktopSync(true);androidSync(true);mobFloatSync()}
-function pipTick(){desktopSync();androidSync();mobFloatSync()}
+function pipRender(){desktopSync(true);androidSync(true)}
+function pipTick(){desktopSync();androidSync()}
 A.pip=()=>pipToggle();

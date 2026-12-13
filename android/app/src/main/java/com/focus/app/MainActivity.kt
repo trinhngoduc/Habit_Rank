@@ -23,7 +23,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -33,38 +32,26 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
+import kotlin.math.max
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var lastLeftSec: Int = 25 * 60
+    private var lastTotalSec: Int = 25 * 60
     private var lastRunning: Boolean = false
     private var lastBreak: Boolean = false
     private var lastDirty: Boolean = false
     private var lastTaskTitle: String = ""
     private var liveAlertsEnabled: Boolean = true
-    private var pendingOverlayOpen: Boolean = false
     private var askedNotifForLive: Boolean = false
     private var pendingAuthNonce: String? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (pendingOverlayOpen && canDrawOverlays()) {
-            pendingOverlayOpen = false
-            startOverlayService()
-        }
         if (granted && liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))) {
             syncLiveTimerService()
-        }
-    }
-
-    private val overlayStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == FloatingTimerService.ACTION_STATE_CHANGED) {
-                val isOpen = intent.getBooleanExtra(FloatingTimerService.EXTRA_IS_OPEN, false)
-                notifyJsOverlayState(isOpen)
-            }
         }
     }
 
@@ -120,12 +107,6 @@ class MainActivity : AppCompatActivity() {
 
         ContextCompat.registerReceiver(
             this,
-            overlayStateReceiver,
-            IntentFilter(FloatingTimerService.ACTION_STATE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        ContextCompat.registerReceiver(
-            this,
             timerCommandReceiver,
             IntentFilter(LiveTimerService.ACTION_TIMER_COMMAND),
             ContextCompat.RECEIVER_NOT_EXPORTED
@@ -155,15 +136,6 @@ class MainActivity : AppCompatActivity() {
         handleIncomingIntent(intent)
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (pendingOverlayOpen && canDrawOverlays()) {
-            pendingOverlayOpen = false
-            startOverlayService()
-        }
-        notifyJsOverlayState(FloatingTimerService.isOverlayActive)
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
@@ -175,10 +147,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        try {
-            unregisterReceiver(overlayStateReceiver)
-        } catch (_: IllegalArgumentException) {
-        }
         try {
             unregisterReceiver(timerCommandReceiver)
         } catch (_: IllegalArgumentException) {
@@ -231,7 +199,6 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 injectBridgeShim()
-                notifyJsOverlayState(FloatingTimerService.isOverlayActive)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -292,11 +259,9 @@ class MainActivity : AppCompatActivity() {
               if (!n || window.FocusAndroid) return;
               window.FocusAndroid = {
                 isAndroid: true,
-                openFloatingTimer: function(){ return !!n.openFloatingTimer(); },
-                closeFloatingTimer: function(){ return !!n.closeFloatingTimer(); },
-                isFloatingTimerOpen: function(){ return !!n.isFloatingTimerOpen(); },
                 updateTimer: function(l, r, b){ n.updateTimer(Number(l)||0, !!r, !!b); },
                 updateTimerState: function(l, r, b, dirty, taskTitle, liveAlert){ n.updateTimerState(Number(l)||0, !!r, !!b, !!dirty, String(taskTitle||''), liveAlert !== false); },
+                updateLiveTimer: function(l, tot, r, b, dirty, taskTitle, liveAlert){ n.updateLiveTimer(Number(l)||0, Number(tot)||0, !!r, !!b, !!dirty, String(taskTitle||''), liveAlert !== false); },
                 isLiveAlertsEnabled: function(){ return !!n.isLiveAlertsEnabled(); },
                 setLiveAlertsEnabled: function(v){ return !!n.setLiveAlertsEnabled(!!v); },
                 getLiveAlertsCapability: function(){ return String(n.getLiveAlertsCapability()||'notif_only'); },
@@ -307,15 +272,6 @@ class MainActivity : AppCompatActivity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(shim, null)
-    }
-
-    private fun notifyJsOverlayState(isOpen: Boolean) {
-        webView.post {
-            webView.evaluateJavascript(
-                "window.__focusAndroidOverlayState && window.__focusAndroidOverlayState(${if (isOpen) "true" else "false"});",
-                null
-            )
-        }
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
@@ -370,58 +326,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun canDrawOverlays(): Boolean {
-        return Settings.canDrawOverlays(this)
-    }
-
-    private fun requestOverlayPermission() {
-        pendingOverlayOpen = true
-        runOnUiThread {
-            Toast.makeText(
-                this,
-                getString(R.string.overlay_permission_toast),
-                Toast.LENGTH_LONG
-            ).show()
-        }
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:$packageName")
-        )
-        startActivity(intent)
-    }
-
-    private fun startOverlayService() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                pendingOverlayOpen = true
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                // Even if notifications are declined, Android still allows starting the overlay foreground service on many ROMs,
-                // so start directly after triggering prompt rather than blocking the clock.
-            }
-        }
-
-        val intent = Intent(this, FloatingTimerService::class.java).apply {
-            action = FloatingTimerService.ACTION_START_OR_UPDATE
-            putExtra(FloatingTimerService.EXTRA_LEFT_SEC, lastLeftSec)
-            putExtra(FloatingTimerService.EXTRA_RUNNING, lastRunning)
-            putExtra(FloatingTimerService.EXTRA_BREAK, lastBreak)
-        }
-        ContextCompat.startForegroundService(this, intent)
-        notifyJsOverlayState(true)
-    }
-
-    private fun stopOverlayService() {
-        val intent = Intent(this, FloatingTimerService::class.java).apply {
-            action = FloatingTimerService.ACTION_STOP
-        }
-        startService(intent)
-        notifyJsOverlayState(false)
-    }
-
     private fun syncLiveTimerService() {
         val shouldShow = liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))
         if (shouldShow) {
@@ -438,6 +342,7 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(this, LiveTimerService::class.java).apply {
                 action = LiveTimerService.ACTION_START_OR_UPDATE
                 putExtra(LiveTimerService.EXTRA_LEFT_SEC, lastLeftSec)
+                putExtra(LiveTimerService.EXTRA_TOTAL_SEC, max(lastTotalSec, lastLeftSec))
                 putExtra(LiveTimerService.EXTRA_RUNNING, lastRunning)
                 putExtra(LiveTimerService.EXTRA_BREAK, lastBreak)
                 putExtra(LiveTimerService.EXTRA_TASK_TITLE, lastTaskTitle)
@@ -505,30 +410,8 @@ class MainActivity : AppCompatActivity() {
     inner class FocusAndroidBridge {
 
         @JavascriptInterface
-        fun openFloatingTimer(): Boolean {
-            if (!canDrawOverlays()) {
-                requestOverlayPermission()
-                return false
-            }
-            runOnUiThread { startOverlayService() }
-            return true
-        }
-
-        @JavascriptInterface
-        fun closeFloatingTimer(): Boolean {
-            pendingOverlayOpen = false
-            runOnUiThread { stopOverlayService() }
-            return true
-        }
-
-        @JavascriptInterface
-        fun isFloatingTimerOpen(): Boolean {
-            return FloatingTimerService.isOverlayActive
-        }
-
-        @JavascriptInterface
         fun updateTimer(leftSec: Int, running: Boolean, isBreak: Boolean) {
-            updateTimerState(leftSec, running, isBreak, running, lastTaskTitle, liveAlertsEnabled)
+            updateLiveTimer(leftSec, max(lastTotalSec, leftSec), running, isBreak, running, lastTaskTitle, liveAlertsEnabled)
         }
 
         @JavascriptInterface
@@ -540,7 +423,21 @@ class MainActivity : AppCompatActivity() {
             taskTitle: String,
             liveEnabled: Boolean
         ) {
+            updateLiveTimer(leftSec, max(lastTotalSec, leftSec), running, isBreak, dirty, taskTitle, liveEnabled)
+        }
+
+        @JavascriptInterface
+        fun updateLiveTimer(
+            leftSec: Int,
+            totalSec: Int,
+            running: Boolean,
+            isBreak: Boolean,
+            dirty: Boolean,
+            taskTitle: String,
+            liveEnabled: Boolean
+        ) {
             lastLeftSec = leftSec.coerceAtLeast(0)
+            lastTotalSec = if (totalSec > 0) max(totalSec, lastLeftSec) else max(1, lastLeftSec)
             lastRunning = running
             lastBreak = isBreak
             lastDirty = dirty
@@ -559,15 +456,6 @@ class MainActivity : AppCompatActivity() {
                 TimerAlertReceiver.cancel(this@MainActivity)
             }
             runOnUiThread {
-                if (FloatingTimerService.isOverlayActive) {
-                    val intent = Intent(this@MainActivity, FloatingTimerService::class.java).apply {
-                        action = FloatingTimerService.ACTION_START_OR_UPDATE
-                        putExtra(FloatingTimerService.EXTRA_LEFT_SEC, lastLeftSec)
-                        putExtra(FloatingTimerService.EXTRA_RUNNING, lastRunning)
-                        putExtra(FloatingTimerService.EXTRA_BREAK, lastBreak)
-                    }
-                    startService(intent)
-                }
                 syncLiveTimerService()
             }
         }

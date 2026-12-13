@@ -308,58 +308,19 @@ test('Habit view containers expand beyond 100dvh without clipping background', (
   assert.ok(focusCss.includes('body.vh main:has(#hbApp[data-hb-theme="dark"])'), 'body.vh main must match Habit dark theme');
 });
 
-test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer state', async () => {
+test('Mobile web & Android remove floating clock and FocusAndroid bridge syncs live timer state', async () => {
   const floatJs = read('focus/focus-float.js');
   const focusCss = read('focus/focus.css');
-  assert.ok(focusCss.includes('.mob-float {'), 'focus.css must style .mob-float');
+  assert.equal(focusCss.includes('.mob-float {'), false, 'focus.css must remove .mob-float');
 
-  const createMockDoc = () => {
-    const bodyChildren = [];
-    const makeEl = tag => {
-      const cls = new Set();
-      let hidden = false;
-      const listeners = {};
-      const children = {};
-      return {
-        tagName: tag.toUpperCase(),
-        id: '',
-        hidden,
-        style: {},
-        classList: {
-          add: (...c) => c.forEach(x => cls.add(x)),
-          remove: (...c) => c.forEach(x => cls.delete(x)),
-          toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)),
-          contains: c => cls.has(c)
-        },
-        set innerHTML(v) {
-          children['.mf-t'] = { textContent: '25:00' };
-          this._html = v;
-        },
-        get innerHTML() { return this._html || ''; },
-        setAttribute: () => {},
-        addEventListener: (k, fn) => { (listeners[k] ||= []).push(fn); },
-        querySelector: sel => children[sel] || null,
-        getBoundingClientRect: () => ({ left: 300, top: 56, width: 74, height: 28 }),
-        offsetWidth: 74,
-        offsetHeight: 28
-      };
-    };
-    const byId = new Map();
-    return {
-      hidden: false,
-      body: {
-        appendChild: el => {
-          bodyChildren.push(el);
-          if (el.id) byId.set('#' + el.id, el);
-        }
-      },
-      createElement: makeEl,
-      querySelector: sel => byId.get(sel) || null,
-      get children() { return bodyChildren; }
-    };
-  };
+  const createMockDoc = () => ({
+    hidden: false,
+    body: { classList: { contains: () => false, toggle: () => {} }, appendChild: () => {} },
+    createElement: () => ({}),
+    querySelector: () => null
+  });
 
-  // 1. Mobile web (< 900px) renders minimal time-only floating pill
+  // 1. Mobile web (< 900px) no longer exposes floating pill
   const doc1 = createMockDoc();
   const store1 = new Map();
   const ctxMobile = {
@@ -406,71 +367,46 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
   ctxMobile.window.matchMedia = ctxMobile.matchMedia;
   vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle, pipTick };`, ctxMobile);
 
-  assert.equal(ctxMobile.__out.pipOK(), true);
+  assert.equal(ctxMobile.__out.pipOK(), false, 'Mobile web must not show floating clock button');
   assert.equal(ctxMobile.__out.pipIsOn(), false);
-  await ctxMobile.__out.pipOpen();
-  assert.equal(ctxMobile.__out.pipIsOn(), true);
-  const pill = doc1.querySelector('#mob-float');
-  assert.ok(pill, '#mob-float must be mounted');
-  assert.equal(pill.hidden, false);
-  assert.equal(pill.innerHTML, '<i class="mf-dot" aria-hidden="true"></i><span class="mf-t">25:00</span>');
-  assert.equal(pill.querySelector('.mf-t').textContent, '24:50');
-  assert.equal(pill.classList.contains('run'), true);
-  assert.equal(pill.classList.contains('brk'), false);
-  assert.match(pill.style.transform, /^translate3d\(\d+px,\d+px,0\)$/);
+  assert.equal(await ctxMobile.__out.pipOpen(), false);
+  assert.equal(doc1.querySelector('#mob-float'), null);
 
-  await ctxMobile.__out.pipToggle();
-  assert.equal(ctxMobile.__out.pipIsOn(), false);
-  assert.equal(pill.hidden, true);
-
-  // 2. Android APK bridge calls native open/update/close without 1s IPC spam
-  const calls = [];
-  let nativeOpen = false;
-  let androidLeft = 1490;
-  const ctxAndroid = {
+  // 2. Desktop widget remains enabled only on FocusDesktop
+  let deskOpenCalls = 0;
+  const ctxDesk = {
     ...ctxMobile,
-    left: () => androidLeft,
-    document: createMockDoc(),
     window: {
-      innerWidth: 390,
-      innerHeight: 844,
+      innerWidth: 1440,
+      innerHeight: 900,
       addEventListener: () => {},
-      matchMedia: () => ({ matches: true }),
-      FocusAndroid: {
-        isAndroid: true,
-        isFloatingTimerOpen: () => nativeOpen,
-        openFloatingTimer: () => { calls.push('open'); nativeOpen = true; return true; },
-        closeFloatingTimer: () => { calls.push('close'); nativeOpen = false; return true; },
-        updateTimer: (l, r, b) => calls.push(['update', l, r, b])
+      matchMedia: () => ({ matches: false }),
+      FocusDesktop: {
+        isDesktop: true,
+        openWidget: async () => { deskOpenCalls++; return true; },
+        closeWidget: async () => true,
+        sendTimerState: () => {},
+        onCommand: () => {}
       }
     }
   };
-  ctxAndroid.$ = sel => ctxAndroid.document.querySelector(sel);
-  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle, pipTick };`, ctxAndroid);
-  assert.equal(ctxAndroid.__out.pipOK(), true);
-  await ctxAndroid.__out.pipOpen();
-  assert.equal(ctxAndroid.__out.pipIsOn(), true);
-  const updatesAfterOpen = calls.filter(c => Array.isArray(c) && c[0] === 'update').length;
-  assert.ok(calls.some(c => Array.isArray(c) && c[0] === 'update' && c[1] === 1490 && c[2] === true && c[3] === false));
-  assert.ok(calls.includes('open'));
-  androidLeft = 1489;
-  ctxAndroid.__out.pipTick();
-  assert.equal(calls.filter(c => Array.isArray(c) && c[0] === 'update').length, updatesAfterOpen, 'normal 1s tick must not spam native IPC');
-  await ctxAndroid.__out.pipToggle();
-  assert.equal(ctxAndroid.__out.pipIsOn(), false);
-  assert.ok(calls.includes('close'));
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipIsOn, pipOpen, pipToggle };`, ctxDesk);
+  assert.equal(ctxDesk.__out.pipOK(), true);
+  assert.equal(await ctxDesk.__out.pipOpen(), true);
+  assert.equal(deskOpenCalls, 1);
+  assert.equal(ctxDesk.__out.pipIsOn(), true);
 
-  // 3. Updated Android APK bridge with updateTimerState + Live Alerts commands
+  // 3. Android APK bridge syncs updateLiveTimer (including totalSec) + Live Alerts commands without 1s IPC spam
   const stateCalls = [];
   let pausedCalled = 0;
-  let startedCalled = 0;
   let skippedCalled = 0;
+  let androidLeft = 295;
   const ctxLive = {
     ...ctxMobile,
-    left: () => 295,
+    left: () => androidLeft,
     P: { mode: 'b', run: true, left: 295, tot: 300, tid: 't1', taskTitle: 'Đọc sách' },
     pPause: () => { pausedCalled++; ctxLive.P.run = false; },
-    pStart: () => { startedCalled++; },
+    pStart: () => {},
     pSkip: () => { skippedCalled++; },
     document: createMockDoc(),
     window: {
@@ -480,8 +416,7 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
       matchMedia: () => ({ matches: true }),
       FocusAndroid: {
         isAndroid: true,
-        isFloatingTimerOpen: () => false,
-        updateTimerState: (l, r, b, d, t, lv) => stateCalls.push([l, r, b, d, t, lv])
+        updateLiveTimer: (l, tot, r, b, d, t, lv) => stateCalls.push([l, tot, r, b, d, t, lv])
       }
     }
   };
@@ -489,25 +424,27 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
   ctxLive.task = id => (id === 't1' ? { id: 't1', t: 'Đọc sách', l: 'inbox', p: 0 } : null);
   ctxLive.lbl = t => t.t;
   ctxLive.$ = sel => ctxLive.document.querySelector(sel);
-  vm.runInNewContext(`${floatJs}\n;this.__out = { pipRender, pipTick };`, ctxLive);
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipOK, pipRender, pipTick };`, ctxLive);
+  assert.equal(ctxLive.__out.pipOK(), false, 'Android APK must not show floating clock button');
   ctxLive.__out.pipRender();
   assert.equal(stateCalls.length, 1);
-  assert.deepEqual(stateCalls[0], [295, true, true, true, 'Đọc sách', true]);
+  assert.deepEqual(stateCalls[0], [295, 300, true, true, true, 'Đọc sách', true]);
+  androidLeft = 294;
   ctxLive.__out.pipTick();
-  assert.equal(stateCalls.length, 1, '1s tick must not spam updateTimerState');
+  assert.equal(stateCalls.length, 1, '1s tick must not spam updateLiveTimer');
   ctxLive.window.__focusAndroidCommand('togglePomo');
   assert.equal(pausedCalled, 1);
   ctxLive.window.__focusAndroidCommand('skipBreak');
   assert.equal(skippedCalled, 1);
 });
 
-test('Android APK project contains manifest, Live Alerts service, bridge, minimal overlay service, and Gradle config', () => {
+test('Android APK project uses Live Alerts countdown + Focus/Break colors without floating overlay service', () => {
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  assert.ok(manifest.includes('SYSTEM_ALERT_WINDOW'));
+  assert.equal(manifest.includes('SYSTEM_ALERT_WINDOW'), false, 'Floating overlay permission must be removed');
+  assert.equal(manifest.includes('.FloatingTimerService'), false, 'FloatingTimerService must be removed');
   assert.ok(manifest.includes('POST_PROMOTED_NOTIFICATIONS'));
   assert.ok(manifest.includes('FOREGROUND_SERVICE_SPECIAL_USE'));
   assert.ok(manifest.includes('android:scheme="focusapp"'));
-  assert.ok(manifest.includes('.FloatingTimerService'));
   assert.ok(manifest.includes('.LiveTimerService'));
 
   const gradle = read('android/app/build.gradle.kts');
@@ -516,25 +453,22 @@ test('Android APK project contains manifest, Live Alerts service, bridge, minima
 
   const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
   assert.ok(mainKt.includes('__FocusAndroidNative'));
-  assert.ok(mainKt.includes('Settings.ACTION_MANAGE_OVERLAY_PERMISSION'));
-  assert.ok(mainKt.includes('updateTimerState') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
+  assert.equal(mainKt.includes('FloatingTimerService'), false);
+  assert.equal(mainKt.includes('openFloatingTimer'), false);
+  assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
-  assert.ok(liveKt.includes('setUsesChronometer(true)') && liveKt.includes('setChronometerCountDown(true)'));
+  assert.ok(liveKt.includes('tickRunnable'), 'LiveTimerService must update countdown every second');
+  assert.ok(liveKt.includes('setShortCriticalText'), 'LiveTimerService must pass MM:SS to shortCriticalText for OPPO ColorOS 16 Live Alerts');
+  assert.ok(liveKt.includes('COLOR_FOCUS_ACCENT') && liveKt.includes('COLOR_BREAK_ACCENT'));
+  assert.ok(liveKt.includes('.setColor(accentColor)'));
+  assert.ok(liveKt.includes('Notification\\$ProgressStyle'));
   assert.ok(liveKt.includes('setRequestPromotedOngoing') && liveKt.includes('android.requestPromotedOngoing'));
-  assert.ok(liveKt.includes('applyAndroid16LiveUpdateFlags(builder, extras, null)'), 'Running timer must omit shortCriticalText so live chronometer shows in OPPO Live Alerts');
   assert.equal(liveKt.includes('setColorized(true)'), false, 'Live Alerts notifications must not use setColorized(true)');
   assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');
 
-  const svcKt = read('android/app/src/main/java/com/focus/app/FloatingTimerService.kt');
-  assert.ok(svcKt.includes('TYPE_APPLICATION_OVERLAY'));
-  assert.ok(svcKt.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES'));
-  assert.ok(svcKt.includes('floating_timer'));
-
-  const overlayXml = read('android/app/src/main/res/layout/floating_timer.xml');
-  assert.ok(overlayXml.includes('floatingDot'));
-  assert.ok(overlayXml.includes('floatingTime'));
-  assert.equal(overlayXml.includes('<Button'), false, 'Floating timer overlay must remain time-only with zero buttons');
+  assert.equal(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/focus/app/FloatingTimerService.kt')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'android/app/src/main/res/layout/floating_timer.xml')), false);
 });
 
 test('Week Calendar replaces Month Calendar with 7-day timeline columns and multi-day scheduling', () => {

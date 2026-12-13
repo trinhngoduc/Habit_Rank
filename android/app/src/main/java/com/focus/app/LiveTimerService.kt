@@ -8,6 +8,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -21,18 +27,37 @@ class LiveTimerService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var baseLeftSec: Int = 25 * 60
+    private var totalSec: Int = 25 * 60
     private var anchorElapsedMs: Long = 0L
     private var isRunning: Boolean = false
     private var isBreakMode: Boolean = false
     private var taskTitle: String = ""
     private var isForegroundStarted: Boolean = false
+    private var lastNotifiedSec: Int = -1
 
-    private val endAlertRunnable = Runnable {
-        if (!isRunning) return@Runnable
-        isRunning = false
-        baseLeftSec = 0
-        TimerAlertReceiver.showAlert(this@LiveTimerService, isBreakMode)
-        stopSelfClean()
+    private val badgeCache = HashMap<Int, Bitmap>()
+    private val dotIconCache = HashMap<Int, Icon>()
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (!isRunning) return
+            val curLeft = computeLeftSec()
+            if (curLeft <= 0) {
+                isRunning = false
+                baseLeftSec = 0
+                TimerAlertReceiver.showAlert(this@LiveTimerService, isBreakMode)
+                stopSelfClean()
+                return
+            }
+            if (curLeft != lastNotifiedSec) {
+                lastNotifiedSec = curLeft
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(NOTIF_ID, buildLiveNotification(curLeft))
+            }
+            val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
+            val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
+            handler.postDelayed(this, delayMs)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -60,6 +85,12 @@ class LiveTimerService : Service() {
 
         if (intent != null && intent.hasExtra(EXTRA_LEFT_SEC)) {
             baseLeftSec = intent.getIntExtra(EXTRA_LEFT_SEC, baseLeftSec).coerceAtLeast(0)
+            val incomingTotal = intent.getIntExtra(EXTRA_TOTAL_SEC, 0)
+            if (incomingTotal > 0) {
+                totalSec = max(incomingTotal, baseLeftSec)
+            } else if (totalSec < baseLeftSec || totalSec <= 0) {
+                totalSec = max(1, baseLeftSec)
+            }
             isRunning = intent.getBooleanExtra(EXTRA_RUNNING, isRunning)
             isBreakMode = intent.getBooleanExtra(EXTRA_BREAK, isBreakMode)
             taskTitle = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty().trim()
@@ -73,6 +104,7 @@ class LiveTimerService : Service() {
         }
 
         val notif = buildLiveNotification(curLeft)
+        lastNotifiedSec = curLeft
         if (!isForegroundStarted) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -85,9 +117,11 @@ class LiveTimerService : Service() {
             nm.notify(NOTIF_ID, notif)
         }
 
-        handler.removeCallbacks(endAlertRunnable)
+        handler.removeCallbacks(tickRunnable)
         if (isRunning && curLeft > 0) {
-            handler.postDelayed(endAlertRunnable, curLeft * 1000L + 250L)
+            val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
+            val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
+            handler.postDelayed(tickRunnable, delayMs)
         }
 
         isActive = true
@@ -95,16 +129,20 @@ class LiveTimerService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(endAlertRunnable)
+        handler.removeCallbacks(tickRunnable)
         isForegroundStarted = false
         isActive = false
+        badgeCache.values.forEach { if (!it.isRecycled) it.recycle() }
+        badgeCache.clear()
+        dotIconCache.clear()
         super.onDestroy()
     }
 
     private fun stopSelfClean() {
-        handler.removeCallbacks(endAlertRunnable)
+        handler.removeCallbacks(tickRunnable)
         isForegroundStarted = false
         isActive = false
+        lastNotifiedSec = -1
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -152,6 +190,74 @@ class LiveTimerService : Service() {
         return String.format("%02d:%02d", s / 60, s % 60)
     }
 
+    private fun modeAccentColor(): Int {
+        return if (isBreakMode) COLOR_BREAK_ACCENT else COLOR_FOCUS_ACCENT
+    }
+
+    private fun modeTrackColor(): Int {
+        return if (isBreakMode) COLOR_BREAK_TRACK else COLOR_FOCUS_TRACK
+    }
+
+    private fun getModeBadgeBitmap(breakMode: Boolean, running: Boolean): Bitmap {
+        val key = (if (breakMode) 2 else 0) or (if (running) 1 else 0)
+        badgeCache[key]?.let { if (!it.isRecycled) return it }
+
+        val size = 96
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bgColor = if (breakMode) COLOR_BREAK_ACCENT else COLOR_FOCUS_ACCENT
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bgColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f - 2f, bgPaint)
+
+        val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 6.5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val ringRect = RectF(22f, 22f, size - 22f, size - 22f)
+        if (running) {
+            canvas.drawArc(ringRect, -90f, 300f, false, fgPaint)
+            canvas.drawLine(48f, 48f, 48f, 32f, fgPaint)
+            canvas.drawLine(48f, 48f, 61f, 48f, fgPaint)
+        } else {
+            val fillWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(RectF(33f, 29f, 43f, 67f), 4f, 4f, fillWhite)
+            canvas.drawRoundRect(RectF(53f, 29f, 63f, 67f), 4f, 4f, fillWhite)
+        }
+
+        badgeCache[key] = bmp
+        return bmp
+    }
+
+    private fun getTrackerDotIcon(colorInt: Int): Icon? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+        dotIconCache[colorInt]?.let { return it }
+        val size = 28
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorInt
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, 12f, outer)
+        canvas.drawCircle(size / 2f, size / 2f, 8.5f, inner)
+        val icon = Icon.createWithBitmap(bmp)
+        dotIconCache[colorInt] = icon
+        return icon
+    }
+
     private fun buildLiveNotification(leftSec: Int): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -184,22 +290,31 @@ class LiveTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val mmSs = formatMmSs(leftSec)
+        val accentColor = modeAccentColor()
+        val trackColor = modeTrackColor()
+        val badgeBmp = getModeBadgeBitmap(isBreakMode, isRunning)
+
         val title = when {
-            isRunning && isBreakMode -> getString(R.string.notif_live_break_title)
-            isRunning -> getString(R.string.notif_live_focus_title)
-            isBreakMode -> getString(R.string.notif_live_break_paused)
-            else -> getString(R.string.notif_live_focus_paused)
+            isRunning && isBreakMode -> getString(R.string.notif_live_break_title, mmSs)
+            isRunning -> getString(R.string.notif_live_focus_title, mmSs)
+            isBreakMode -> getString(R.string.notif_live_break_paused, mmSs)
+            else -> getString(R.string.notif_live_focus_paused, mmSs)
         }
         val sub = when {
             taskTitle.isNotEmpty() -> taskTitle
+            isRunning && isBreakMode -> getString(R.string.notif_live_break_tap_open)
             isRunning -> getString(R.string.notif_live_tap_open)
-            else -> getString(R.string.notif_live_paused_hint, formatMmSs(leftSec))
+            else -> getString(R.string.notif_live_paused_hint, mmSs)
         }
         val toggleLabel = getString(if (isRunning) R.string.notif_pause_action else R.string.notif_resume_action)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val builder = Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_timer)
+                .setLargeIcon(badgeBmp)
+                .setColor(accentColor)
+                .setColorized(false)
                 .setContentTitle(title)
                 .setContentText(sub)
                 .setOngoing(true)
@@ -229,19 +344,19 @@ class LiveTimerService : Service() {
                 builder.setShowWhen(true)
                 builder.setUsesChronometer(true)
                 builder.setChronometerCountDown(true)
-                // Do NOT set shortCriticalText while running so Android 16 / ColorOS 16 Live Alerts
-                // displays the live ticking MM:SS countdown chronometer inside the status-bar capsule.
-                applyAndroid16LiveUpdateFlags(builder, extras, null)
             } else {
                 builder.setShowWhen(false)
                 builder.setUsesChronometer(false)
-                applyAndroid16LiveUpdateFlags(builder, extras, formatMmSs(leftSec))
             }
+
+            applyAndroid16LiveUpdateFlags(builder, extras, mmSs, leftSec, accentColor, trackColor)
             return builder.build()
         }
 
         val compat = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timer)
+            .setLargeIcon(badgeBmp)
+            .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(sub)
             .setOngoing(true)
@@ -266,7 +381,10 @@ class LiveTimerService : Service() {
     private fun applyAndroid16LiveUpdateFlags(
         builder: Notification.Builder,
         extras: Bundle,
-        criticalText: String?
+        criticalText: String,
+        leftSec: Int,
+        accentColor: Int,
+        trackColor: Int
     ) {
         extras.putBoolean("android.requestPromotedOngoing", true)
         try {
@@ -274,15 +392,62 @@ class LiveTimerService : Service() {
             m.invoke(builder, true)
         } catch (_: Throwable) {
         }
-        if (!criticalText.isNullOrEmpty()) {
-            extras.putCharSequence("android.shortCriticalText", criticalText)
-            try {
-                val m = builder.javaClass.getMethod("setShortCriticalText", CharSequence::class.java)
-                m.invoke(builder, criticalText)
-            } catch (_: Throwable) {
-            }
+
+        extras.putCharSequence("android.shortCriticalText", criticalText)
+        try {
+            val m = builder.javaClass.getMethod("setShortCriticalText", CharSequence::class.java)
+            m.invoke(builder, criticalText)
+        } catch (_: Throwable) {
+        }
+
+        if (Build.VERSION.SDK_INT >= 36) {
+            applyProgressStyleIfAvailable(builder, leftSec, accentColor, trackColor)
         }
         builder.addExtras(extras)
+    }
+
+    private fun applyProgressStyleIfAvailable(
+        builder: Notification.Builder,
+        leftSec: Int,
+        accentColor: Int,
+        trackColor: Int
+    ) {
+        try {
+            val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
+            val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
+            val style = styleCls.getDeclaredConstructor().newInstance()
+
+            val safeTotal = max(1, totalSec)
+            val elapsed = (safeTotal - leftSec).coerceIn(0, safeTotal)
+            val remaining = (safeTotal - elapsed).coerceAtLeast(0)
+
+            val segments = ArrayList<Any>(2)
+            if (elapsed > 0) {
+                val segDone = segCls.getDeclaredConstructor(Int::class.javaPrimitiveType).newInstance(elapsed)
+                segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(segDone, accentColor)
+                segments.add(segDone)
+            }
+            if (remaining > 0) {
+                val segRem = segCls.getDeclaredConstructor(Int::class.javaPrimitiveType).newInstance(remaining)
+                segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(segRem, if (elapsed == 0) accentColor else trackColor)
+                segments.add(segRem)
+            }
+
+            try {
+                styleCls.getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType).invoke(style, false)
+            } catch (_: Throwable) {
+            }
+            styleCls.getMethod("setProgressSegments", MutableList::class.java).invoke(style, segments)
+            styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, elapsed)
+            getTrackerDotIcon(accentColor)?.let { dot ->
+                try {
+                    styleCls.getMethod("setProgressTrackerIcon", Icon::class.java).invoke(style, dot)
+                } catch (_: Throwable) {
+                }
+            }
+            builder.javaClass.getMethod("setStyle", Notification.Style::class.java).invoke(builder, style)
+        } catch (_: Throwable) {
+        }
     }
 
     companion object {
@@ -293,12 +458,18 @@ class LiveTimerService : Service() {
         const val ACTION_TIMER_COMMAND = "com.focus.app.action.TIMER_COMMAND"
 
         const val EXTRA_LEFT_SEC = "left_sec"
+        const val EXTRA_TOTAL_SEC = "total_sec"
         const val EXTRA_RUNNING = "running"
         const val EXTRA_BREAK = "is_break"
         const val EXTRA_TASK_TITLE = "task_title"
 
         private const val CHANNEL_ID = "focus_live_alerts"
         private const val NOTIF_ID = 2050
+
+        private const val COLOR_FOCUS_ACCENT = 0xFF4F6EF7.toInt()
+        private const val COLOR_FOCUS_TRACK = 0xFF283356.toInt()
+        private const val COLOR_BREAK_ACCENT = 0xFF10B981.toInt()
+        private const val COLOR_BREAK_TRACK = 0xFF193C32.toInt()
 
         @Volatile
         var isActive: Boolean = false
