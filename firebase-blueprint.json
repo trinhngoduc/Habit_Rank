@@ -121,6 +121,111 @@
         "writer",
         "updatedAt"
       ]
+    },
+    "FocusTimerState": {
+      "title": "FocusTimerState",
+      "description": "Real-time Pomodoro timer state synchronized across user devices.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["f", "b"],
+          "maxLength": 1,
+          "description": "Active Pomodoro mode (f = focus, b = break)."
+        },
+        "run": {
+          "type": "boolean",
+          "description": "Whether the timer is actively counting down."
+        },
+        "end": {
+          "type": "number",
+          "description": "Target end epoch timestamp in milliseconds when running."
+        },
+        "left": {
+          "type": "number",
+          "description": "Remaining seconds at last state change."
+        },
+        "tot": {
+          "type": "number",
+          "description": "Total seconds of the current session."
+        },
+        "remMs": {
+          "type": "number",
+          "description": "Remaining milliseconds at write time for clock-skew-safe sync."
+        },
+        "sentAt": {
+          "type": "number",
+          "description": "Writer local timestamp in milliseconds."
+        },
+        "st": {
+          "type": "number",
+          "description": "Session start timestamp in milliseconds."
+        },
+        "tid": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Linked task identifier or empty string."
+        },
+        "taskTitle": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Display title of the linked task."
+        },
+        "sid": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Unique session identifier for deduplication."
+        },
+        "doneSid": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Most recently completed session identifier."
+        },
+        "doneMode": {
+          "type": "string",
+          "enum": ["", "f", "b"],
+          "maxLength": 4,
+          "description": "Mode of the most recently completed session."
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "State transition reason."
+        },
+        "seq": {
+          "type": "number",
+          "description": "Monotonic timer sync sequence number."
+        },
+        "writer": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Client writer identifier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last timer update."
+        }
+      },
+      "required": [
+        "mode",
+        "run",
+        "end",
+        "left",
+        "tot",
+        "remMs",
+        "sentAt",
+        "st",
+        "tid",
+        "taskTitle",
+        "sid",
+        "doneSid",
+        "doneMode",
+        "reason",
+        "seq",
+        "writer",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -135,6 +240,10 @@
     "/focus/{userId}/shards/{shardId}": {
       "schema": { "$ref": "#/entities/FocusShard" },
       "description": "Per-user partitioned Focus shards keeping each Firestore document well under 1 MiB."
+    },
+    "/focus/{userId}/live/{docId}": {
+      "schema": { "$ref": "#/entities/FocusTimerState" },
+      "description": "Per-user live Pomodoro timer document synchronized in real time across devices."
     }
   }
 }

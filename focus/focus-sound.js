@@ -25,13 +25,14 @@ var AMBIENT_MODES = [
 ];
 
 var AMBIENT_BREAK_MODES = [
-  { id: 'tick', name: 'Tích tắc dịu' },
-  { id: 'off', name: 'Tắt khi nghỉ' },
-  { id: 'same', name: 'Như tập trung' },
-  { id: 'rain', name: 'Mưa rơi' },
-  { id: 'wind', name: 'Gió nhẹ' },
-  { id: 'brown', name: 'Brown Noise' }
+  { id: 'tick', name: 'Đồng hồ gỗ' },
+  { id: 'tickPendulum', name: 'Quả lắc cổ' },
+  { id: 'tickQuartz', name: 'Kim giây êm' },
+  { id: 'tickLoft', name: 'Gõ trúc dịu' },
+  { id: 'tickDrop', name: 'Giọt nước êm' },
+  { id: 'off', name: 'Tắt khi nghỉ' }
 ];
+var BREAK_TICK_IDS = new Set(['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop']);
 
 var SOUND_CFG_DEF = {
   minrec: 5,
@@ -58,7 +59,8 @@ var SOUND_CFG_DEF = {
   ambient: 'off',
   ambientBreak: 'tick',
   ambientVol: 35,
-  ambientAuto: false
+  ambientAuto: false,
+  syncTimer: true
 };
 
 var SOUND_PACK_IDS = new Set(SOUND_PACKS.map(x => x.id));
@@ -102,6 +104,7 @@ function normSoundCfg(raw) {
   src.ringtone = src.ringFocus;
   src.ambient = AMBIENT_MODE_IDS.has(src.ambient) ? src.ambient : SOUND_CFG_DEF.ambient;
   src.ambientBreak = AMBIENT_BREAK_IDS.has(src.ambientBreak) ? src.ambientBreak : SOUND_CFG_DEF.ambientBreak;
+  src.syncTimer = src.syncTimer !== undefined ? !!src.syncTimer : SOUND_CFG_DEF.syncTimer;
   return src;
 }
 
@@ -144,9 +147,8 @@ function resolveAmbientMode(cfg, pomoRun, pomoMode = 'f') {
   if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return 'off';
   if (pomoRun && pomoMode === 'b') {
     const brk = cfg.ambientBreak || SOUND_CFG_DEF.ambientBreak;
-    if (brk === 'tick') return 'tick';
-    const resolved = brk === 'same' ? cfg.ambient : brk;
-    return AMBIENT_MODE_IDS.has(resolved) ? resolved : 'off';
+    if (BREAK_TICK_IDS.has(brk)) return brk;
+    return 'off';
   }
   if (cfg.ambientAuto && !pomoRun) return 'off';
   return AMBIENT_MODE_IDS.has(cfg.ambient) ? cfg.ambient : 'off';
@@ -471,36 +473,100 @@ const FocusSound = (() => {
     });
   }
 
-  // Pleasant, warm felt/wood escapement tick-tock for break relaxation
-  function softClockTick(o, dest, alt, volScale, delay = 0) {
+  // Short damped modal strike (steady frequency, realistic wood/metal decay without synth boop)
+  function modalPulse(o, dest, freq, opts = {}) {
+    const {
+      type = 'sine',
+      delay = 0,
+      dur = 0.045,
+      attack = 0.0022,
+      peak = 0.14,
+      filterFreq = 2200,
+      filterQ = 0.9,
+      fEnd = freq
+    } = opts;
     const t0 = o.currentTime + delay;
-    if (clickNoiseBuf && typeof o.createBufferSource === 'function') {
-      const src = o.createBufferSource();
-      src.buffer = clickNoiseBuf;
-      const bp = o.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(alt ? 780 : 1080, t0);
-      bp.Q.setValueAtTime(1.6, t0);
-      const ng = o.createGain();
-      ng.gain.setValueAtTime(0.0001, t0);
-      ng.gain.linearRampToValueAtTime(Math.max(0.0005, 0.14 * volScale), t0 + 0.002);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.016);
-      src.connect(bp);
-      bp.connect(ng);
-      ng.connect(dest);
-      src.start(t0);
-      src.stop(t0 + 0.024);
+    const osc = o.createOscillator();
+    const g = o.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(50, freq), t0);
+    if (fEnd !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(50, fEnd), t0 + dur * 0.85);
     }
-    tone(o, dest, {
-      type: 'sine',
-      f0: alt ? 235 : 295,
-      f1: alt ? 145 : 185,
-      delay,
-      dur: 0.042,
-      attack: 0.0035,
-      peak: 0.12 * volScale,
-      filterFreq: 950
-    });
+    const safePeak = Math.max(0.0005, peak);
+    const safeAtt = Math.max(0.0018, attack);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(safePeak, t0 + safeAtt);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(safeAtt + 0.012, dur));
+
+    const flt = o.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(filterFreq, t0);
+    flt.Q.setValueAtTime(filterQ, t0);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(dest);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.025);
+  }
+
+  function microNoiseBurst(o, dest, freq, q, delay, dur, peak) {
+    if (!clickNoiseBuf || typeof o.createBufferSource !== 'function' || peak <= 0.0005) return;
+    const t0 = o.currentTime + delay;
+    const src = o.createBufferSource();
+    src.buffer = clickNoiseBuf;
+    const bp = o.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq, t0);
+    bp.Q.setValueAtTime(q, t0);
+    const ng = o.createGain();
+    ng.gain.setValueAtTime(0.0001, t0);
+    ng.gain.linearRampToValueAtTime(peak, t0 + 0.0018);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(dest);
+    src.start(t0);
+    src.stop(t0 + dur + 0.015);
+  }
+
+  // Crafted multi-style acoustic clock tick-tock synthesis
+  function playClockStyleTick(o, dest, style, alt, volScale, delay = 0) {
+    const v = Math.max(0.05, volScale);
+    if (style === 'tickPendulum') {
+      // Deep warm grandfather/mantel pendulum: gentle pallet pre-click + rich walnut cavity
+      microNoiseBurst(o, dest, alt ? 620 : 760, 2.2, delay, 0.012, 0.055 * v);
+      modalPulse(o, dest, alt ? 210 : 258, { delay: delay + 0.008, dur: 0.068, attack: 0.003, peak: 0.17 * v, filterFreq: 860, fEnd: alt ? 196 : 242 });
+      modalPulse(o, dest, alt ? 540 : 680, { delay: delay + 0.008, dur: 0.026, attack: 0.002, peak: 0.085 * v, filterFreq: 1300 });
+      return;
+    }
+    if (style === 'tickQuartz') {
+      // Minimalist precision Japanese/Braun sweep clock: feather-light, crisp, zero boom
+      microNoiseBurst(o, dest, alt ? 1240 : 1580, 3.0, delay, 0.009, 0.095 * v);
+      modalPulse(o, dest, alt ? 1040 : 1320, { delay, dur: 0.016, attack: 0.0018, peak: 0.08 * v, filterFreq: 2100 });
+      modalPulse(o, dest, alt ? 410 : 490, { delay, dur: 0.022, attack: 0.002, peak: 0.055 * v, filterFreq: 1200 });
+      return;
+    }
+    if (style === 'tickLoft') {
+      // Warm hollow bamboo / marimba woodblock tick: organic, round, spa-like
+      const f = alt ? 523.25 : 659.25;
+      microNoiseBurst(o, dest, alt ? 880 : 1080, 2.4, delay, 0.011, 0.055 * v);
+      modalPulse(o, dest, f, { delay, dur: 0.052, attack: 0.0024, peak: 0.145 * v, filterFreq: 1550 });
+      modalPulse(o, dest, f * 2.02, { delay, dur: 0.018, attack: 0.002, peak: 0.04 * v, filterFreq: 2200 });
+      return;
+    }
+    if (style === 'tickDrop') {
+      // Calm water-clock droplet: soft liquid bloom ascending gently without harsh clicks
+      const f0 = alt ? 440 : 554.37;
+      modalPulse(o, dest, f0, { delay, dur: 0.058, attack: 0.004, peak: 0.135 * v, filterFreq: 1850, fEnd: f0 * 1.18 });
+      modalPulse(o, dest, f0 * 1.5, { delay: delay + 0.006, dur: 0.032, attack: 0.003, peak: 0.045 * v, filterFreq: 2100, fEnd: f0 * 1.65 });
+      return;
+    }
+    // Default 'tick': Đồng hồ gỗ (authentic walnut mechanical desk clock with zero-latency primary strike + 11ms pallet bounce)
+    microNoiseBurst(o, dest, alt ? 880 : 1140, 2.2, delay, 0.013, 0.085 * v);
+    modalPulse(o, dest, alt ? 310 : 388, { delay, dur: 0.046, attack: 0.0022, peak: 0.14 * v, filterFreq: 1180, fEnd: alt ? 292 : 365 });
+    modalPulse(o, dest, alt ? 760 : 980, { delay, dur: 0.022, attack: 0.0018, peak: 0.09 * v, filterFreq: 1750 });
+    microNoiseBurst(o, dest, alt ? 720 : 900, 2.5, delay + 0.011, 0.008, 0.04 * v);
   }
 
   function playEventRecipe(o, dest, ev, pack, v) {
@@ -519,7 +585,9 @@ const FocusSound = (() => {
     }
     if (ev === 'tickBreak') {
       tkAlt ^= 1;
-      softClockTick(o, dest, tkAlt, v);
+      const cfg = currentCfg();
+      const style = BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick';
+      playClockStyleTick(o, dest, style, tkAlt, v * 1.1);
       return;
     }
 
@@ -991,7 +1059,7 @@ const FocusSound = (() => {
     const master = o.createGain();
     const targetGain = (clampPct(ambVol, 35) / 100) * 0.42;
     master.gain.setValueAtTime(0.0001, o.currentTime);
-    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + (mode === 'tick' ? 0.2 : 0.45));
+    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + (BREAK_TICK_IDS.has(mode) ? 0.18 : 0.45));
     master.connect(masterBus);
 
     const src = o.createBufferSource();
@@ -1001,30 +1069,30 @@ const FocusSound = (() => {
     const nodes = [master, src];
     let lfo = null;
 
-    if (mode === 'tick') {
-      // Ultra-soft warm room air + rhythmic pleasant felt/wood tick-tock every 1s
+    if (BREAK_TICK_IDS.has(mode)) {
+      // Ultra-soft warm room air + rhythmic crafted acoustic tick-tock every 1s
       const roomLp = o.createBiquadFilter();
       roomLp.type = 'lowpass';
-      roomLp.frequency.value = 300;
+      roomLp.frequency.value = 280;
       const airGain = o.createGain();
-      airGain.gain.value = 0.05;
+      airGain.gain.value = 0.035;
       src.connect(roomLp);
       roomLp.connect(airGain);
       airGain.connect(master);
       nodes.push(roomLp, airGain);
 
       const tickBus = o.createGain();
-      tickBus.gain.value = 4.4;
+      tickBus.gain.value = 4.6;
       tickBus.connect(master);
       nodes.push(tickBus);
 
       ambTickAlt = 0;
-      softClockTick(o, tickBus, ambTickAlt, 1.15, 0.14);
+      playClockStyleTick(o, tickBus, mode, ambTickAlt, 1.0, 0.12);
       ambTickTimer = setInterval(() => {
-        if (!ambState || ambState.mode !== 'tick' || !ctx || ctx.state !== 'running') return;
+        if (!ambState || ambState.mode !== mode || !ctx || ctx.state !== 'running') return;
         ambTickAlt ^= 1;
         try {
-          softClockTick(ctx, tickBus, ambTickAlt, 1.15, 0);
+          playClockStyleTick(ctx, tickBus, mode, ambTickAlt, 1.0, 0);
         } catch (_) {}
       }, 1000);
     } else if (mode === 'brown') {
@@ -1109,13 +1177,16 @@ const FocusSound = (() => {
     return S.cfg.muted;
   }
 
-  function previewBreakTick() {
+  function previewBreakTick(styleId) {
     const o = ensureCtx();
     if (!o || !masterBus) return false;
     const cfg = currentCfg();
-    const v = Math.max(0.18, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 0.72);
-    softClockTick(o, sfxBus || masterBus, 0, v, 0);
-    softClockTick(o, sfxBus || masterBus, 1, v, 0.5);
+    const style = BREAK_TICK_IDS.has(styleId)
+      ? styleId
+      : (BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick');
+    const v = Math.max(0.24, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 0.9);
+    playClockStyleTick(o, sfxBus || masterBus, style, 0, v, 0);
+    playClockStyleTick(o, sfxBus || masterBus, style, 1, v, 0.5);
     return true;
   }
 

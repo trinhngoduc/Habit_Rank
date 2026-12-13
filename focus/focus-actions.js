@@ -81,6 +81,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
    ${swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro')}
+   ${swH('syncTimer','Đồng bộ đồng hồ giữa các thiết bị','Tự động đồng bộ đếm ngược đang chạy giữa máy tính và điện thoại qua tài khoản Google')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>
    <div class="snd-grp">
@@ -115,10 +116,9 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="snd-grp-h"><b>Trong lúc Nghỉ ngơi</b></div>
     <div class="gl">
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Mặc định là tiếng tích tắc êm dịu, hoặc tự đổi khi vào giờ nghỉ</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe Tích tắc</span></button></div>
+      <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Chọn nhịp tích tắc êm dịu khi nghỉ, hoặc tắt hẳn</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-chips" data-amb-kind="b">${ambsBrk.map(m=>`<button type="button" class="snd-chip ${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
      </div>
-     ${swH('tkb','Tích tắc khi nghỉ','Phát thêm nhịp tích tắc nhẹ nếu nền nghỉ là Mưa, Gió hoặc Tắt')}
      ${swH('sndBreak','Chuông báo hết giờ nghỉ','Báo khi hết giờ nghỉ để quay lại tập trung')}
      <div class="snd-sec">
       <div class="snd-sec-h"><span><b>Kiểu chuông hết nghỉ</b><small>Bấm chọn để nghe thử ngay</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="b">${ic('play')}<span>Nghe thử</span></button></div>
@@ -317,7 +317,8 @@ scs:(id,b)=>dpOpen(b,{value:ST.cs||dstr(-6),clear:false,onPick:v=>{if(v){ST.cs=v
 sce:(id,b)=>dpOpen(b,{value:ST.ce||dstr(),clear:false,onPick:v=>{if(v){ST.ce=v;if(ST.cs&&ST.cs>v)ST.cs=v;render()}}}),
 logedit:id=>openLogEdit(id),
 logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;FocusSound?.play?.('uiDelete');S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
-tog:(id,b)=>{S.cfg[id]=!pc(id);if(id==='sndFocus'||id==='sndBreak')S.cfg.snd=!!(pc('sndFocus')||pc('sndBreak'));save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sndFocus'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringFocus||'classic','f');if(id==='sndBreak'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringBreak||'crystal','b');if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
+tog:(id,b)=>{S.cfg[id]=!pc(id);if(id==='sndFocus'||id==='sndBreak')S.cfg.snd=!!(pc('sndFocus')||pc('sndBreak'));save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='syncTimer'){if(S.cfg[id]&&typeof pullTimer==='function')void pullTimer().then(ok=>{if(ok&&typeof listenTimer==='function')listenTimer()});else if(!S.cfg[id]&&typeof unlistenTimer==='function')unlistenTimer()}if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sndFocus'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringFocus||'classic','f');if(id==='sndBreak'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringBreak||'crystal','b');if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
+pnotif:async()=>{if(typeof Notification==='undefined'){toast('Trình duyệt này chưa hỗ trợ thông báo hệ thống','info');return}try{const res=await Notification.requestPermission();renderPomo();if(res==='granted'){if(typeof pSched==='function')void pSched();toast('Đã bật thông báo hết giờ','ok')}else if(res==='denied')toast('Bạn đã chặn thông báo trong cài đặt trình duyệt','warn',3600)}catch(_){}},
 pskip:()=>pSkip(),
 resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
@@ -404,7 +405,7 @@ bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
 padj:id=>pAdj(+id),
 pcustom:()=>openPomoCustom(),
-pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;pSave();renderPomo();openPomoCustom('t')},
+pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('mode');renderPomo();openPomoCustom('t')},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},
 pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v},
 qpreset:async id=>{const [f,b]=String(id||'').split(':').map(Number);if(!f)return;if(await pPickPreset(f,b)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+f+'p tập trung · '+(b||bshort())+'p nghỉ','ok')}},
@@ -432,7 +433,7 @@ rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa h
  toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
 prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')},
 prevtick:()=>FocusSound?.previewPack?.(S.cfg.soundPack||'crisp'),
-prevambb:()=>FocusSound?.previewBreakTick?.(),
+prevambb:()=>FocusSound?.previewBreakTick?.(S.cfg.ambientBreak==='off'?'tick':S.cfg.ambientBreak),
 sndpop:(id,b)=>openSoundPopover(b),
 sndmute:()=>{
  const muted=FocusSound?.toggleMute?.();
@@ -476,7 +477,8 @@ sndambb:(id,b)=>{
  syncSoundButtons();
  const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
  b?.closest('.snd-chips,.snd-grid')?.querySelectorAll('[data-a="sndambb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
- if(id==='tick'&&!(typeof P!=='undefined'&&P.run&&P.mode==='b'))FocusSound?.previewBreakTick?.();
+ $('#pform')?.querySelectorAll('[data-a="sndambb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
+ if(id!=='off'&&!(typeof P!=='undefined'&&P.run&&P.mode==='b'))FocusSound?.previewBreakTick?.(id);
 },
 openaudio:()=>{closeSoundPopover();openPomoCustom('s')}};
 document.addEventListener('click',e=>{if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});

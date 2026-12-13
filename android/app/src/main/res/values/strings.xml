@@ -5,4 +5,9 @@
     <string name="notif_floating_running">Đồng hồ nổi đang hiển thị</string>
     <string name="notif_close_action">Đóng</string>
     <string name="overlay_permission_toast">Hãy bật quyền "Hiển thị trên các ứng dụng khác" cho Focus để hiện đồng hồ nổi.</string>
+    <string name="notif_alert_channel_name">Thông báo hết giờ Focus</string>
+    <string name="notif_focus_done_title">Hết giờ tập trung!</string>
+    <string name="notif_focus_done_body">Đã xong phiên tập trung, nghỉ một chút nhé.</string>
+    <string name="notif_break_done_title">Hết giờ nghỉ!</string>
+    <string name="notif_break_done_body">Quay lại tập trung cùng Focus nhé.</string>
 </resources>

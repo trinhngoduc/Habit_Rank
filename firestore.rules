@@ -94,6 +94,57 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidFocusTimer(data) {
+      return data.keys().hasAll([
+          'mode', 'run', 'end', 'left', 'tot', 'remMs', 'sentAt', 'st',
+          'tid', 'taskTitle', 'sid', 'doneSid', 'doneMode', 'reason',
+          'seq', 'writer', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'mode', 'run', 'end', 'left', 'tot', 'remMs', 'sentAt', 'st',
+          'tid', 'taskTitle', 'sid', 'doneSid', 'doneMode', 'reason',
+          'seq', 'writer', 'updatedAt'
+        ])
+        && data.mode is string
+        && data.mode.size() == 1
+        && data.mode in ['f', 'b']
+        && data.run is bool
+        && (data.end is int || data.end is float)
+        && data.end >= 0
+        && data.left is int
+        && data.left >= 0
+        && data.left <= 10800
+        && data.tot is int
+        && data.tot >= 0
+        && data.tot <= 10800
+        && data.remMs is int
+        && data.remMs >= 0
+        && data.remMs <= 10800000
+        && (data.sentAt is int || data.sentAt is float)
+        && data.sentAt >= 0
+        && (data.st is int || data.st is float)
+        && data.st >= 0
+        && data.tid is string
+        && data.tid.size() <= 64
+        && data.taskTitle is string
+        && data.taskTitle.size() <= 140
+        && data.sid is string
+        && data.sid.size() <= 64
+        && data.doneSid is string
+        && data.doneSid.size() <= 64
+        && data.doneMode is string
+        && data.doneMode.size() <= 4
+        && data.doneMode in ['', 'f', 'b']
+        && data.reason is string
+        && data.reason.size() <= 24
+        && data.seq is int
+        && data.seq >= 1
+        && data.writer is string
+        && data.writer.size() <= 100
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
     match /users/{userId} {
       allow get: if isVerifiedOwner(userId);
       allow create: if isVerifiedOwner(userId) && isValidUserDoc(incoming());
@@ -138,6 +189,24 @@ service cloud.firestore {
           && incoming().rev > existing().rev
           && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'hash', 'rev', 'writer', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(shardId);
+      }
+
+      match /live/{docId} {
+        allow get: if isVerifiedOwner(userId) && docId == 'timer';
+        allow create: if isVerifiedOwner(userId)
+          && docId == 'timer'
+          && isValidFocusTimer(incoming());
+        allow update: if isSignedIn()
+          && isVerifiedOwner(userId)
+          && docId == 'timer'
+          && isValidFocusTimer(incoming())
+          && incoming().seq > existing().seq
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mode', 'run', 'end', 'left', 'tot', 'remMs', 'sentAt', 'st',
+            'tid', 'taskTitle', 'sid', 'doneSid', 'doneMode', 'reason',
+            'seq', 'writer', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && docId == 'timer';
       }
     }
   }

@@ -47,6 +47,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Minimal floating Pomodoro countdown pill" />
         </service>
+
+        <receiver
+            android:name=".TimerAlertReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

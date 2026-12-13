@@ -61,10 +61,15 @@ class FloatingTimerService : Service() {
     private val tickRunnable = object : Runnable {
         override fun run() {
             renderOverlayTime()
-            if (isRunning && computeLeftSec() > 0) {
+            val sec = computeLeftSec()
+            if (isRunning && sec > 0) {
                 val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
                 val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(40L, 1000L)
                 handler.postDelayed(this, delayMs)
+            } else if (isRunning && sec == 0) {
+                isRunning = false
+                baseLeftSec = 0
+                TimerAlertReceiver.showAlert(this@FloatingTimerService, isBreakMode)
             }
         }
     }

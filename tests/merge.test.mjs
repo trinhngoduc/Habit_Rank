@@ -520,7 +520,7 @@ test('Week Calendar replaces Month Calendar with 7-day timeline columns and mult
     gSync: () => {},
     setTimeout,
     clearTimeout,
-    Date,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-08T12:00:00'])); } static now() { return new Date('2026-12-08T12:00:00').getTime(); } },
     Math,
     JSON,
     Set,
@@ -1357,8 +1357,7 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   const { S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, tickOn, AMBIENT_BREAK_MODES } = ctx.__out;
 
   // 1. Defaults, legacy migration, and clean empty workspace
-  assert.equal(AMBIENT_BREAK_MODES.length, 6);
-  assert.equal(AMBIENT_BREAK_MODES[0].id, 'tick');
+  assert.deepEqual(Array.from(AMBIENT_BREAK_MODES, m => m.id), ['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop', 'off']);
   const def = normSoundCfg({});
   assert.equal(def.sndFocus, true);
   assert.equal(def.sndBreak, true);
@@ -1368,11 +1367,12 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(def.ambientBreak, 'tick');
   assert.equal(hasFocusData(norm({})), false);
 
-  const legRing = normSoundCfg({ ringtone: 'zen', snd: false });
+  const legRing = normSoundCfg({ ringtone: 'zen', snd: false, ambientBreak: 'rain' });
   assert.equal(legRing.ringFocus, 'zen');
   assert.equal(legRing.ringBreak, 'zen');
   assert.equal(legRing.sndFocus, false);
   assert.equal(legRing.sndBreak, false);
+  assert.equal(legRing.ambientBreak, 'tick', 'Removed non-tick break modes should migrate cleanly to default tick');
 
   // 2. Independent focus vs break ringtone gating
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: false, sndBreak: true }, 'ringFocus'), false);
@@ -1380,26 +1380,27 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringFocus'), true);
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringBreak'), false);
 
-  // 3. Break ambient resolution (including default pleasant 'tick' mode and double-tick suppression)
+  // 3. Break ambient resolution (only 5 tick-tock styles + off)
   assert.equal(resolveAmbientMode(def, true, 'b'), 'tick');
   assert.equal(shouldAmbientPlay(def, true, 'b'), true);
   assert.equal(resolveAmbientMode(def, false, 'b'), 'off');
   assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), 'off');
   assert.equal(shouldAmbientPlay({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), false);
-  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientBreak: 'same' }, true, 'b'), 'rain');
-  assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'b'), 'wind');
-  assert.equal(shouldAmbientPlay({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'b'), true);
-  assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: 'wind' }, true, 'f'), 'off');
+  for (const style of ['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop']) {
+    assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: style }, true, 'b'), style);
+    assert.equal(shouldAmbientPlay({ ...def, ambient: 'off', ambientBreak: style }, true, 'b'), true);
+    assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: style }, true, 'f'), 'off');
+    assert.equal(FocusSound.previewBreakTick(style), true, `previewBreakTick(${style}) should synthesize cleanly`);
+  }
 
-  // Break ambient 'tick' activates smoothly and suppresses redundant tickBreak interval ticks even when tkb=true
+  // Break ambient tick styles activate smoothly and suppress redundant tickBreak interval ticks even when tkb=true
   P.run = true; P.mode = 'b';
-  S.cfg.ambientBreak = 'tick'; S.cfg.tkb = true;
+  S.cfg.ambientBreak = 'tickPendulum'; S.cfg.tkb = true;
   assert.equal(FocusSound.syncAmbient(), true);
   assert.equal(FocusSound.isAmbientActive(), true);
-  assert.equal(tickOn(), false, 'tickOn must suppress redundant tickBreak when break ambient tick is already active');
-  S.cfg.ambientBreak = 'rain';
-  assert.equal(tickOn(), true, 'tickOn should allow tickBreak over non-tick break ambient when tkb is explicitly ON');
-  assert.equal(FocusSound.previewBreakTick(), true);
+  assert.equal(tickOn(), false, 'tickOn must suppress redundant tickBreak when any break tick ambient is active');
+  S.cfg.ambientBreak = 'off';
+  assert.equal(tickOn(), true);
   FocusSound.stopAmbient(true);
   S.cfg.ambientBreak = 'tick'; S.cfg.tkb = false; P.run = false; P.mode = 'f';
 
@@ -1454,8 +1455,243 @@ test('Break sound & ambient settings work independently and end-of-timer rington
     assert.ok(actions.includes(attr), `Audio UI/actions missing handler/key: ${attr}`);
   }
   assert.ok(actions.includes("prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')}"));
-  assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true})'));
+  assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true'));
 });
+
+test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, break-end alerts, sid dedup, and Android alarms', async () => {
+  const core = read('focus/focus-core.js');
+  const sound = read('focus/focus-sound.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const sync = read('focus/focus-sync.js');
+  const rules = read('firestore.rules');
+  const blueprint = JSON.parse(read('firebase-blueprint.json'));
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const receiverKt = read('android/app/src/main/java/com/focus/app/TimerAlertReceiver.kt');
+  const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
+
+  assert.ok(rules.includes('function isValidFocusTimer(data)') && rules.includes("match /live/{docId}") && rules.includes("docId == 'timer'"));
+  assert.ok(blueprint.entities.FocusTimerState && blueprint.firestore['/focus/{userId}/live/{docId}']);
+  assert.ok(manifest.includes('.TimerAlertReceiver') && receiverKt.includes('AlarmManager') && mainKt.includes('TimerAlertReceiver.schedule'));
+
+  const makeDevice = (writerLabel) => {
+    const store = new Map();
+    const notifications = [];
+    const ringtones = [];
+    const toasts = [];
+    let nowClock = 1_750_000_000_000;
+    const dummyEl = () => ({ textContent: '', innerHTML: '', hidden: false, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, querySelector: () => null });
+    const ctx = {
+      window: {},
+      location: { search: '', pathname: '/', hostname: 'localhost', origin: 'http://localhost:3000' },
+      history: { replaceState() {} },
+      innerWidth: 390,
+      matchMedia: () => ({ matches: true }),
+      navigator: {},
+      document: {
+        hidden: false,
+        title: 'Focus',
+        activeElement: null,
+        body: { appendChild() {}, classList: { toggle() {}, contains: () => false } },
+        querySelector: () => dummyEl(),
+        querySelectorAll: () => [],
+        addEventListener() {},
+        createElement: () => dummyEl()
+      },
+      localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+      addEventListener() {},
+      A: {},
+      render() {},
+      remind() {},
+      gSync() {},
+      uiDialog: async () => null,
+      uiConfirm: async () => false,
+      toast: (m, t) => toasts.push([m, t]),
+      pNotify: wasF => notifications.push(wasF),
+      pSched: async () => {},
+      pUnsched: async () => {},
+      pendClose: () => {},
+      pipOK: () => false,
+      pipIsOn: () => false,
+      pipRender: () => {},
+      pipTick: () => {},
+      pipOpen: () => {},
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 0,
+      clearInterval: () => {},
+      URLSearchParams,
+      Date: class extends Date { constructor(...a) { super(...(a.length ? a : [nowClock])); } static now() { return nowClock; } },
+      Math, JSON, Set, Map, Array, Object, Number, String, Promise
+    };
+    ctx.window = ctx;
+    const vmCtx = vm.createContext(ctx);
+    vm.runInContext(core, vmCtx);
+    vm.runInContext(sound, vmCtx);
+    vm.runInContext(pomo, vmCtx);
+    vm.runInContext(sync.replace('const CID=', 'let CID='), vmCtx);
+    vm.runInContext(`
+      CID = ${JSON.stringify(writerLabel)};
+      const origDing = ding;
+      ding = m => { this.__rings.push(m); return origDing(m); };
+      this.__rings = [];
+      this.__api = {
+        S: () => S,
+        P: () => P,
+        getMeta: () => timerSyncMeta,
+        setFb: v => { fb = v; },
+        setUser: v => { user = v; },
+        computeTimerWritePayload,
+        computeSyncedTimerState,
+        applyRemoteTimer,
+        pushTimer,
+        pullTimer,
+        pStart,
+        pPause,
+        pEnd,
+        logS,
+        hasFocusData,
+        norm,
+        left
+      };
+    `, vmCtx);
+    return { vmCtx, api: vmCtx.__api, notifications, rings: vmCtx.__rings, toasts, setClock: n => { nowClock = n; } };
+  };
+
+  const pc = makeDevice('pc-device');
+  const phone = makeDevice('phone-device');
+
+  // Default syncTimer=true does not dirty empty workspace
+  assert.equal(pc.api.norm({}).cfg.syncTimer, true);
+  assert.equal(pc.api.hasFocusData(pc.api.norm({})), false);
+
+  // Payload clamps long task titles & keeps exact Firestore rule keys
+  const payload = pc.api.computeTimerWritePayload(
+    { mode: 'b', run: true, end: 1_750_000_300_000, left: 300, tot: 300, tid: 't1', sid: 's1', st: 1_750_000_000_000 },
+    { f: 25, b: 5 },
+    { t: 'X'.repeat(200) },
+    3,
+    'pc-device',
+    1_750_000_000_000,
+    { reason: 'start', doneSid: 'prevSid', doneMode: 'f' }
+  );
+  assert.equal(payload.taskTitle.length, 140);
+  assert.equal(payload.seq, 3);
+  assert.equal(payload.remMs, 300000);
+  assert.equal(payload.doneSid, 'prevSid');
+  assert.equal(payload.doneMode, 'f');
+
+  // Clock-skew compensation: PC clock is 10 minutes ahead of NTP/serverTimestamp, remMs is 300s -> anchors to updatedAtMs + remMs
+  const nowPhone = 1_750_000_010_000;
+  const skewedRemote = {
+    mode: 'b',
+    run: true,
+    end: nowPhone + 900_000, // skewed rawEnd (+15 min instead of +5 min)
+    left: 300,
+    tot: 300,
+    remMs: 300_000,
+    sentAt: nowPhone + 600_000,
+    updatedAtMs: 1_750_000_000_000, // actual server time (10s ago)
+    st: 1_750_000_000_000,
+    tid: 'task1',
+    taskTitle: 'Ôn Từ vựng',
+    sid: 'brk-1',
+    doneSid: 'foc-0',
+    doneMode: 'f',
+    reason: 'end',
+    seq: 4,
+    writer: 'pc-device'
+  };
+  const resSkew = phone.api.computeSyncedTimerState({}, { seq: 1, lastDoneSid: '' }, skewedRemote, nowPhone, 'phone-device');
+  assert.equal(resSkew.action, 'apply');
+  assert.equal(resSkew.nextP.end, 1_750_000_300_000, 'Skewed rawEnd must fall back to server updatedAtMs + remMs');
+  assert.equal(resSkew.nextP.left, 290);
+  assert.equal(resSkew.notifyEndMode, 'f');
+
+  // Stale seq & self echo are ignored
+  assert.equal(phone.api.computeSyncedTimerState({}, { seq: 4 }, { ...skewedRemote, seq: 4 }, nowPhone, 'phone-device').action, 'ignore');
+  assert.equal(phone.api.computeSyncedTimerState({}, { seq: 2 }, skewedRemote, nowPhone, 'pc-device').action, 'ignore');
+
+  // Stale completion > 90s old suppresses belated ringtone notification
+  const staleRes = phone.api.computeSyncedTimerState({}, { seq: 1, lastDoneSid: '' }, skewedRemote, nowPhone + 120_000, 'phone-device');
+  assert.equal(staleRes.notifyEndMode, '');
+
+  // Shared Firestore mock verifies PC -> Phone break sync and remote break-end alert without duplicate logS
+  const remoteDb = new Map();
+  let serverTsClock = 1_750_000_000_000;
+  const makeFakeFb = (uid) => ({
+    F: {
+      doc: (_db, ...segs) => ({ path: segs.join('/') }),
+      serverTimestamp: () => ({ toMillis: () => serverTsClock }),
+      getDocFromServer: async r => {
+        const d = remoteDb.get(r.path);
+        return { exists: () => !!d, data: () => d, metadata: { fromCache: false } };
+      },
+      runTransaction: async (_db, fn) => {
+        const ops = [];
+        const tx = {
+          get: async r => {
+            const d = remoteDb.get(r.path);
+            return { exists: () => !!d, data: () => d };
+          },
+          set: (r, val) => ops.push(['set', r.path, val])
+        };
+        const out = await fn(tx);
+        for (const [, p, val] of ops) {
+          const resolved = { ...val, updatedAt: { toMillis: () => serverTsClock } };
+          remoteDb.set(p, resolved);
+        }
+        return out;
+      }
+    },
+    db: {},
+    auth: { currentUser: { uid } }
+  });
+
+  pc.api.setFb(makeFakeFb('u1'));
+  pc.api.setUser({ uid: 'u1' });
+  phone.api.setFb(makeFakeFb('u1'));
+  phone.api.setUser({ uid: 'u1' });
+
+  // PC starts a 5-min break with taskTitle
+  pc.api.S().tasks = [{ id: 't1', t: 'Đọc sách', l: 'inbox', p: 1 }];
+  Object.assign(pc.api.P(), { mode: 'b', tid: 't1', tot: 300, left: 300, run: false, sid: '' });
+  pc.api.pStart({ reason: 'start' });
+  assert.equal(await pc.api.pushTimer({ reason: 'start' }), true);
+  assert.ok(remoteDb.get('focus/u1/live/timer'));
+
+  // 10s later, phone wakes up while user is walking and pulls timer
+  phone.setClock(1_750_000_010_000);
+  assert.equal(await phone.api.pullTimer(), true);
+  assert.equal(phone.api.P().mode, 'b');
+  assert.equal(phone.api.P().run, true);
+  assert.equal(phone.api.P().taskTitle, 'Đọc sách');
+  assert.equal(phone.api.P().remoteOwner, 'pc-device');
+  assert.equal(phone.api.left(), 290);
+
+  // PC finishes the break and writes doneSid/doneMode='b'
+  serverTsClock = 1_750_000_300_000;
+  pc.setClock(1_750_000_300_000);
+  pc.api.pEnd(true);
+  await pc.api.pushTimer({ reason: 'end', doneSid: remoteDb.get('focus/u1/live/timer')?.doneSid || 'brk-done-1', doneMode: 'b' });
+
+  // Phone receives live snapshot -> rings & notifies break end once; second replay of same doneSid does not double-ring
+  phone.setClock(1_750_000_301_000);
+  const liveDoc = remoteDb.get('focus/u1/live/timer');
+  assert.equal(phone.api.applyRemoteTimer({ ...liveDoc, seq: liveDoc.seq + 1, doneSid: 'brk-done-9', doneMode: 'b' }, { fromLive: true }), true);
+  assert.deepEqual(phone.notifications, [false], 'Phone must receive break-end alert (wasF=false)');
+  assert.deepEqual(Array.from(phone.rings), ['b']);
+
+  // Replaying same doneSid does not double-ring or double-notify
+  assert.equal(phone.api.applyRemoteTimer({ ...liveDoc, seq: liveDoc.seq + 2, doneSid: 'brk-done-9', doneMode: 'b' }, { fromLive: true }), true);
+  assert.equal(phone.notifications.length, 1);
+  assert.equal(phone.rings.length, 1);
+
+  // Session ID deduplication prevents duplicate focus logs across devices
+  assert.equal(pc.api.logS(25, true, 'sess-xyz'), true);
+  assert.equal(pc.api.logS(25, true, 'sess-xyz'), false);
+  assert.equal(pc.api.S().log.length, 1);
+});
+
 
 
 

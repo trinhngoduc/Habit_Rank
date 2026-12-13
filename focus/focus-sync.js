@@ -171,6 +171,237 @@ const syncComparable=s=>{const p=partitionFocusState(s);delete p.core.upd;return
 const ref=()=>fb.F.doc(fb.db,'focus',user.uid);
 const shardsColRef=()=>fb.F.collection(fb.db,'focus',user.uid,'shards');
 const shardRef=id=>fb.F.doc(fb.db,'focus',user.uid,'shards',id);
+const timerRef=()=>fb.F.doc(fb.db,'focus',user.uid,'live','timer');
+
+/* ---------- Đồng bộ đồng hồ Pomodoro thời gian thực giữa máy tính & điện thoại ---------- */
+let timerUnsub=null,timerPushChain=Promise.resolve();
+const isTimerSyncEnabled=()=>typeof pc==='function'?pc('syncTimer')!==false:S?.cfg?.syncTimer!==false;
+function resetTimerSyncMetaForUser(uid){
+ if(timerSyncMeta.uid===uid)return;
+ timerSyncMeta={uid,seq:0,lastDoneSid:'',dirty:false};
+ if(typeof saveTimerSyncMeta==='function')saveTimerSyncMeta();
+}
+function computeTimerWritePayload(pState,cfg,taskObj,nextSeq,writerId,nowMs,extra){
+ const mode=pState?.mode==='b'?'b':'f';
+ const run=!!pState?.run;
+ const fallbackTot=Math.max(60,Math.min(10800,(mode==='f'?(Math.round(+cfg?.f||25)):(Math.round(+cfg?.b||5)))*60));
+ const tot=Math.max(0,Math.min(10800,Math.round(Number(pState?.tot)||fallbackTot)));
+ const remMsRaw=run?(Number(pState?.end||0)-nowMs):(Number.isFinite(Number(pState?.left))?Number(pState.left)*1000:tot*1000);
+ const remMs=Math.max(0,Math.min(10800000,Math.round(remMsRaw||0)));
+ const leftSec=Math.max(0,Math.min(10800,Math.round(remMs/1000)));
+ const end=run?Math.max(0,Math.round(Number(pState?.end)||(nowMs+remMs))):0;
+ const st=Number.isFinite(Number(pState?.st))&&Number(pState.st)>0?Math.round(Number(pState.st)):0;
+ const rawTitle=taskObj?(typeof lbl==='function'?lbl(taskObj):taskObj.t):(pState?.taskTitle||'');
+ return {
+  mode,
+  run,
+  end,
+  left:leftSec,
+  tot,
+  remMs,
+  sentAt:Math.max(0,Math.round(nowMs)),
+  st,
+  tid:String(pState?.tid||'').slice(0,64),
+  taskTitle:String(rawTitle||'').slice(0,140),
+  sid:String(pState?.sid||'').slice(0,64),
+  doneSid:String(extra?.doneSid||'').slice(0,64),
+  doneMode:(extra?.doneMode==='f'||extra?.doneMode==='b')?extra.doneMode:'',
+  reason:String(extra?.reason||'sync').slice(0,24),
+  seq:Math.max(1,Math.round(Number(nextSeq)||1)),
+  writer:String(writerId||'').slice(0,100)
+ };
+}
+function computeSyncedTimerState(localP,localMeta,remote,nowMs,writerId){
+ const rSeq=Number.isFinite(Number(remote?.seq))?Math.round(Number(remote.seq)):0;
+ if(!remote||rSeq<=0)return{action:'ignore',reason:'invalid',nextSeq:0};
+ const curSeq=Number.isFinite(Number(localMeta?.seq))?Math.round(Number(localMeta.seq)):0;
+ if(rSeq<=curSeq)return{action:'ignore',reason:'stale_seq',nextSeq:curSeq};
+ if(writerId&&remote.writer===writerId)return{action:'ignore',reason:'self_echo',nextSeq:rSeq};
+ const mode=remote.mode==='b'?'b':'f';
+ const run=!!remote.run;
+ const tot=Math.max(60,Math.min(10800,Math.round(Number(remote.tot)||1500)));
+ const remMs=Math.max(0,Math.min(10800000,Math.round(Number(remote.remMs??(Number(remote.left||0)*1000))||0)));
+ const srvMs=Number(remote.updatedAtMs||0);
+ const sentMs=Number(remote.sentAt||0);
+ const rawEnd=Number(remote.end||0);
+ const doneSid=String(remote.doneSid||'');
+ const doneMode=(remote.doneMode==='f'||remote.doneMode==='b')?remote.doneMode:'';
+ const refTimeMs=srvMs>0?srvMs:sentMs;
+ const ageMs=refTimeMs>0?Math.max(0,nowMs-refTimeMs):0;
+ const notifyEndMode=(doneSid&&doneMode&&doneSid!==localMeta?.lastDoneSid&&ageMs<=90000)?doneMode:'';
+ const tid=remote.tid?String(remote.tid):null;
+ const taskTitle=String(remote.taskTitle||'');
+ const sid=String(remote.sid||'');
+ const st=Number.isFinite(Number(remote.st))&&Number(remote.st)>0?Math.round(Number(remote.st)):0;
+ const remoteWriter=String(remote.writer||'');
+ if(run){
+  let targetEnd=rawEnd;
+  if(srvMs>0){
+   const anchored=srvMs+remMs;
+   targetEnd=(rawEnd>0&&Math.abs(rawEnd-anchored)<5000)?rawEnd:anchored;
+  }else if(sentMs>0){
+   const sentAnchored=sentMs+remMs;
+   targetEnd=(rawEnd>0&&Math.abs(rawEnd-sentAnchored)<5000)?(nowMs+(rawEnd-sentMs)):(nowMs+remMs);
+  }else if(!(targetEnd>0)){
+   targetEnd=nowMs+remMs;
+  }
+  const remNowMs=targetEnd-nowMs;
+  if(remNowMs<=0){
+   return{
+    action:'expiredRemote',
+    nextSeq:rSeq,
+    overdueMs:-remNowMs,
+    expiredSid:sid,
+    markDoneSid:doneSid,
+    notifyEndMode,
+    cancelDeferSid:doneSid,
+    nextP:{mode,run:true,end:nowMs,left:0,tot,tid,taskTitle,sid,remoteOwner:remoteWriter,st,lng:false}
+   };
+  }
+  return{
+   action:'apply',
+   nextSeq:rSeq,
+   markDoneSid:doneSid,
+   notifyEndMode,
+   cancelDeferSid:doneSid,
+   nextP:{mode,run:true,end:targetEnd,left:Math.max(1,Math.round(remNowMs/1000)),tot,tid,taskTitle,sid,remoteOwner:remoteWriter,st,lng:false}
+  };
+ }
+ const leftSec=Math.max(0,Math.min(tot,Math.round(Number(remote.left??tot))));
+ return{
+  action:'apply',
+  nextSeq:rSeq,
+  markDoneSid:doneSid,
+  notifyEndMode,
+  cancelDeferSid:doneSid,
+  nextP:{mode,run:false,end:0,left:leftSec,tot,tid,taskTitle,sid,remoteOwner:(leftSec<tot&&sid)?remoteWriter:'',st,lng:false}
+ };
+}
+function applyRemoteTimer(rd,opts={}){
+ if(!rd||typeof P==='undefined')return false;
+ const updatedAtMs=typeof rd.updatedAt?.toMillis==='function'?rd.updatedAt.toMillis():(Number(rd.updatedAtMs||rd.updatedAt)||0);
+ const res=computeSyncedTimerState(P,timerSyncMeta,{...rd,updatedAtMs},Date.now(),CID);
+ if(res.action==='ignore'){
+  if(res.nextSeq>(timerSyncMeta.seq||0)){timerSyncMeta.seq=res.nextSeq;saveTimerSyncMeta()}
+  return false;
+ }
+ if(res.cancelDeferSid&&typeof _deferLogSid!=='undefined'&&res.cancelDeferSid===_deferLogSid&&typeof cancelDeferredFocusLog==='function'){
+  cancelDeferredFocusLog();
+ }
+ timerSyncMeta.seq=res.nextSeq;
+ timerSyncMeta.dirty=false;
+ if(res.markDoneSid)timerSyncMeta.lastDoneSid=res.markDoneSid;
+ saveTimerSyncMeta();
+ if(res.action==='expiredRemote'){
+  if(res.overdueMs<=180000&&res.expiredSid&&res.expiredSid!==timerSyncMeta.lastDoneSid&&typeof pEnd==='function'){
+   Object.assign(P,res.nextP);
+   pEnd(true,{fromRemoteExpired:true,overdueMs:res.overdueMs});
+   return true;
+  }
+  const wasF=res.nextP.mode==='f';
+  P.mode=wasF?'b':'f';P.lng=false;
+  P.tot=typeof pBaseTotal==='function'?pBaseTotal():(wasF?(S?.cfg?.b||5)*60:(S?.cfg?.f||25)*60);
+  P.left=P.tot;P.run=false;P.end=0;P.st=0;P.sid='';P.remoteOwner='';
+  P.tid=res.nextP.tid;P.taskTitle=res.nextP.taskTitle;
+  if(res.expiredSid){timerSyncMeta.lastDoneSid=res.expiredSid;saveTimerSyncMeta()}
+  if(typeof pSave==='function')pSave({localOnly:true});
+  if(typeof renderPomo==='function')renderPomo();
+  if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
+  if(typeof unlock==='function')unlock();
+  if(typeof pUnsched==='function')void pUnsched();
+  return true;
+ }
+ const prevRun=!!P.run,prevMode=P.mode,prevSid=P.sid;
+ Object.assign(P,res.nextP);
+ if(typeof pSave==='function')pSave({localOnly:true});
+ if(typeof renderPomo==='function')renderPomo();
+ if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
+ if(P.run){
+  if(typeof lock==='function')lock();
+  if(typeof pSched==='function')void pSched();
+ }else{
+  if(typeof unlock==='function')unlock();
+  if(typeof pUnsched==='function')void pUnsched();
+ }
+ if(res.notifyEndMode){
+  if(typeof ding==='function')ding(res.notifyEndMode);
+  if(typeof pNotify==='function')void pNotify(res.notifyEndMode==='f');
+ }else if(opts?.fromLive&&P.run&&(!prevRun||prevMode!==P.mode||prevSid!==P.sid)&&typeof toast==='function'){
+  toast(P.mode==='b'?'Đã đồng bộ giờ nghỉ từ thiết bị khác':'Đã đồng bộ đồng hồ từ thiết bị khác','info',2400);
+ }
+ return true;
+}
+async function pushTimer(extra={}){
+ if(!user||!fb||typeof P==='undefined'||!isTimerSyncEnabled())return false;
+ const uid=user.uid;
+ resetTimerSyncMetaForUser(uid);
+ const run=timerPushChain.catch(()=>{}).then(async()=>{
+  if(!user||user.uid!==uid||!isTimerSyncEnabled())return false;
+  const nowMs=Date.now(),tObj=typeof task==='function'?task(P.tid):null;
+  let nextSeq=(timerSyncMeta.seq||0)+1;
+  if(typeof fb.F.runTransaction==='function'){
+   nextSeq=await fb.F.runTransaction(fb.db,async tx=>{
+    const snap=await tx.get(timerRef());
+    const curSeq=snap.exists()&&Number.isFinite(Number(snap.data()?.seq))?Math.round(Number(snap.data().seq)):0;
+    const seq=Math.max(curSeq+1,(timerSyncMeta.seq||0)+1);
+    const payload=computeTimerWritePayload(P,S?.cfg,tObj,seq,CID,nowMs,extra);
+    tx.set(timerRef(),{...payload,updatedAt:fb.F.serverTimestamp()});
+    return seq;
+   });
+  }else{
+   const payload=computeTimerWritePayload(P,S?.cfg,tObj,nextSeq,CID,nowMs,extra);
+   await fb.F.setDoc(timerRef(),{...payload,updatedAt:fb.F.serverTimestamp()});
+  }
+  if(!user||user.uid!==uid)return false;
+  timerSyncMeta.uid=uid;
+  timerSyncMeta.seq=nextSeq;
+  timerSyncMeta.dirty=false;
+  if(extra?.doneSid)timerSyncMeta.lastDoneSid=String(extra.doneSid);
+  saveTimerSyncMeta();
+  return true;
+ });
+ timerPushChain=run;
+ try{return await run}
+ catch(e){reportFirestoreError(e,'write','focus/'+uid+'/live/timer');return false}
+}
+function cloudTimerSave(reason='sync',extra={}){
+ if(typeof P==='undefined'||!isTimerSyncEnabled())return;
+ timerSyncMeta.dirty=true;saveTimerSyncMeta();
+ if(!user||!fb)return;
+ void pushTimer({reason,doneSid:extra?.doneSid||'',doneMode:extra?.doneMode||''});
+}
+async function pullTimer(){
+ if(!user||!fb||typeof P==='undefined'||!isTimerSyncEnabled())return false;
+ const uid=user.uid;
+ resetTimerSyncMetaForUser(uid);
+ try{
+  const r=typeof fb.F.getDocFromServer==='function'?await fb.F.getDocFromServer(timerRef()):await fb.F.getDoc(timerRef());
+  if(!user||user.uid!==uid)return false;
+  if(!r.exists()){
+   if(r.metadata?.fromCache)return false;
+   if(timerSyncMeta.dirty||(typeof isDirty==='function'&&isDirty()))await pushTimer({reason:'init'});
+   return true;
+  }
+  const rd=r.data();
+  const rSeq=Number.isFinite(Number(rd?.seq))?Math.round(Number(rd.seq)):0;
+  const rSent=typeof rd?.updatedAt?.toMillis==='function'?rd.updatedAt.toMillis():(Number(rd?.sentAt)||0);
+  if(timerSyncMeta.dirty&&typeof isDirty==='function'&&isDirty()&&P.run&&(P.st||0)>rSent+5000&&rSeq<=(timerSyncMeta.seq||0)){
+   await pushTimer({reason:'resume'});
+   return true;
+  }
+  applyRemoteTimer(rd,{fromLive:false});
+  return true;
+ }catch(e){reportFirestoreError(e,'get','focus/'+uid+'/live/timer');return false}
+}
+function listenTimer(){
+ if(timerUnsub||!fb||!user||!isTimerSyncEnabled())return;
+ const uid=user.uid;
+ timerUnsub=fb.F.onSnapshot(timerRef(),snap=>{
+  if(snap.metadata.hasPendingWrites||snap.metadata.fromCache||!snap.exists()||user?.uid!==uid||!isTimerSyncEnabled())return;
+  applyRemoteTimer(snap.data(),{fromLive:true});
+ },err=>{reportFirestoreError(err,'get','focus/'+uid+'/live/timer')});
+}
+function unlistenTimer(){if(timerUnsub){timerUnsub();timerUnsub=null}}
 function reportFirestoreError(error,operationType,path){
  const u=fb?.auth?.currentUser;
  const errInfo={
@@ -474,9 +705,14 @@ function cloudInit(){
    fb={Au,F,auth:Au.getAuth(app),db};
    void testFirestoreConnection();
    Au.onAuthStateChanged(fb.auth,u=>{
-    user=u;syncReady=false;clearTimeout(saveT);saveT=0;unlisten();
+    user=u;syncReady=false;clearTimeout(saveT);saveT=0;unlisten();unlistenTimer();
     status(u?(u.displayName||'Đã đăng nhập').split(' ').pop():'Đăng nhập',u?'cloud':'cloud');
-    if(u)pull().then(ok=>{if(ok)listen()});
+    if(u){
+     resetTimerSyncMetaForUser(u.uid);
+     pull().then(ok=>{if(ok)listen()});
+     if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()});
+    }
+    if(typeof renderPomo==='function')renderPomo();
    });
   }catch(e){
    fb=null;
@@ -512,14 +748,26 @@ function listen(){
   }
  },err=>{reportFirestoreError(err,'get',user?'focus/'+user.uid:'focus');status('Mất kết nối','cloudOff')});
 }
-function unlisten(){listenSeq++;if(unsub){unsub();unsub=null}}
+function unlisten(){listenSeq++;if(unsub){unsub();unsub=null}unlistenTimer()}
 function applyRemote(d,remoteRev=syncMeta.rev){
  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog');
  if(typing){clearTimeout(rtT);rtT=setTimeout(()=>applyRemote(d,remoteRev),1500);return}
  if(syncMeta.dirty&&hasFocusData(S)){void resolveFocusConflict(d,remoteRev);return}
  applyRemoteData(d,remoteRev);
 }
-addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}});
+addEventListener('storage',e=>{
+ if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}
+ if(e.key===KEY+'-p'&&e.newValue&&typeof P!=='undefined'){
+  try{
+   const np=JSON.parse(e.newValue);
+   if(np&&typeof np==='object'){
+    Object.assign(P,np,{lng:false});
+    if(typeof renderPomo==='function')renderPomo();
+    if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
+   }
+  }catch(_){}
+ }
+});
 function cloudSave(){if(!user||!fb||!syncReady||resolvingConflict)return;clearTimeout(saveT);saveT=setTimeout(()=>{void push()},900)}
 async function cloudBtn(){
  if(!fb){fbPromise=null;await cloudInit();}
@@ -578,11 +826,11 @@ function tickClock(){const n=new Date(),m=n.getHours()*60+n.getMinutes();$$('.tl
  if(dstr()!==lastDay){const was=day===lastDay;lastDay=dstr();if(was)day=lastDay;setDt();render('bg')}}
 setInterval(tickClock,15000);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(saveT&&syncReady&&user&&syncMeta.dirty)void push()}
- else{tickClock();if(user&&fb)void pull().then(ok=>{if(ok)listen()});if(S.gs)gSync(true)}
+ if(document.hidden){if(saveT&&syncReady&&user&&syncMeta.dirty)void push();if(timerSyncMeta.dirty&&user&&fb&&isTimerSyncEnabled())void pushTimer({reason:'flush'})}
+ else{tickClock();if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()})}if(S.gs)gSync(true)}
 });
-addEventListener('pagehide',()=>{if(saveT&&syncReady&&user&&syncMeta.dirty)void push()});
-addEventListener('online',()=>{if(user&&fb)void pull().then(ok=>{if(ok)listen()});if(S.gs)gSync(true)});
+addEventListener('pagehide',()=>{if(saveT&&syncReady&&user&&syncMeta.dirty)void push();if(timerSyncMeta.dirty&&user&&fb&&isTimerSyncEnabled())void pushTimer({reason:'flush'})});
+addEventListener('online',()=>{if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()})}if(S.gs)gSync(true)});
 
 /* Cài đặt như một ứng dụng (PWA) */
 let dip=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,

@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         configureWebView()
+        TimerAlertReceiver.ensureAlertChannel(this)
 
         ContextCompat.registerReceiver(
             this,
@@ -433,6 +434,12 @@ class MainActivity : AppCompatActivity() {
             lastLeftSec = leftSec.coerceAtLeast(0)
             lastRunning = running
             lastBreak = isBreak
+            if (lastRunning && lastLeftSec > 0) {
+                TimerAlertReceiver.cancelAlertNotification(this@MainActivity)
+                TimerAlertReceiver.schedule(this@MainActivity, lastLeftSec, lastBreak)
+            } else {
+                TimerAlertReceiver.cancel(this@MainActivity)
+            }
             if (!FloatingTimerService.isOverlayActive) return
             val intent = Intent(this@MainActivity, FloatingTimerService::class.java).apply {
                 action = FloatingTimerService.ACTION_START_OR_UPDATE
