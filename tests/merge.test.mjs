@@ -1690,7 +1690,110 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   assert.equal(pc.api.logS(25, true, 'sess-xyz'), true);
   assert.equal(pc.api.logS(25, true, 'sess-xyz'), false);
   assert.equal(pc.api.S().log.length, 1);
+
+  // Offline pullTimer failure must NOT prevent listenTimer from attaching and receiving later remote break updates
+  const offlinePhone = makeDevice('phone-offline');
+  let snapshotCb = null;
+  let snapshotErrors = 0;
+  offlinePhone.api.setFb({
+    F: {
+      doc: (_db, ...segs) => ({ path: segs.join('/') }),
+      getDocFromServer: async () => { throw new Error('Failed to get document because the client is offline.'); },
+      onSnapshot: (_ref, onNext, _onErr) => {
+        snapshotCb = onNext;
+        return () => { snapshotCb = null; };
+      }
+    },
+    db: {},
+    auth: { currentUser: { uid: 'u1' } }
+  });
+  offlinePhone.api.setUser({ uid: 'u1' });
+  offlinePhone.vmCtx.listenTimer();
+  assert.equal(await offlinePhone.api.pullTimer(), false);
+  assert.equal(typeof snapshotCb, 'function', 'listenTimer must stay attached even when initial pullTimer fails offline');
+  assert.equal(offlinePhone.toasts.length, 0, 'Transient offline error must not spam toast');
+  snapshotCb({
+    exists: () => true,
+    metadata: { hasPendingWrites: false, fromCache: false },
+    data: () => ({
+      mode: 'b', run: true, end: 1_750_000_310_000, left: 300, tot: 300, remMs: 300_000,
+      sentAt: 1_750_000_010_000, updatedAt: { toMillis: () => 1_750_000_010_000 },
+      st: 1_750_000_010_000, tid: 't1', taskTitle: 'Đọc sách', sid: 'brk-live-1',
+      doneSid: '', doneMode: '', reason: 'start', seq: 9, writer: 'pc-device'
+    })
+  });
+  assert.equal(offlinePhone.api.P().mode, 'b');
+  assert.equal(offlinePhone.api.P().run, true);
+  assert.equal(offlinePhone.api.P().taskTitle, 'Đọc sách');
+
+  // Permission-denied surfaces a single clear warning toast without spamming
+  const permPhone = makeDevice('phone-perm');
+  permPhone.api.setFb({
+    F: {
+      doc: (_db, ...segs) => ({ path: segs.join('/') }),
+      getDocFromServer: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); }
+    },
+    db: {},
+    auth: { currentUser: { uid: 'u1' } }
+  });
+  permPhone.api.setUser({ uid: 'u1' });
+  assert.equal(await permPhone.api.pullTimer(), false);
+  assert.equal(await permPhone.api.pullTimer(), false);
+  assert.equal(permPhone.toasts.length, 1);
+
+  // Freshly started active local break (seq === 0, dirty === true) beats older remote idle doc even if remote has higher seq
+  const freshPc = makeDevice('pc-fresh');
+  const staleDb = new Map([
+    ['focus/u1/live/timer', {
+      mode: 'f', run: false, end: 0, left: 1500, tot: 1500, remMs: 1500_000,
+      sentAt: 1_749_990_000_000, updatedAt: { toMillis: () => 1_749_990_000_000 },
+      st: 0, tid: '', taskTitle: '', sid: '', doneSid: '', doneMode: '', reason: 'reset', seq: 5, writer: 'old-device'
+    }]
+  ]);
+  freshPc.setClock(1_750_000_000_000);
+  freshPc.api.setFb({
+    F: {
+      doc: (_db, ...segs) => ({ path: segs.join('/') }),
+      serverTimestamp: () => ({ toMillis: () => 1_750_000_000_000 }),
+      getDocFromServer: async r => {
+        const d = staleDb.get(r.path);
+        return { exists: () => !!d, data: () => d, metadata: { fromCache: false } };
+      },
+      runTransaction: async (_db, fn) => {
+        const ops = [];
+        const tx = {
+          get: async r => { const d = staleDb.get(r.path); return { exists: () => !!d, data: () => d }; },
+          set: (r, val) => ops.push(['set', r.path, val])
+        };
+        const out = await fn(tx);
+        for (const [, p, val] of ops) staleDb.set(p, { ...val, updatedAt: { toMillis: () => 1_750_000_000_000 } });
+        return out;
+      }
+    },
+    db: {},
+    auth: { currentUser: { uid: 'u1' } }
+  });
+  freshPc.api.setUser({ uid: 'u1' });
+  Object.assign(freshPc.api.P(), { mode: 'b', run: true, tot: 300, left: 300, end: 1_750_000_300_000, st: 1_750_000_000_000, sid: 'fresh-brk' });
+  freshPc.api.getMeta().dirty = true;
+  freshPc.api.getMeta().seq = 0;
+  assert.equal(await freshPc.api.pullTimer(), true);
+  assert.equal(staleDb.get('focus/u1/live/timer').mode, 'b');
+  assert.equal(staleDb.get('focus/u1/live/timer').run, true);
+  assert.equal(staleDb.get('focus/u1/live/timer').seq, 6);
+
+  // SW cache versions, actions toggle, and mobile mini-bar break styling checks
+  const sw = read('sw.js');
+  const fsw = read('focus/focus-sw.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
+  assert.ok(sw.includes('"atomic-focus-v2"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v46'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
+  assert.ok(pomo.includes("pm.classList.toggle('brk',isB)") && pomo.includes("'Nghỉ'") && css.includes('.pomo.brk'));
+  assert.equal(snapshotErrors, 0);
 });
+
 
 
 

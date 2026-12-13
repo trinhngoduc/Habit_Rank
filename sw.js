@@ -1,5 +1,5 @@
 /* Focus & Habit — service worker: chạy offline, tự cập nhật và xử lý thông báo */
-const VERSION = "atomic-focus-v1";
+const VERSION = "atomic-focus-v2";
 const CORE = [
   "./",
   "index.html",
@@ -8,6 +8,7 @@ const CORE = [
   "focus/widget.html",
   "focus/focus.css",
   "focus/focus-core.js",
+  "focus/focus-sound.js",
   "focus/focus-ui.js",
   "focus/focus-pickers.js",
   "focus/focus-views.js",

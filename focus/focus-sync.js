@@ -174,22 +174,26 @@ const shardRef=id=>fb.F.doc(fb.db,'focus',user.uid,'shards',id);
 const timerRef=()=>fb.F.doc(fb.db,'focus',user.uid,'live','timer');
 
 /* ---------- Đồng bộ đồng hồ Pomodoro thời gian thực giữa máy tính & điện thoại ---------- */
-let timerUnsub=null,timerPushChain=Promise.resolve();
+let timerUnsub=null,timerPushChain=Promise.resolve(),timerSyncErrShown='';
 const isTimerSyncEnabled=()=>typeof pc==='function'?pc('syncTimer')!==false:S?.cfg?.syncTimer!==false;
 function resetTimerSyncMetaForUser(uid){
  if(timerSyncMeta.uid===uid)return;
- timerSyncMeta={uid,seq:0,lastDoneSid:'',dirty:false};
+ const keepDirty=!timerSyncMeta.uid&&!!timerSyncMeta.dirty;
+ timerSyncMeta={uid,seq:0,lastDoneSid:'',dirty:keepDirty};
+ timerSyncErrShown='';
  if(typeof saveTimerSyncMeta==='function')saveTimerSyncMeta();
 }
 function computeTimerWritePayload(pState,cfg,taskObj,nextSeq,writerId,nowMs,extra){
  const mode=pState?.mode==='b'?'b':'f';
  const run=!!pState?.run;
  const fallbackTot=Math.max(60,Math.min(10800,(mode==='f'?(Math.round(+cfg?.f||25)):(Math.round(+cfg?.b||5)))*60));
- const tot=Math.max(0,Math.min(10800,Math.round(Number(pState?.tot)||fallbackTot)));
+ const rawTot=Number(pState?.tot);
+ const tot=Math.max(0,Math.min(10800,Math.round(Number.isFinite(rawTot)&&rawTot>0?rawTot:fallbackTot)));
  const remMsRaw=run?(Number(pState?.end||0)-nowMs):(Number.isFinite(Number(pState?.left))?Number(pState.left)*1000:tot*1000);
  const remMs=Math.max(0,Math.min(10800000,Math.round(remMsRaw||0)));
  const leftSec=Math.max(0,Math.min(10800,Math.round(remMs/1000)));
- const end=run?Math.max(0,Math.round(Number(pState?.end)||(nowMs+remMs))):0;
+ const hasEnd=Number.isFinite(Number(pState?.end))&&Number(pState.end)>0;
+ const end=run?Math.max(0,Math.round(hasEnd?Number(pState.end):(nowMs+remMs))):0;
  const st=Number.isFinite(Number(pState?.st))&&Number(pState.st)>0?Math.round(Number(pState.st)):0;
  const rawTitle=taskObj?(typeof lbl==='function'?lbl(taskObj):taskObj.t):(pState?.taskTitle||'');
  return {
@@ -331,6 +335,19 @@ function applyRemoteTimer(rd,opts={}){
  }
  return true;
 }
+function reportTimerSyncError(error,operationType,uid){
+ const info=reportFirestoreError(error,operationType,'focus/'+uid+'/live/timer');
+ const msg=String(error?.code||error?.message||'');
+ const kind=/permission-denied/i.test(msg)?'perm':/unavailable|offline/i.test(msg)?'off':'other';
+ if(kind==='perm'&&timerSyncErrShown!=='perm'&&typeof toast==='function'){
+  timerSyncErrShown='perm';
+  toast('Chưa có quyền đồng bộ đồng hồ (kiểm tra đăng nhập Google / xác minh email)','warn',4800);
+ }else if(kind==='other'&&timerSyncErrShown!==msg&&typeof toast==='function'){
+  timerSyncErrShown=msg;
+  toast('Đồng bộ đồng hồ gặp lỗi tạm thời, thử lại sau','warn',3600);
+ }
+ return info;
+}
 async function pushTimer(extra={}){
  if(!user||!fb||typeof P==='undefined'||!isTimerSyncEnabled())return false;
  const uid=user.uid;
@@ -353,6 +370,7 @@ async function pushTimer(extra={}){
    await fb.F.setDoc(timerRef(),{...payload,updatedAt:fb.F.serverTimestamp()});
   }
   if(!user||user.uid!==uid)return false;
+  timerSyncErrShown='';
   timerSyncMeta.uid=uid;
   timerSyncMeta.seq=nextSeq;
   timerSyncMeta.dirty=false;
@@ -362,7 +380,7 @@ async function pushTimer(extra={}){
  });
  timerPushChain=run;
  try{return await run}
- catch(e){reportFirestoreError(e,'write','focus/'+uid+'/live/timer');return false}
+ catch(e){reportTimerSyncError(e,'write',uid);return false}
 }
 function cloudTimerSave(reason='sync',extra={}){
  if(typeof P==='undefined'||!isTimerSyncEnabled())return;
@@ -377,29 +395,30 @@ async function pullTimer(){
  try{
   const r=typeof fb.F.getDocFromServer==='function'?await fb.F.getDocFromServer(timerRef()):await fb.F.getDoc(timerRef());
   if(!user||user.uid!==uid)return false;
+  timerSyncErrShown='';
   if(!r.exists()){
    if(r.metadata?.fromCache)return false;
    if(timerSyncMeta.dirty||(typeof isDirty==='function'&&isDirty()))await pushTimer({reason:'init'});
    return true;
   }
   const rd=r.data();
-  const rSeq=Number.isFinite(Number(rd?.seq))?Math.round(Number(rd.seq)):0;
   const rSent=typeof rd?.updatedAt?.toMillis==='function'?rd.updatedAt.toMillis():(Number(rd?.sentAt)||0);
-  if(timerSyncMeta.dirty&&typeof isDirty==='function'&&isDirty()&&P.run&&(P.st||0)>rSent+5000&&rSeq<=(timerSyncMeta.seq||0)){
+  if(timerSyncMeta.dirty&&typeof isDirty==='function'&&isDirty()&&P.run&&(P.st||0)>rSent+2000){
    await pushTimer({reason:'resume'});
    return true;
   }
   applyRemoteTimer(rd,{fromLive:false});
   return true;
- }catch(e){reportFirestoreError(e,'get','focus/'+uid+'/live/timer');return false}
+ }catch(e){reportTimerSyncError(e,'get',uid);return false}
 }
 function listenTimer(){
  if(timerUnsub||!fb||!user||!isTimerSyncEnabled())return;
  const uid=user.uid;
  timerUnsub=fb.F.onSnapshot(timerRef(),snap=>{
   if(snap.metadata.hasPendingWrites||snap.metadata.fromCache||!snap.exists()||user?.uid!==uid||!isTimerSyncEnabled())return;
+  timerSyncErrShown='';
   applyRemoteTimer(snap.data(),{fromLive:true});
- },err=>{reportFirestoreError(err,'get','focus/'+uid+'/live/timer')});
+ },err=>{timerUnsub=null;reportTimerSyncError(err,'get',uid)});
 }
 function unlistenTimer(){if(timerUnsub){timerUnsub();timerUnsub=null}}
 function reportFirestoreError(error,operationType,path){
@@ -426,6 +445,10 @@ function applyRemoteData(d,remoteRev,msg='Đã đồng bộ'){
  else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
  syncMeta={uid:user?.uid||null,rev:remoteRev,dirty:false};saveSyncMeta();
  render('bg');remind();status(msg,'cloudCheck');
+ if(user&&fb){
+  if(isTimerSyncEnabled()){listenTimer();void pullTimer()}
+  else unlistenTimer();
+ }
 }
 async function hydrateRemoteDoc(rd,localState){
  const core=JSON.parse(rd.json);
@@ -710,7 +733,7 @@ function cloudInit(){
     if(u){
      resetTimerSyncMetaForUser(u.uid);
      pull().then(ok=>{if(ok)listen()});
-     if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()});
+     if(isTimerSyncEnabled()){listenTimer();void pullTimer()}
     }
     if(typeof renderPomo==='function')renderPomo();
    });
@@ -827,10 +850,10 @@ function tickClock(){const n=new Date(),m=n.getHours()*60+n.getMinutes();$$('.tl
 setInterval(tickClock,15000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(saveT&&syncReady&&user&&syncMeta.dirty)void push();if(timerSyncMeta.dirty&&user&&fb&&isTimerSyncEnabled())void pushTimer({reason:'flush'})}
- else{tickClock();if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()})}if(S.gs)gSync(true)}
+ else{tickClock();if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled()){listenTimer();void pullTimer()}}if(S.gs)gSync(true)}
 });
 addEventListener('pagehide',()=>{if(saveT&&syncReady&&user&&syncMeta.dirty)void push();if(timerSyncMeta.dirty&&user&&fb&&isTimerSyncEnabled())void pushTimer({reason:'flush'})});
-addEventListener('online',()=>{if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled())void pullTimer().then(ok=>{if(ok)listenTimer()})}if(S.gs)gSync(true)});
+addEventListener('online',()=>{if(user&&fb){void pull().then(ok=>{if(ok)listen()});if(isTimerSyncEnabled()){listenTimer();void pullTimer()}}if(S.gs)gSync(true)});
 
 /* Cài đặt như một ứng dụng (PWA) */
 let dip=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,

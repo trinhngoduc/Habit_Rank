@@ -201,8 +201,8 @@ const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pO
   </div>
  </div>`};
 
-function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||'');$('#pomo').classList.toggle('idle',!isDirty());
- $('#pomo').innerHTML=`<div class="pm-mini" data-a="pmtap"><span class="pmt"></span><span class="nm">${tNm?esc(tNm):'Chưa chọn việc'}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();
+function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||''),isB=P.mode==='b',pm=$('#pomo');if(pm){pm.classList.toggle('idle',!isDirty());pm.classList.toggle('brk',isB);
+ pm.innerHTML=`<div class="pm-mini" data-a="pmtap"><span class="pmt"></span><span class="nm">${isB?('Nghỉ'+(tNm?' · '+esc(tNm):'')):(tNm?esc(tNm):'Chưa chọn việc')}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();}
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
  const pmv=$('#v .pm-view');if(pmv)pmv.innerHTML=pmFull(true);
  $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});

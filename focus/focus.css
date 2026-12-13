@@ -1813,10 +1813,17 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   box-shadow: var(--sh-md);
 }
 .pomo.idle:not(.open) { display: none; }
+.pomo.brk {
+  --pri: var(--ok);
+  --pri-2: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line-2));
+  background: color-mix(in srgb, var(--ok) 9%, var(--elev));
+}
 body.vp .pomo:not(.open) { display: none; }
 
 .pm-mini { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
 .pm-mini .pmt { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--pri); }
+.pomo.brk .pm-mini .pmt { color: var(--ok); }
 .pm-mini .nm { flex: 1; color: var(--ink-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
 .pm-mini .pp {
   background: linear-gradient(135deg, var(--pri), var(--pri-2));
