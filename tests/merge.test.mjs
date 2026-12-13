@@ -1524,7 +1524,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
       Math, JSON, Set, Map, Array, Object, Number, String, Promise
     };
     ctx.window = ctx;
-    const vmCtx = vm.createContext(ctx);
+    const dialogs = [];
+    const vmCtx = vm.createContext({ ...ctx, uiDialog: async opts => { dialogs.push(opts); return null; } });
     vm.runInContext(core, vmCtx);
     vm.runInContext(sound, vmCtx);
     vm.runInContext(pomo, vmCtx);
@@ -1538,6 +1539,9 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
         S: () => S,
         P: () => P,
         getMeta: () => timerSyncMeta,
+        getSyncMeta: () => syncMeta,
+        setSyncMeta: v => { syncMeta = v; },
+        setReady: v => { syncReady = v; },
         setFb: v => { fb = v; },
         setUser: v => { user = v; },
         computeTimerWritePayload,
@@ -1545,16 +1549,21 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
         applyRemoteTimer,
         pushTimer,
         pullTimer,
+        listenTimer,
+        pull,
+        push,
+        listen,
         pStart,
         pPause,
         pEnd,
         logS,
         hasFocusData,
+        syncComparable,
         norm,
         left
       };
     `, vmCtx);
-    return { vmCtx, api: vmCtx.__api, notifications, rings: vmCtx.__rings, toasts, setClock: n => { nowClock = n; } };
+    return { vmCtx, api: vmCtx.__api, notifications, rings: vmCtx.__rings, toasts, dialogs, setClock: n => { nowClock = n; } };
   };
 
   const pc = makeDevice('pc-device');
@@ -1787,11 +1796,120 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v2"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v46'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v3"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v47'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(pomo.includes("pm.classList.toggle('brk',isB)") && pomo.includes("'Nghỉ'") && css.includes('.pomo.brk'));
   assert.equal(snapshotErrors, 0);
+
+  // norm() strips _liveTimer cleanly without polluting S or syncComparable
+  const cleanEmpty = pc.api.norm({ tasks: [], _liveTimer: { seq: 9, mode: 'b', run: true } });
+  assert.equal('_liveTimer' in cleanEmpty, false);
+  assert.equal(pc.api.hasFocusData(cleanEmpty), false);
+  assert.equal(pc.api.syncComparable(cleanEmpty), pc.api.syncComparable(pc.api.norm({})));
+
+  // Subcollection permission-denied (/live/timer & /shards/*) falls back seamlessly to focus/{uid}._liveTimer with 0 toasts & 0 false conflicts
+  const fbDocStore = new Map([
+    ['focus/u2', {
+      json: JSON.stringify(pc.api.norm({ tasks: [{ id: 't1', t: 'Đọc sách', l: 'inbox', p: 1 }], upd: 1_750_000_000_000 })),
+      upd: 1_750_000_000_000,
+      rev: 5,
+      writer: 'init-device'
+    }]
+  ]);
+  const docWatchers = new Set();
+  const makeRestrictedFb = () => ({
+    F: {
+      doc: (_db, ...segs) => ({ path: segs.join('/') }),
+      collection: (_db, ...segs) => ({ path: segs.join('/') }),
+      serverTimestamp: () => 'SERVER_TS',
+      getDocFromServer: async r => {
+        if (r.path.includes('/live/') || r.path.includes('/shards/')) {
+          throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+        }
+        const d = fbDocStore.get(r.path);
+        return { exists: () => !!d, data: () => d, metadata: { fromCache: false } };
+      },
+      onSnapshot: (r, onNext, onErr) => {
+        if (r.path.includes('/live/')) {
+          queueMicrotask(() => onErr?.(Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })));
+          return () => {};
+        }
+        docWatchers.add(onNext);
+        return () => docWatchers.delete(onNext);
+      },
+      runTransaction: async (_db, fn) => {
+        const ops = [];
+        const tx = {
+          get: async r => {
+            const d = fbDocStore.get(r.path);
+            return { exists: () => !!d, data: () => d };
+          },
+          set: (r, val) => ops.push(['set', r.path, val]),
+          delete: r => ops.push(['del', r.path])
+        };
+        const out = await fn(tx);
+        for (const [op, p, val] of ops) {
+          if (p.includes('/live/') || p.includes('/shards/')) {
+            throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+          }
+          if (op === 'set') {
+            fbDocStore.set(p, val);
+            if (p === 'focus/u2') {
+              const snap = { exists: () => true, data: () => val, metadata: { hasPendingWrites: false, fromCache: false } };
+              for (const cb of docWatchers) await cb(snap);
+            }
+          }
+        }
+        return out;
+      }
+    },
+    db: {},
+    auth: { currentUser: { uid: 'u2' } }
+  });
+
+  const restrictedPc = makeDevice('pc-restricted');
+  const restrictedPhone = makeDevice('phone-restricted');
+  restrictedPc.setClock(1_750_000_000_000);
+  restrictedPhone.setClock(1_750_000_005_000);
+  restrictedPc.api.setFb(makeRestrictedFb());
+  restrictedPc.api.setUser({ uid: 'u2' });
+  restrictedPhone.api.setFb(makeRestrictedFb());
+  restrictedPhone.api.setUser({ uid: 'u2' });
+
+  assert.equal(await restrictedPc.api.pull(), true);
+  restrictedPc.api.listen();
+  assert.equal(await restrictedPhone.api.pull(), true);
+  restrictedPhone.api.listen();
+  restrictedPhone.api.listenTimer();
+  assert.equal(await restrictedPhone.api.pullTimer(), true);
+  await new Promise(r => setTimeout(r, 0));
+
+  // Phone edits a local task (dirty = true, matching lastRemoteDataSig before PC pushes break timer)
+  restrictedPhone.api.S().tasks.push({ id: 't2', t: 'Việc mới trên điện thoại', l: 'inbox', p: 0, due: '', done: false });
+  restrictedPhone.api.getSyncMeta().dirty = true;
+
+  // PC starts a 5-min break -> live/timer denies -> falls back cleanly to focus/u2._liveTimer -> Phone receives live break with 0 toasts & 0 conflict dialogs
+  Object.assign(restrictedPc.api.P(), { mode: 'b', tid: 't1', tot: 300, left: 300, run: false, sid: '' });
+  restrictedPc.api.pStart({ reason: 'start' });
+  assert.equal(await restrictedPc.api.pushTimer({ reason: 'start' }), true);
+  await new Promise(r => setTimeout(r, 0));
+
+  assert.equal(restrictedPc.toasts.filter(([, t]) => t === 'warn' || t === 'err').length, 0);
+  assert.equal(restrictedPhone.toasts.filter(([, t]) => t === 'warn' || t === 'err').length, 0);
+  assert.ok(restrictedPhone.toasts.some(([m, t]) => t === 'info' && m.includes('giờ nghỉ')));
+  assert.equal(restrictedPhone.dialogs.length, 0, 'Timer-only update inside focus/{uid} must not pop conflict dialog on dirty device');
+  assert.equal(restrictedPhone.api.P().mode, 'b');
+  assert.equal(restrictedPhone.api.P().run, true);
+  assert.equal(restrictedPhone.api.P().taskTitle, 'Đọc sách');
+
+  // Phone pushes its local task edit even if its syncMeta.rev lagged behind timer-only rev bump -> retries cleanly & preserves _liveTimer!
+  restrictedPhone.api.getSyncMeta().rev = 5;
+  assert.equal(await restrictedPhone.api.push(), true);
+  assert.equal(restrictedPhone.dialogs.length, 0, 'push() encountering timer-only rev bump must not pop false conflict dialog');
+  const storedAfterPush = JSON.parse(fbDocStore.get('focus/u2').json);
+  assert.ok(storedAfterPush._liveTimer && storedAfterPush._liveTimer.mode === 'b' && storedAfterPush._liveTimer.run === true, '_liveTimer must survive subsequent push() writes');
+  assert.ok(storedAfterPush.tasks.some(t => t.id === 't2'));
 });
 
 

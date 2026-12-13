@@ -117,7 +117,7 @@ const normQ12=q=>{
  const cur=cs.some(c=>c.id===raw.cur)?raw.cur:cs[0].id;
  return {cur,cycles:cs};
 };
-const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};if(typeof normSoundCfg==='function')base.cfg=normSoundCfg(base.cfg);base.q12=normQ12(base.q12);return base};
+const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};delete base._liveTimer;if(typeof normSoundCfg==='function')base.cfg=normSoundCfg(base.cfg);base.q12=normQ12(base.q12);return base};
 const safeStorageSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){console.warn('localStorage write failed:',e);return false}};
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
 const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return{uid:typeof r?.uid==='string'?r.uid:null,rev:Number.isFinite(r?.rev)?r.rev:0,dirty:!!r?.dirty}}catch{return{uid:null,rev:0,dirty:false}}};
