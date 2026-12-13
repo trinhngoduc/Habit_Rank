@@ -459,14 +459,56 @@ test('Mobile web floating clock is time-only and FocusAndroid bridge syncs timer
   await ctxAndroid.__out.pipToggle();
   assert.equal(ctxAndroid.__out.pipIsOn(), false);
   assert.ok(calls.includes('close'));
+
+  // 3. Updated Android APK bridge with updateTimerState + Live Alerts commands
+  const stateCalls = [];
+  let pausedCalled = 0;
+  let startedCalled = 0;
+  let skippedCalled = 0;
+  const ctxLive = {
+    ...ctxMobile,
+    left: () => 295,
+    P: { mode: 'b', run: true, left: 295, tot: 300, tid: 't1', taskTitle: 'Đọc sách' },
+    pPause: () => { pausedCalled++; ctxLive.P.run = false; },
+    pStart: () => { startedCalled++; },
+    pSkip: () => { skippedCalled++; },
+    document: createMockDoc(),
+    window: {
+      innerWidth: 390,
+      innerHeight: 844,
+      addEventListener: () => {},
+      matchMedia: () => ({ matches: true }),
+      FocusAndroid: {
+        isAndroid: true,
+        isFloatingTimerOpen: () => false,
+        updateTimerState: (l, r, b, d, t, lv) => stateCalls.push([l, r, b, d, t, lv])
+      }
+    }
+  };
+  ctxLive.S.cfg.liveAlert = true;
+  ctxLive.task = id => (id === 't1' ? { id: 't1', t: 'Đọc sách', l: 'inbox', p: 0 } : null);
+  ctxLive.lbl = t => t.t;
+  ctxLive.$ = sel => ctxLive.document.querySelector(sel);
+  vm.runInNewContext(`${floatJs}\n;this.__out = { pipRender, pipTick };`, ctxLive);
+  ctxLive.__out.pipRender();
+  assert.equal(stateCalls.length, 1);
+  assert.deepEqual(stateCalls[0], [295, true, true, true, 'Đọc sách', true]);
+  ctxLive.__out.pipTick();
+  assert.equal(stateCalls.length, 1, '1s tick must not spam updateTimerState');
+  ctxLive.window.__focusAndroidCommand('togglePomo');
+  assert.equal(pausedCalled, 1);
+  ctxLive.window.__focusAndroidCommand('skipBreak');
+  assert.equal(skippedCalled, 1);
 });
 
-test('Android APK project contains manifest, bridge, minimal overlay service, and Gradle config', () => {
+test('Android APK project contains manifest, Live Alerts service, bridge, minimal overlay service, and Gradle config', () => {
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   assert.ok(manifest.includes('SYSTEM_ALERT_WINDOW'));
+  assert.ok(manifest.includes('POST_PROMOTED_NOTIFICATIONS'));
   assert.ok(manifest.includes('FOREGROUND_SERVICE_SPECIAL_USE'));
   assert.ok(manifest.includes('android:scheme="focusapp"'));
   assert.ok(manifest.includes('.FloatingTimerService'));
+  assert.ok(manifest.includes('.LiveTimerService'));
 
   const gradle = read('android/app/build.gradle.kts');
   assert.ok(gradle.includes('applicationId = "com.focus.app"'));
@@ -475,9 +517,18 @@ test('Android APK project contains manifest, bridge, minimal overlay service, an
   const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
   assert.ok(mainKt.includes('__FocusAndroidNative'));
   assert.ok(mainKt.includes('Settings.ACTION_MANAGE_OVERLAY_PERMISSION'));
+  assert.ok(mainKt.includes('updateTimerState') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
+
+  const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
+  assert.ok(liveKt.includes('setUsesChronometer(true)') && liveKt.includes('setChronometerCountDown(true)'));
+  assert.ok(liveKt.includes('setRequestPromotedOngoing') && liveKt.includes('android.requestPromotedOngoing'));
+  assert.ok(liveKt.includes('applyAndroid16LiveUpdateFlags(builder, extras, null)'), 'Running timer must omit shortCriticalText so live chronometer shows in OPPO Live Alerts');
+  assert.equal(liveKt.includes('setColorized(true)'), false, 'Live Alerts notifications must not use setColorized(true)');
+  assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');
 
   const svcKt = read('android/app/src/main/java/com/focus/app/FloatingTimerService.kt');
   assert.ok(svcKt.includes('TYPE_APPLICATION_OVERLAY'));
+  assert.ok(svcKt.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES'));
   assert.ok(svcKt.includes('floating_timer'));
 
   const overlayXml = read('android/app/src/main/res/layout/floating_timer.xml');
@@ -1791,14 +1842,17 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   assert.equal(staleDb.get('focus/u1/live/timer').run, true);
   assert.equal(staleDb.get('focus/u1/live/timer').seq, 6);
 
-  // SW cache versions, actions toggle, and mobile mini-bar break styling checks
+  // SW cache versions, actions toggle, Live Alerts settings, and mobile mini-bar break styling checks
   const sw = read('sw.js');
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v3"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v47'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v4"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v48'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
+  assert.ok(actions.includes("swH('liveAlert'") && actions.includes('androidlivecfg'));
+  assert.equal(pc.api.norm({}).cfg.liveAlert, true);
+  assert.equal(pc.api.hasFocusData(pc.api.norm({})), false);
   assert.ok(pomo.includes("pm.classList.toggle('brk',isB)") && pomo.includes("'Nghỉ'") && css.includes('.pomo.brk'));
   assert.equal(snapshotErrors, 0);
 

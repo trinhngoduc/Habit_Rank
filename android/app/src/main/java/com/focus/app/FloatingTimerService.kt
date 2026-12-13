@@ -230,8 +230,11 @@ class FloatingTimerService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             x = max(0, min(dm.widthPixels - dp(76), savedX))
-            y = max(dp(12), min(dm.heightPixels - dp(40), savedY))
+            y = max(0, min(dm.heightPixels - dp(40), savedY))
         }
 
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
@@ -258,7 +261,7 @@ class FloatingTimerService : Service() {
                     cachedH = if (v.height > 0) v.height else dp(28)
                     val curDm = resources.displayMetrics
                     maxX = max(dp(4), curDm.widthPixels - cachedW - dp(4))
-                    maxY = max(dp(12), curDm.heightPixels - cachedH - dp(8))
+                    maxY = max(0, curDm.heightPixels - cachedH - dp(8))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -269,7 +272,7 @@ class FloatingTimerService : Service() {
                     }
                     if (moved) {
                         params.x = max(dp(4), min(maxX, (startX + dx).toInt()))
-                        params.y = max(dp(12), min(maxY, (startY + dy).toInt()))
+                        params.y = max(0, min(maxY, (startY + dy).toInt()))
                         if (!pendingFrameUpdate) {
                             pendingFrameUpdate = true
                             choreographer.postFrameCallback(frameCallback)

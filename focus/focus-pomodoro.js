@@ -2,7 +2,7 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={minrec:5,recp:true,ab:false,af:false,afloat:false,syncTimer:true,snd:true,sndFocus:true,sndBreak:true,vib:true,tkf:false,tkb:false,vol:60},pc=k=>S.cfg[k]??(typeof SOUND_CFG_DEF!=='undefined'?SOUND_CFG_DEF[k]:undefined)??PD[k];
+const PD={minrec:5,recp:true,ab:false,af:false,afloat:false,liveAlert:true,syncTimer:true,snd:true,sndFocus:true,sndBreak:true,vib:true,tkf:false,tkb:false,vol:60},pc=k=>S.cfg[k]??(typeof SOUND_CFG_DEF!=='undefined'?SOUND_CFG_DEF[k]:undefined)??PD[k];
 if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
 const defBrk=f=>f>=45?10:Math.max(1,Math.min(60,Math.round(f/5)));
 function getPresets(){

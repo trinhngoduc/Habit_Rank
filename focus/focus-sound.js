@@ -60,7 +60,8 @@ var SOUND_CFG_DEF = {
   ambientBreak: 'tick',
   ambientVol: 35,
   ambientAuto: false,
-  syncTimer: true
+  syncTimer: true,
+  liveAlert: true
 };
 
 var SOUND_PACK_IDS = new Set(SOUND_PACKS.map(x => x.id));
@@ -105,6 +106,7 @@ function normSoundCfg(raw) {
   src.ambient = AMBIENT_MODE_IDS.has(src.ambient) ? src.ambient : SOUND_CFG_DEF.ambient;
   src.ambientBreak = AMBIENT_BREAK_IDS.has(src.ambientBreak) ? src.ambientBreak : SOUND_CFG_DEF.ambientBreak;
   src.syncTimer = src.syncTimer !== undefined ? !!src.syncTimer : SOUND_CFG_DEF.syncTimer;
+  src.liveAlert = src.liveAlert !== undefined ? !!src.liveAlert : SOUND_CFG_DEF.liveAlert;
   return src;
 }
 

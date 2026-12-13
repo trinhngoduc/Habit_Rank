@@ -35,6 +35,8 @@ gradle assembleDebug
 
 ## 3. Lưu ý trên điện thoại OPPO (ColorOS)
 
-- **Bật đồng hồ nổi ngoài màn hình:** Lần đầu bấm icon đồng hồ nổi ở tab *Tập trung* (hoặc bật *Tự động bật đồng hồ nổi khi chạy*), điện thoại sẽ mở màn hình cấp quyền → bật **"Hiển thị trên các ứng dụng khác"** cho **Focus**.
+- **Thanh Live Alerts trên OPPO (thay đồng hồ nổi):**
+  - **ColorOS 16 (Android 16+):** Ứng dụng hỗ trợ chuẩn `POST_PROMOTED_NOTIFICATIONS` / `Live Updates` của Android 16 nên có thể hiện đếm ngược trực tiếp trên thanh đen **Live Alerts** ở viền camera như app Đồng hồ. Vào *Cài đặt Pomodoro → Tự động → Mở cài đặt* (hoặc *Cài đặt máy → Thông báo & thanh trạng thái → Live Alerts*) và bật cho **Focus**.
+  - **ColorOS 14 / 15:** OPPO giới hạn thanh đen Live Alerts hệ thống cho ứng dụng hệ thống và đối tác riêng, nên Focus sẽ hiện thẻ đếm ngược trực tiếp trên **màn hình khóa & thanh thông báo** (kèm nút Tạm dừng / Bỏ qua), hoặc bạn có thể bật **Đồng hồ nổi** và kéo gọn lên sát mép trên màn hình.
+- **Bật đồng hồ nổi ngoài màn hình (tùy chọn):** Lần đầu bấm icon đồng hồ nổi ở tab *Tập trung* (hoặc bật *Tự động bật đồng hồ nổi khi chạy*), điện thoại sẽ mở màn hình cấp quyền → bật **"Hiển thị trên các ứng dụng khác"** cho **Focus**.
 - **Giữ đồng hồ chạy ổn định khi ẩn app:** Trong *Cài đặt ứng dụng → Focus → Mức sử dụng pin*, nên chọn **"Cho phép hoạt động nền"** để ColorOS không tắt dịch vụ đếm giờ khi bạn chuyển sang app khác.
-- Chạm vào viên đồng hồ nổi để mở lại app, hoặc kéo để di chuyển tới góc bất kỳ.

@@ -78,11 +78,15 @@ function desktopSync(force=false){
  _lastDesktopSig=sig;
  window.FocusDesktop.sendTimerState?.(payload);
 }
-let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidSyncMs=0;
+let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidSyncMs=0,_lastAndroidDirty=null,_lastAndroidTitle=null,_lastAndroidLive=null;
 function androidSync(force=false){
  if(!isAndroid())return;
  const lft=left(),run=!!P.run,brk=P.mode==='b',now=Date.now();
- const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk;
+ const dirty=typeof isDirty==='function'?!!isDirty():run;
+ const curT=typeof task==='function'?task(P.tid):null;
+ const title=curT?(typeof lbl==='function'?lbl(curT):curT.t):(P.taskTitle||'');
+ const liveOn=typeof pc==='function'?pc('liveAlert')!==false:(S?.cfg?.liveAlert!==false);
+ const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk||dirty!==_lastAndroidDirty||title!==_lastAndroidTitle||liveOn!==_lastAndroidLive;
  const pausedChanged=!run&&lft!==_lastAndroidLeft;
  let drifted=false;
  if(run&&_lastAndroidLeft!==null){
@@ -90,9 +94,13 @@ function androidSync(force=false){
   if(Math.abs(est-lft)>=2||(now-_lastAndroidSyncMs)>=30000)drifted=true;
  }
  if(!force&&!stateChanged&&!pausedChanged&&!drifted&&_lastAndroidLeft!==null)return;
- _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidSyncMs=now;
+ _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;
  _lastAndroidSig=`${lft}|${run?1:0}|${brk?1:0}`;
- window.FocusAndroid.updateTimer?.(lft,run,brk);
+ if(typeof window.FocusAndroid.updateTimerState==='function'){
+  window.FocusAndroid.updateTimerState(lft,run,brk,dirty,title,liveOn);
+ }else{
+  window.FocusAndroid.updateTimer?.(lft,run,brk);
+ }
 }
 function mobFloatPosClamp(x,y,w,h,vw,vh){
  const maxX=Math.max(8,(vw||390)-(w||74)-8),maxY=Math.max(8,(vh||844)-(h||28)-8);
@@ -227,7 +235,11 @@ if(isDesktop()){
 }
 if(isAndroid()){
  window.__focusAndroidOverlayState=isOpen=>{AW=!!isOpen;renderPomo()};
- window.__focusAndroidCommand=cmd=>{if(cmd==='openPomo'&&typeof A?.go==='function')A.go('pomo')};
+ window.__focusAndroidCommand=cmd=>{
+  if(cmd==='openPomo'&&typeof A?.go==='function')A.go('pomo');
+  else if(cmd==='togglePomo'){if(P.run)pPause();else pStart()}
+  else if(cmd==='skipBreak'&&P.mode==='b')pSkip();
+ };
  try{AW=!!window.FocusAndroid.isFloatingTimerOpen?.()}catch(_){}
  setTimeout(()=>androidSync(true),0);
 }

@@ -40,15 +40,22 @@ class MainActivity : AppCompatActivity() {
     private var lastLeftSec: Int = 25 * 60
     private var lastRunning: Boolean = false
     private var lastBreak: Boolean = false
+    private var lastDirty: Boolean = false
+    private var lastTaskTitle: String = ""
+    private var liveAlertsEnabled: Boolean = true
     private var pendingOverlayOpen: Boolean = false
+    private var askedNotifForLive: Boolean = false
     private var pendingAuthNonce: String? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
+    ) { granted ->
         if (pendingOverlayOpen && canDrawOverlays()) {
             pendingOverlayOpen = false
             startOverlayService()
+        }
+        if (granted && liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))) {
+            syncLiveTimerService()
         }
     }
 
@@ -57,6 +64,23 @@ class MainActivity : AppCompatActivity() {
             if (intent?.action == FloatingTimerService.ACTION_STATE_CHANGED) {
                 val isOpen = intent.getBooleanExtra(FloatingTimerService.EXTRA_IS_OPEN, false)
                 notifyJsOverlayState(isOpen)
+            }
+        }
+    }
+
+    private val timerCommandReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == LiveTimerService.ACTION_TIMER_COMMAND) {
+                val cmd = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
+                if (cmd.isNotEmpty()) {
+                    val quoted = JSONObject.quote(cmd)
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.__focusAndroidCommand && window.__focusAndroidCommand($quoted);",
+                            null
+                        )
+                    }
+                }
             }
         }
     }
@@ -88,6 +112,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        liveAlertsEnabled = getSharedPreferences("focus_prefs", MODE_PRIVATE)
+            .getBoolean("live_alerts_enabled", true)
+
         configureWebView()
         TimerAlertReceiver.ensureAlertChannel(this)
 
@@ -95,6 +122,12 @@ class MainActivity : AppCompatActivity() {
             this,
             overlayStateReceiver,
             IntentFilter(FloatingTimerService.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        ContextCompat.registerReceiver(
+            this,
+            timerCommandReceiver,
+            IntentFilter(LiveTimerService.ACTION_TIMER_COMMAND),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
@@ -144,6 +177,10 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         try {
             unregisterReceiver(overlayStateReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
+        try {
+            unregisterReceiver(timerCommandReceiver)
         } catch (_: IllegalArgumentException) {
         }
         super.onDestroy()
@@ -259,6 +296,11 @@ class MainActivity : AppCompatActivity() {
                 closeFloatingTimer: function(){ return !!n.closeFloatingTimer(); },
                 isFloatingTimerOpen: function(){ return !!n.isFloatingTimerOpen(); },
                 updateTimer: function(l, r, b){ n.updateTimer(Number(l)||0, !!r, !!b); },
+                updateTimerState: function(l, r, b, dirty, taskTitle, liveAlert){ n.updateTimerState(Number(l)||0, !!r, !!b, !!dirty, String(taskTitle||''), liveAlert !== false); },
+                isLiveAlertsEnabled: function(){ return !!n.isLiveAlertsEnabled(); },
+                setLiveAlertsEnabled: function(v){ return !!n.setLiveAlertsEnabled(!!v); },
+                getLiveAlertsCapability: function(){ return String(n.getLiveAlertsCapability()||'notif_only'); },
+                openLiveAlertsSettings: function(){ return !!n.openLiveAlertsSettings(); },
                 signInWithGoogle: function(nonce){ return !!n.signInWithGoogle(String(nonce||'')); },
                 getAppVersion: function(){ return String(n.getAppVersion()||''); }
               };
@@ -380,6 +422,61 @@ class MainActivity : AppCompatActivity() {
         notifyJsOverlayState(false)
     }
 
+    private fun syncLiveTimerService() {
+        val shouldShow = liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))
+        if (shouldShow) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted && lastRunning && !askedNotifForLive) {
+                    askedNotifForLive = true
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            val intent = Intent(this, LiveTimerService::class.java).apply {
+                action = LiveTimerService.ACTION_START_OR_UPDATE
+                putExtra(LiveTimerService.EXTRA_LEFT_SEC, lastLeftSec)
+                putExtra(LiveTimerService.EXTRA_RUNNING, lastRunning)
+                putExtra(LiveTimerService.EXTRA_BREAK, lastBreak)
+                putExtra(LiveTimerService.EXTRA_TASK_TITLE, lastTaskTitle)
+            }
+            ContextCompat.startForegroundService(this, intent)
+        } else if (LiveTimerService.isActive) {
+            val intent = Intent(this, LiveTimerService::class.java).apply {
+                action = LiveTimerService.ACTION_STOP
+            }
+            startService(intent)
+        }
+    }
+
+    private fun openAppLiveAlertsSettings(): Boolean {
+        if (Build.VERSION.SDK_INT >= 36) {
+            try {
+                val intent = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+                startActivity(intent)
+                return true
+            } catch (_: Exception) {
+            }
+        }
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun loadOfflineFallback(failedUrl: String) {
         val retryTarget = JSONObject.quote(BuildConfig.FOCUS_URL)
         val escapedUrl = failedUrl
@@ -431,23 +528,77 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun updateTimer(leftSec: Int, running: Boolean, isBreak: Boolean) {
+            updateTimerState(leftSec, running, isBreak, running, lastTaskTitle, liveAlertsEnabled)
+        }
+
+        @JavascriptInterface
+        fun updateTimerState(
+            leftSec: Int,
+            running: Boolean,
+            isBreak: Boolean,
+            dirty: Boolean,
+            taskTitle: String,
+            liveEnabled: Boolean
+        ) {
             lastLeftSec = leftSec.coerceAtLeast(0)
             lastRunning = running
             lastBreak = isBreak
+            lastDirty = dirty
+            lastTaskTitle = taskTitle.trim().take(120)
+            if (liveAlertsEnabled != liveEnabled) {
+                liveAlertsEnabled = liveEnabled
+                getSharedPreferences("focus_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("live_alerts_enabled", liveEnabled)
+                    .apply()
+            }
             if (lastRunning && lastLeftSec > 0) {
                 TimerAlertReceiver.cancelAlertNotification(this@MainActivity)
                 TimerAlertReceiver.schedule(this@MainActivity, lastLeftSec, lastBreak)
             } else {
                 TimerAlertReceiver.cancel(this@MainActivity)
             }
-            if (!FloatingTimerService.isOverlayActive) return
-            val intent = Intent(this@MainActivity, FloatingTimerService::class.java).apply {
-                action = FloatingTimerService.ACTION_START_OR_UPDATE
-                putExtra(FloatingTimerService.EXTRA_LEFT_SEC, lastLeftSec)
-                putExtra(FloatingTimerService.EXTRA_RUNNING, lastRunning)
-                putExtra(FloatingTimerService.EXTRA_BREAK, lastBreak)
+            runOnUiThread {
+                if (FloatingTimerService.isOverlayActive) {
+                    val intent = Intent(this@MainActivity, FloatingTimerService::class.java).apply {
+                        action = FloatingTimerService.ACTION_START_OR_UPDATE
+                        putExtra(FloatingTimerService.EXTRA_LEFT_SEC, lastLeftSec)
+                        putExtra(FloatingTimerService.EXTRA_RUNNING, lastRunning)
+                        putExtra(FloatingTimerService.EXTRA_BREAK, lastBreak)
+                    }
+                    startService(intent)
+                }
+                syncLiveTimerService()
             }
-            startService(intent)
+        }
+
+        @JavascriptInterface
+        fun isLiveAlertsEnabled(): Boolean = liveAlertsEnabled
+
+        @JavascriptInterface
+        fun setLiveAlertsEnabled(enabled: Boolean): Boolean {
+            liveAlertsEnabled = enabled
+            getSharedPreferences("focus_prefs", MODE_PRIVATE)
+                .edit()
+                .putBoolean("live_alerts_enabled", enabled)
+                .apply()
+            runOnUiThread { syncLiveTimerService() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun getLiveAlertsCapability(): String {
+            return LiveTimerService.getLiveAlertsCapability(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun openLiveAlertsSettings(): Boolean {
+            return try {
+                runOnUiThread { openAppLiveAlertsSettings() }
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
 
         @JavascriptInterface
