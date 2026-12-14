@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var lastDirty: Boolean = false
     private var lastTaskTitle: String = ""
     private var liveAlertsEnabled: Boolean = true
+    private var liveAlertShowSec: Boolean = true
     private var askedNotifForLive: Boolean = false
     private var pendingAuthNonce: String? = null
 
@@ -104,8 +105,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        liveAlertsEnabled = getSharedPreferences("focus_prefs", MODE_PRIVATE)
-            .getBoolean("live_alerts_enabled", true)
+        val prefs = getSharedPreferences("focus_prefs", MODE_PRIVATE)
+        liveAlertsEnabled = prefs.getBoolean("live_alerts_enabled", true)
+        liveAlertShowSec = prefs.getBoolean("live_alert_sec", true)
 
         configureWebView()
         TimerAlertReceiver.ensureAlertChannel(this)
@@ -281,6 +283,8 @@ class MainActivity : AppCompatActivity() {
                 updateLiveTimer: function(l, tot, r, b, dirty, taskTitle, liveAlert){ n.updateLiveTimer(Number(l)||0, Number(tot)||0, !!r, !!b, !!dirty, String(taskTitle||''), liveAlert !== false); },
                 isLiveAlertsEnabled: function(){ return !!n.isLiveAlertsEnabled(); },
                 setLiveAlertsEnabled: function(v){ return !!n.setLiveAlertsEnabled(!!v); },
+                isLiveAlertShowSeconds: function(){ return !!n.isLiveAlertShowSeconds(); },
+                setLiveAlertShowSeconds: function(v){ return !!n.setLiveAlertShowSeconds(!!v); },
                 getLiveAlertsCapability: function(){ return String(n.getLiveAlertsCapability()||'notif_only'); },
                 openLiveAlertsSettings: function(){ return !!n.openLiveAlertsSettings(); },
                 signInWithGoogle: function(nonce){ return !!n.signInWithGoogle(String(nonce||'')); },
@@ -362,6 +366,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(LiveTimerService.EXTRA_TOTAL_SEC, max(lastTotalSec, lastLeftSec))
                 putExtra(LiveTimerService.EXTRA_RUNNING, lastRunning)
                 putExtra(LiveTimerService.EXTRA_BREAK, lastBreak)
+                putExtra(LiveTimerService.EXTRA_SHOW_SECONDS, liveAlertShowSec)
                 putExtra(LiveTimerService.EXTRA_TASK_TITLE, lastTaskTitle)
             }
             ContextCompat.startForegroundService(this, intent)
@@ -486,6 +491,20 @@ class MainActivity : AppCompatActivity() {
             getSharedPreferences("focus_prefs", MODE_PRIVATE)
                 .edit()
                 .putBoolean("live_alerts_enabled", enabled)
+                .apply()
+            runOnUiThread { syncLiveTimerService() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun isLiveAlertShowSeconds(): Boolean = liveAlertShowSec
+
+        @JavascriptInterface
+        fun setLiveAlertShowSeconds(showSec: Boolean): Boolean {
+            liveAlertShowSec = showSec
+            getSharedPreferences("focus_prefs", MODE_PRIVATE)
+                .edit()
+                .putBoolean("live_alert_sec", showSec)
                 .apply()
             runOnUiThread { syncLiveTimerService() }
             return true

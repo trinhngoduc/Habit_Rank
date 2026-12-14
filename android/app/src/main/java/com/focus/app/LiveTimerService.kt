@@ -33,16 +33,37 @@ class LiveTimerService : Service() {
     private var anchorWallEndMs: Long = 0L
     private var isRunning: Boolean = false
     private var isBreakMode: Boolean = false
+    private var showSeconds: Boolean = true
     private var taskTitle: String = ""
     private var isForegroundStarted: Boolean = false
 
     private var lastNotifiedPillText: String = ""
     private var lastNotifiedRunning: Boolean = false
     private var lastNotifiedBreak: Boolean = false
+    private var lastNotifiedShowSeconds: Boolean = true
     private var lastNotifiedTaskTitle: String = ""
     private var lastNotifiedTotalSec: Int = -1
 
     private val badgeCache = HashMap<Int, Bitmap>()
+    private val openPi: PendingIntent by lazy {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_COMMAND, "openPomo")
+        }
+        PendingIntent.getActivity(this, 10, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    private val togglePi: PendingIntent by lazy {
+        val toggleIntent = Intent(this, LiveTimerService::class.java).apply { action = ACTION_CMD_TOGGLE }
+        PendingIntent.getService(this, 11, toggleIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    private val stopPi: PendingIntent by lazy {
+        val stopIntent = Intent(this, LiveTimerService::class.java).apply { action = ACTION_STOP }
+        PendingIntent.getService(this, 12, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    private val skipPi: PendingIntent by lazy {
+        val skipIntent = Intent(this, LiveTimerService::class.java).apply { action = ACTION_CMD_SKIP }
+        PendingIntent.getService(this, 13, skipIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -104,6 +125,7 @@ class LiveTimerService : Service() {
             }
             val incomingRunning = intent.getBooleanExtra(EXTRA_RUNNING, isRunning)
             val incomingBreak = intent.getBooleanExtra(EXTRA_BREAK, isBreakMode)
+            val incomingShowSec = intent.getBooleanExtra(EXTRA_SHOW_SECONDS, showSeconds)
             val incomingTitle = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty().trim()
 
             significantTimeJump = isForegroundStarted && abs(prevCurLeft - incomingLeft) > 2
@@ -117,6 +139,7 @@ class LiveTimerService : Service() {
             totalSec = resolvedTotal
             isRunning = incomingRunning
             isBreakMode = incomingBreak
+            showSeconds = incomingShowSec
             taskTitle = incomingTitle
 
             if (shouldReanchor) {
@@ -124,6 +147,8 @@ class LiveTimerService : Service() {
                 anchorElapsedMs = SystemClock.elapsedRealtime()
                 anchorWallEndMs = System.currentTimeMillis() + incomingLeft * 1000L
             }
+        } else if (intent != null && intent.hasExtra(EXTRA_SHOW_SECONDS)) {
+            showSeconds = intent.getBooleanExtra(EXTRA_SHOW_SECONDS, showSeconds)
         }
 
         val curLeft = computeLeftSec()
@@ -138,6 +163,7 @@ class LiveTimerService : Service() {
             curPillText != lastNotifiedPillText ||
             isRunning != lastNotifiedRunning ||
             isBreakMode != lastNotifiedBreak ||
+            showSeconds != lastNotifiedShowSeconds ||
             taskTitle != lastNotifiedTaskTitle ||
             totalSec != lastNotifiedTotalSec
 
@@ -197,6 +223,7 @@ class LiveTimerService : Service() {
         lastNotifiedPillText = pillText
         lastNotifiedRunning = isRunning
         lastNotifiedBreak = isBreakMode
+        lastNotifiedShowSeconds = showSeconds
         lastNotifiedTaskTitle = taskTitle
         lastNotifiedTotalSec = totalSec
     }
@@ -242,24 +269,17 @@ class LiveTimerService : Service() {
         return String.format("%02d:%02d", s / 60, s % 60)
     }
 
-    // Use fixed-width CJK/OPPO-Sans fullwidth digits ('０'..'９') for MM:SS in shortCriticalText.
-    // Every digit occupies an identical 1em advance width, preventing ColorOS 16's capsule from
-    // shrinking/expanding horizontally as seconds change without needing ugly side dots.
-    private fun formatFixedMmSs(sec: Int): String {
-        val ascii = formatMmSs(sec)
-        val sb = StringBuilder(ascii.length)
-        for (ch in ascii) {
-            if (ch in '0'..'9') {
-                sb.append(('\uFF10'.code + (ch - '0')).toChar())
-            } else {
-                sb.append(ch)
-            }
+    private fun formatCompactMinutes(sec: Int): String {
+        val s = max(0, sec)
+        return when {
+            s >= 60 -> "${(s + 59) / 60}p"
+            s > 0 -> "<1p"
+            else -> "0p"
         }
-        return sb.toString()
     }
 
     private fun formatPillText(sec: Int): String {
-        return formatFixedMmSs(sec)
+        return if (showSeconds) formatMmSs(sec) else formatCompactMinutes(sec)
     }
 
     private fun modeAccentColor(): Int {
@@ -310,37 +330,6 @@ class LiveTimerService : Service() {
     }
 
     private fun buildLiveNotification(leftSec: Int, pillText: String): Notification {
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(MainActivity.EXTRA_COMMAND, "openPomo")
-        }
-        val openPi = PendingIntent.getActivity(
-            this,
-            10,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val toggleIntent = Intent(this, LiveTimerService::class.java).apply {
-            action = ACTION_CMD_TOGGLE
-        }
-        val togglePi = PendingIntent.getService(
-            this,
-            11,
-            toggleIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val stopIntent = Intent(this, LiveTimerService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPi = PendingIntent.getService(
-            this,
-            12,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val mmSs = formatMmSs(leftSec)
         val accentColor = modeAccentColor()
         val trackColor = modeTrackColor()
@@ -378,15 +367,6 @@ class LiveTimerService : Service() {
                 .addAction(Notification.Action.Builder(null, toggleLabel, togglePi).build())
 
             if (isBreakMode) {
-                val skipIntent = Intent(this, LiveTimerService::class.java).apply {
-                    action = ACTION_CMD_SKIP
-                }
-                val skipPi = PendingIntent.getService(
-                    this,
-                    13,
-                    skipIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
                 builder.addAction(Notification.Action.Builder(null, getString(R.string.notif_skip_action), skipPi).build())
             }
             builder.addAction(Notification.Action.Builder(null, getString(R.string.notif_close_action), stopPi).build())
@@ -518,6 +498,7 @@ class LiveTimerService : Service() {
         const val EXTRA_TOTAL_SEC = "total_sec"
         const val EXTRA_RUNNING = "running"
         const val EXTRA_BREAK = "is_break"
+        const val EXTRA_SHOW_SECONDS = "show_seconds"
         const val EXTRA_TASK_TITLE = "task_title"
 
         private const val CHANNEL_ID = "focus_live_alerts"

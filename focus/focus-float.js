@@ -76,7 +76,7 @@ function desktopSync(force=false){
  _lastDesktopSig=sig;
  window.FocusDesktop.sendTimerState?.(payload);
 }
-let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidTotal=null,_lastAndroidSyncMs=0,_lastAndroidDirty=null,_lastAndroidTitle=null,_lastAndroidLive=null;
+let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroidTotal=null,_lastAndroidSyncMs=0,_lastAndroidDirty=null,_lastAndroidTitle=null,_lastAndroidLive=null,_lastAndroidLiveSec=null;
 function androidSync(force=false){
  if(!isAndroid())return;
  const lft=left(),tot=typeof pTotal==='function'?Math.max(lft,Number(pTotal())||0):lft,run=!!P.run,brk=P.mode==='b',now=Date.now();
@@ -84,7 +84,8 @@ function androidSync(force=false){
  const curT=typeof task==='function'?task(P.tid):null;
  const title=curT?(typeof lbl==='function'?lbl(curT):curT.t):(P.taskTitle||'');
  const liveOn=typeof pc==='function'?pc('liveAlert')!==false:(S?.cfg?.liveAlert!==false);
- const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk||tot!==_lastAndroidTotal||dirty!==_lastAndroidDirty||title!==_lastAndroidTitle||liveOn!==_lastAndroidLive;
+ const liveSec=typeof pc==='function'?pc('liveAlertSec')!==false:(S?.cfg?.liveAlertSec!==false);
+ const stateChanged=run!==_lastAndroidRun||brk!==_lastAndroidBrk||tot!==_lastAndroidTotal||dirty!==_lastAndroidDirty||title!==_lastAndroidTitle||liveOn!==_lastAndroidLive||liveSec!==_lastAndroidLiveSec;
  const pausedChanged=!run&&lft!==_lastAndroidLeft;
  let drifted=false;
  if(run&&_lastAndroidLeft!==null){
@@ -92,7 +93,8 @@ function androidSync(force=false){
   if(Math.abs(est-lft)>=2||(now-_lastAndroidSyncMs)>=30000)drifted=true;
  }
  if(!force&&!stateChanged&&!pausedChanged&&!drifted&&_lastAndroidLeft!==null)return;
- _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidTotal=tot;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;
+ if(liveSec!==_lastAndroidLiveSec||force)window.FocusAndroid.setLiveAlertShowSeconds?.(liveSec);
+ _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidTotal=tot;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;_lastAndroidLiveSec=liveSec;
  _lastAndroidSig=`${lft}|${tot}|${run?1:0}|${brk?1:0}`;
  if(typeof window.FocusAndroid.updateLiveTimer==='function'){
   window.FocusAndroid.updateLiveTimer(lft,tot,run,brk,dirty,title,liveOn);

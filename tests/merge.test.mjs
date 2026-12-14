@@ -401,6 +401,7 @@ test('Mobile web & Android remove floating clock and FocusAndroid bridge syncs l
   let pausedCalled = 0;
   let skippedCalled = 0;
   let androidLeft = 295;
+  const secCalls = [];
   const ctxLive = {
     ...ctxMobile,
     left: () => androidLeft,
@@ -417,11 +418,13 @@ test('Mobile web & Android remove floating clock and FocusAndroid bridge syncs l
       matchMedia: () => ({ matches: true }),
       FocusAndroid: {
         isAndroid: true,
+        setLiveAlertShowSeconds: v => secCalls.push(v),
         updateLiveTimer: (l, tot, r, b, d, t, lv) => stateCalls.push([l, tot, r, b, d, t, lv])
       }
     }
   };
   ctxLive.S.cfg.liveAlert = true;
+  ctxLive.S.cfg.liveAlertSec = true;
   ctxLive.task = id => (id === 't1' ? { id: 't1', t: 'Đọc sách', l: 'inbox', p: 0 } : null);
   ctxLive.lbl = t => t.t;
   ctxLive.$ = sel => ctxLive.document.querySelector(sel);
@@ -430,9 +433,14 @@ test('Mobile web & Android remove floating clock and FocusAndroid bridge syncs l
   ctxLive.__out.pipRender();
   assert.equal(stateCalls.length, 1);
   assert.deepEqual(stateCalls[0], [295, 300, true, true, true, 'Đọc sách', true]);
+  assert.deepEqual(secCalls, [true]);
   androidLeft = 294;
   ctxLive.__out.pipTick();
   assert.equal(stateCalls.length, 1, '1s tick must not spam updateLiveTimer');
+  assert.equal(secCalls.length, 1, '1s tick must not spam setLiveAlertShowSeconds');
+  ctxLive.S.cfg.liveAlertSec = false;
+  ctxLive.__out.pipTick();
+  assert.deepEqual(secCalls, [true, false]);
   ctxLive.window.__focusAndroidCommand('togglePomo');
   assert.equal(pausedCalled, 1);
   ctxLive.window.__focusAndroidCommand('skipBreak');
@@ -458,14 +466,15 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.ok(mainKt.includes('__FocusAndroidNative'));
   assert.equal(mainKt.includes('FloatingTimerService'), false);
   assert.equal(mainKt.includes('openFloatingTimer'), false);
-  assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
+  assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('setLiveAlertShowSeconds') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
   assert.ok(mainKt.includes('setDecorFitsSystemWindows(window, false)') && mainKt.includes('isStatusBarContrastEnforced = false'), 'MainActivity must render seamless edge-to-edge without gray status bar scrim');
   assert.ok(themesXml.includes('colorPrimaryDark') && themesXml.includes('windowLightStatusBar') && themesNightXml.includes('@color/focus_bg'), 'Themes must override AppCompat default gray status bar');
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
   const stringsXml = read('android/app/src/main/res/values/strings.xml');
-  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatFixedMmSs'), 'LiveTimerService must update seconds cleanly with fixed-width formatFixedMmSs');
-  assert.ok(liveKt.includes('\\uFF10') && !liveKt.includes('\\uD83D\\uDFE2') && !liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must use uniform-width digits for MM:SS without unbalanced emoji dots on the right');
+  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatMmSs') && liveKt.includes('formatCompactMinutes'), 'LiveTimerService must support compact normal ASCII MM:SS and calm minute-only format');
+  assert.ok(!liveKt.includes('\\uFF10') && !liveKt.includes('\\uD83D\\uDFE2') && !liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must avoid wide fullwidth digits and unbalanced emoji dots');
+  assert.ok(liveKt.includes('EXTRA_SHOW_SECONDS'), 'LiveTimerService must support toggling seconds vs minute-only pill');
   assert.ok(liveKt.includes('ic_stat_break') && liveKt.includes('ic_stat_timer'), 'LiveTimerService must distinguish Focus vs Break smallIcon');
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/ic_stat_break.xml')), true, 'ic_stat_break.xml must exist');
   assert.equal(liveKt.includes('setProgressTrackerIcon'), false, 'LiveTimerService must not render stray progress tracker dot icon');
@@ -1797,11 +1806,12 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v6"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v50'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v7"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v51'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
-  assert.ok(actions.includes("swH('liveAlert'") && actions.includes('androidlivecfg'));
+  assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
   assert.equal(pc.api.norm({}).cfg.liveAlert, true);
+  assert.equal(pc.api.norm({}).cfg.liveAlertSec, true);
   assert.equal(pc.api.hasFocusData(pc.api.norm({})), false);
   assert.ok(pomo.includes("pm.classList.toggle('brk',isB)") && pomo.includes("'Nghỉ'") && css.includes('.pomo.brk'));
   assert.equal(snapshotErrors, 0);
