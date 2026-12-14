@@ -181,7 +181,7 @@ test('Quarter weeks stay strict Monday-Sunday with zero overlaps/gaps and preser
     gSync: () => {},
     setTimeout,
     clearTimeout,
-    Date,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-07T12:00:00'])); } static now() { return new Date('2026-12-07T12:00:00').getTime(); } },
     Math,
     JSON,
     URLSearchParams
@@ -404,6 +404,7 @@ test('Mobile web & Android remove floating clock and FocusAndroid bridge syncs l
   const ctxLive = {
     ...ctxMobile,
     left: () => androidLeft,
+    pTotal: () => 300,
     P: { mode: 'b', run: true, left: 295, tot: 300, tid: 't1', taskTitle: 'Đọc sách' },
     pPause: () => { pausedCalled++; ctxLive.P.run = false; },
     pStart: () => {},
@@ -467,8 +468,8 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.equal(liveKt.includes('setColorized(true)'), false, 'Live Alerts notifications must not use setColorized(true)');
   assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');
 
-  assert.equal(fs.existsSync(path.join(ROOT, 'android/app/src/main/java/com/focus/app/FloatingTimerService.kt')), false);
-  assert.equal(fs.existsSync(path.join(ROOT, 'android/app/src/main/res/layout/floating_timer.xml')), false);
+  assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/java/com/focus/app/FloatingTimerService.kt')), false);
+  assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/layout/floating_timer.xml')), false);
 });
 
 test('Week Calendar replaces Month Calendar with 7-day timeline columns and multi-day scheduling', () => {
@@ -1781,8 +1782,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v4"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v48'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v5"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v49'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes('androidlivecfg'));
   assert.equal(pc.api.norm({}).cfg.liveAlert, true);
