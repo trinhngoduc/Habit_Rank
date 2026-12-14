@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -36,6 +37,7 @@ import kotlin.math.max
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
     private var lastLeftSec: Int = 25 * 60
     private var lastTotalSec: Int = 25 * 60
@@ -75,8 +77,9 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val root = FrameLayout(this).apply {
+        rootView = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -89,12 +92,14 @@ class MainActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
-        root.addView(webView)
-        setContentView(root)
+        rootView.addView(webView)
+        setContentView(rootView)
 
         applySystemBarAppearance()
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
@@ -157,15 +162,27 @@ class MainActivity : AppCompatActivity() {
     private fun applySystemBarAppearance() {
         val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isDark = nightMask == Configuration.UI_MODE_NIGHT_YES
+        val surfaceColor = if (isDark) 0xFF151A26.toInt() else 0xFFFFFFFF.toInt()
+        rootView.setBackgroundColor(surfaceColor)
+        webView.setBackgroundColor(surfaceColor)
+        window.decorView.setBackgroundColor(surfaceColor)
         WindowCompat.getInsetsController(window, window.decorView)?.apply {
             isAppearanceLightStatusBars = !isDark
             isAppearanceLightNavigationBars = !isDark
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             @Suppress("DEPRECATION")
             run {
-                window.statusBarColor = if (isDark) 0xFF151A26.toInt() else 0xFFFFFFFF.toInt()
-                window.navigationBarColor = if (isDark) 0xFF151A26.toInt() else 0xFFFFFFFF.toInt()
+                window.statusBarColor = Color.TRANSPARENT
+                window.navigationBarColor = if (!isDark && Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+                    0xFF151A26.toInt()
+                } else {
+                    Color.TRANSPARENT
+                }
             }
         }
     }

@@ -22,6 +22,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 class LiveTimerService : Service() {
 
@@ -54,13 +55,13 @@ class LiveTimerService : Service() {
                 stopSelfClean()
                 return
             }
-            val curPillText = formatPillText(curLeft, isRunning, isBreakMode)
+            val curPillText = formatPillText(curLeft)
             if (curPillText != lastNotifiedPillText) {
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 nm.notify(NOTIF_ID, buildLiveNotification(curLeft, curPillText))
                 markNotified(curPillText)
             }
-            handler.postDelayed(this, computeNextDelayMs(curLeft))
+            handler.postDelayed(this, computeNextTickDelayMs())
         }
     }
 
@@ -131,7 +132,7 @@ class LiveTimerService : Service() {
             return START_NOT_STICKY
         }
 
-        val curPillText = formatPillText(curLeft, isRunning, isBreakMode)
+        val curPillText = formatPillText(curLeft)
         val visualStateChanged = !isForegroundStarted ||
             significantTimeJump ||
             curPillText != lastNotifiedPillText ||
@@ -158,7 +159,7 @@ class LiveTimerService : Service() {
 
         handler.removeCallbacks(tickRunnable)
         if (isRunning && curLeft > 0) {
-            handler.postDelayed(tickRunnable, computeNextDelayMs(curLeft))
+            handler.postDelayed(tickRunnable, computeNextTickDelayMs())
         }
 
         isActive = true
@@ -214,18 +215,9 @@ class LiveTimerService : Service() {
         return max(0, baseLeftSec - max(0, elapsedSec))
     }
 
-    private fun computeNextDelayMs(curLeft: Int): Long {
-        val currentMinute = (max(1, curLeft) + 59) / 60
-        val nextBoundarySec = max(0, (currentMinute - 1) * 60)
-        val secToBoundary = max(1, curLeft - nextBoundarySec)
-        val stepSec = when {
-            curLeft <= 5 -> 1
-            curLeft <= 60 -> secToBoundary.coerceAtMost(15)
-            else -> secToBoundary.coerceAtMost(30)
-        }
+    private fun computeNextTickDelayMs(): Long {
         val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
-        val subSecondOffsetMs = elapsedMs % 1000L
-        return (stepSec * 1000L - subSecondOffsetMs).coerceIn(80L, 30_000L)
+        return (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
     }
 
     private fun createLiveChannel() {
@@ -250,20 +242,24 @@ class LiveTimerService : Service() {
         return String.format("%02d:%02d", s / 60, s % 60)
     }
 
-    // Keep collapsed Live Alerts capsule text at minute granularity while running
-    // with a Focus-blue / Break-green indicator dot so modes stay distinguishable on
-    // OPPO ColorOS 16 without per-second width jitter.
-    private fun formatPillText(sec: Int, running: Boolean, breakMode: Boolean): String {
-        val s = max(0, sec)
-        val dot = if (breakMode) "\uD83D\uDFE2" else "\uD83D\uDD35"
-        if (!running) return "$dot${formatMmSs(s)}"
-        val mins = (max(1, s) + 59) / 60
-        return if (mins < 100) "$dot ${mins}p" else "$dot${mins}p"
+    // Use fixed-width CJK/OPPO-Sans fullwidth digits ('０'..'９') for MM:SS in shortCriticalText.
+    // Every digit occupies an identical 1em advance width, preventing ColorOS 16's capsule from
+    // shrinking/expanding horizontally as seconds change without needing ugly side dots.
+    private fun formatFixedMmSs(sec: Int): String {
+        val ascii = formatMmSs(sec)
+        val sb = StringBuilder(ascii.length)
+        for (ch in ascii) {
+            if (ch in '0'..'9') {
+                sb.append(('\uFF10'.code + (ch - '0')).toChar())
+            } else {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
     }
 
-    private fun formatMinutesLabel(sec: Int): String {
-        val mins = (max(1, sec) + 59) / 60
-        return "$mins phút"
+    private fun formatPillText(sec: Int): String {
+        return formatFixedMmSs(sec)
     }
 
     private fun modeAccentColor(): Int {
@@ -346,15 +342,14 @@ class LiveTimerService : Service() {
         )
 
         val mmSs = formatMmSs(leftSec)
-        val minLabel = formatMinutesLabel(leftSec)
         val accentColor = modeAccentColor()
         val trackColor = modeTrackColor()
         val badgeBmp = getModeBadgeBitmap(isBreakMode, isRunning)
         val targetWhenMs = if (anchorWallEndMs > 0L) anchorWallEndMs else (System.currentTimeMillis() + leftSec * 1000L)
 
         val title = when {
-            isRunning && isBreakMode -> getString(R.string.notif_live_break_title, minLabel)
-            isRunning -> getString(R.string.notif_live_focus_title, minLabel)
+            isRunning && isBreakMode -> getString(R.string.notif_live_break_title)
+            isRunning -> getString(R.string.notif_live_focus_title)
             isBreakMode -> getString(R.string.notif_live_break_paused, mmSs)
             else -> getString(R.string.notif_live_focus_paused, mmSs)
         }
@@ -481,7 +476,12 @@ class LiveTimerService : Service() {
             val style = styleCls.getDeclaredConstructor().newInstance()
 
             val safeTotal = max(1, totalSec)
-            val elapsed = (safeTotal - leftSec).coerceIn(0, safeTotal)
+            val rawElapsed = (safeTotal - leftSec).coerceIn(0, safeTotal)
+            val elapsed = when {
+                rawElapsed <= 0 -> 0
+                rawElapsed >= safeTotal -> safeTotal
+                else -> min(safeTotal, max(1, (rawElapsed / 10) * 10))
+            }
             val remaining = (safeTotal - elapsed).coerceAtLeast(0)
 
             val segments = ArrayList<Any>(2)

@@ -8,8 +8,8 @@
     <string name="notif_break_done_title">Hết giờ nghỉ!</string>
     <string name="notif_break_done_body">Quay lại tập trung cùng Focus nhé.</string>
     <string name="notif_live_channel_name">Live Alerts đếm giờ Focus</string>
-    <string name="notif_live_focus_title">Tập trung · Còn %s</string>
-    <string name="notif_live_break_title">Nghỉ ngơi · Còn %s</string>
+    <string name="notif_live_focus_title">Đang tập trung</string>
+    <string name="notif_live_break_title">Đang nghỉ ngơi</string>
     <string name="notif_live_focus_paused">Tạm dừng · %s</string>
     <string name="notif_live_break_paused">Tạm dừng nghỉ · %s</string>
     <string name="notif_live_tap_open">Đang tập trung · Chạm để mở Focus</string>

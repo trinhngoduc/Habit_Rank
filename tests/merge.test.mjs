@@ -453,19 +453,24 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.ok(gradle.includes('.apk"'));
 
   const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
+  const themesXml = read('android/app/src/main/res/values/themes.xml');
+  const themesNightXml = read('android/app/src/main/res/values-night/themes.xml');
   assert.ok(mainKt.includes('__FocusAndroidNative'));
   assert.equal(mainKt.includes('FloatingTimerService'), false);
   assert.equal(mainKt.includes('openFloatingTimer'), false);
   assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
+  assert.ok(mainKt.includes('setDecorFitsSystemWindows(window, false)') && mainKt.includes('isStatusBarContrastEnforced = false'), 'MainActivity must render seamless edge-to-edge without gray status bar scrim');
+  assert.ok(themesXml.includes('colorPrimaryDark') && themesXml.includes('windowLightStatusBar') && themesNightXml.includes('@color/focus_bg'), 'Themes must override AppCompat default gray status bar');
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
   const stringsXml = read('android/app/src/main/res/values/strings.xml');
-  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatPillText'), 'LiveTimerService must schedule updates cleanly with stable formatPillText');
-  assert.ok(liveKt.includes('"$dot ${mins}p"') && liveKt.includes('\\uD83D\\uDFE2') && liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must render Focus-blue / Break-green dot + minute granularity on collapsed Live Alerts pill');
+  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatFixedMmSs'), 'LiveTimerService must update seconds cleanly with fixed-width formatFixedMmSs');
+  assert.ok(liveKt.includes('\\uFF10') && !liveKt.includes('\\uD83D\\uDFE2') && !liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must use uniform-width digits for MM:SS without unbalanced emoji dots on the right');
   assert.ok(liveKt.includes('ic_stat_break') && liveKt.includes('ic_stat_timer'), 'LiveTimerService must distinguish Focus vs Break smallIcon');
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/ic_stat_break.xml')), true, 'ic_stat_break.xml must exist');
   assert.equal(liveKt.includes('setProgressTrackerIcon'), false, 'LiveTimerService must not render stray progress tracker dot icon');
   assert.ok(stringsXml.includes('<string name="notif_skip_action">Bỏ qua</string>'), 'Skip action label must stay compact so it never clips inside 3-button Live Alerts row');
+  assert.ok(stringsXml.includes('<string name="notif_live_focus_title">Đang tập trung</string>') && stringsXml.includes('<string name="notif_live_break_title">Đang nghỉ ngơi</string>'));
   assert.ok(liveKt.includes('anchorWallEndMs') && !liveKt.includes('builder.setWhen(System.currentTimeMillis()'), 'LiveTimerService must hold a fixed anchorWallEndMs for native Chronometer instead of jittering setWhen');
   assert.ok(liveKt.includes('setShortCriticalText", String::class.java') && liveKt.includes('putString("android.shortCriticalText"'), 'LiveTimerService must pass String shortCriticalText for OPPO ColorOS 16 Live Alerts');
   assert.ok(liveKt.includes('COLOR_FOCUS_ACCENT') && liveKt.includes('COLOR_BREAK_ACCENT'));
