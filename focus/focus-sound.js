@@ -534,41 +534,41 @@ const FocusSound = (() => {
 
   // Crafted multi-style acoustic clock tick-tock synthesis
   function playClockStyleTick(o, dest, style, alt, volScale, delay = 0) {
-    const v = Math.max(0.05, volScale);
+    const v = Math.max(0.08, volScale);
     if (style === 'tickPendulum') {
       // Deep warm grandfather/mantel pendulum: gentle pallet pre-click + rich walnut cavity
-      microNoiseBurst(o, dest, alt ? 620 : 760, 2.2, delay, 0.012, 0.055 * v);
-      modalPulse(o, dest, alt ? 210 : 258, { delay: delay + 0.008, dur: 0.068, attack: 0.003, peak: 0.17 * v, filterFreq: 860, fEnd: alt ? 196 : 242 });
-      modalPulse(o, dest, alt ? 540 : 680, { delay: delay + 0.008, dur: 0.026, attack: 0.002, peak: 0.085 * v, filterFreq: 1300 });
+      microNoiseBurst(o, dest, alt ? 620 : 760, 2.2, delay, 0.014, 0.13 * v);
+      modalPulse(o, dest, alt ? 210 : 258, { delay: delay + 0.008, dur: 0.072, attack: 0.003, peak: 0.38 * v, filterFreq: 960, fEnd: alt ? 196 : 242 });
+      modalPulse(o, dest, alt ? 540 : 680, { delay: delay + 0.008, dur: 0.03, attack: 0.002, peak: 0.2 * v, filterFreq: 1450 });
       return;
     }
     if (style === 'tickQuartz') {
-      // Minimalist precision Japanese/Braun sweep clock: feather-light, crisp, zero boom
-      microNoiseBurst(o, dest, alt ? 1240 : 1580, 3.0, delay, 0.009, 0.095 * v);
-      modalPulse(o, dest, alt ? 1040 : 1320, { delay, dur: 0.016, attack: 0.0018, peak: 0.08 * v, filterFreq: 2100 });
-      modalPulse(o, dest, alt ? 410 : 490, { delay, dur: 0.022, attack: 0.002, peak: 0.055 * v, filterFreq: 1200 });
+      // Minimalist precision Japanese/Braun sweep clock: crisp, clear, zero boom
+      microNoiseBurst(o, dest, alt ? 1240 : 1580, 2.8, delay, 0.011, 0.22 * v);
+      modalPulse(o, dest, alt ? 1040 : 1320, { delay, dur: 0.02, attack: 0.0018, peak: 0.2 * v, filterFreq: 2300 });
+      modalPulse(o, dest, alt ? 410 : 490, { delay, dur: 0.026, attack: 0.002, peak: 0.14 * v, filterFreq: 1350 });
       return;
     }
     if (style === 'tickLoft') {
-      // Warm hollow bamboo / marimba woodblock tick: organic, round, spa-like
+      // Warm hollow bamboo / marimba woodblock tick: organic, round, clearly present
       const f = alt ? 523.25 : 659.25;
-      microNoiseBurst(o, dest, alt ? 880 : 1080, 2.4, delay, 0.011, 0.055 * v);
-      modalPulse(o, dest, f, { delay, dur: 0.052, attack: 0.0024, peak: 0.145 * v, filterFreq: 1550 });
-      modalPulse(o, dest, f * 2.02, { delay, dur: 0.018, attack: 0.002, peak: 0.04 * v, filterFreq: 2200 });
+      microNoiseBurst(o, dest, alt ? 880 : 1080, 2.4, delay, 0.013, 0.14 * v);
+      modalPulse(o, dest, f, { delay, dur: 0.056, attack: 0.0024, peak: 0.34 * v, filterFreq: 1750 });
+      modalPulse(o, dest, f * 2.02, { delay, dur: 0.022, attack: 0.002, peak: 0.1 * v, filterFreq: 2400 });
       return;
     }
     if (style === 'tickDrop') {
-      // Calm water-clock droplet: soft liquid bloom ascending gently without harsh clicks
+      // Calm water-clock droplet: clear liquid bloom ascending gently without harsh clicks
       const f0 = alt ? 440 : 554.37;
-      modalPulse(o, dest, f0, { delay, dur: 0.058, attack: 0.004, peak: 0.135 * v, filterFreq: 1850, fEnd: f0 * 1.18 });
-      modalPulse(o, dest, f0 * 1.5, { delay: delay + 0.006, dur: 0.032, attack: 0.003, peak: 0.045 * v, filterFreq: 2100, fEnd: f0 * 1.65 });
+      modalPulse(o, dest, f0, { delay, dur: 0.064, attack: 0.004, peak: 0.32 * v, filterFreq: 2050, fEnd: f0 * 1.18 });
+      modalPulse(o, dest, f0 * 1.5, { delay: delay + 0.006, dur: 0.036, attack: 0.003, peak: 0.11 * v, filterFreq: 2250, fEnd: f0 * 1.65 });
       return;
     }
     // Default 'tick': Đồng hồ gỗ (authentic walnut mechanical desk clock with zero-latency primary strike + 11ms pallet bounce)
-    microNoiseBurst(o, dest, alt ? 880 : 1140, 2.2, delay, 0.013, 0.085 * v);
-    modalPulse(o, dest, alt ? 310 : 388, { delay, dur: 0.046, attack: 0.0022, peak: 0.14 * v, filterFreq: 1180, fEnd: alt ? 292 : 365 });
-    modalPulse(o, dest, alt ? 760 : 980, { delay, dur: 0.022, attack: 0.0018, peak: 0.09 * v, filterFreq: 1750 });
-    microNoiseBurst(o, dest, alt ? 720 : 900, 2.5, delay + 0.011, 0.008, 0.04 * v);
+    microNoiseBurst(o, dest, alt ? 880 : 1140, 2.2, delay, 0.015, 0.2 * v);
+    modalPulse(o, dest, alt ? 310 : 388, { delay, dur: 0.052, attack: 0.0022, peak: 0.32 * v, filterFreq: 1320, fEnd: alt ? 292 : 365 });
+    modalPulse(o, dest, alt ? 760 : 980, { delay, dur: 0.026, attack: 0.0018, peak: 0.21 * v, filterFreq: 1900 });
+    microNoiseBurst(o, dest, alt ? 720 : 900, 2.5, delay + 0.011, 0.01, 0.1 * v);
   }
 
   function playEventRecipe(o, dest, ev, pack, v) {
@@ -576,12 +576,12 @@ const FocusSound = (() => {
     if (ev === 'tickFocus') {
       tkAlt ^= 1;
       if (pack === 'wood') {
-        marimbaHit(o, dest, tkAlt ? 660 : 880, { dur: 0.045, peak: 0.24 * v, filterFreq: 1700 });
+        marimbaHit(o, dest, tkAlt ? 660 : 880, { dur: 0.055, peak: 0.58 * v, filterFreq: 2100 });
       } else if (pack === 'zen') {
-        bellChime(o, dest, tkAlt ? 520 : 640, { dur: 0.06, peak: 0.14 * v, warm: true, filterFreq: 1600 });
+        bellChime(o, dest, tkAlt ? 520 : 640, { dur: 0.075, peak: 0.38 * v, warm: true, filterFreq: 1850 });
       } else {
-        malletTap(o, dest, tkAlt ? 1500 : 2100, 0, 0.14 * v);
-        tone(o, dest, { type: 'sine', f0: tkAlt ? 680 : 920, dur: 0.026, attack: 0.0035, peak: 0.16 * v, filterFreq: 2200 });
+        malletTap(o, dest, tkAlt ? 1500 : 2100, 0, 0.36 * v);
+        tone(o, dest, { type: 'sine', f0: tkAlt ? 680 : 920, dur: 0.036, attack: 0.0035, peak: 0.42 * v, filterFreq: 2600 });
       }
       return;
     }
@@ -589,7 +589,7 @@ const FocusSound = (() => {
       tkAlt ^= 1;
       const cfg = currentCfg();
       const style = BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick';
-      playClockStyleTick(o, dest, style, tkAlt, v * 1.1);
+      playClockStyleTick(o, dest, style, tkAlt, v * 1.9);
       return;
     }
 
@@ -1084,7 +1084,7 @@ const FocusSound = (() => {
       nodes.push(roomLp, airGain);
 
       const tickBus = o.createGain();
-      tickBus.gain.value = 4.6;
+      tickBus.gain.value = 7.5;
       tickBus.connect(master);
       nodes.push(tickBus);
 
@@ -1186,7 +1186,7 @@ const FocusSound = (() => {
     const style = BREAK_TICK_IDS.has(styleId)
       ? styleId
       : (BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick');
-    const v = Math.max(0.24, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 0.9);
+    const v = Math.max(0.5, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 1.65);
     playClockStyleTick(o, sfxBus || masterBus, style, 0, v, 0);
     playClockStyleTick(o, sfxBus || masterBus, style, 1, v, 0.5);
     return true;

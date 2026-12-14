@@ -459,14 +459,24 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
-  assert.ok(liveKt.includes('tickRunnable'), 'LiveTimerService must update countdown every second');
-  assert.ok(liveKt.includes('setShortCriticalText'), 'LiveTimerService must pass MM:SS to shortCriticalText for OPPO ColorOS 16 Live Alerts');
+  const stringsXml = read('android/app/src/main/res/values/strings.xml');
+  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatPillText'), 'LiveTimerService must schedule updates cleanly with stable formatPillText');
+  assert.ok(liveKt.includes('"$dot ${mins}p"') && liveKt.includes('\\uD83D\\uDFE2') && liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must render Focus-blue / Break-green dot + minute granularity on collapsed Live Alerts pill');
+  assert.ok(liveKt.includes('ic_stat_break') && liveKt.includes('ic_stat_timer'), 'LiveTimerService must distinguish Focus vs Break smallIcon');
+  assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/ic_stat_break.xml')), true, 'ic_stat_break.xml must exist');
+  assert.equal(liveKt.includes('setProgressTrackerIcon'), false, 'LiveTimerService must not render stray progress tracker dot icon');
+  assert.ok(stringsXml.includes('<string name="notif_skip_action">Bỏ qua</string>'), 'Skip action label must stay compact so it never clips inside 3-button Live Alerts row');
+  assert.ok(liveKt.includes('anchorWallEndMs') && !liveKt.includes('builder.setWhen(System.currentTimeMillis()'), 'LiveTimerService must hold a fixed anchorWallEndMs for native Chronometer instead of jittering setWhen');
+  assert.ok(liveKt.includes('setShortCriticalText", String::class.java') && liveKt.includes('putString("android.shortCriticalText"'), 'LiveTimerService must pass String shortCriticalText for OPPO ColorOS 16 Live Alerts');
   assert.ok(liveKt.includes('COLOR_FOCUS_ACCENT') && liveKt.includes('COLOR_BREAK_ACCENT'));
   assert.ok(liveKt.includes('.setColor(accentColor)'));
   assert.ok(liveKt.includes('Notification\\$ProgressStyle'));
   assert.ok(liveKt.includes('setRequestPromotedOngoing') && liveKt.includes('android.requestPromotedOngoing'));
   assert.equal(liveKt.includes('setColorized(true)'), false, 'Live Alerts notifications must not use setColorized(true)');
   assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');
+
+  const soundJs = read('focus/focus-sound.js');
+  assert.ok(soundJs.includes('tickBus.gain.value = 7.5') && soundJs.includes('peak: 0.58 * v'), 'Focus and Break tick sounds must use boosted audible gains');
 
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/java/com/focus/app/FloatingTimerService.kt')), false);
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/layout/floating_timer.xml')), false);
@@ -1782,8 +1792,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v5"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v49'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v6"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v50'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes('androidlivecfg'));
   assert.equal(pc.api.norm({}).cfg.liveAlert, true);

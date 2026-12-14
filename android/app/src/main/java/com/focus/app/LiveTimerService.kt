@@ -13,7 +13,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import kotlin.math.abs
 import kotlin.math.max
 
 class LiveTimerService : Service() {
@@ -29,14 +29,19 @@ class LiveTimerService : Service() {
     private var baseLeftSec: Int = 25 * 60
     private var totalSec: Int = 25 * 60
     private var anchorElapsedMs: Long = 0L
+    private var anchorWallEndMs: Long = 0L
     private var isRunning: Boolean = false
     private var isBreakMode: Boolean = false
     private var taskTitle: String = ""
     private var isForegroundStarted: Boolean = false
-    private var lastNotifiedSec: Int = -1
+
+    private var lastNotifiedPillText: String = ""
+    private var lastNotifiedRunning: Boolean = false
+    private var lastNotifiedBreak: Boolean = false
+    private var lastNotifiedTaskTitle: String = ""
+    private var lastNotifiedTotalSec: Int = -1
 
     private val badgeCache = HashMap<Int, Bitmap>()
-    private val dotIconCache = HashMap<Int, Icon>()
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -49,14 +54,13 @@ class LiveTimerService : Service() {
                 stopSelfClean()
                 return
             }
-            if (curLeft != lastNotifiedSec) {
-                lastNotifiedSec = curLeft
+            val curPillText = formatPillText(curLeft, isRunning, isBreakMode)
+            if (curPillText != lastNotifiedPillText) {
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.notify(NOTIF_ID, buildLiveNotification(curLeft))
+                nm.notify(NOTIF_ID, buildLiveNotification(curLeft, curPillText))
+                markNotified(curPillText)
             }
-            val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
-            val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
-            handler.postDelayed(this, delayMs)
+            handler.postDelayed(this, computeNextDelayMs(curLeft))
         }
     }
 
@@ -83,18 +87,42 @@ class LiveTimerService : Service() {
             }
         }
 
+        var significantTimeJump = false
         if (intent != null && intent.hasExtra(EXTRA_LEFT_SEC)) {
-            baseLeftSec = intent.getIntExtra(EXTRA_LEFT_SEC, baseLeftSec).coerceAtLeast(0)
+            val prevCurLeft = computeLeftSec()
+            val prevRunning = isRunning
+            val prevBreak = isBreakMode
+            val prevTotal = totalSec
+
+            val incomingLeft = intent.getIntExtra(EXTRA_LEFT_SEC, baseLeftSec).coerceAtLeast(0)
             val incomingTotal = intent.getIntExtra(EXTRA_TOTAL_SEC, 0)
-            if (incomingTotal > 0) {
-                totalSec = max(incomingTotal, baseLeftSec)
-            } else if (totalSec < baseLeftSec || totalSec <= 0) {
-                totalSec = max(1, baseLeftSec)
+            val resolvedTotal = when {
+                incomingTotal > 0 -> max(incomingTotal, incomingLeft)
+                totalSec >= incomingLeft && totalSec > 0 -> totalSec
+                else -> max(1, incomingLeft)
             }
-            isRunning = intent.getBooleanExtra(EXTRA_RUNNING, isRunning)
-            isBreakMode = intent.getBooleanExtra(EXTRA_BREAK, isBreakMode)
-            taskTitle = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty().trim()
-            anchorElapsedMs = SystemClock.elapsedRealtime()
+            val incomingRunning = intent.getBooleanExtra(EXTRA_RUNNING, isRunning)
+            val incomingBreak = intent.getBooleanExtra(EXTRA_BREAK, isBreakMode)
+            val incomingTitle = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty().trim()
+
+            significantTimeJump = isForegroundStarted && abs(prevCurLeft - incomingLeft) > 2
+            val shouldReanchor = !isForegroundStarted ||
+                prevRunning != incomingRunning ||
+                prevBreak != incomingBreak ||
+                prevTotal != resolvedTotal ||
+                significantTimeJump ||
+                anchorWallEndMs <= 0L
+
+            totalSec = resolvedTotal
+            isRunning = incomingRunning
+            isBreakMode = incomingBreak
+            taskTitle = incomingTitle
+
+            if (shouldReanchor) {
+                baseLeftSec = incomingLeft
+                anchorElapsedMs = SystemClock.elapsedRealtime()
+                anchorWallEndMs = System.currentTimeMillis() + incomingLeft * 1000L
+            }
         }
 
         val curLeft = computeLeftSec()
@@ -103,25 +131,34 @@ class LiveTimerService : Service() {
             return START_NOT_STICKY
         }
 
-        val notif = buildLiveNotification(curLeft)
-        lastNotifiedSec = curLeft
-        if (!isForegroundStarted) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        val curPillText = formatPillText(curLeft, isRunning, isBreakMode)
+        val visualStateChanged = !isForegroundStarted ||
+            significantTimeJump ||
+            curPillText != lastNotifiedPillText ||
+            isRunning != lastNotifiedRunning ||
+            isBreakMode != lastNotifiedBreak ||
+            taskTitle != lastNotifiedTaskTitle ||
+            totalSec != lastNotifiedTotalSec
+
+        if (visualStateChanged) {
+            val notif = buildLiveNotification(curLeft, curPillText)
+            markNotified(curPillText)
+            if (!isForegroundStarted) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } else {
+                    startForeground(NOTIF_ID, notif)
+                }
+                isForegroundStarted = true
             } else {
-                startForeground(NOTIF_ID, notif)
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(NOTIF_ID, notif)
             }
-            isForegroundStarted = true
-        } else {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(NOTIF_ID, notif)
         }
 
         handler.removeCallbacks(tickRunnable)
         if (isRunning && curLeft > 0) {
-            val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
-            val delayMs = (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
-            handler.postDelayed(tickRunnable, delayMs)
+            handler.postDelayed(tickRunnable, computeNextDelayMs(curLeft))
         }
 
         isActive = true
@@ -134,7 +171,6 @@ class LiveTimerService : Service() {
         isActive = false
         badgeCache.values.forEach { if (!it.isRecycled) it.recycle() }
         badgeCache.clear()
-        dotIconCache.clear()
         super.onDestroy()
     }
 
@@ -142,7 +178,9 @@ class LiveTimerService : Service() {
         handler.removeCallbacks(tickRunnable)
         isForegroundStarted = false
         isActive = false
-        lastNotifiedSec = -1
+        lastNotifiedPillText = ""
+        lastNotifiedTotalSec = -1
+        anchorWallEndMs = 0L
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -152,6 +190,14 @@ class LiveTimerService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIF_ID)
         stopSelf()
+    }
+
+    private fun markNotified(pillText: String) {
+        lastNotifiedPillText = pillText
+        lastNotifiedRunning = isRunning
+        lastNotifiedBreak = isBreakMode
+        lastNotifiedTaskTitle = taskTitle
+        lastNotifiedTotalSec = totalSec
     }
 
     private fun sendTimerCommand(cmd: String) {
@@ -166,6 +212,20 @@ class LiveTimerService : Service() {
         if (!isRunning) return baseLeftSec
         val elapsedSec = ((SystemClock.elapsedRealtime() - anchorElapsedMs) / 1000L).toInt()
         return max(0, baseLeftSec - max(0, elapsedSec))
+    }
+
+    private fun computeNextDelayMs(curLeft: Int): Long {
+        val currentMinute = (max(1, curLeft) + 59) / 60
+        val nextBoundarySec = max(0, (currentMinute - 1) * 60)
+        val secToBoundary = max(1, curLeft - nextBoundarySec)
+        val stepSec = when {
+            curLeft <= 5 -> 1
+            curLeft <= 60 -> secToBoundary.coerceAtMost(15)
+            else -> secToBoundary.coerceAtMost(30)
+        }
+        val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
+        val subSecondOffsetMs = elapsedMs % 1000L
+        return (stepSec * 1000L - subSecondOffsetMs).coerceIn(80L, 30_000L)
     }
 
     private fun createLiveChannel() {
@@ -188,6 +248,22 @@ class LiveTimerService : Service() {
     private fun formatMmSs(sec: Int): String {
         val s = max(0, sec)
         return String.format("%02d:%02d", s / 60, s % 60)
+    }
+
+    // Keep collapsed Live Alerts capsule text at minute granularity while running
+    // with a Focus-blue / Break-green indicator dot so modes stay distinguishable on
+    // OPPO ColorOS 16 without per-second width jitter.
+    private fun formatPillText(sec: Int, running: Boolean, breakMode: Boolean): String {
+        val s = max(0, sec)
+        val dot = if (breakMode) "\uD83D\uDFE2" else "\uD83D\uDD35"
+        if (!running) return "$dot${formatMmSs(s)}"
+        val mins = (max(1, s) + 59) / 60
+        return if (mins < 100) "$dot ${mins}p" else "$dot${mins}p"
+    }
+
+    private fun formatMinutesLabel(sec: Int): String {
+        val mins = (max(1, sec) + 59) / 60
+        return "$mins phút"
     }
 
     private fun modeAccentColor(): Int {
@@ -237,28 +313,7 @@ class LiveTimerService : Service() {
         return bmp
     }
 
-    private fun getTrackerDotIcon(colorInt: Int): Icon? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-        dotIconCache[colorInt]?.let { return it }
-        val size = 28
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            style = Paint.Style.FILL
-        }
-        val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colorInt
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(size / 2f, size / 2f, 12f, outer)
-        canvas.drawCircle(size / 2f, size / 2f, 8.5f, inner)
-        val icon = Icon.createWithBitmap(bmp)
-        dotIconCache[colorInt] = icon
-        return icon
-    }
-
-    private fun buildLiveNotification(leftSec: Int): Notification {
+    private fun buildLiveNotification(leftSec: Int, pillText: String): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_COMMAND, "openPomo")
@@ -291,13 +346,15 @@ class LiveTimerService : Service() {
         )
 
         val mmSs = formatMmSs(leftSec)
+        val minLabel = formatMinutesLabel(leftSec)
         val accentColor = modeAccentColor()
         val trackColor = modeTrackColor()
         val badgeBmp = getModeBadgeBitmap(isBreakMode, isRunning)
+        val targetWhenMs = if (anchorWallEndMs > 0L) anchorWallEndMs else (System.currentTimeMillis() + leftSec * 1000L)
 
         val title = when {
-            isRunning && isBreakMode -> getString(R.string.notif_live_break_title, mmSs)
-            isRunning -> getString(R.string.notif_live_focus_title, mmSs)
+            isRunning && isBreakMode -> getString(R.string.notif_live_break_title, minLabel)
+            isRunning -> getString(R.string.notif_live_focus_title, minLabel)
             isBreakMode -> getString(R.string.notif_live_break_paused, mmSs)
             else -> getString(R.string.notif_live_focus_paused, mmSs)
         }
@@ -308,10 +365,11 @@ class LiveTimerService : Service() {
             else -> getString(R.string.notif_live_paused_hint, mmSs)
         }
         val toggleLabel = getString(if (isRunning) R.string.notif_pause_action else R.string.notif_resume_action)
+        val smallIconRes = if (isBreakMode) R.drawable.ic_stat_break else R.drawable.ic_stat_timer
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val builder = Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setSmallIcon(smallIconRes)
                 .setLargeIcon(badgeBmp)
                 .setColor(accentColor)
                 .setColorized(false)
@@ -340,7 +398,7 @@ class LiveTimerService : Service() {
 
             val extras = Bundle()
             if (isRunning && leftSec > 0) {
-                builder.setWhen(System.currentTimeMillis() + leftSec * 1000L)
+                builder.setWhen(targetWhenMs)
                 builder.setShowWhen(true)
                 builder.setUsesChronometer(true)
                 builder.setChronometerCountDown(true)
@@ -349,12 +407,12 @@ class LiveTimerService : Service() {
                 builder.setUsesChronometer(false)
             }
 
-            applyAndroid16LiveUpdateFlags(builder, extras, mmSs, leftSec, accentColor, trackColor)
+            applyAndroid16LiveUpdateFlags(builder, extras, pillText, leftSec, accentColor, trackColor)
             return builder.build()
         }
 
         val compat = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_timer)
+            .setSmallIcon(smallIconRes)
             .setLargeIcon(badgeBmp)
             .setColor(accentColor)
             .setContentTitle(title)
@@ -368,7 +426,7 @@ class LiveTimerService : Service() {
             .addAction(0, getString(R.string.notif_close_action), stopPi)
 
         if (isRunning && leftSec > 0) {
-            compat.setWhen(System.currentTimeMillis() + leftSec * 1000L)
+            compat.setWhen(targetWhenMs)
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
@@ -393,11 +451,16 @@ class LiveTimerService : Service() {
         } catch (_: Throwable) {
         }
 
-        extras.putCharSequence("android.shortCriticalText", criticalText)
+        extras.putString("android.shortCriticalText", criticalText)
         try {
-            val m = builder.javaClass.getMethod("setShortCriticalText", CharSequence::class.java)
+            val m = builder.javaClass.getMethod("setShortCriticalText", String::class.java)
             m.invoke(builder, criticalText)
         } catch (_: Throwable) {
+            try {
+                val m2 = builder.javaClass.getMethod("setShortCriticalText", CharSequence::class.java)
+                m2.invoke(builder, criticalText)
+            } catch (_: Throwable) {
+            }
         }
 
         if (Build.VERSION.SDK_INT >= 36) {
@@ -439,12 +502,6 @@ class LiveTimerService : Service() {
             }
             styleCls.getMethod("setProgressSegments", MutableList::class.java).invoke(style, segments)
             styleCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(style, elapsed)
-            getTrackerDotIcon(accentColor)?.let { dot ->
-                try {
-                    styleCls.getMethod("setProgressTrackerIcon", Icon::class.java).invoke(style, dot)
-                } catch (_: Throwable) {
-                }
-            }
             builder.javaClass.getMethod("setStyle", Notification.Style::class.java).invoke(builder, style)
         } catch (_: Throwable) {
         }
