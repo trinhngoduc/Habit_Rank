@@ -1002,6 +1002,51 @@
       max-width: min(92vw, 420px);
     }
 
+    @media (max-width: 560px) {
+      .hb-root .dlg-bg {
+        padding: 14px;
+      }
+      .hb-root .dlg {
+        width: min(100%, 324px);
+        padding: 15px 14px 13px;
+        border-radius: 18px;
+      }
+      .hb-root .dlg-icon {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 8px;
+        font-size: 19px;
+      }
+      .hb-root .dlg h2 {
+        font-size: 15.5px;
+        margin-bottom: 4px;
+      }
+      .hb-root .dlg p {
+        font-size: 12.8px;
+        line-height: 1.42;
+        margin-bottom: 12px;
+      }
+      .hb-root .dlg-actions {
+        gap: 8px;
+      }
+      .hb-root .dlg-btn {
+        height: 38px;
+        border-radius: 11px;
+        font-size: 13px;
+      }
+      .hb-root #toast {
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        padding: 8px 13px;
+        border-radius: 12px;
+        font-size: 12.5px;
+        max-width: min(90vw, 328px);
+      }
+      .hb-root #toast.has-action {
+        gap: 8px;
+        border-radius: 12px;
+      }
+    }
+
     /* ---- Nút nghỉ bị cấm: bôi xám ---- */
     .hb-root .settings-action.blocked,
     .hb-root .opt.blocked,

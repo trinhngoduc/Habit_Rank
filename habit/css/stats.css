@@ -110,6 +110,34 @@
 .hb-root .rs-clear[hidden], .hb-root .rs-note[hidden] { display: none; }
 .hb-root .rs-clear:active { background: var(--bg); }
 
+@media (max-width: 560px) {
+  .hb-root .sheet {
+    max-height: 82dvh;
+    border-radius: 18px 18px 0 0;
+    padding: 7px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .hb-root .sheet-grab { margin: 2px auto 7px; }
+  .hb-root .sheet-hdr { margin-bottom: 8px; }
+  .hb-root .sheet-ttl small { font-size: 11px; }
+  .hb-root .sheet-ttl h2 { font-size: 15px; }
+  .hb-root .rs-list { gap: 5px; }
+  .hb-root .rs-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 6px 10px;
+    border-radius: 11px;
+  }
+  .hb-root .rs-row .sh { width: 28px; height: 33px; }
+  .hb-root .rs-txt b { font-size: 13px; }
+  .hb-root .rs-txt small { font-size: 11.5px; }
+  .hb-root .rs-row em { font-size: 11.5px; }
+  .hb-root .rs-note { margin-top: 7px; font-size: 11px; }
+  .hb-root .rs-clear { margin-top: 8px; padding: 9px; border-radius: 10px; font-size: 12.5px; }
+  .hb-root .weekly-hint { margin: 0 0 7px; font-size: 11px; line-height: 1.35; }
+  .hb-root .time-row { gap: 5px; }
+  .hb-root .time-row .opt { padding: 5px 7px; font-size: 11.5px; white-space: nowrap; }
+}
+
 
 /* =====================================================================
    THỐNG KÊ: bố cục cân đối, tháng cách nhau, số liệu theo tháng

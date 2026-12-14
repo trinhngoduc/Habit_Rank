@@ -150,12 +150,16 @@
           <h2 id="editTitle">Chỉnh sửa thói quen</h2>
           <button class="tbtn sq" id="closeEdit" type="button" aria-label="Đóng">✕</button>
         </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Tên thói quen</label>
-        <input class="inp" id="editNm" maxlength="45">
-        <label class="lbl" for="editStartDate" style="display:block;margin-bottom:4px">Ngày bắt đầu tính kỷ luật</label>
-        <input class="inp" id="editStartDate" type="date">
-        <label class="lbl" for="editIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
-        <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+        <div class="hb-name-row">
+          <div class="hb-field hb-icon-f">
+            <label class="lbl" for="editIconInput">Biểu tượng</label>
+            <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+          </div>
+          <div class="hb-field">
+            <label class="lbl" for="editNm">Tên thói quen</label>
+            <input class="inp" id="editNm" maxlength="45">
+          </div>
+        </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
         <div class="opts" id="editSched">
           <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
@@ -184,10 +188,18 @@
           <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
           <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
         </div>
-        <label class="lbl" for="editTime" style="display:block;margin-bottom:4px">Giờ cụ thể (tùy chọn, để xếp theo thời gian)</label>
-        <div class="time-row">
-          <input class="inp" id="editTime" type="time">
-          <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+        <div class="hb-dt-row">
+          <div class="hb-field">
+            <label class="lbl" for="editStartDate">Ngày bắt đầu</label>
+            <input class="inp" id="editStartDate" type="date">
+          </div>
+          <div class="hb-field">
+            <label class="lbl" for="editTime">Giờ cụ thể (tùy chọn)</label>
+            <div class="time-row">
+              <input class="inp" id="editTime" type="time">
+              <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+            </div>
+          </div>
         </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
         <div class="opts" id="editTypes">
@@ -218,12 +230,16 @@
           <h2 id="addTitle">Thêm thói quen mới</h2>
           <button class="tbtn sq" id="closeAdd" type="button" aria-label="Đóng">✕</button>
         </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Tên thói quen</label>
-        <input class="inp" id="nm" maxlength="45" placeholder="vd: Đọc sách, Thiền, Code...">
-        <label class="lbl" for="startDate" style="display:block;margin-bottom:4px">Ngày bắt đầu tính kỷ luật</label>
-        <input class="inp" id="startDate" type="date">
-        <label class="lbl" for="addIconInput" style="display:block;margin-bottom:4px">Biểu tượng (emoji)</label>
-        <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+        <div class="hb-name-row">
+          <div class="hb-field hb-icon-f">
+            <label class="lbl" for="addIconInput">Biểu tượng</label>
+            <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+          </div>
+          <div class="hb-field">
+            <label class="lbl" for="nm">Tên thói quen</label>
+            <input class="inp" id="nm" maxlength="45" placeholder="vd: Đọc sách, Thiền, Code...">
+          </div>
+        </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
         <div class="opts" id="addSched">
           <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
@@ -252,10 +268,18 @@
           <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
           <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
         </div>
-        <label class="lbl" for="addTime" style="display:block;margin-bottom:4px">Giờ cụ thể (tùy chọn, để xếp theo thời gian)</label>
-        <div class="time-row">
-          <input class="inp" id="addTime" type="time">
-          <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+        <div class="hb-dt-row">
+          <div class="hb-field">
+            <label class="lbl" for="startDate">Ngày bắt đầu</label>
+            <input class="inp" id="startDate" type="date">
+          </div>
+          <div class="hb-field">
+            <label class="lbl" for="addTime">Giờ cụ thể (tùy chọn)</label>
+            <div class="time-row">
+              <input class="inp" id="addTime" type="time">
+              <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+            </div>
+          </div>
         </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
         <div class="opts" id="types">

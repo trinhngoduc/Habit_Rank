@@ -48,6 +48,7 @@ function openSoundPopover(anchor){
  const isMobile=innerWidth<900||r.top<120;
  let left=isMobile?Math.min(innerWidth-pw-10,Math.max(10,r.right-pw)):Math.min(innerWidth-pw-12,Math.max(10,r.left));
  let top=isMobile?Math.min(innerHeight-ph-12,r.bottom+8):Math.max(12,r.top-ph-8);
+ top=Math.max(10,Math.min(Math.max(10,innerHeight-ph-10),top));
  pop.style.left=left+'px';pop.style.top=top+'px';
 }
 document.addEventListener('pointerdown',e=>{const pop=$('#sndpop');if(pop&&!e.target.closest('#sndpop,#sndb,#mhd-snd'))closeSoundPopover()});
@@ -68,31 +69,31 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    <div class="pm-seg2"><button type="button" class="${f?'on':''}" data-a="pmode" data-id="f">Tập trung</button><button type="button" class="${f?'':'on'}" data-a="pmode" data-id="b">Nghỉ ngơi</button></div>
    <div class="step"><button type="button" data-a="pstep" data-id="-1" aria-label="Giảm">−</button><label class="sv"><input type="number" name="m" inputmode="numeric" min="1" max="${mx}" value="${val}" required><span>phút</span></label><button type="button" data-a="pstep" data-id="1" aria-label="Tăng">+</button></div>
    <div class="gl">
-    <label class="gr"><span><b>${f?'Thời gian nghỉ riêng':'Thời gian tập trung'}</b><small>${f?'Áp dụng khi hết phiên tập trung này':'Phiên học đi kèm với giờ nghỉ này'}</small></span><span class="gr-num"><input type="number" name="${f?'mb':'mf'}" inputmode="numeric" min="1" max="${f?60:180}" value="${f?bshort():S.cfg.f}"><em>phút</em></span></label>
+    <label class="gr"><span><b>${f?'Thời gian nghỉ riêng':'Thời gian tập trung'}</b><small>${f?'Nghỉ ngay sau phiên tập trung này':'Phiên học đi kèm với giờ nghỉ này'}</small></span><span class="gr-num"><input type="number" name="${f?'mb':'mf'}" inputmode="numeric" min="1" max="${f?60:180}" value="${f?bshort():S.cfg.f}"><em>phút</em></span></label>
    </div>
    <div class="qk"><div class="qk-h"><span>Khung giờ có sẵn &amp; nghỉ riêng</span><button type="button" data-a="qadd">${ic('plus')}Lưu khung giờ</button></div>
-    ${ps.length?`<div class="qk-rows">${ps.map(p=>`<div class="qk-row ${p.f===S.cfg.f&&p.b===bshort()?'on':''}"><button type="button" class="qk-pick" data-a="qpreset" data-id="${p.f}:${p.b}"><b>${p.f} phút</b><span>tập trung</span></button><label class="qk-brk"><span>nghỉ</span><input type="number" class="qk-binp" data-qf="${p.f}" inputmode="numeric" min="1" max="60" value="${p.b}"><em>p</em></label><button type="button" class="qx" data-a="qdel" data-id="${p.f}" aria-label="Xóa ${p.f} phút">${ic('x')}</button></div>`).join('')}</div>`:'<p class="qk-e">Chỉnh phút học và phút nghỉ ở trên rồi bấm “Lưu khung giờ”. Mỗi khung giờ có thời gian nghỉ riêng.</p>'}</div>
+    ${ps.length?`<div class="qk-rows">${ps.map(p=>`<div class="qk-row ${p.f===S.cfg.f&&p.b===bshort()?'on':''}"><button type="button" class="qk-pick" data-a="qpreset" data-id="${p.f}:${p.b}"><b>${p.f} phút</b><span>tập trung</span></button><label class="qk-brk"><span>nghỉ</span><input type="number" class="qk-binp" data-qf="${p.f}" inputmode="numeric" min="1" max="60" value="${p.b}"><em>p</em></label><button type="button" class="qx" data-a="qdel" data-id="${p.f}" aria-label="Xóa ${p.f} phút">${ic('x')}</button></div>`).join('')}</div>`:'<p class="qk-e">Chỉnh phút học và phút nghỉ ở trên rồi bấm “Lưu khung giờ”.</p>'}</div>
    <div class="gl">
-    <label class="gr"><span><b>Ghi nhận từ</b><small>Phiên ngắn hơn số này bỏ qua, 0 = ghi hết</small></span><span class="gr-num"><input type="number" name="mr" inputmode="numeric" min="0" max="60" value="${pc('minrec')}"><em>phút</em></span></label>
-    ${swH('recp','Ghi nhận phiên kết thúc sớm','Bấm Kết thúc trước giờ vẫn được ghi nếu đủ số phút tối thiểu')}
+    <label class="gr"><span><b>Ghi nhận từ</b><small>Bỏ qua phiên ngắn hơn mức này (0 = ghi hết)</small></span><span class="gr-num"><input type="number" name="mr" inputmode="numeric" min="0" max="60" value="${pc('minrec')}"><em>phút</em></span></label>
+    ${swH('recp','Ghi nhận phiên kết thúc sớm','Vẫn lưu nếu đạt tối thiểu số phút ở trên')}
    </div>
   </div>
   <div class="pmf-p" data-p="a" ${T==='a'?'':'hidden'}><div class="gl">
    ${swH('ab','Tự động nghỉ','Hết giờ tập trung thì bắt đầu nghỉ luôn')}
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
-   ${swH('liveAlert','Hiện trên Live Alerts / Thanh thông báo (Android)','Hiện thời gian đếm ngược trực tiếp trên Live Alerts (OPPO ColorOS 16+) với màu Tập trung / Nghỉ')}
-   ${window.FocusAndroid?.isAndroid?`${swH('liveAlertSec','Hiện giây trên thanh Live Alerts (24:19)','Tắt để chỉ hiện theo phút (24p) — hết chớp số mỗi giây trên ColorOS 16; chạm mở thẻ vẫn xem được giây mượt')}<div class="gr"><span><b>Quyền Live Alerts trên OPPO</b><small>${window.FocusAndroid?.getLiveAlertsCapability?.()==='promoted'?'Đã bật Live Alerts (Android 16 / ColorOS 16)':'ColorOS 16: bật mục Cảnh báo trực tiếp cho Focus · ColorOS 14/15: hiện ở thông báo &amp; màn hình khóa'}</small></span><button type="button" class="snd-prev-b" data-a="androidlivecfg">Mở cài đặt</button></div>`:''}
-   ${window.FocusDesktop?.isDesktop?swH('afloat','Tự động bật đồng hồ nổi khi chạy','Tự động hiện đồng hồ nổi gọn nhẹ khi bắt đầu chạy Pomodoro'):''}
-   ${swH('syncTimer','Đồng bộ đồng hồ giữa các thiết bị','Tự động đồng bộ đếm ngược đang chạy giữa máy tính và điện thoại qua tài khoản Google')}
+   ${swH('liveAlert','Hiện trên Live Alerts (Android)','Đếm ngược với màu Tập trung / Nghỉ')}
+   ${window.FocusAndroid?.isAndroid?`${swH('liveAlertSec','Hiện giây trên thanh Live Alerts (24:19)','Tắt để chỉ hiện phút (24p), tránh nháy số mỗi giây')}<div class="gr"><span><b>Quyền Live Alerts trên OPPO</b><small>${window.FocusAndroid?.getLiveAlertsCapability?.()==='promoted'?'Đã bật Live Alerts (ColorOS 16)':'Bật Cảnh báo trực tiếp cho Focus trong cài đặt'}</small></span><button type="button" class="snd-prev-b" data-a="androidlivecfg">Mở cài đặt</button></div>`:''}
+   ${window.FocusDesktop?.isDesktop?swH('afloat','Tự động bật đồng hồ nổi','Hiện đồng hồ nổi gọn nhẹ khi chạy Pomodoro'):''}
+   ${swH('syncTimer','Đồng bộ đồng hồ giữa thiết bị','Đồng bộ đếm ngược qua tài khoản Google')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>
    <div class="snd-grp">
     <div class="snd-grp-h"><b>Chung &amp; Chất âm</b></div>
     <div class="gl">
-     <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt để im lặng mọi hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
+     <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt toàn bộ hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
      <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Chất âm tương tác</b><small>Áp dụng cho tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-sec-h"><span><b>Chất âm tương tác</b><small>Tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-grid packs">${packs.map(p=>`<button type="button" class="snd-opt ${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
      </div>
     </div>
@@ -103,12 +104,12 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="gl">
      ${swH('tkf','Tích tắc khi tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Tổng hợp trực tiếp, dùng được khi ngoại tuyến</small></span></div>
+      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Phát liên tục khi đang tập trung</small></span></div>
       <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
      </div>
-     ${swH('sndFocus','Chuông báo hết giờ tập trung','Báo khi hoàn thành phiên để chuyển sang nghỉ')}
+     ${swH('sndFocus','Chuông báo hết giờ tập trung','Báo khi xong phiên để chuyển sang nghỉ')}
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Kiểu chuông hết tập trung</b><small>Bấm chọn để nghe thử ngay</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="f">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-sec-h"><span><b>Kiểu chuông hết tập trung</b><small>Chạm chọn để nghe thử</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="f">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-chips" data-ring-kind="f">${rings.map(r=>`<button type="button" class="snd-chip ${cfg.ringFocus===r.id?'on':''}" data-a="sndringf" data-id="${r.id}" title="${esc(r.desc)}">${esc(r.name)}</button>`).join('')}</div>
      </div>
     </div>
@@ -118,12 +119,12 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="snd-grp-h"><b>Trong lúc Nghỉ ngơi</b></div>
     <div class="gl">
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Chọn nhịp tích tắc êm dịu khi nghỉ, hoặc tắt hẳn</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Nhịp tích tắc êm dịu hoặc tắt</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-chips" data-amb-kind="b">${ambsBrk.map(m=>`<button type="button" class="snd-chip ${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
      </div>
-     ${swH('sndBreak','Chuông báo hết giờ nghỉ','Báo khi hết giờ nghỉ để quay lại tập trung')}
+     ${swH('sndBreak','Chuông báo hết giờ nghỉ','Báo khi hết giờ nghỉ')}
      <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Kiểu chuông hết nghỉ</b><small>Bấm chọn để nghe thử ngay</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="b">${ic('play')}<span>Nghe thử</span></button></div>
+      <div class="snd-sec-h"><span><b>Kiểu chuông hết nghỉ</b><small>Chạm chọn để nghe thử</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="b">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-chips" data-ring-kind="b">${rings.map(r=>`<button type="button" class="snd-chip ${cfg.ringBreak===r.id?'on':''}" data-a="sndringb" data-id="${r.id}" title="${esc(r.desc)}">${esc(r.name)}</button>`).join('')}</div>
      </div>
     </div>
@@ -133,18 +134,18 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="snd-grp-h"><b>Điều khiển Tiếng nền &amp; Đồng hồ</b></div>
     <div class="gl">
      <label class="gr vol"><span><b>Âm lượng tiếng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
-     ${swH('ambientAuto','Chỉ phát khi Pomodoro đang chạy','Tự bật khi bắt đầu đếm giờ và tắt dần khi tạm dừng')}
-     ${swH('sfxPomoAct','Âm bấm đồng hồ','Phản hồi khi Bắt đầu, Tạm dừng hoặc Đặt lại')}
-     ${swH('vib','Rung khi hết giờ','Chỉ trên thiết bị hỗ trợ')}
+     ${swH('ambientAuto','Chỉ phát khi đồng hồ chạy','Tự bật khi chạy và tắt dần khi dừng')}
+     ${swH('sfxPomoAct','Âm bấm đồng hồ','Bắt đầu, Tạm dừng và Đặt lại')}
+     ${swH('vib','Rung khi hết giờ','Trên thiết bị hỗ trợ')}
     </div>
    </div>
 
    <div class="snd-grp">
     <div class="snd-grp-h"><b>Nhiệm vụ &amp; Thói quen</b></div>
     <div class="gl">
-     ${swH('sfxTask','Tích Nhiệm vụ, Việc con &amp; 12 Tuần','Âm tích giòn khi hoàn thành và âm nhẹ khi bỏ tích')}
-     ${swH('sfxHabit','Thói quen &amp; Thăng cấp quân hàm','Âm tích thói quen, xong 100% ngày và chúc mừng thăng cấp')}
-     ${swH('sfxUi','Phản hồi thao tác nhẹ','Thêm việc nhanh, kéo thả xếp lịch, xóa và cảnh báo')}
+     ${swH('sfxTask','Tích Nhiệm vụ &amp; 12 Tuần','Âm hoàn thành và bỏ tích')}
+     ${swH('sfxHabit','Thói quen &amp; Quân hàm','Âm tích thói quen và thăng cấp')}
+     ${swH('sfxUi','Phản hồi thao tác nhẹ','Thêm việc, kéo thả, xóa và cảnh báo')}
     </div>
    </div>
   </div>

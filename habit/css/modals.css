@@ -213,11 +213,50 @@
       margin-bottom: 9px;
     }
 
+    .hb-root .hb-name-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 9px;
+    }
+
+    .hb-root .hb-dt-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 9px;
+    }
+
+    .hb-root .hb-field {
+      min-width: 0;
+    }
+
+    .hb-root .hb-field .lbl {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--mut);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hb-root .hb-name-row .inp,
+    .hb-root .hb-dt-row .inp,
+    .hb-root .hb-dt-row .time-row {
+      margin-bottom: 0;
+    }
+
     .hb-root .icon-input {
       text-align: center;
-      font-size: 24px;
-      padding: 8px;
-      margin-bottom: 12px;
+      font-size: 20px;
+      padding: 6px;
+      height: 40px;
+      line-height: 1;
+      margin-bottom: 0;
     }
 
     .hb-root .days-selector {
@@ -525,16 +564,196 @@
 
     @media (max-width: 560px) {
       .hb-root .modal-bg {
-        align-items: end;
-        padding: 0;
+        align-items: center;
+        padding: 12px;
       }
 
       .hb-root .modal {
+        width: min(100%, 380px);
         max-width: 100%;
-        border-radius: 22px 22px 0 0;
-        border-bottom: 0;
-        padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
-        max-height: 88dvh;
+        border-radius: 18px;
+        padding: 12px 13px;
+        max-height: 82dvh;
+      }
+
+      .hb-root .modal-hdr {
+        margin-bottom: 8px;
+      }
+
+      .hb-root .modal-hdr h2 {
+        font-size: 15px;
+      }
+
+      .hb-root .modal .lbl {
+        font-size: 11px !important;
+        margin-bottom: 3px !important;
+      }
+
+      .hb-root .hb-name-row {
+        grid-template-columns: 70px minmax(0, 1fr);
+        gap: 7px;
+        margin-bottom: 7px;
+      }
+
+      .hb-root .hb-dt-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        margin-bottom: 7px;
+      }
+
+      .hb-root .inp {
+        padding: 7px 9px;
+        border-radius: 9px;
+        font-size: 13px;
+        margin-bottom: 7px;
+        min-height: 36px;
+      }
+
+      .hb-root .icon-input {
+        height: 36px;
+        padding: 4px;
+        font-size: 18px;
+      }
+
+      .hb-root .days-selector {
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+
+      .hb-root .day-btn {
+        padding: 6px 0;
+        border-radius: 7px;
+        font-size: 12px;
+      }
+
+      .hb-root .opts {
+        gap: 4px;
+        margin-bottom: 7px;
+      }
+
+      .hb-root .opt {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+
+      .hb-root .crit-grid {
+        gap: 4px;
+        margin: 5px 0 7px;
+        padding: 7px;
+        border-radius: 10px;
+      }
+
+      .hb-root .crit-item {
+        font-size: 11.5px;
+      }
+
+      .hb-root .crit-item span {
+        width: 62px;
+      }
+
+      .hb-root .crit-item input {
+        padding: 4px 6px;
+        font-size: 11.5px;
+        border-radius: 7px;
+      }
+
+      .hb-root .btn-primary {
+        padding: 9px 12px;
+        border-radius: 11px;
+        font-size: 13.5px;
+      }
+
+      .hb-root .promo-bg {
+        padding: 14px;
+      }
+
+      .hb-root .promo-card {
+        width: min(328px, 100%);
+        padding: 18px 16px 15px;
+        border-radius: 20px;
+      }
+
+      .hb-root .promo-tag {
+        font-size: 10px;
+      }
+
+      .hb-root .promo-emblem {
+        width: 68px;
+        height: 74px;
+        margin: 8px auto 6px;
+      }
+
+      .hb-root .promo-title {
+        font-size: 18px;
+        margin: 3px 0;
+      }
+
+      .hb-root .promo-sub {
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+
+      .hb-root .help-grid {
+        gap: 6px;
+        margin-bottom: 7px;
+      }
+
+      .hb-root .help-box {
+        padding: 7px 8px;
+        border-radius: 10px;
+        font-size: 11.5px;
+      }
+
+      .hb-root .help-box > b {
+        font-size: 12px;
+        margin-bottom: 2px;
+      }
+
+      .hb-root .help-table {
+        gap: 4px;
+        margin-bottom: 7px;
+      }
+
+      .hb-root .help-row {
+        padding: 5px 8px;
+        border-radius: 8px;
+        font-size: 11.5px;
+      }
+
+      .hb-root .help-notes {
+        gap: 4px;
+        padding-left: 14px;
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+
+      .hb-root .reset-description {
+        font-size: 11.5px;
+        line-height: 1.42;
+        margin-bottom: 9px;
+      }
+
+      .hb-root .reset-action {
+        margin-bottom: 10px;
+      }
+
+      .hb-root .reset-history-title {
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+
+      .hb-root .reset-history {
+        gap: 5px;
+      }
+
+      .hb-root .reset-entry {
+        padding: 7px 9px;
+        border-radius: 10px;
+      }
+    }
+    @media (max-width: 359px) {
+      .hb-root .hb-dt-row {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -848,19 +1067,24 @@
       }
 
       .hb-root .settings-trigger {
-        width: 40px;
-        height: 40px;
+        width: 38px;
+        height: 38px;
       }
 
       .hb-root .settings-popover {
-        top: calc(100% + 8px);
-        gap: 7px;
-        padding: 8px;
+        top: calc(100% + 6px);
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 5px;
+        padding: 6px;
+        border-radius: 13px;
+        max-width: min(298px, calc(100vw - 24px));
       }
 
       .hb-root .settings-action {
-        width: 40px;
-        height: 40px;
+        width: 36px;
+        height: 36px;
+        font-size: 17px;
       }
 
       .hb-root .hero {
@@ -1011,18 +1235,55 @@
       }
 
       .hb-root .rank-gallery-modal {
-        align-items: end;
-        padding: 0;
+        align-items: center;
+        padding: 12px;
       }
 
       .hb-root .rank-gallery-content {
-        max-height: 88dvh;
-        border-radius: 22px 22px 0 0;
-        border-bottom: 0;
+        max-height: 82dvh;
+        border-radius: 18px;
+      }
+
+      .hb-root .rank-gallery-hdr {
+        padding: 10px 13px;
+      }
+
+      .hb-root .rank-gallery-hdr h2 {
+        font-size: 15.5px;
       }
 
       .hb-root .rank-gallery-list {
-        padding: 16px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+        padding: 12px 10px;
+      }
+
+      .hb-root .gallery-group {
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+      }
+
+      .hb-root .gallery-group h3 {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+
+      .hb-root .gallery-row {
+        gap: 8px;
+      }
+
+      .hb-root .gallery-item {
+        width: 84px;
+        padding: 8px 6px;
+        border-radius: 10px;
+      }
+
+      .hb-root .gallery-crest {
+        width: 44px;
+        height: 48px;
+        margin-bottom: 5px;
+      }
+
+      .hb-root .gallery-title {
+        font-size: 11.5px;
       }
 
       .hb-root .day .sh,

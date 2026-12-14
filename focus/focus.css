@@ -2834,8 +2834,25 @@ dialog:has(#qsform) {
 }
 #qsform .fb button { min-height: 40px; padding: 9px 18px; border-radius: 11px; font-size: 14px; }
 @media (max-width: 560px) {
-  dialog:has(#qsform) { width: calc(100vw - 20px); padding: 18px; }
-  #qsform .qs-meta-row,
+  dialog:has(#qsform) { width: min(calc(100vw - 24px), 372px); padding: 14px; border-radius: 18px; }
+  #qsform { gap: 9px; }
+  #qsform .fr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #qsform .fr.qs-meta-row { grid-template-columns: 1fr; gap: 8px; }
+  #qsform input[type="text"],
+  #qsform input[type="date"],
+  #qsform input[type="time"],
+  #qsform .dd-b,
+  #qsform .qs-pri-f .pr button,
+  #qsform .qs-dur,
+  #qsform .qs-d-inp { height: 36px; font-size: 13px; border-radius: 9px; }
+  #qsform .qs-dur-row { gap: 6px; }
+  #qsform .qs-durs { gap: 4px; }
+  #qsform .qs-dur { padding: 0 4px; font-size: 12px; }
+  #qsform .qs-d-inp { width: 76px; padding: 0 7px; }
+  #qsform .fb { padding-top: 10px; }
+  #qsform .fb button { min-height: 36px; padding: 7px 14px; font-size: 13px; border-radius: 10px; }
+}
+@media (max-width: 359px) {
   #qsform .fr { grid-template-columns: 1fr; }
   #qsform .qs-dur-row { flex-wrap: wrap; }
   #qsform .qs-durs { flex: 1 1 100%; }
@@ -3032,14 +3049,21 @@ dialog:has(#qsform) {
 .db-f .dg:hover { background: color-mix(in srgb, var(--q1) 10%, transparent); }
 
 @media (max-width: 560px) {
-  .dbub { width: calc(100vw - 20px); max-height: 90dvh; }
-  .db-h { padding: 14px 16px 12px; }
-  .db-body { padding: 14px 16px; }
-  .db-g { grid-template-columns: 1fr; gap: 12px; }
+  .dbub { width: calc(100vw - 20px); max-height: 82dvh; border-radius: 18px; }
+  .db-h { padding: 10px 14px 9px; gap: 8px; }
+  .db-h .dt { font-size: 15px; padding: 4px 6px; }
+  .db-body { padding: 11px 14px; }
+  .db-g { grid-template-columns: 1fr; gap: 9px; }
   .db-g .two { gap: 8px; }
-  .db-f { padding: 12px 16px 14px; flex-wrap: wrap; }
+  .dbub .pickb,
+  .dbub .dd-b,
+  .dbub #sa { height: 36px; min-height: 36px; padding: 0 10px; border-radius: 9px; font-size: 13px; }
+  .dbub .pr button { height: 34px; border-radius: 9px; font-size: 12px; }
+  .db-g textarea[data-f="note"] { min-height: 54px; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
+  .db-f { padding: 9px 14px 11px; gap: 6px; flex-wrap: wrap; }
   .db-f .sp { display: none; }
-  .db-f .bplay { order: -1; flex: 1 1 100%; }
+  .db-f button { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 13px; }
+  .db-f .bplay { order: -1; flex: 1 1 100%; min-height: 38px; }
   .db-f button:not(.bplay) { flex: 1; }
 }
 
@@ -5302,6 +5326,149 @@ body.vh main:has(#hbApp[data-hb-theme="dark"]) { background: #0D131A; }
   body.vh #v { flex: 1 0 auto; min-height: auto; display: flex; flex-direction: column; }
   body.vh #hbApp { flex: 1 0 auto; min-width: 0; width: 100%; }
   body.vh #mhd { margin: 0; }
+}
+
+/* --- Thiết kế gọn gàng hơn trên điện thoại cho tất cả hộp thoại, thông báo & cài đặt --- */
+@media (max-width: 600px) {
+  dialog {
+    width: min(calc(100vw - 24px), 372px);
+    padding: 14px;
+    border-radius: 18px;
+  }
+  dialog:not(:has(#logform)):not(:has(#qsform)):not(:has(#q12-gform)):not(:has(#q12-aform)) {
+    max-height: min(84dvh, 660px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  dialog.ui {
+    width: min(calc(100vw - 28px), 336px);
+    padding: 0;
+    border-radius: 18px;
+  }
+  .ui-f { padding: 14px; gap: 10px; }
+  .ui-h { gap: 10px; }
+  .ui-ic { width: 34px; height: 34px; border-radius: 10px; }
+  .ui-ic .ic { width: 17px; height: 17px; }
+  .ui-h h3 { font-size: 15px; }
+  .ui-h p { margin-top: 3px; font-size: 12.5px; line-height: 1.42; }
+  .ui-b { margin-top: 2px; gap: 6px; }
+  .ui-b button { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 13px; }
+
+  .fm { gap: 9px; }
+  .fm h3 { font-size: 15.5px; }
+  .fm label { gap: 4px; font-size: 11.5px; }
+  .fb { margin-top: 2px; gap: 6px; }
+  .fb button { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 13px; }
+
+  .pend {
+    width: min(calc(100vw - 28px), 328px);
+    padding: 18px 16px 15px;
+    border-radius: 20px;
+  }
+  .pend-x { top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 9px; }
+  .pend-ic { width: 46px; height: 46px; margin-bottom: 10px; border-radius: 15px; }
+  .pend-ic .ic { width: 22px; height: 22px; }
+  .pend h3 { font-size: 17.5px; margin-bottom: 4px; }
+  .pend p { font-size: 12.8px; line-height: 1.45; margin-bottom: 13px; }
+  .pend-b { gap: 6px; }
+  .pend-b .big { padding: 10px 14px; border-radius: 12px; font-size: 14px; min-height: 40px; }
+  .pend-b .skipb { padding: 8px; border-radius: 10px; font-size: 12.5px; min-height: 36px; }
+
+  #toasts {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: min(calc(100vw - 28px), 328px);
+    gap: 6px;
+  }
+  .toast {
+    padding: 7px 11px 7px 8px;
+    border-radius: 11px;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .toast .t-ic { width: 24px; height: 24px; border-radius: 7px; }
+  .toast .t-ic .ic { width: 14px; height: 14px; }
+
+  dialog:has(#pform) {
+    width: min(calc(100vw - 20px), 390px);
+    padding: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    max-height: min(82dvh, 610px);
+  }
+  #pform.pmf { max-height: min(82dvh, 610px); }
+  .pmf-top { gap: 7px; padding: 10px 13px 8px; }
+  .pmf-h { gap: 8px; }
+  .pmf-ic { width: 28px; height: 28px; border-radius: 8px; }
+  .pmf-ic .ic { width: 15px; height: 15px; }
+  .pmf-h h3 { font-size: 14.5px; }
+  .pmf-h .x { width: 28px; height: 28px; border-radius: 8px; }
+  .pmf-tabs { padding: 3px; border-radius: 10px; }
+  .pmf-tabs button { padding: 6px 4px; font-size: 12px; border-radius: 8px; }
+  .pmf-body { padding: 10px 13px; }
+  .pmf-p { gap: 8px; }
+  #pform .fb { padding: 9px 13px 10px; }
+
+  .pm-seg2 button { padding: 7px; font-size: 12.5px; border-radius: 9px; }
+  .step { grid-template-columns: 38px 1fr 38px; gap: 8px; padding: 6px 9px; border-radius: 12px; }
+  .step > button { height: 36px; border-radius: 10px; font-size: 18px; }
+  .step .sv input { width: 62px; font-size: 25px; border-radius: 9px; padding: 1px 4px; }
+  .step .sv span { font-size: 12.5px; }
+
+  .qk { gap: 6px; padding: 9px 10px; border-radius: 12px; }
+  .qk-h > span { font-size: 12px; }
+  .qk-h button { padding: 4px 8px; font-size: 11.5px; }
+  .qk-row { gap: 6px; padding: 5px 6px 5px 9px; border-radius: 9px; }
+  .qk-pick b { font-size: 12.5px; }
+  .qk-pick span { font-size: 11px; }
+  .qk-brk input.qk-binp { width: 44px; padding: 3px; font-size: 12px; }
+
+  .gl { border-radius: 12px; }
+  .gl .sw { padding: 8px 11px; }
+  .sw { padding: 7px 10px; gap: 10px; border-radius: 10px; }
+  .sw b { font-size: 12.8px; }
+  .sw small { font-size: 11px; line-height: 1.25; }
+  .sw i { width: 34px; height: 20px; }
+  .sw i::after { width: 16px; height: 16px; }
+  .sw.on i::after { transform: translateX(14px); }
+
+  .fm label.gr, .gr { padding: 8px 11px; gap: 8px; }
+  .gr b { font-size: 12.8px; }
+  .gr small { font-size: 11px; line-height: 1.25; }
+  .gr-num input[type=number] { width: 52px; padding: 4px; font-size: 12.5px; }
+  .gr.vol { gap: 10px; }
+  .gr.vol input.vol-r { width: 110px; }
+  .pmf-body .fa { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pmf-body .fa button { padding: 7px 8px; font-size: 12px; }
+
+  .snd-sec { gap: 6px; padding: 8px 11px; }
+  .snd-sec-h b { font-size: 12.8px; }
+  .snd-sec-h small { font-size: 11px; }
+  .snd-prev-b { padding: 4px 8px; font-size: 11.5px; }
+  .snd-grid { gap: 5px; }
+  .snd-opt { padding: 6px 9px; border-radius: 9px; }
+  .snd-opt b { font-size: 12px; }
+  .snd-opt small { font-size: 10.5px; }
+  .snd-grp { gap: 4px; }
+  .snd-grp-h b { font-size: 10.5px; }
+  .snd-chips { gap: 5px; }
+  .snd-chip { padding: 5px 9px; border-radius: 8px; font-size: 11.8px; }
+
+  .snd-pop {
+    width: min(272px, calc(100vw - 20px));
+    max-height: min(78dvh, 520px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .snd-pop-hd b { font-size: 13px; }
+  .snd-mute-b { padding: 4px 8px; font-size: 11.5px; }
+  .snd-pop .snd-pop-vol { padding: 6px 8px; }
+  .snd-pop .snd-pop-vol input.vol-r { width: 104px; }
+  .snd-pop-chips { gap: 4px; }
+  .snd-pop-chips button { padding: 5px 6px; font-size: 11.5px; border-radius: 8px; }
+  .snd-pop-more { padding: 6px 8px; font-size: 12px; border-radius: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
