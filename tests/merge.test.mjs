@@ -964,10 +964,11 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
   assert.ok(dnd.includes("dinit(e,'q12a'") && dnd.includes("dinit(e,'q12g'"), 'Touch drag must support Quarter actions and goals');
 
   const store = new Map();
+  const addInp = { value: '', focus: () => {} };
   const ctx = {
     location: { search: '' },
     innerWidth: 1280,
-    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    document: { querySelector: s => (s === '#q12-add-inp' ? addInp : null), querySelectorAll: () => [], addEventListener: () => {} },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
     A: {},
     dstr: () => '2026-12-11',
@@ -983,11 +984,11 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
     setTimeout, clearTimeout, Date, Math, JSON, Set, Map, Array, URLSearchParams
   };
   vm.runInNewContext(
-    `${core}\n${quarter}\n;this.__out = { S, A, normQ12, q12Cur, q12SortMode, q12SortDir, q12SortActions, q12SetActionSort, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary };`,
+    `${core}\n${quarter}\n;this.__out = { S, A, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar };`,
     ctx
   );
 
-  const { S, A, normQ12, q12Cur, q12SortMode, q12SortDir, q12SortActions, q12SetActionSort, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary } = ctx.__out;
+  const { S, A, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar } = ctx.__out;
   S.lists = [
     { id: 'inbox', n: 'Hộp thư', c: '#4466f2' },
     { id: 'jp', n: 'Tiếng Nhật', c: '#a855f7' },
@@ -1001,7 +1002,7 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
       name: 'Quý 4 / 2026',
       start: '2026-09-28',
       end: '2027-01-03',
-      sort: 'auto',
+      sort: 'list', // legacy mode must normalize to 'auto'
       goals: [
         { id: 'g1', title: 'Cạnh bên 9.0 Tiếng Nhật 1', c: '#ec4899', status: 'doing' },
         { id: 'g2', title: 'Đạt 8.5+ các môn', c: '#f97316', status: 'doing' }
@@ -1011,61 +1012,76 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
         { id: 'a2', t: 'Học chương 3 4 5', l: 'chem', gid: 'g2', wk: 11, done: false },
         { id: 'a3', t: 'Hoàn thành 120 câu C', l: 'cpp', gid: 'g2', wk: 11, done: false },
         { id: 'a4', t: 'Ngữ pháp 3 4', l: 'jp', gid: 'g1', wk: 11, done: false },
-        { id: 'a5', t: 'Học xong lộ trình C', l: 'cpp', gid: 'g2', wk: 11, done: false },
-        { id: 'a6', t: 'Ôn thi tuần 10', l: 'jp', gid: 'g1', wk: 10, done: true }
+        { id: 'a5', t: 'Từ bài 5', l: 'jp', gid: 'g1', wk: 12, done: false },
+        { id: 'a6', t: 'Ôn thi tuần 13', l: 'jp', gid: 'g1', wk: 13, done: true }
       ]
     }]
   });
 
   const cyc = q12Cur();
-  // Auto-sort groups by done -> week -> goal -> list -> name
+  assert.equal(q12SortMode(cyc), 'auto', 'Legacy sort modes must normalize to default auto sort');
+
+  // Default auto-sort groups by done -> week (desc) -> goal -> list -> name
   const autoIds = Array.from(q12SortActions(cyc, cyc.actions), a => a.id);
-  assert.deepEqual(autoIds, ['a4', 'a1', 'a2', 'a3', 'a5', 'a6'], 'Auto-sort should group by week -> goal -> list -> name with done last');
+  assert.deepEqual(autoIds, ['a5', 'a4', 'a1', 'a2', 'a3', 'a6'], 'Default sort orders highest week first -> goal -> list -> name with done last');
 
-  // List sort groups by sidebar list order (jp -> chem -> cpp)
-  q12SetActionSort('list', 1);
-  assert.deepEqual(Array.from(q12SortActions(cyc, cyc.actions), a => a.id), ['a4', 'a1', 'a2', 'a3', 'a5', 'a6']);
+  // UI omits old sort toggles/column sort buttons and lists week dropdowns descending
+  const defaultHtml = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
+  assert.ok(!defaultHtml.includes('data-dd="q12sort"') && !defaultHtml.includes('data-a="q12scol"') && !defaultHtml.includes('q12-auto-b') && !defaultHtml.includes('q12-grip'));
+  assert.ok(!defaultHtml.includes('data-a="q12asort"'), 'Reset-to-default button should stay hidden until manual drag reorder');
+  assert.ok(defaultHtml.indexOf('Tuần 14') < defaultHtml.indexOf('Tuần 11') && defaultHtml.indexOf('Tuần 11') < defaultHtml.indexOf('Tuần 1 ('), 'Week dropdowns should list weeks descending');
 
-  // Column sort by name & reverse direction
-  A.q12scol('name');
-  assert.equal(q12SortMode(cyc), 'name');
-  assert.equal(q12SortDir(cyc), 1);
-  assert.deepEqual(Array.from(q12SortActions(cyc, cyc.actions), a => a.id), ['a3', 'a2', 'a5', 'a4', 'a1', 'a6']);
-  A.q12scol('name');
-  assert.equal(q12SortDir(cyc), -1);
-  assert.deepEqual(Array.from(q12SortActions(cyc, cyc.actions), a => a.id), ['a1', 'a4', 'a5', 'a2', 'a3', 'a6']);
-
-  // Manual drag-reorder updates ord, switches to manual, and persists through normQ12
-  const moved = q12ReorderAction('a5', 'a1', false);
+  // Free drag-reorder updates ord, switches to manual, persists through normQ12, and shows "Về mặc định"
+  const moved = q12ReorderAction('a3', 'a5', false);
   assert.equal(moved, true);
   assert.equal(q12SortMode(cyc), 'manual');
-  assert.equal(q12ReorderAction('a6', 'a1', false), false, 'Cannot mix done and undone items via drag');
+  assert.equal(q12ReorderAction('a6', 'a5', false), false, 'Cannot mix done and undone items via drag');
   const rehydrated = normQ12(JSON.parse(JSON.stringify(S.q12)));
   assert.equal(rehydrated.cycles[0].sort, 'manual');
-  assert.ok(Number.isFinite(rehydrated.cycles[0].actions.find(a => a.id === 'a5').ord));
+  assert.ok(Number.isFinite(rehydrated.cycles[0].actions.find(a => a.id === 'a3').ord));
   const afterDrag = Array.from(q12SortActions(cyc, cyc.actions), a => a.id);
-  assert.equal(afterDrag.indexOf('a5') < afterDrag.indexOf('a1'), true);
+  assert.equal(afterDrag[0], 'a3');
+  const manualHtml = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
+  assert.ok(manualHtml.includes('data-a="q12asort"') && manualHtml.includes('Về mặc định'));
 
-  // Toggling Auto back ON clears ord and restores automatic sorting
+  // Clicking "Về mặc định" clears ord and restores Week (desc) -> Goal -> List
   A.q12asort();
-  assert.notEqual(q12SortMode(cyc), 'manual');
+  assert.equal(q12SortMode(cyc), 'auto');
   assert.equal(cyc.actions.some(a => Number.isFinite(a.ord)), false);
 
-  // Reordering goals updates goal order and auto-sort follows goal priority
+  // Changing week/goal/list or adding a new action while in manual mode re-sorts to default
+  q12ReorderAction('a3', 'a5', false);
+  assert.equal(q12SortMode(cyc), 'manual');
+  q12OnDropdown('q12aw:a3', '12');
+  assert.equal(q12SortMode(cyc), 'auto', 'Changing week re-sorts to default');
+  assert.equal(q12SortActions(cyc, cyc.actions)[0].id, 'a5'); // wk 12, g1 before wk 12, g2 (a3)
+
+  q12ReorderAction('a3', 'a5', false);
+  assert.equal(q12SortMode(cyc), 'manual');
+  q12OnDropdown('q12ag:a3', 'g1');
+  assert.equal(q12SortMode(cyc), 'auto', 'Changing goal re-sorts to default');
+
+  q12ReorderAction('a3', 'a5', false);
+  assert.equal(q12SortMode(cyc), 'manual');
+  q12AssignList('a3', 'jp', true);
+  assert.equal(q12SortMode(cyc), 'auto', 'Changing list re-sorts to default');
+
+  q12ReorderAction('a3', 'a5', false);
+  assert.equal(q12SortMode(cyc), 'manual');
+  addInp.value = 'Việc mới tuần 12';
+  q12AddActionFromBar();
+  assert.equal(q12SortMode(cyc), 'auto', 'Adding a new action re-sorts to default');
+
+  // Reordering goals updates goal priority in default sort
   assert.equal(q12ReorderGoal('g2', 'g1', false), true);
   assert.deepEqual(Array.from(cyc.goals, g => g.id), ['g2', 'g1']);
-  q12SetActionSort('auto', 1);
-  const afterGoalReorder = Array.from(q12SortActions(cyc, cyc.actions), a => a.id);
-  assert.equal(afterGoalReorder[0], 'a2', 'Goal #1 (g2) actions should move before g1 actions under auto-sort');
+  q12OnDropdown('q12ag:a3', 'g2');
+  assert.equal(q12SortActions(cyc, cyc.actions)[0].id, 'a3', 'Goal #1 (g2) actions sort before g1 actions within same week');
 
   // Auto-sort goals puts doing before done
   cyc.goals[0].status = 'done';
   q12SortGoalsAuto();
   assert.deepEqual(Array.from(cyc.goals, g => g.id), ['g1', 'g2']);
-
-  // UI renders sort controls and clickable column headers without 6-dot grips
-  const html = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
-  assert.ok(html.includes('data-a="q12asort"') && html.includes('data-dd="q12sort"') && html.includes('data-a="q12scol"') && !html.includes('q12-grip'));
 });
 
 test('FocusSound normalizes legacy & custom settings, gates events cleanly, and keeps empty workspace clean for sync', () => {
@@ -1808,8 +1824,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v11"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v55'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v15"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v59'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -1822,8 +1838,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const hModals = read('habit/css/modals.css');
   const hThemes = read('habit/css/themes.css');
   const hStats = read('habit/css/stats.css');
-  assert.ok(hViews.includes('<div class="meta-sub">') && hViews.includes('<span class="big-wrap'));
-  assert.ok(hStats.includes('.hb-root .big-wrap .diff-stamp') && hStats.includes('.hb-root .big-wrap.is-done .diff-stamp'));
+  assert.ok(hViews.includes('<div class="meta-sub">') && hViews.includes('has-stamp'));
+  assert.ok(hStats.includes('.hb-root .habit-card > .diff-stamp') && hStats.includes('transform: rotate(-7deg);') && hThemes.includes('padding: 2px 7px 2px 5px;'));
   assert.ok(html.includes('class="hb-name-row"') && html.includes('class="hb-dt-row"'));
   assert.ok(hModals.includes('.hb-root .hb-name-row') && hModals.includes('max-width: min(298px, calc(100vw - 24px))') && hModals.includes('-webkit-line-clamp: 2'));
   assert.ok(hThemes.includes('.hb-root .dlg') && hThemes.includes('width: min(100%, 324px)'));

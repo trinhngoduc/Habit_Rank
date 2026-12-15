@@ -94,13 +94,14 @@ const normQ12=q=>{
  const cs=Array.isArray(raw.cycles)&&raw.cycles.length?raw.cycles.map((c,i)=>{
   const isBlankLegacy=raw.cycles.length===1&&c?.id==='c1'&&!c?.end&&!(c?.goals?.length)&&!(c?.actions?.length)&&!(c?.review?.win||c?.review?.lesson||c?.review?.nextFocus);
   if(isBlankLegacy){
-   return {id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:c?.status==='archived'?'archived':'active',closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]};
+   return {id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:c?.status==='archived'?'archived':'active',closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',sort:'auto',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]};
   }
   const rawStart=/^\d{4}-\d{2}-\d{2}$/.test(c?.start||'')?c.start:curQ.start;
   const rawEnd=/^\d{4}-\d{2}-\d{2}$/.test(c?.end||'')?c.end:'';
   const legacyUp=q12LegacyStdMatch(rawStart,rawEnd);
   const start=legacyUp?legacyUp.start:rawStart;
   const end=legacyUp?legacyUp.end:rawEnd;
+  const isManual=c?.sort==='manual';
   return {
    id:String(c?.id||'c'+(i+1)),
    name:String(c?.name||q12AutoName(start)),
@@ -108,14 +109,12 @@ const normQ12=q=>{
    end,
    status:c?.status==='archived'?'archived':'active',
    closedAt:/^\d{4}-\d{2}-\d{2}$/.test(c?.closedAt||'')?c.closedAt:'',
-   sort:['auto','week','goal','list','name','manual'].includes(c?.sort)?c.sort:'auto',
-   lastAutoSort:['auto','week','goal','list','name'].includes(c?.lastAutoSort)?c.lastAutoSort:'auto',
-   sortDir:c?.sortDir===-1?-1:1,
+   sort:isManual?'manual':'auto',
    review:{win:String(c?.review?.win||''),lesson:String(c?.review?.lesson||''),nextFocus:String(c?.review?.nextFocus||'')},
    goals:Array.isArray(c?.goals)?c.goals.map(g=>({id:String(g?.id||uid()),title:String(g?.title||''),target:String(g?.target||''),icon:String(g?.icon||''),c:String(g?.c||'#4466f2'),status:['todo','doing','done','paused'].includes(g?.status)?g.status:'doing',start:/^\d{4}-\d{2}-\d{2}$/.test(g?.start||'')?g.start:'',end:/^\d{4}-\d{2}-\d{2}$/.test(g?.end||'')?g.end:''})):[],
-   actions:Array.isArray(c?.actions)?c.actions.map(a=>({id:String(a?.id||uid()),t:String(a?.t||''),l:a?.l&&a.l!=='inbox'?String(a.l):'inbox',gid:String(a?.gid||''),wk:Math.max(1,Math.min(26,Math.round(+a?.wk||1))),done:!!a?.done,tid:a?.tid?String(a.tid):'',...(Number.isFinite(a?.ord)?{ord:a.ord}:{}) })):[]
+   actions:Array.isArray(c?.actions)?c.actions.map(a=>({id:String(a?.id||uid()),t:String(a?.t||''),l:a?.l&&a.l!=='inbox'?String(a.l):'inbox',gid:String(a?.gid||''),wk:Math.max(1,Math.min(26,Math.round(+a?.wk||1))),done:!!a?.done,tid:a?.tid?String(a.tid):'',...(isManual&&Number.isFinite(a?.ord)?{ord:a.ord}:{}) })):[]
   };
- }):[{id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:'active',closedAt:'',sort:'auto',lastAutoSort:'auto',sortDir:1,review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]}];
+ }):[{id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:'active',closedAt:'',sort:'auto',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]}];
  const cur=cs.some(c=>c.id===raw.cur)?raw.cur:cs[0].id;
  return {cur,cycles:cs};
 };

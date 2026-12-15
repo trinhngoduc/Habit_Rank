@@ -8,33 +8,27 @@ const Q12_STATUS = [
  ['done', 'Hoàn thành', '#10b981'],
  ['paused', 'Tạm dừng', '#f59e0b']
 ];
-const Q12_SORTS = [
- ['auto', 'Tuần · Mục tiêu'],
- ['list', 'Theo danh sách'],
- ['goal', 'Theo mục tiêu'],
- ['week', 'Theo tuần'],
- ['name', 'Tên (A → Z)'],
- ['manual', 'Thủ công (kéo thả)']
-];
 const Q12_GOAL_STAT_ORD = { doing: 0, todo: 1, paused: 2, done: 3 };
 
 function q12SortMode(cycle) {
- const m = cycle?.sort;
- return ['auto', 'week', 'goal', 'list', 'name', 'manual'].includes(m) ? m : 'auto';
+ return cycle?.sort === 'manual' ? 'manual' : 'auto';
 }
-function q12SortDir(cycle) {
- return cycle?.sortDir === -1 ? -1 : 1;
+function q12ClearManualOrder(cycle) {
+ if (!cycle) return;
+ (cycle.actions || []).forEach(a => { delete a.ord; });
+ cycle.sort = 'auto';
+ delete cycle.lastAutoSort;
+ delete cycle.sortDir;
 }
 function q12SortActions(cycle, actions) {
  const arr = [...(actions || [])];
  if (arr.length < 2) return arr;
  const mode = q12SortMode(cycle);
- const dir = q12SortDir(cycle);
  const goalIdx = new Map((cycle?.goals || []).map((g, i) => [g.id, i]));
  const listIdx = new Map(visibleLists().map((l, i) => [l.id, i]));
  const origIdx = new Map((cycle?.actions || []).map((a, i) => [a.id, i]));
  const byName = (a, b) => String(a.t || '').localeCompare(String(b.t || ''), 'vi', { sensitivity: 'base' });
- const byWeek = (a, b) => (a.wk || 1) - (b.wk || 1);
+ const byWeekDesc = (a, b) => (b.wk || 1) - (a.wk || 1);
  const byGoal = (a, b) => (goalIdx.has(a.gid) ? goalIdx.get(a.gid) : 999999) - (goalIdx.has(b.gid) ? goalIdx.get(b.gid) : 999999);
  const byList = (a, b) => {
   const la = listOf(a).id, lb = listOf(b).id;
@@ -49,58 +43,15 @@ function q12SortActions(cycle, actions) {
    const ao = Number.isFinite(a.ord), bo = Number.isFinite(b.ord);
    if (ao && bo && a.ord !== b.ord) return a.ord - b.ord;
    if (ao !== bo) return ao ? -1 : 1;
-   return byWeek(a, b) || byGoal(a, b) || byList(a, b) || byOrig(a, b);
   }
-  if (mode === 'list') return (dir * byList(a, b)) || byWeek(a, b) || byGoal(a, b) || byName(a, b) || byOrig(a, b);
-  if (mode === 'goal') return (dir * byGoal(a, b)) || byWeek(a, b) || byList(a, b) || byName(a, b) || byOrig(a, b);
-  if (mode === 'week') return (dir * byWeek(a, b)) || byGoal(a, b) || byList(a, b) || byName(a, b) || byOrig(a, b);
-  if (mode === 'name') return (dir * byName(a, b)) || byWeek(a, b) || byOrig(a, b);
-  return byWeek(a, b) || byGoal(a, b) || byList(a, b) || byName(a, b) || byOrig(a, b);
+  return byWeekDesc(a, b) || byGoal(a, b) || byList(a, b) || byName(a, b) || byOrig(a, b);
  });
 }
-function q12FreezeManualOrder(cycle) {
- const ordered = q12SortActions(cycle, cycle.actions);
- ordered.forEach((a, i) => { a.ord = i + 1; });
- return ordered;
-}
-function q12SetActionSort(mode, dir = 1) {
+function q12ResetActionSort() {
  const cycle = q12Cur();
- if (!['auto', 'week', 'goal', 'list', 'name', 'manual'].includes(mode)) return;
- const curMode = q12SortMode(cycle);
- if (mode === 'manual') {
-  if (curMode !== 'manual') {
-   cycle.lastAutoSort = curMode;
-   q12FreezeManualOrder(cycle);
-  }
-  cycle.sort = 'manual';
-  cycle.sortDir = 1;
- } else {
-  cycle.actions.forEach(a => { delete a.ord; });
-  cycle.sort = mode;
-  cycle.lastAutoSort = mode;
-  cycle.sortDir = dir === -1 ? -1 : 1;
- }
- save();
- render();
-}
-function q12ToggleAutoSort() {
- const cycle = q12Cur();
- const curMode = q12SortMode(cycle);
- if (curMode === 'manual') {
-  const target = ['auto', 'week', 'goal', 'list', 'name'].includes(cycle.lastAutoSort) ? cycle.lastAutoSort : 'auto';
-  cycle.actions.forEach(a => { delete a.ord; });
-  cycle.sort = target;
-  cycle.sortDir = 1;
-  save(); render();
-  toast('Đã bật tự động sắp xếp', 'ok');
- } else {
-  cycle.lastAutoSort = curMode;
-  q12FreezeManualOrder(cycle);
-  cycle.sort = 'manual';
-  cycle.sortDir = 1;
-  save(); render();
-  toast('Đã chuyển sang sắp xếp thủ công (kéo thả)', 'info');
- }
+ q12ClearManualOrder(cycle);
+ save(); render();
+ toast('Đã sắp xếp lại theo Tuần · Mục tiêu · Danh sách', 'ok');
 }
 function q12ReorderAction(srcId, dstId, after) {
  const cycle = q12Cur();
@@ -113,10 +64,9 @@ function q12ReorderAction(srcId, dstId, after) {
  const di = ordered.findIndex(a => a.id === dstId);
  ordered.splice(after ? di + 1 : di, 0, moved);
  ordered.forEach((a, i) => { a.ord = i + 1; });
- const curMode = q12SortMode(cycle);
- if (curMode !== 'manual') cycle.lastAutoSort = curMode;
  cycle.sort = 'manual';
- cycle.sortDir = 1;
+ delete cycle.lastAutoSort;
+ delete cycle.sortDir;
  save(); render();
  return true;
 }
@@ -499,9 +449,7 @@ function q12ActionsPanelHtml(cycle, sm) {
  const goalMap = new Map(cycle.goals.map(g => [g.id, g]));
  const q = Q12ST.search.trim().toLowerCase();
 
- const sortMode = q12SortMode(cycle);
- const sortDir = q12SortDir(cycle);
- const isAutoSort = sortMode !== 'manual';
+ const isManualSort = q12SortMode(cycle) === 'manual';
  const filtered = q12SortActions(cycle, cycle.actions.filter(a => {
   const aLid = listOf(a).id;
   if (Q12ST.wkFilter && a.wk !== Q12ST.wkFilter) return false;
@@ -527,11 +475,12 @@ function q12ActionsPanelHtml(cycle, sm) {
   ...lists.map(l => [l.id, listBadge(l)]),
   ['__none__', 'Chưa gắn danh sách']
  ];
+ const wkNumsDesc = [...Array(wkCount)].map((_, i) => wkCount - i);
  const wkFilterOpts = [
   ['0', `Tất cả ${wkCount} tuần`],
-  ...[...Array(wkCount)].map((_, i) => {
-   const rg = q12WeekRange(cycle, i + 1);
-   return [String(i + 1), `Tuần ${i + 1} (${q12FmtShort(rg.s)}–${q12FmtShort(rg.e)})`];
+  ...wkNumsDesc.map(w => {
+   const rg = q12WeekRange(cycle, w);
+   return [String(w), `Tuần ${w} (${q12FmtShort(rg.s)}–${q12FmtShort(rg.e)})`];
   })
  ];
  const addGoalOpts = [
@@ -542,7 +491,7 @@ function q12ActionsPanelHtml(cycle, sm) {
   ['', 'Không gắn danh sách'],
   ...lists.map(l => [l.id, listBadge(l)])
  ];
- const addWkOpts = [...Array(wkCount)].map((_, i) => [String(i + 1), `Tuần ${i + 1}`]);
+ const addWkOpts = wkNumsDesc.map(w => [String(w), `Tuần ${w}`]);
 
  const rowsHtml = filtered.map(a => {
   const g = a.gid ? goalMap.get(a.gid) : null;
@@ -595,8 +544,7 @@ function q12ActionsPanelHtml(cycle, sm) {
     <span class="q12-sub-hint">${filtered.length} việc${scopeParts.length ? ' · ' + esc(scopeParts.join(' · ')) : ''}</span>
    </div>
    <div class="q12-act-tools">
-    <button type="button" class="lm q12-auto-b ${isAutoSort ? 'on' : ''}" data-a="q12asort" aria-pressed="${isAutoSort}" title="${isAutoSort ? 'Đang bật tự động sắp xếp — bấm để chuyển sang thủ công' : 'Bấm để bật tự động sắp xếp lại danh sách'}">${ic('sort')}<span>Tự động</span></button>
-    ${dd({ key: 'q12sort', val: sortMode, cls: 'q12-dd-sort', opts: Q12_SORTS })}
+    ${isManualSort ? `<button type="button" class="lm q12-reset-sort" data-a="q12asort" title="Sắp xếp lại theo Tuần (cao → thấp) · Mục tiêu · Danh sách">${ic('sort')}<span>Về mặc định</span></button>` : ''}
     ${hasAnyFilter ? `<button type="button" class="lm" data-a="q12fclr">${ic('x')}<span>Xóa lọc</span></button>` : ''}
     <div class="seg q12-dseg">
      <button type="button" data-a="q12fd" data-id="all" class="${Q12ST.doneFilter === 'all' ? 'on' : ''}">Tất cả</button>
@@ -625,9 +573,9 @@ function q12ActionsPanelHtml(cycle, sm) {
 
   ${filtered.length ? `<div class="q12-atbl">
    <div class="q12-ah">
-    <button type="button" class="q12-sort-col ${sortMode === 'name' ? 'on' : ''} ${sortMode === 'name' && sortDir === -1 ? 'desc' : ''}" data-a="q12scol" data-id="name" title="Sắp xếp theo tên hành động"><span>Hành động</span>${sortMode === 'name' ? ic('chevronDown', 'q12-sc-ic') : ''}</button>
-    <button type="button" class="q12-sort-col ${sortMode === 'goal' ? 'on' : ''} ${sortMode === 'goal' && sortDir === -1 ? 'desc' : ''}" data-a="q12scol" data-id="goal" title="Sắp xếp theo mục tiêu"><span>Mục tiêu</span>${sortMode === 'goal' ? ic('chevronDown', 'q12-sc-ic') : ''}</button>
-    <button type="button" class="q12-sort-col ${sortMode === 'week' ? 'on' : ''} ${sortMode === 'week' && sortDir === -1 ? 'desc' : ''}" data-a="q12scol" data-id="week" title="Sắp xếp theo tuần"><span>Tuần</span>${sortMode === 'week' ? ic('chevronDown', 'q12-sc-ic') : ''}</button>
+    <span>Hành động</span>
+    <span>Mục tiêu</span>
+    <span>Tuần</span>
     <span></span>
    </div>
    <div class="q12-abody">${rowsHtml}</div>
@@ -1058,6 +1006,7 @@ function q12AssignList(aid, lid, silent = false) {
   if (listOf(a).id === 'inbox') { if (!silent) toast('Hành động chưa gắn danh sách nào', 'info'); return; }
   a.l = 'inbox';
   if (a.tid) { const tk = task(a.tid); if (tk) tk.l = 'inbox'; }
+  q12ClearManualOrder(cycle);
   save(); render();
   if (!silent) toast('Đã bỏ khỏi danh sách', 'ok');
   return;
@@ -1067,6 +1016,7 @@ function q12AssignList(aid, lid, silent = false) {
  if (listOf(a).id === lid) { if (!silent) toast('Hành động đã nằm trong “' + L.n + '”', 'info'); return; }
  a.l = lid;
  if (a.tid) { const tk = task(a.tid); if (tk) tk.l = lid; }
+ q12ClearManualOrder(cycle);
  save(); render();
  if (!silent) toast('Đã chuyển vào “' + L.n + '”', 'ok');
 }
@@ -1080,8 +1030,9 @@ function q12ActionModal(aid) {
  const gOpts = [['', 'Không gắn mục tiêu'], ...cycle.goals.map(g => [g.id, `${g.icon ? esc(g.icon) + ' ' : `<b class="ldot" style="background:${esc(g.c)}"></b>`}${esc(g.title)}`])];
  const wkCount = q12WeekCount(cycle);
  const wOpts = [...Array(wkCount)].map((_, i) => {
-  const rg = q12WeekRange(cycle, i + 1);
-  return [String(i + 1), `Tuần ${i + 1} (${q12FmtShort(rg.s)}–${q12FmtShort(rg.e)})`];
+  const w = wkCount - i;
+  const rg = q12WeekRange(cycle, w);
+  return [String(w), `Tuần ${w} (${q12FmtShort(rg.s)}–${q12FmtShort(rg.e)})`];
  });
  $('#dl').innerHTML = `<form class="fm" id="q12-aform" data-aid="${esc(a.id)}">
   <div class="pmf-h">
@@ -1131,11 +1082,8 @@ function q12AddActionFromBar() {
   ? Q12ST.addListId
   : (Q12ST.listFilter && Q12ST.listFilter !== '__none__' && lists.some(l => l.id === Q12ST.listFilter) ? Q12ST.listFilter : 'inbox');
  const item = { id: uid(), t: val, l: lid, gid, wk, done: false, tid: '' };
- if (q12SortMode(cycle) === 'manual') {
-  const maxOrd = cycle.actions.reduce((m, x) => !x.done && Number.isFinite(x.ord) ? Math.max(m, x.ord) : m, 0);
-  item.ord = maxOrd + 1;
- }
  cycle.actions.push(item);
+ q12ClearManualOrder(cycle);
  if (Q12ST.doneFilter === 'done') Q12ST.doneFilter = 'all';
  inp.value = '';
  if (typeof FocusSound !== 'undefined') FocusSound.play('uiAdd');
@@ -1152,10 +1100,6 @@ function q12OnDropdown(k, id, d, b) {
   Q12ST.goalFilter = '';
   Q12ST.listFilter = '';
   save(); render(); return true;
- }
- if (k === 'q12sort') {
-  q12SetActionSort(id, 1);
-  return true;
  }
  if (k === 'q12fldd') {
   Q12ST.listFilter = id;
@@ -1212,13 +1156,22 @@ function q12OnDropdown(k, id, d, b) {
  if (k.startsWith('q12ag:')) {
   const aid = k.slice(6);
   const a = cycle.actions.find(x => x.id === aid);
-  if (a) { a.gid = id; save(); render(); }
+  if (a) {
+   if ((a.gid || '') !== (id || '')) q12ClearManualOrder(cycle);
+   a.gid = id;
+   save(); render();
+  }
   return true;
  }
  if (k.startsWith('q12aw:')) {
   const aid = k.slice(6);
   const a = cycle.actions.find(x => x.id === aid);
-  if (a) { a.wk = Math.max(1, Math.min(q12WeekCount(cycle), +id || 1)); save(); render(); }
+  if (a) {
+   const nextWk = Math.max(1, Math.min(q12WeekCount(cycle), +id || 1));
+   if (a.wk !== nextWk) q12ClearManualOrder(cycle);
+   a.wk = nextWk;
+   save(); render();
+  }
   return true;
  }
  return false;
@@ -1296,13 +1249,7 @@ Object.assign(A, {
  },
  q12fd: id => { Q12ST.doneFilter = id || 'all'; render(); },
  q12fclr: () => { Q12ST.wkFilter = 0; Q12ST.goalFilter = ''; Q12ST.listFilter = ''; Q12ST.addWeek = 0; Q12ST.addGoalId = ''; Q12ST.addListId = ''; Q12ST.doneFilter = 'all'; Q12ST.search = ''; render(); },
- q12asort: () => q12ToggleAutoSort(),
- q12scol: id => {
-  const cycle = q12Cur();
-  if (!['name', 'goal', 'week'].includes(id)) return;
-  const dir = q12SortMode(cycle) === id ? -q12SortDir(cycle) : 1;
-  q12SetActionSort(id, dir);
- },
+ q12asort: () => q12ResetActionSort(),
  q12gsort: () => q12SortGoalsAuto(),
  q12aadd: () => q12AddActionFromBar(),
  q12aedit: id => q12ActionModal(id),
@@ -1500,7 +1447,7 @@ document.addEventListener('submit', e => {
    S.q12.cycles.push({
     id: cid, name, start, end,
     status: 'active', closedAt: '',
-    sort: 'auto', lastAutoSort: 'auto', sortDir: 1,
+    sort: 'auto',
     review: { win: '', lesson: '', nextFocus: '' },
     goals: [], actions: []
    });
@@ -1558,7 +1505,7 @@ document.addEventListener('submit', e => {
    S.q12.cycles.push({
     id: ncid, name: nextName, start: nextStart, end: nextEnd,
     status: 'active', closedAt: '',
-    sort: 'auto', lastAutoSort: 'auto', sortDir: 1,
+    sort: 'auto',
     review: { win: '', lesson: '', nextFocus: '' },
     goals: newGoals, actions: newActions
    });
@@ -1584,10 +1531,15 @@ document.addEventListener('submit', e => {
   const t = String(fd.get('t') || '').trim();
   if (!t) return;
   const lid = String(fd.get('l') || '').trim() || 'inbox';
+  const nextGid = String(fd.get('gid') || '');
+  const nextWk = Math.max(1, Math.min(q12WeekCount(cycle), +fd.get('wk') || a.wk));
+  if (listOf(a).id !== lid || (a.gid || '') !== nextGid || a.wk !== nextWk) {
+   q12ClearManualOrder(cycle);
+  }
   a.t = t;
   a.l = lid;
-  a.gid = String(fd.get('gid') || '');
-  a.wk = Math.max(1, Math.min(q12WeekCount(cycle), +fd.get('wk') || a.wk));
+  a.gid = nextGid;
+  a.wk = nextWk;
   if (a.tid) {
    const tk = task(a.tid);
    if (tk) { tk.t = t; tk.l = lid; }
