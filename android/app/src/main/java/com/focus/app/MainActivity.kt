@@ -101,8 +101,14 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(
+                max(bars.left, ime.left),
+                bars.top,
+                max(bars.right, ime.right),
+                max(bars.bottom, ime.bottom)
+            )
+            WindowInsetsCompat.CONSUMED
         }
 
         val prefs = getSharedPreferences("focus_prefs", MODE_PRIVATE)

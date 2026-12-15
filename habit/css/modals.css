@@ -141,7 +141,7 @@
       box-sizing: border-box;
       position: fixed;
       right: max(16px, calc((100vw - var(--main-max)) / 2 + var(--main-pad)));
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(18px + var(--sab, env(safe-area-inset-bottom, 0px)));
       width: 52px;
       height: 52px;
       border-radius: 50%;
@@ -850,7 +850,7 @@
     .hb-root #toast {
       position: fixed;
       left: 50%;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(18px + var(--sab, env(safe-area-inset-bottom, 0px)));
       transform: translate(-50%, 30px);
       background: var(--ink);
       color: var(--bg);
@@ -1041,7 +1041,7 @@
     @media (max-width: 560px) {
       .hb-root .hb-main-inner {
         width: 100%;
-        padding: 10px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+        padding: 10px 12px calc(88px + var(--sab, env(safe-area-inset-bottom, 0px)));
       }
 
       .hb-root .hdr {
@@ -1188,7 +1188,7 @@
         position: fixed;
         top: auto;
         right: 12px;
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(12px + var(--sab, env(safe-area-inset-bottom, 0px)));
         left: 12px;
         z-index: 1001;
         width: auto;
@@ -1198,7 +1198,7 @@
       .hb-root .week-rank-popup {
         top: auto !important;
         right: 12px;
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(12px + var(--sab, env(safe-area-inset-bottom, 0px)));
         left: 12px !important;
         z-index: 1001;
         width: auto;
@@ -1229,7 +1229,7 @@
 
       .hb-root .fab {
         right: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(16px + var(--sab, env(safe-area-inset-bottom, 0px)));
         width: 56px;
         height: 56px;
       }

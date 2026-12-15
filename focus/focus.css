@@ -27,6 +27,7 @@
   --r-sm: 10px;
   --r-md: 13px;
   --r-lg: 18px;
+  --sab: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -54,6 +55,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-tap-highlight-color: transparent; }
+html.apk { --sab: 0px; }
 
 body {
   margin: 0;
@@ -124,7 +126,7 @@ textarea { resize: vertical; }
 #app {
   display: block;
   min-height: 100dvh;
-  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  padding-bottom: calc(120px + var(--sab));
 }
 
 main {
@@ -389,7 +391,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   backdrop-filter: blur(22px) saturate(1.45);
   -webkit-backdrop-filter: blur(22px) saturate(1.45);
   border-top: 1px solid var(--line);
-  padding: 5px 8px calc(6px + env(safe-area-inset-bottom));
+  padding: 5px 8px calc(6px + var(--sab));
 }
 .side button {
   flex: 1;
@@ -764,7 +766,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 /* ===== Thanh Bấm giờ Tập trung phía dưới Lịch ===== */
 .plan-pomo {
   position: sticky;
-  bottom: calc(66px + env(safe-area-inset-bottom));
+  bottom: calc(66px + var(--sab));
   z-index: 20;
   flex: none;
   display: flex;
@@ -1803,7 +1805,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .pomo {
   position: fixed;
   left: 10px; right: 10px;
-  bottom: calc(64px + env(safe-area-inset-bottom));
+  bottom: calc(64px + var(--sab));
   z-index: 35;
   background: color-mix(in srgb, var(--elev) 88%, transparent);
   backdrop-filter: blur(22px) saturate(1.45);
@@ -2318,7 +2320,7 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 @keyframes uishake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* ===== Toast ===== */
-#toasts { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 500; display: grid; gap: 8px; width: min(92vw, 380px); pointer-events: none; }
+#toasts { position: fixed; left: 50%; bottom: calc(24px + var(--sab)); transform: translateX(-50%); z-index: 500; display: grid; gap: 8px; width: min(92vw, 380px); pointer-events: none; }
 .toast { --c: var(--pri); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 14px; background: var(--elev); border: 1px solid var(--line-2); box-shadow: var(--sh-lg); font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; animation: toastin .24s cubic-bezier(.22, 1, .36, 1); }
 .toast.ok { --c: #10b981; } .toast.warn { --c: #f59e0b; } .toast.err { --c: var(--q1); }
 .toast .t-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -3650,10 +3652,10 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
 @media (max-width: 899px) {
   html, body { overflow-x: clip; }
   #app {
-    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    padding-bottom: calc(74px + var(--sab));
   }
   body:not(.vpo):has(.pomo:not(.idle):not(.open)) #app {
-    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+    padding-bottom: calc(128px + var(--sab));
   }
   main {
     padding: 0 12px 10px;
@@ -3681,7 +3683,7 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
-    padding: 4px 4px calc(5px + env(safe-area-inset-bottom));
+    padding: 4px 4px calc(5px + var(--sab));
   }
   #bt.side button {
     padding: 5px 1px;
@@ -3743,11 +3745,11 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+    padding-bottom: calc(62px + var(--sab));
   }
   body.vpd:has(.pomo:not(.idle):not(.open)) #app,
   body.vpw:has(.pomo:not(.idle):not(.open)) #app {
-    padding-bottom: calc(116px + env(safe-area-inset-bottom));
+    padding-bottom: calc(116px + var(--sab));
   }
   body.vpd main,
   body.vpw main {
@@ -3936,7 +3938,7 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
   .pomo {
     left: 10px;
     right: 10px;
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: calc(64px + var(--sab));
     border-radius: 16px;
   }
   .pm-mini { padding: 7px 10px 7px 14px; min-height: 48px; gap: 10px; }
@@ -3944,9 +3946,9 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
   .pm-mini .nm { font-size: 13px; }
   .pm-mini .pp { width: 34px; height: 34px; }
 
-  #toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  #toasts { bottom: calc(76px + var(--sab)); }
   body:not(.vpo):has(.pomo:not(.idle):not(.open)) #toasts {
-    bottom: calc(130px + env(safe-area-inset-bottom));
+    bottom: calc(130px + var(--sab));
   }
 
   /* Thống kê: lưới 2x2 cân đối cho 4 thẻ tổng quan */
@@ -5340,6 +5342,7 @@ dialog:has(#q12-rform) { width: min(94vw, 520px); }
 }
 
 /* --- Không gian Thói quen (Habit) tích hợp trong Focus --- */
+body.vh .hb-root { padding-top: 0; padding-bottom: 0; }
 body.vh main { background: #EDF0F3; }
 @media (prefers-color-scheme: dark) {
   body.vh main { background: #0D131A; }
@@ -5407,7 +5410,7 @@ body.vh main:has(#hbApp[data-hb-theme="dark"]) { background: #0D131A; }
   .pend-b .skipb { padding: 8px; border-radius: 10px; font-size: 12.5px; min-height: 36px; }
 
   #toasts {
-    bottom: calc(68px + env(safe-area-inset-bottom));
+    bottom: calc(68px + var(--sab));
     width: min(calc(100vw - 28px), 328px);
     gap: 6px;
   }

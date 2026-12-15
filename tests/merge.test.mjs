@@ -468,6 +468,7 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.equal(mainKt.includes('openFloatingTimer'), false);
   assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('setLiveAlertShowSeconds') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
   assert.ok(mainKt.includes('setDecorFitsSystemWindows(window, false)') && mainKt.includes('isStatusBarContrastEnforced = false'), 'MainActivity must render seamless edge-to-edge without gray status bar scrim');
+  assert.ok(mainKt.includes('WindowInsetsCompat.Type.ime()') && mainKt.includes('WindowInsetsCompat.CONSUMED'), 'MainActivity must consume system bar insets while preserving IME padding so WebView does not double-apply safe-area-inset-bottom');
   assert.ok(themesXml.includes('colorPrimaryDark') && themesXml.includes('windowLightStatusBar') && themesNightXml.includes('@color/focus_bg'), 'Themes must override AppCompat default gray status bar');
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
@@ -1806,8 +1807,9 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v9"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v53'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v10"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v54'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
   assert.ok(css.includes('@media (max-width: 600px)') && css.includes('dialog.ui') && css.includes('#pform.pmf') && css.includes('.snd-pop'));

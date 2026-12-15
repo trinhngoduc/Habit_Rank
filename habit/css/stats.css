@@ -76,7 +76,7 @@
   width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--card); border: 1px solid var(--line); border-bottom: 0;
   border-radius: 22px 22px 0 0;
-  padding: 8px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 14px calc(16px + var(--sab, env(safe-area-inset-bottom, 0px)));
   box-shadow: 0 -12px 40px rgba(0, 0, 0, .28);
   animation: sheetUp .26s cubic-bezier(.22, .8, .24, 1);
 }
@@ -114,7 +114,7 @@
   .hb-root .sheet {
     max-height: 82dvh;
     border-radius: 18px 18px 0 0;
-    padding: 7px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 12px calc(12px + var(--sab, env(safe-area-inset-bottom, 0px)));
   }
   .hb-root .sheet-grab { margin: 2px auto 7px; }
   .hb-root .sheet-hdr { margin-bottom: 8px; }

@@ -1,7 +1,7 @@
 .hb-root {
       box-sizing: border-box;
       padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
       color-scheme: light;
       --bg: #EFF2F7;
       --card: #FFFFFF;
