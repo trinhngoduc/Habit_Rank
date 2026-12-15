@@ -472,8 +472,8 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
   const stringsXml = read('android/app/src/main/res/values/strings.xml');
-  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatMmSs') && liveKt.includes('formatCompactMinutes'), 'LiveTimerService must support compact normal ASCII MM:SS and calm minute-only format');
-  assert.ok(!liveKt.includes('\\uFF10') && !liveKt.includes('\\uD83D\\uDFE2') && !liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must avoid wide fullwidth digits and unbalanced emoji dots');
+  assert.ok(liveKt.includes('tickRunnable') && liveKt.includes('formatMmSs') && liveKt.includes('toFixedWidthDigits') && liveKt.includes('formatCompactMinutes'), 'LiveTimerService must support fixed-width MM:SS digits and calm minute-only format');
+  assert.ok(liveKt.includes('\\uFF10') && !liveKt.includes('\\uD83D\\uDFE2') && !liveKt.includes('\\uD83D\\uDD35'), 'LiveTimerService must use fixed-width digits to prevent capsule width jitter without unbalanced emoji dots');
   assert.ok(liveKt.includes('EXTRA_SHOW_SECONDS'), 'LiveTimerService must support toggling seconds vs minute-only pill');
   assert.ok(liveKt.includes('ic_stat_break') && liveKt.includes('ic_stat_timer'), 'LiveTimerService must distinguish Focus vs Break smallIcon');
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/ic_stat_break.xml')), true, 'ic_stat_break.xml must exist');
@@ -484,7 +484,7 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.ok(liveKt.includes('setShortCriticalText", String::class.java') && liveKt.includes('putString("android.shortCriticalText"'), 'LiveTimerService must pass String shortCriticalText for OPPO ColorOS 16 Live Alerts');
   assert.ok(liveKt.includes('COLOR_FOCUS_ACCENT') && liveKt.includes('COLOR_BREAK_ACCENT'));
   assert.ok(liveKt.includes('.setColor(accentColor)'));
-  assert.ok(liveKt.includes('Notification\\$ProgressStyle'));
+  assert.ok(liveKt.includes('Notification\\$ProgressStyle') && liveKt.includes('invoke(style, true)') && !liveKt.includes('invoke(style, false)'), 'ProgressStyle must enable setStyledByProgress(true) so unfilled track stays dimmed instead of turning solid accent');
   assert.ok(liveKt.includes('setRequestPromotedOngoing') && liveKt.includes('android.requestPromotedOngoing'));
   assert.equal(liveKt.includes('setColorized(true)'), false, 'Live Alerts notifications must not use setColorized(true)');
   assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');

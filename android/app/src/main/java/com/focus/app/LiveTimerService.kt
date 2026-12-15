@@ -22,7 +22,6 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 class LiveTimerService : Service() {
 
@@ -278,16 +277,24 @@ class LiveTimerService : Service() {
         }
     }
 
+    private fun toFixedWidthDigits(text: String): String {
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            if (ch in '0'..'9') {
+                sb.append(('\uFF10'.code + (ch - '0')).toChar())
+            } else {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
     private fun formatPillText(sec: Int): String {
-        return if (showSeconds) formatMmSs(sec) else formatCompactMinutes(sec)
+        return if (showSeconds) toFixedWidthDigits(formatMmSs(sec)) else formatCompactMinutes(sec)
     }
 
     private fun modeAccentColor(): Int {
         return if (isBreakMode) COLOR_BREAK_ACCENT else COLOR_FOCUS_ACCENT
-    }
-
-    private fun modeTrackColor(): Int {
-        return if (isBreakMode) COLOR_BREAK_TRACK else COLOR_FOCUS_TRACK
     }
 
     private fun getModeBadgeBitmap(breakMode: Boolean, running: Boolean): Bitmap {
@@ -332,7 +339,6 @@ class LiveTimerService : Service() {
     private fun buildLiveNotification(leftSec: Int, pillText: String): Notification {
         val mmSs = formatMmSs(leftSec)
         val accentColor = modeAccentColor()
-        val trackColor = modeTrackColor()
         val badgeBmp = getModeBadgeBitmap(isBreakMode, isRunning)
         val targetWhenMs = if (anchorWallEndMs > 0L) anchorWallEndMs else (System.currentTimeMillis() + leftSec * 1000L)
 
@@ -382,7 +388,7 @@ class LiveTimerService : Service() {
                 builder.setUsesChronometer(false)
             }
 
-            applyAndroid16LiveUpdateFlags(builder, extras, pillText, leftSec, accentColor, trackColor)
+            applyAndroid16LiveUpdateFlags(builder, extras, pillText, leftSec, accentColor)
             return builder.build()
         }
 
@@ -416,8 +422,7 @@ class LiveTimerService : Service() {
         extras: Bundle,
         criticalText: String,
         leftSec: Int,
-        accentColor: Int,
-        trackColor: Int
+        accentColor: Int
     ) {
         extras.putBoolean("android.requestPromotedOngoing", true)
         try {
@@ -439,7 +444,7 @@ class LiveTimerService : Service() {
         }
 
         if (Build.VERSION.SDK_INT >= 36) {
-            applyProgressStyleIfAvailable(builder, leftSec, accentColor, trackColor)
+            applyProgressStyleIfAvailable(builder, leftSec, accentColor)
         }
         builder.addExtras(extras)
     }
@@ -447,8 +452,7 @@ class LiveTimerService : Service() {
     private fun applyProgressStyleIfAvailable(
         builder: Notification.Builder,
         leftSec: Int,
-        accentColor: Int,
-        trackColor: Int
+        accentColor: Int
     ) {
         try {
             val styleCls = Class.forName("android.app.Notification\$ProgressStyle")
@@ -456,28 +460,15 @@ class LiveTimerService : Service() {
             val style = styleCls.getDeclaredConstructor().newInstance()
 
             val safeTotal = max(1, totalSec)
-            val rawElapsed = (safeTotal - leftSec).coerceIn(0, safeTotal)
-            val elapsed = when {
-                rawElapsed <= 0 -> 0
-                rawElapsed >= safeTotal -> safeTotal
-                else -> min(safeTotal, max(1, (rawElapsed / 10) * 10))
-            }
-            val remaining = (safeTotal - elapsed).coerceAtLeast(0)
+            val elapsed = (safeTotal - leftSec).coerceIn(0, safeTotal)
 
-            val segments = ArrayList<Any>(2)
-            if (elapsed > 0) {
-                val segDone = segCls.getDeclaredConstructor(Int::class.javaPrimitiveType).newInstance(elapsed)
-                segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(segDone, accentColor)
-                segments.add(segDone)
-            }
-            if (remaining > 0) {
-                val segRem = segCls.getDeclaredConstructor(Int::class.javaPrimitiveType).newInstance(remaining)
-                segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(segRem, if (elapsed == 0) accentColor else trackColor)
-                segments.add(segRem)
-            }
+            val seg = segCls.getDeclaredConstructor(Int::class.javaPrimitiveType).newInstance(safeTotal)
+            segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(seg, accentColor)
+            val segments = ArrayList<Any>(1)
+            segments.add(seg)
 
             try {
-                styleCls.getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType).invoke(style, false)
+                styleCls.getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType).invoke(style, true)
             } catch (_: Throwable) {
             }
             styleCls.getMethod("setProgressSegments", MutableList::class.java).invoke(style, segments)
@@ -505,9 +496,7 @@ class LiveTimerService : Service() {
         private const val NOTIF_ID = 2050
 
         private const val COLOR_FOCUS_ACCENT = 0xFF4F6EF7.toInt()
-        private const val COLOR_FOCUS_TRACK = 0xFF283356.toInt()
         private const val COLOR_BREAK_ACCENT = 0xFF10B981.toInt()
-        private const val COLOR_BREAK_TRACK = 0xFF193C32.toInt()
 
         @Volatile
         var isActive: Boolean = false
