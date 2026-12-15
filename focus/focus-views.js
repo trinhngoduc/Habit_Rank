@@ -324,9 +324,17 @@ stats(){
  /* --- Cả năm --- */
  const tdStr=dstr(),ym={};S.log.forEach(l=>{const q=ds(new Date(l.ts));ym[q]=(ym[q]||0)+l.m});
  const t0=new Date();t0.setDate(t0.getDate()-364);t0.setDate(t0.getDate()-((t0.getDay()+6)%7));
- let yt=0,yrDays=0,yrBestM=0,yrBestD='',yc='',ymHdr='',lastLblW=-9,runStreak=0,bestStreak=0;
+ let yt=0,yrDays=0,yrBestM=0,yrBestD='',yc='',lastLblW=-9,runStreak=0,bestStreak=0;
+ const mCols=Array(53).fill('');
+ let firstMonthCol=99;
+ for(let w=0;w<53&&firstMonthCol===99;w++){
+  for(let r=0;r<7;r++){
+   const d=new Date(t0);d.setDate(t0.getDate()+w*7+r);
+   if(d.getDate()===1){firstMonthCol=w;break}
+  }
+ }
+ if(firstMonthCol>=3){mCols[0]='Th'+(t0.getMonth()+1);lastLblW=0}
  for(let w=0;w<53;w++){
-  let lblW='';
   for(let r=0;r<7;r++){
    const d=new Date(t0);d.setDate(t0.getDate()+w*7+r);const q=ds(d),m=ym[q]||0,fut=q>tdStr;
    if(!fut){
@@ -334,11 +342,11 @@ stats(){
     if(m>=1){yrDays++;runStreak++;if(runStreak>bestStreak)bestStreak=runStreak;if(m>yrBestM){yrBestM=m;yrBestD=q}}
     else runStreak=0;
    }
-   if(!lblW&&(d.getDate()===1||(w===0&&r===0))&&w-lastLblW>=4){lblW='T'+(d.getMonth()+1);lastLblW=w}
+   if(d.getDate()===1&&!mCols[w]&&w-lastLblW>=3){mCols[w]='Th'+(d.getMonth()+1);lastLblW=w}
    yc+=fut?'<span class="yg-c fut" aria-hidden="true"></span>':`<button type="button" class="yg-c ${m>=120?'l4':m>=60?'l3':m>=30?'l2':m>=1?'l1':''}" data-qd="${esc(fmtDate(q))}" data-qm="${m>=1?fmt(Math.round(m)):'0p'}" aria-label="${esc(fmtDate(q)+': '+(m>=1?fmt(Math.round(m)):'0p'))}"></button>`;
   }
-  ymHdr+=`<span>${lblW}</span>`;
  }
+ const ymHdr=mCols.map((lbl,i)=>lbl?`<span${i>=51?' class="end"':''}>${lbl}</span>`:'<span></span>').join('');
  let curStreak=0;const sdCheck=toD(tdStr);if((ym[tdStr]||0)<1)sdCheck.setDate(sdCheck.getDate()-1);
  while((ym[ds(sdCheck)]||0)>=1){curStreak++;sdCheck.setDate(sdCheck.getDate()-1)}
  const yrHead=`<span class="tl24-peak">${yt>=1?`Tổng <b>${fmt(yt)}</b> · ${yrDays} ngày`:'Chưa có dữ liệu'}</span>`;
@@ -356,7 +364,7 @@ stats(){
  const tab=(k,cur,items)=>`<div class="seg st-seg">${items.map(([i,n])=>`<button data-a="${k}" data-id="${i}" class="${cur===i?'on':''}">${n}</button>`).join('')}</div>`;
  const nav=(k,lbl)=>`<div class="st-nav"><button data-a="${k}" data-id="-1" aria-label="Trước">${ic('chevronLeft')}</button><span>${lbl}</span><button data-a="${k}" data-id="1" aria-label="Sau">${ic('chevronRight')}</button></div>`;
  return `<div class="stg"><div class="tiles"><div class="card"><b>${fmt(sumR(+day0(0),+day0(1)))}</b><small>Hôm nay</small></div><div class="card"><b>${fmt(w7)}</b><small>7 ngày qua</small></div><div class="card"><b>${fmt(w7/7)}</b><small>Trung bình / ngày</small></div><div class="card"><b>${sess}</b><small>Phiên hôm nay</small></div></div>
- <div class="card st-c"><div class="st-hd"><h4>Chi tiết</h4>${ST.rng==='c'?`<div class="st-rg"><button class="pickb sm" data-a="scs">${ic('calendar')}<span>${fmtDate(ST.cs||dstr(-6))}</span></button><i>→</i><button class="pickb sm" data-a="sce">${ic('calendar')}<span>${fmtDate(ST.ce||dstr())}</span></button></div>`:nav('soff',lb)}</div>
+ <div class="card st-c st-det"><div class="st-hd"><h4>Chi tiết</h4>${ST.rng==='c'?`<div class="st-rg"><button class="pickb sm" data-a="scs">${ic('calendar')}<span>${fmtDate(ST.cs||dstr(-6))}</span></button><i>→</i><button class="pickb sm" data-a="sce">${ic('calendar')}<span>${fmtDate(ST.ce||dstr())}</span></button></div>`:nav('soff',lb)}</div>
   ${tab('srng',ST.rng,[['d','Ngày'],['w','Tuần'],['m','Tháng'],['c','Tùy chọn']])}
   <div class="st-body"><div class="dn-col"><div class="dn-w"><svg viewBox="0 0 120 120" class="dn"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="14"/>${donut}</svg><div class="dn-c">${tot?`<b>${fmt(tot)}</b><small>${ent.length} phiên</small>`:'<small>Chưa có dữ liệu</small>'}</div></div></div><div class="rk-col">
   <div class="st-hd sub"><h5>Xếp hạng tập trung</h5>${tab('sgrp',ST.grp,[['t','Theo việc'],['l','Theo danh sách']])}</div>
@@ -373,10 +381,13 @@ stats(){
   <div class="tl24-tod tr-stats">${trFoot.map(([n,val,sub])=>`<div class="tl24-tod-i ${val==='0p'||val.startsWith('0/')?'zero':''}"><span class="tl24-tod-lbl">${n}</span><b>${val}</b>${sub?`<small class="tl24-tod-sub">${sub}</small>`:''}</div>`).join('')}</div></div>
  <div class="card st-c yg-card"><div class="st-hd"><h4>Cả năm</h4>${yrHead}</div>
   <div class="yg-box">
-   <div class="yg-months"><span></span>${ymHdr}</div>
-   <div class="yg-main">
-    <div class="yg-days"><span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span></div>
-    <div class="yg">${yc}</div>
+   <div class="yg-scroll">
+    <div class="yg-main">
+     <span class="yg-corner" aria-hidden="true"></span>
+     <div class="yg-months">${ymHdr}</div>
+     <div class="yg-days" aria-hidden="true"><span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span></div>
+     <div class="yg">${yc}</div>
+    </div>
    </div>
    <div class="yg-bar"><span class="yg-info">Rê chuột hoặc chạm vào ô ngày để xem chi tiết</span><div class="yg-scale"><span>Ít</span><i class="yg-c"></i><i class="yg-c l1"></i><i class="yg-c l2"></i><i class="yg-c l3"></i><i class="yg-c l4"></i><span>Nhiều</span></div></div>
   </div>
@@ -429,9 +440,9 @@ function render(skip){
  }
  const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'',q12Draft=$('#q12-add-inp')?.value||'';
  const mqDrafts=$$('.mq-add.open').map(w=>({q:w.dataset.qa,v:w.querySelector('.mq-inp')?.value||''}));
- const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists');
+ const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists'),ygs=$('.yg-scroll');
  if(tw)_tlS=tw.scrollTop;
- const lsc=ls?ls.scrollTop:null,sbc=sbn?sbn.scrollTop:null,mlc=ml?ml.scrollLeft:null;
+ const lsc=ls?ls.scrollTop:null,sbc=sbn?sbn.scrollTop:null,mlc=ml?ml.scrollLeft:null,ygsl=ygs&&ygs.scrollWidth>ygs.clientWidth?ygs.scrollLeft:null;
  renderNav();
  $('#ttl').textContent=title();
  const mh=$('#mhd-r');
@@ -462,7 +473,7 @@ function render(skip){
  document.body.classList.toggle('has-sel',!!sel);
  document.body.classList.toggle('vs',view==='stats');
  if(view==='habit'&&hb){$('#v').appendChild(hb);window.HabitApp?.onShow?.()}
- const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav'),ml2=$('.m-lists');
+ const tw2=$('.tl-wrap'),ls2=$('.plan-left-scroll,.nv-lscroll'),sbn2=$('#sb-nav'),ml2=$('.m-lists'),ygs2=$('.yg-scroll');
  if(tw2){
   if(_tlS!==null)tw2.scrollTop=_tlS;
   else{
@@ -488,6 +499,7 @@ function render(skip){
  if(ls2&&lsc!==null)ls2.scrollTop=lsc;
  if(sbn2&&sbc!==null)sbn2.scrollTop=sbc;
  if(ml2&&mlc!==null)ml2.scrollLeft=mlc;
+ if(ygs2){if(ygsl!==null)ygs2.scrollLeft=ygsl;else ygs2.scrollLeft=ygs2.scrollWidth}
  renderPomo();
  /* Việc đang mở mà không có trong màn hình hiện tại → chuyển sang "Nhiệm vụ" để bong bóng hiện ra */
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}

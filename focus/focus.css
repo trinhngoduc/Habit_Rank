@@ -3094,12 +3094,12 @@ body.vs main { max-width: none; }
 .rk-col .st-hd.sub { margin-top: 2px; }
 .stg .bars:not(.h) { height: 136px; margin-top: 8px; }
 .stg .bars.h { height: 80px; margin-top: 6px; }
-.stg .yg { gap: 2px; margin-top: 6px; }
+.stg .yg { gap: 3px; margin-top: 0; }
 .stg .st-avg { margin-top: auto; padding-top: 10px; }
 @media (min-width: 960px) {
   .stg { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
-  .stg > .tiles, .stg > .st-c:last-child { grid-column: 1 / -1; }
-  .st-body { grid-template-columns: 152px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .stg > .tiles, .stg > .st-det, .stg > .yg-card, .stg > .st-c:last-child { grid-column: 1 / -1; }
+  .st-body { grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: center; }
   .dn-w { margin: 2px 0; }
 }
 @media (min-width: 960px) and (max-width: 1180px) { .st-body { grid-template-columns: 1fr; } .dn-w { margin: 4px auto; } }
@@ -4058,14 +4058,39 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: hidden; bord
 }
 
 /* ===== Biểu đồ Cả năm cân đối ===== */
-.yg-box { flex: 1; display: flex; flex-direction: column; gap: 7px; margin-top: 4px; min-height: 0; }
-.yg-months { flex: none; display: grid; grid-template-columns: 22px repeat(53, minmax(0, 1fr)); gap: 3px; align-items: end; font-size: 10.5px; font-weight: 500; color: var(--mut); font-variant-numeric: tabular-nums; }
-.yg-months span { white-space: nowrap; overflow: visible; line-height: 1.2; }
-.yg-main { flex: 1; min-height: 116px; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 5px; align-items: stretch; }
-.yg-days { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px; align-items: center; font-size: 10px; font-weight: 500; color: var(--mut); line-height: 1; }
-.yg-card .yg { height: 100%; margin-top: 0; grid-template-rows: repeat(7, minmax(12px, 1fr)); gap: 3px; }
+.yg-box { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; margin-top: 6px; min-height: 0; }
+.yg-scroll { width: 100%; min-width: 0; }
+.yg-main {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 5px 6px;
+  align-items: center;
+}
+.yg-corner { grid-column: 1; grid-row: 1; }
+.yg-months {
+  grid-column: 2; grid-row: 1;
+  display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); gap: 3px;
+  align-items: end; font-size: 10.5px; font-weight: 600; color: var(--mut); font-variant-numeric: tabular-nums;
+}
+.yg-months span { white-space: nowrap; overflow: visible; line-height: 1.15; }
+.yg-months span.end { justify-self: end; }
+.yg-days {
+  grid-column: 1; grid-row: 2;
+  align-self: stretch;
+  display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px;
+  align-items: center; font-size: 10px; font-weight: 500; color: var(--mut); line-height: 1;
+}
+.yg-card .yg {
+  grid-column: 2; grid-row: 2;
+  margin-top: 0; height: auto;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 3px;
+}
 .yg-c {
-  display: block; width: 100%; height: 100%; min-height: 12px; padding: 0; border-radius: 3.5px;
+  display: block; width: 100%; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 3px;
   background: var(--line); opacity: 1; border: 0; transition: transform .12s ease, box-shadow .12s ease;
 }
 .yg-c:active { transform: none; }
@@ -4088,13 +4113,20 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .yg-scale { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 10.5px; color: var(--mut); }
 .yg-scale .yg-c { width: 11px; height: 11px; min-height: 11px; flex: none; pointer-events: none; }
 .yg-stats { margin-top: 10px; }
-@media (max-width: 560px) {
-  .yg-months, .yg-main { grid-template-columns: 16px minmax(0, 1fr); }
-  .yg-months { grid-template-columns: 16px repeat(53, minmax(0, 1fr)); gap: 1.5px; font-size: 9px; }
-  .yg-main { min-height: 84px; }
-  .yg-days { gap: 1.5px; font-size: 8.5px; }
-  .yg-card .yg { grid-template-rows: repeat(7, minmax(9px, 1fr)); gap: 1.5px; }
-  .yg-c { min-height: 9px; border-radius: 2.5px; }
+@media (max-width: 680px) {
+  .yg-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .yg-scroll::-webkit-scrollbar { display: none; }
+  .yg-main { min-width: 560px; padding-right: 12px; box-sizing: border-box; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 0; }
+  .yg-months { position: relative; z-index: 1; gap: 2px; font-size: 9.5px; }
+  .yg-corner, .yg-days { position: sticky; left: 0; z-index: 3; align-self: stretch; background: var(--card); padding-right: 6px; }
+  .yg-days { gap: 2px; font-size: 9px; }
+  .yg-card .yg { gap: 2px; }
+  .yg-c { border-radius: 2.5px; }
 }
 
 /* ===== Xu hướng (Tuần / Tháng / Năm) chi tiết ===== */

@@ -1806,11 +1806,14 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v8"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v52'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v9"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v53'") && fsw.includes("'focus-sound.js'"));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
   assert.ok(css.includes('@media (max-width: 600px)') && css.includes('dialog.ui') && css.includes('#pform.pmf') && css.includes('.snd-pop'));
+  const views = read('focus/focus-views.js');
+  assert.ok(views.includes("'Th'+(d.getMonth()+1)") && views.includes('firstMonthCol>=3'));
+  assert.ok(css.includes('.yg-scroll') && css.includes('aspect-ratio: 1; height: auto;') && css.includes('.stg > .st-det, .stg > .yg-card'));
   const html = read('index.html');
   const hModals = read('habit/css/modals.css');
   const hThemes = read('habit/css/themes.css');
