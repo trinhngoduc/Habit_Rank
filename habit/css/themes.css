@@ -450,7 +450,7 @@
       position: fixed;
       left: 0;
       right: 0;
-      bottom: calc(14px + var(--sab, env(safe-area-inset-bottom, 0px)));
+      bottom: calc(14px + var(--sab, var(--sab, env(safe-area-inset-bottom, 0px))));
       z-index: 40;
       pointer-events: none;
     }
@@ -1373,20 +1373,22 @@ body:not(.vh) #hbModals .preview-wrap {
 
 @media (max-width: 899px) {
   .hb-root .hb-main-inner {
-    padding: 10px 12px calc(118px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding: 8px 12px calc(92px + var(--sab, env(safe-area-inset-bottom, 0px)));
   }
   body.vh:has(.pomo:not(.idle):not(.open)) .hb-root .hb-main-inner {
-    padding-bottom: calc(174px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(148px + var(--sab, env(safe-area-inset-bottom, 0px)));
   }
   body.vh.hb-previewing .hb-root .hb-main-inner {
-    padding-bottom: calc(230px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(210px + var(--sab, env(safe-area-inset-bottom, 0px)));
   }
   .hb-root #addbtn.fab {
-    right: 16px;
-    bottom: calc(74px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    right: 14px;
+    bottom: calc(68px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    width: 50px;
+    height: 50px;
   }
   body:has(.pomo:not(.idle):not(.open)) .hb-root #addbtn.fab {
-    bottom: calc(128px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    bottom: calc(122px + var(--sab, env(safe-area-inset-bottom, 0px)));
   }
   .hb-root .preview-wrap {
     bottom: calc(74px + var(--sab, env(safe-area-inset-bottom, 0px)));

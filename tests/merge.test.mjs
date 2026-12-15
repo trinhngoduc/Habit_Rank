@@ -469,6 +469,7 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.ok(mainKt.includes('updateLiveTimer') && mainKt.includes('setLiveAlertShowSeconds') && mainKt.includes('openLiveAlertsSettings') && mainKt.includes('LiveTimerService.ACTION_TIMER_COMMAND'));
   assert.ok(mainKt.includes('setDecorFitsSystemWindows(window, false)') && mainKt.includes('isStatusBarContrastEnforced = false'), 'MainActivity must render seamless edge-to-edge without gray status bar scrim');
   assert.ok(mainKt.includes('WindowInsetsCompat.Type.ime()') && mainKt.includes('WindowInsetsCompat.CONSUMED'), 'MainActivity must consume system bar insets while preserving IME padding so WebView does not double-apply safe-area-inset-bottom');
+  assert.ok(mainKt.includes('WindowInsetsCompat.Type.ime()') && mainKt.includes('WindowInsetsCompat.CONSUMED'), 'MainActivity must consume system bar insets while preserving IME padding so WebView does not double-apply safe-area-inset-bottom');
   assert.ok(themesXml.includes('colorPrimaryDark') && themesXml.includes('windowLightStatusBar') && themesNightXml.includes('@color/focus_bg'), 'Themes must override AppCompat default gray status bar');
 
   const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
@@ -1807,8 +1808,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v10"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v54'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v11"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v55'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -1817,11 +1818,14 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   assert.ok(views.includes("'Th'+(d.getMonth()+1)") && views.includes('firstMonthCol>=3'));
   assert.ok(css.includes('.yg-scroll') && css.includes('aspect-ratio: 1; height: auto;') && css.includes('.stg > .st-det, .stg > .yg-card'));
   const html = read('index.html');
+  const hViews = read('habit/js/views.js');
   const hModals = read('habit/css/modals.css');
   const hThemes = read('habit/css/themes.css');
   const hStats = read('habit/css/stats.css');
+  assert.ok(hViews.includes('<div class="meta-sub">') && hViews.includes('<span class="big-wrap'));
+  assert.ok(hStats.includes('.hb-root .big-wrap .diff-stamp') && hStats.includes('.hb-root .big-wrap.is-done .diff-stamp'));
   assert.ok(html.includes('class="hb-name-row"') && html.includes('class="hb-dt-row"'));
-  assert.ok(hModals.includes('.hb-root .hb-name-row') && hModals.includes('max-width: min(298px, calc(100vw - 24px))'));
+  assert.ok(hModals.includes('.hb-root .hb-name-row') && hModals.includes('max-width: min(298px, calc(100vw - 24px))') && hModals.includes('-webkit-line-clamp: 2'));
   assert.ok(hThemes.includes('.hb-root .dlg') && hThemes.includes('width: min(100%, 324px)'));
   assert.ok(hStats.includes('.hb-root .rs-row') && hStats.includes('grid-template-columns: 32px minmax(0, 1fr) auto'));
   assert.equal(pc.api.norm({}).cfg.liveAlert, true);

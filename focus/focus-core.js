@@ -3,6 +3,7 @@
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 if(typeof window!=='undefined'&&(window.__FocusAndroidNative||window.FocusAndroid?.isAndroid)&&typeof document!=='undefined')document.documentElement.classList.add('apk');
+if(typeof window!=='undefined'&&(window.__FocusAndroidNative||window.FocusAndroid?.isAndroid)&&typeof document!=='undefined')document.documentElement.classList.add('apk');
 const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dstr=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return ds(d)},toD=s=>new Date(s+'T00:00:00');
 const uid=()=>Math.random().toString(36).slice(2,9),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

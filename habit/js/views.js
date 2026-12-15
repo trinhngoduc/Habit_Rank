@@ -143,15 +143,17 @@ export function card(h, targetDate = today) {
       <div class="meta${dragClass}"${dragAttr}>
         <div class="name-row">
           <div class="name">${escapeHtml(h.name)}</div>
+        </div>
+        <div class="meta-sub">
           ${h.time ? `<span class="time-tag" title="Giờ thực hiện">${h.time}</span>` : ""}
           <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
           ${wkPill}
+          ${restWarnHtml}
         </div>
       </div>
-      ${stamp}
       <div class="card-controls">
         ${skipQuickBtn}
-        ${act}
+        <span class="big-wrap${tdDone ? " is-done" : ""}${stamp ? " has-stamp" : ""}">${act}${stamp}</span>
         <details class="habit-menu">
           <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
           <div class="habit-menu-items">
@@ -162,7 +164,6 @@ export function card(h, targetDate = today) {
         </details>
       </div>
     </div>
-    ${restWarnHtml}
     ${skipBarHtml}
     <div class="week">${cells}</div>
     ${activeCrit ? `<div class="today-criterion"><span>${isTodayCard ? "Hôm nay" : "Hôm qua"}</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}

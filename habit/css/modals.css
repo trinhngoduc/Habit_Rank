@@ -141,7 +141,7 @@
       box-sizing: border-box;
       position: fixed;
       right: max(16px, calc((100vw - var(--main-max)) / 2 + var(--main-pad)));
-      bottom: calc(18px + var(--sab, env(safe-area-inset-bottom, 0px)));
+      bottom: calc(18px + var(--sab, var(--sab, env(safe-area-inset-bottom, 0px))));
       width: 52px;
       height: 52px;
       border-radius: 50%;
@@ -1137,46 +1137,79 @@
       }
 
       .hb-root .tabs {
-        flex-wrap: wrap;
-        margin-bottom: 10px;
+        flex-wrap: nowrap;
+        gap: 6px;
+        margin-bottom: 9px;
       }
 
       .hb-root .tab-grp {
-        flex-wrap: wrap;
-        gap: 3px;
+        flex-wrap: nowrap;
+        gap: 2px;
+        min-width: 0;
       }
 
       .hb-root .tab {
-        padding: 6px 10px;
+        padding: 5px 9px;
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+
+      .hb-root .filter-pill {
+        white-space: nowrap;
+        flex: none;
+        padding: 4px 8px;
+        font-size: 11.5px;
       }
 
       .hb-root .card.habit-card {
-        padding: 10px;
-        margin-bottom: 8px;
+        padding: 9px 10px;
+        margin-bottom: 7px;
+        border-radius: 15px;
       }
 
       .hb-root .top {
-        gap: 7px;
+        gap: 8px;
       }
 
       .hb-root .ico {
-        width: 38px;
-        height: 38px;
+        width: 36px;
+        height: 36px;
+        font-size: 17px;
+      }
+
+      .hb-root .name {
+        font-size: 14.5px;
+        line-height: 1.28;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
 
       .hb-root .card-controls {
         gap: 2px;
       }
 
+      .hb-root .big {
+        width: 40px;
+        height: 40px;
+      }
+
+      .hb-root .habit-menu summary {
+        width: 26px;
+        height: 38px;
+      }
+
       .hb-root .week {
         gap: 3px;
-        margin-top: 8px;
-        padding-top: 7px;
+        margin-top: 7px;
+        padding-top: 6px;
       }
 
       .hb-root .day {
-        height: 44px;
-        border-radius: 10px;
+        height: 41px;
+        border-radius: 9px;
       }
 
       .hb-root .habit-card:has(details[open]),
