@@ -136,8 +136,9 @@ export function card(h, targetDate = today) {
   const dragClass = isTodayCard ? " drag-handle" : "";
   const dragAttr = isTodayCard ? ' data-drag-handle="1" title="Nhấn giữ để đổi vị trí"' : "";
 
-  return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}${alertCls}" data-habit-id="${h.id}">
+  return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}${alertCls}${stamp ? " has-stamp" : ""}" data-habit-id="${h.id}">
     ${alertBgHtml}
+    ${stamp}
     <div class="top">
       <div class="ico${dragClass}"${dragAttr}>${safeIcon}</div>
       <div class="meta${dragClass}"${dragAttr}>
@@ -153,7 +154,7 @@ export function card(h, targetDate = today) {
       </div>
       <div class="card-controls">
         ${skipQuickBtn}
-        <span class="big-wrap${tdDone ? " is-done" : ""}${stamp ? " has-stamp" : ""}">${act}${stamp}</span>
+        ${act}
         <details class="habit-menu">
           <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
           <div class="habit-menu-items">

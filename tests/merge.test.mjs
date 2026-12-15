@@ -1824,8 +1824,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v15"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v59'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v16"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v60'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -1839,7 +1839,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const hThemes = read('habit/css/themes.css');
   const hStats = read('habit/css/stats.css');
   assert.ok(hViews.includes('<div class="meta-sub">') && hViews.includes('has-stamp'));
-  assert.ok(hStats.includes('.hb-root .habit-card > .diff-stamp') && hStats.includes('transform: rotate(-7deg);') && hThemes.includes('padding: 2px 7px 2px 5px;'));
+  assert.ok(hStats.includes('.hb-root .habit-card > .diff-stamp') && hStats.includes('transform: rotate(-5deg);') && hStats.includes('top: -8px;') && hThemes.includes('padding: 2px 7px 2px 5px;'));
   assert.ok(html.includes('class="hb-name-row"') && html.includes('class="hb-dt-row"'));
   assert.ok(hModals.includes('.hb-root .hb-name-row') && hModals.includes('max-width: min(298px, calc(100vw - 24px))') && hModals.includes('-webkit-line-clamp: 2'));
   assert.ok(hThemes.includes('.hb-root .dlg') && hThemes.includes('width: min(100%, 324px)'));

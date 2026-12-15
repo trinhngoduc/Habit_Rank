@@ -1097,8 +1097,10 @@
 
     /* Đã tích hôm nay: lửa phát sáng */
     .hb-root .fl.hot {
+      padding: 2px 7px 2px 5px;
+      border-radius: 99px;
       background: color-mix(in srgb, var(--fo) 14%, var(--bg));
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--fo) 40%, transparent), 0 0 9px color-mix(in srgb, var(--fo) 55%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--fo) 40%, transparent), 0 0 8px color-mix(in srgb, var(--fo) 42%, transparent);
     }
     .hb-root .fl.hot .flame { filter: drop-shadow(0 0 3px var(--fo)); }
 
