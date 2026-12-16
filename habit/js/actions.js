@@ -1,7 +1,7 @@
 import {
-  RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES,
+  RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES,
   FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, today, tk, yesterday, yk, mondayOf,
-  bonusTxt, flameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
+  bonusTxt, flameTier, weeklyFlameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
 } from "./core.js";
 import { sh } from "./svg.js";
 import {
@@ -45,14 +45,18 @@ export function celebrate(h, k, rect, pb, pc, prevInfo) {
   if (!promoted) {
     window.FocusSound?.play?.(allDoneToday ? "habitAllDone" : "habitCheck");
   }
+  const weekly = isWeekly(h);
+  const nextTier = weekly ? weeklyFlameTier(eq) : flameTier(eq);
+  const prevTier = weekly ? weeklyFlameTier(pe) : flameTier(pe);
   if (promoted) {
     const isNewTitle = curInfo.title !== prevInfo.title;
     showPromotion(curInfo, isNewTitle, career.xp);
   } else if (rk && l.rank > pb && pb > 0) {
     toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
-  } else if (flameTier(eq) > flameTier(pe) && flameTier(eq) >= 2) {
-    const ft = flameTier(eq);
-    toast(`${s.cur} ngày liên tiếp! ${FLAME_NAMES[ft]} · thưởng ${bonusTxt(ft)} Quân công 🔥`);
+  } else if (nextTier > prevTier && nextTier >= 2) {
+    const fname = weekly ? WEEK_FLAME_NAMES[nextTier] : FLAME_NAMES[nextTier];
+    const unit = weekly ? "tuần" : "ngày";
+    toast(`${s.cur} ${unit} liên tiếp! ${fname} · thưởng ${bonusTxt(nextTier)} Quân công 🔥`);
   } else if (allDoneToday) {
     toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
   }
@@ -785,7 +789,15 @@ export function initActions() {
           }
           h.logs[targetKey] = { rank: null, frozen: true, skipped: false };
           const left = Math.max(0, MAX_FREEZES_PER_WEEK - getFreezeCountThisWeek(h, targetDate));
-          toast(`❄️ Đã nghỉ ${dayWord} (còn ${left} lượt tuần này) — Lưu ý không nghỉ 2 buổi liên tiếp!`, undefined, undefined, 4200);
+          if (isWeekly(h)) {
+            const ws = weekStats(h, targetDate);
+            const msg = h.weekly >= 2
+              ? `❄️ Đã nghỉ ${dayWord} — chỉ tiêu tuần giảm còn ${ws.target} buổi (còn ${left} lượt tuần này)`
+              : `❄️ Đã nghỉ ${dayWord} — chuỗi tuần được bảo lưu nếu tuần này chưa đủ 1 buổi`;
+            toast(msg, undefined, undefined, 4500);
+          } else {
+            toast(`❄️ Đã nghỉ ${dayWord} (còn ${left} lượt tuần này) — Lưu ý không nghỉ 2 buổi liên tiếp!`, undefined, undefined, 4200);
+          }
         }
         scheduleCloudSave();
         render();
@@ -932,7 +944,15 @@ export function initActions() {
           return;
         }
         h.logs[k] = { rank: null, frozen: true, skipped: false };
-        toast("❄️ Đã đánh dấu ngày nghỉ — Lưu ý không nghỉ 2 buổi liên tiếp!", undefined, undefined, 3800);
+        if (isWeekly(h)) {
+          const ws = weekStats(h, new Date(`${k}T00:00:00`));
+          const msg = h.weekly >= 2
+            ? `❄️ Đã đánh dấu ngày nghỉ — chỉ tiêu tuần đó giảm còn ${ws.target} buổi`
+            : `❄️ Đã đánh dấu ngày nghỉ — chuỗi tuần được bảo lưu`;
+          toast(msg, undefined, undefined, 4200);
+        } else {
+          toast("❄️ Đã đánh dấu ngày nghỉ — Lưu ý không nghỉ 2 buổi liên tiếp!", undefined, undefined, 3800);
+        }
       }
       scheduleCloudSave();
       store.hmSel[h.id] = null;

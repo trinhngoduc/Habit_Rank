@@ -59,6 +59,25 @@ export const FLAME_NAMES = ["", "Đốm lửa", "Ngọn lửa", "Lửa hai cánh
 export const FLAME_BONUS = [0, 0, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60];
 export const bonusTxt = t => FLAME_BONUS[t] ? `+${Math.round(FLAME_BONUS[t] * 100)}%` : "—";
 
+export const WEEK_FLAME_AT = [1, 2, 4, 8, 12, 24, 52];
+export const weeklyFlameTier = n => {
+  let t = 0;
+  WEEK_FLAME_AT.forEach((v, i) => {
+    if (n >= v) t = i + 1;
+  });
+  return t;
+};
+export const WEEK_FLAME_NAMES = [
+  "",
+  "Đốm hỏa tuần",
+  "Ngọn lửa tuần",
+  "Song hỏa tuần",
+  "Lam hỏa tuần",
+  "Tử hỏa tuần",
+  "Băng hỏa tuần",
+  "Vương hỏa tuần"
+];
+
 export const slotOfTime = t => {
   const hh = parseInt(String(t).slice(0, 2), 10);
   return hh < 12 ? "morning" : hh < 18 ? "afternoon" : "evening";

@@ -132,6 +132,41 @@ export function flameSvg(tier = 2) {
   return `<svg class="flame w2" viewBox="0 0 36 24" aria-hidden="true">${extra}${main}</svg>`;
 }
 
+const WK_MAIN_O = "M12 1.2L15.4 6.8L17.9 5.3L18.4 12.6C18.4 16.9 15.6 19.8 12 19.8C8.4 19.8 5.6 16.9 5.6 12.6L6.1 5.3L8.6 6.8Z";
+const WK_MAIN_M = "M12 5.4L14.5 9.8L15.6 9.1L15.8 13.1C15.8 16.1 14.1 18.2 12 18.2C9.9 18.2 8.2 16.1 8.2 13.1L8.4 9.1L9.5 9.8Z";
+const WK_MAIN_I = "M12 10.6L13.8 14L12 17.4L10.2 14Z";
+const WK_WING = "M12 6.8L15.2 12.2L14.2 19.4H9.8L8.8 12.2Z";
+
+function wkSideBlade(cx, s, rot) {
+  const tx = cx - 12 * s, ty = 19.4 - 19.4 * s;
+  return `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${rot} ${(12 * s).toFixed(2)} ${(19.4 * s).toFixed(2)}) scale(${s})"><path class="fo sd" d="${WK_WING}"/><path class="fm sd" d="${WK_MAIN_I}"/></g>`;
+}
+
+export function weeklyFlameSvg(tier = 2) {
+  const t = Math.max(1, Math.min(7, tier || 1));
+  const baseBarW1 = `<rect class="fb" x="11.5" y="21.1" width="13" height="2" rx="1"/>`;
+  const baseBarW2 = `<rect class="fb" x="9.5" y="21.1" width="17" height="2" rx="1"/>`;
+  if (t === 1) {
+    return `<svg class="flame wk-flame w1" viewBox="6 0 24 24" aria-hidden="true"><g transform="translate(8.4 3.2) scale(.82)"><path class="fo" d="${WK_MAIN_O}"/><path class="fi" d="${WK_MAIN_I}"/></g>${baseBarW1}</svg>`;
+  }
+  const main = `<g transform="translate(6 0)"><path class="fo" d="${WK_MAIN_O}"/><path class="fm" d="${WK_MAIN_M}"/><path class="fi" d="${WK_MAIN_I}"/></g>`;
+  if (t === 2) {
+    return `<svg class="flame wk-flame w1" viewBox="6 0 24 24" aria-hidden="true">${main}${baseBarW1}</svg>`;
+  }
+  let extra = "";
+  const side = t === 3 ? 0.48 : t === 4 ? 0.58 : 0.64;
+  extra += wkSideBlade(7.2, side, -20) + wkSideBlade(28.8, side, 20);
+  if (t >= 5) extra += wkSideBlade(2.1, 0.34, -30) + wkSideBlade(33.9, 0.34, 30);
+  if (t >= 6) {
+    extra += `<polygon class="fx sd" points="11.2,2.2 12.2,3.7 11.2,5.2 10.2,3.7"/>` +
+      `<polygon class="fx sd" points="24.8,2.2 25.8,3.7 24.8,5.2 23.8,3.7"/>`;
+  }
+  if (t >= 7) {
+    extra += `<polygon class="fx sd" points="18,0 19.3,1.7 18,3.4 16.7,1.7"/>`;
+  }
+  return `<svg class="flame wk-flame w2" viewBox="0 0 36 24" aria-hidden="true">${extra}${main}${baseBarW2}</svg>`;
+}
+
 let crestSequence = 0;
 
 export function tierCrestSvg(groupHint, titleIdx = null, sub = 1) {

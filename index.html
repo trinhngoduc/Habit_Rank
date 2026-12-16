@@ -179,7 +179,7 @@
             <button class="opt" type="button" data-wn="5">5</button>
             <button class="opt" type="button" data-wn="6">6</button>
           </div>
-          <p class="weekly-hint">Mỗi lần tích được 1 lửa (3 lần/tuần = 3 lửa). Tuần nào thiếu chỉ tiêu thì chuỗi về 0, nhưng chưa bị tính cho tới hết Chủ nhật.</p>
+          <p class="weekly-hint">Chuỗi lửa tuần tính theo số tuần liên tiếp đạt chỉ tiêu (ngọn lửa tuần riêng). Có thể bấm ❄️ Nghỉ (tối đa 1 ngày/tuần: giảm 1 buổi tuần đó nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần) hay Bỏ qua hôm nay.</p>
         </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
         <div class="opts slot-opts" id="editSlot">
@@ -259,7 +259,7 @@
             <button class="opt" type="button" data-wn="5">5</button>
             <button class="opt" type="button" data-wn="6">6</button>
           </div>
-          <p class="weekly-hint">Chuỗi lửa tính theo số tuần liên tiếp đủ chỉ tiêu. Tuần chưa đủ thì chưa bị phạt cho tới hết Chủ nhật.</p>
+          <p class="weekly-hint">Chuỗi lửa tuần tính theo số tuần liên tiếp đạt chỉ tiêu (ngọn lửa tuần riêng). Có thể bấm ❄️ Nghỉ (tối đa 1 ngày/tuần: giảm 1 buổi tuần đó nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần) hay Bỏ qua hôm nay.</p>
         </div>
         <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
         <div class="opts slot-opts" id="addSlot">
@@ -361,8 +361,8 @@
         <div id="helpPoints"></div>
         <ul class="help-notes">
           <li><b>🔒 Phong ấn thăng cấp:</b> Đủ Quân công nhưng Điểm kỷ luật <b>dưới 60</b> sẽ tạm khóa cấp tiếp theo. Đạt lại <b>60</b> để mở khóa.</li>
-          <li><b>🎯 Thói quen theo tuần (không cố định ngày):</b> đặt “Số lần mỗi tuần” (vd 3 lần), tích ngày nào cũng được. Có thể bấm <b>Bỏ qua</b> cho 1 ngày nếu chưa định làm mà không bị trừ Điểm kỷ luật. Tuần thiếu chỉ tiêu chỉ tính khi hết Chủ nhật.</li>
-          <li><b>⚠️ Cảnh báo &amp; đóng băng ngày nghỉ (❄️):</b> Tối đa <b>1 ngày nghỉ/tuần</b> cho mỗi thói quen (tính cả nghỉ riêng và nghỉ cả ngày) và <b>không được nghỉ 2 buổi liên tiếp</b>. Nếu nghỉ hoặc bỏ lỡ, thẻ sẽ hiện cảnh báo tam giác đỏ cùng số ngày đang nghỉ.</li>
+          <li><b>🎯 Thói quen theo tuần (lửa tuần riêng):</b> đặt “Số lần mỗi tuần”, dùng thanh tiến độ buổi tuần và <b>Lửa tuần</b> (tính theo số tuần liên tiếp đủ chỉ tiêu). Bấm <b>❄️ Nghỉ</b> (tối đa 1 ngày/tuần) để giảm 1 buổi tuần đó hoặc bảo lưu chuỗi, hoặc bấm <b>Bỏ qua</b> để tạm gác hôm nay.</li>
+          <li><b>⚠️ Cảnh báo &amp; đóng băng ngày nghỉ (❄️):</b> Tối đa <b>1 ngày nghỉ/tuần</b> cho mỗi thói quen (tính cả nghỉ riêng và nghỉ cả ngày) và <b>không được nghỉ 2 buổi liên tiếp</b>. Với thói quen theo ngày, nếu nghỉ hoặc bỏ lỡ thẻ sẽ hiện cảnh báo tam giác đỏ.</li>
         </ul>
       </div>
     </div>

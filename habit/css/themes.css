@@ -1072,7 +1072,7 @@
     .hb-root .emb-svg .b2[d^="M92 132"] { fill: none; stroke: var(--tcd); stroke-width: 2.5; stroke-linecap: round; }
 
     /* ---- Chuỗi lửa: đổi màu theo độ dài chuỗi ---- */
-    .hb-root .fl { --fo: #98a3af; --fm: #b4bdc7; --fi: #dce1e6; }
+    .hb-root .fl { --fo: #98a3af; --fm: #b4bdc7; --fi: #dce1e6; --fb: #98a3af; }
     .hb-root .fl.ft1 { --fo: #FF7A18; --fm: #FFB02E; --fi: #FFE08A; }   /* mốc 1: đốm lửa */
     .hb-root .fl.ft2 { --fo: #FF6A00; --fm: #FF9F1C; --fi: #FFF1A8; }   /* mốc 7: ngọn lửa */
     .hb-root .fl.ft3 { --fo: #E5251B; --fm: #FF5A1F; --fi: #FFC06B; }   /* mốc 30: lửa hai cánh */
@@ -1081,13 +1081,26 @@
     .hb-root .fl.ft6 { --fo: #00B8D9; --fm: #7CF0FF; --fi: #FFFFFF; }   /* mốc 360 */
     .hb-root .fl.ft7 { --fo: #E0A100; --fm: #FFD84D; --fi: #FFFFFF; }   /* mốc 720 */
 
+    /* ---- Lửa tuần riêng (cánh vương miện + dải tuần): ngọc -> thiên thanh -> chàm -> hồng ngọc -> vàng ròng ---- */
+    .hb-root .fl.fl-wk { --fo: #8AA1A8; --fm: #AABEC4; --fi: #DCE8EB; --fb: #6E8A93; }
+    .hb-root .fl.fl-wk.wk-warm { --fo: #10B981; --fm: #34D399; --fi: #D1FAE5; --fb: #059669; color: color-mix(in srgb, #10B981 68%, var(--ink)); }
+    .hb-root .fl.fl-wk.ft1 { --fo: #0D9488; --fm: #2DD4BF; --fi: #CCFBF1; --fb: #0F766E; }   /* 1 tuần */
+    .hb-root .fl.fl-wk.ft2 { --fo: #059669; --fm: #34D399; --fi: #D1FAE5; --fb: #047857; }   /* 2 tuần */
+    .hb-root .fl.fl-wk.ft3 { --fo: #0284C7; --fm: #38BDF8; --fi: #E0F2FE; --fb: #0369A1; }   /* 4 tuần */
+    .hb-root .fl.fl-wk.ft4 { --fo: #4F46E5; --fm: #818CF8; --fi: #E0E7FF; --fb: #4338CA; }   /* 8 tuần */
+    .hb-root .fl.fl-wk.ft5 { --fo: #C026D3; --fm: #E879F9; --fi: #FAE8FF; --fb: #A21CAF; }   /* 12 tuần (1 quý) */
+    .hb-root .fl.fl-wk.ft6 { --fo: #E11D48; --fm: #FB7185; --fi: #FFE4E6; --fb: #BE123C; }   /* 24 tuần */
+    .hb-root .fl.fl-wk.ft7 { --fo: #D97706; --fm: #FBBF24; --fi: #FFFBEB; --fb: #B45309; }   /* 52 tuần */
+
     .hb-root .fl span { filter: none; opacity: 1; display: inline-flex; align-items: center; }
     .hb-root .fl .flame { height: 16px; width: 16px; display: block; overflow: visible; }
-.hb-root .fl .flame.w2 { width: 24px; }
+    .hb-root .fl .flame.w2 { width: 24px; }
     .hb-root .fl .flame .fo { fill: var(--fo); }
     .hb-root .fl .flame .fm { fill: var(--fm); }
     .hb-root .fl .flame .fi { fill: var(--fi); }
-    .hb-root .fl:not(.lit):not(.frz) .flame { opacity: 0.55; }
+    .hb-root .fl .flame .fb { fill: var(--fb); opacity: 0.85; }
+    .hb-root .fl:not(.lit):not(.frz):not(.wk-warm) .flame { opacity: 0.55; }
+    .hb-root .fl.fl-wk.wk-warm .flame { opacity: 0.88; }
 
     .hb-root .fl.lit { color: color-mix(in srgb, var(--fo) 72%, var(--ink)); }
     .hb-root .fl.lit span { animation: none; }
@@ -1107,7 +1120,7 @@
     /* Chuỗi càng dài càng nổi bật */
     .hb-root :is(.ft4, .ft5, .ft6, .ft7).fl { padding: 1px 8px 1px 6px; }
     .hb-root :is(.ft5, .ft6, .ft7).fl .flame { height: 18px; width: 18px; }
-.hb-root :is(.ft5, .ft6, .ft7).fl .flame.w2 { width: 27px; }
+    .hb-root :is(.ft5, .ft6, .ft7).fl .flame.w2 { width: 27px; }
     .hb-root .fl.ft7.hot { box-shadow: 0 0 0 1.5px var(--fm), 0 0 14px color-mix(in srgb, var(--fo) 70%, transparent); }
 
     /* Thẻ đã tích: lửa mờ theo thẻ thêm một chút */

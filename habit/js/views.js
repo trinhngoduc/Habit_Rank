@@ -1,11 +1,11 @@
 import {
-  RANKS, DAYS, RANK_XP, FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
+  RANKS, DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
   SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yesterday, yk, week, mondayOf,
-  formatShortDate, bonusTxt, flameTier, slotOf, titleIndexOf, getLevelAt,
+  formatShortDate, bonusTxt, flameTier, weeklyFlameTier, slotOf, titleIndexOf, getLevelAt,
   reduceMotion, store, saveLocalState, requestReminders
 } from "./core.js";
 import {
-  FROST, WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
+  FROST, WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
@@ -33,6 +33,7 @@ export function card(h, targetDate = today) {
   const safeIcon = escapeHtml(h.icon || "✨");
   const stamp = h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp" title="Rất khó · tương ứng Cao Thủ">CAO THỦ</span>' : "";
 
+  const wk = weekly ? weekStats(h, targetDate) : null;
   const targetMon = mondayOf(targetDate);
   const cardWeek = isTodayCard ? week : Array.from({ length: 7 }, (_, i) => add(targetMon, i));
   const cells = cardWeek.map((d, i) => {
@@ -43,11 +44,13 @@ export function card(h, targetDate = today) {
     const sched = isScheduled(h, d);
     const ed = k <= tk && sched;
     const missedYest = isTodayCard && k === s.missedKey && sched && s.missed;
+    const wkRestCell = weekly && wk?.met && !done && !frz && !skipped;
     const cls = [
       "day",
       done && "on",
       frz && "frz",
       skipped && "skip",
+      wkRestCell && "wk-rest",
       ed && "ed",
       !sched && "off-sched",
       k === targetKey && "now",
@@ -58,12 +61,16 @@ export function card(h, targetDate = today) {
     const dotInner = done ? (rk ? sh(h.logs[k].rank) : "✓") : (frz ? FROST : (skipped ? "↷" : ""));
     const dayTitle = !sched
       ? `${DAYS[i]} · Ngày nghỉ theo lịch`
-      : skipped
-        ? `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1}) · Đã bỏ qua`
-        : missedYest
-          ? "Buổi trước bỏ lỡ — làm lại hôm nay để giữ đà!"
-          : `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1})`;
-    return `<button class="${cls}" data-h="${h.id}" data-k="${k}" ${ed ? "" : "disabled"} aria-label="${DAYS[i]} ngày ${d.getDate()}${!sched ? " (ngày nghỉ theo lịch)" : skipped ? " (đã bỏ qua)" : missedYest ? " (buổi trước bỏ lỡ)" : ""}" title="${dayTitle}">
+      : frz
+        ? `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1}) · Ngày nghỉ`
+        : skipped
+          ? `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1}) · Đã bỏ qua`
+          : missedYest
+            ? "Buổi trước bỏ lỡ — làm lại hôm nay để giữ đà!"
+            : wkRestCell
+              ? `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1}) · Đã đủ chỉ tiêu tuần (có thể tích thêm)`
+              : `${DAYS[i]} (${d.getDate()}/${d.getMonth() + 1})`;
+    return `<button class="${cls}" data-h="${h.id}" data-k="${k}" ${ed ? "" : "disabled"} aria-label="${DAYS[i]} ngày ${d.getDate()}${!sched ? " (ngày nghỉ theo lịch)" : frz ? " (ngày nghỉ)" : skipped ? " (đã bỏ qua)" : missedYest ? " (buổi trước bỏ lỡ)" : ""}" title="${dayTitle}">
       <span class="dot${rk && done ? " s" : ""}">${dotInner}</span>
       <span class="dn">${DAYS[i]}</span>
     </button>`;
@@ -101,21 +108,33 @@ export function card(h, targetDate = today) {
     ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công ${dayWord}">${tdDone ? sh(targetLog.rank) : EMPTY}</button>`
     : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành ${dayWord}">✓</button>`;
 
-  const eqDays = s.cur;
-  const ft = flameTier(eqDays);
-  const wk = weekly ? weekStats(h, targetDate) : null;
-  const wkPill = wk ? `<span class="wk-prog${wk.met ? " met" : ""}" title="Tuần này: ${wk.count}/${wk.target} lần" data-tip="Thói quen không cố định ngày: đã tích ${wk.count}/${wk.target} lần tuần này. Có thể bấm Bỏ qua nếu chưa định làm.">${wk.count}/${wk.target}</span>` : "";
-  const flCls = tdFrz && !tdDone ? "fl frz" : (s.cur ? `fl lit ft${ft}${tdDone ? " hot" : ""}` : "fl");
-  const flIcon = tdFrz && !tdDone ? FROST : flameSvg(ft || 1);
-  const flTitle = `Chuỗi hiện tại ${s.cur} ngày${FLAME_NAMES[ft] ? " · " + FLAME_NAMES[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
+  const ft = weekly ? weeklyFlameTier(s.cur) : flameTier(s.cur);
+  const flUnitHtml = weekly ? '<span class="fl-u">tuần</span>' : "";
+  const flWarm = weekly && s.cur === 0 && wk.count > 0;
+  const flHot = tdDone || (weekly && wk.met);
+  const wkPill = wk
+    ? `<span class="wk-prog${wk.met ? " met" : ""}${wk.frozen > 0 ? " has-frz" : ""}" title="Thói quen tuần: ${wk.count}/${wk.target} buổi" data-tip="Thói quen theo tuần: đã tích ${wk.count}/${wk.target} buổi tuần này.${wk.frozen ? ` (Đã nghỉ ${wk.frozen} ngày${h.weekly >= 2 ? ", giảm 1 buổi tuần này" : ", bảo lưu chuỗi tuần"})` : ""}">Tuần · ${wk.count}/${wk.target}</span>`
+    : "";
+  const flCls = tdFrz && !tdDone
+    ? `fl${weekly ? " fl-wk" : ""} frz`
+    : (s.cur ? `fl${weekly ? " fl-wk" : ""} lit ft${ft}${flHot ? " hot" : ""}` : `fl${weekly ? " fl-wk" : ""}${flWarm ? " wk-warm" : ""}`);
+  const flIcon = tdFrz && !tdDone ? FROST : (weekly ? weeklyFlameSvg(ft || 1) : flameSvg(ft || 1));
+  const flNames = weekly ? WEEK_FLAME_NAMES : FLAME_NAMES;
+  const flTitle = weekly
+    ? `Chuỗi hiện tại ${s.cur} tuần${flNames[ft] ? " · " + flNames[ft] : (flWarm ? " · Đang nhóm lửa tuần đầu" : "")}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best} tuần`
+    : `Chuỗi hiện tại ${s.cur} ngày${flNames[ft] ? " · " + flNames[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
+  const flTip = weekly
+    ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
+    : `${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi.`;
 
-  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !wk?.met
+  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !tdFrz && !wk?.met
     ? `<button class="skip-btn" type="button" data-h="${h.id}" data-skip="1" title="Bỏ qua ${dayWord} (chỉ tính tuần)" aria-label="Bỏ qua ${dayWord}">Bỏ qua</button>`
     : "";
 
+  const freezeMenuBtn = `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic">❄️</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
   const menuFirstAction = weekly
-    ? `<button class="habit-menu-btn no-ico${tdSkipped ? " on" : ""}" type="button" data-h="${h.id}" data-skip="1"><span class="hm-lbl">${tdSkipped ? "Hủy bỏ qua" : `Bỏ qua ${dayWord}`}</span></button>`
-    : `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic">❄️</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
+    ? `${freezeMenuBtn}<button class="habit-menu-btn${tdSkipped ? " on" : ""}" type="button" data-h="${h.id}" data-skip="1"><span class="hm-ic">↷</span><span class="hm-lbl">${tdSkipped ? "Hủy bỏ qua" : `Bỏ qua ${dayWord}`}</span></button>`
+    : freezeMenuBtn;
 
   const rw = isTodayCard ? getCardRestWarning(h) : null;
   const alertCls = rw ? (rw.count >= 2 ? " has-rest-alert alert-multi" : " has-rest-alert") : "";
@@ -129,14 +148,45 @@ export function card(h, targetDate = today) {
     ? `<div class="card-rest-alert" role="status" title="${escapeHtml(alertTip)}" data-tip="${escapeHtml(alertTip)}">${WARN_TRIANGLE}<strong>Nghỉ ${rw.count} ngày</strong></div>`
     : "";
 
+  const freezeBarHtml = weekly && tdFrz && !tdDone
+    ? `<div class="card-freeze-bar"><span>❄️ Đang nghỉ ${dayWord} · ${h.weekly >= 2 ? `chỉ tiêu tuần còn ${wk.count}/${wk.target} buổi` : "chuỗi tuần được bảo lưu"}</span>${isFrzTarget ? `<button type="button" class="freeze-undo-btn" data-h="${h.id}" data-frz="1">Hủy nghỉ</button>` : ""}</div>`
+    : "";
   const skipBarHtml = tdSkipped
     ? `<div class="card-skip-bar"><span>Đã bỏ qua ${dayWord} · không trừ điểm kỷ luật</span><button type="button" class="skip-undo-btn" data-h="${h.id}" data-skip="1">Hoàn tác</button></div>`
     : "";
 
+  let wkMeterHtml = "";
+  if (weekly && wk) {
+    const segTotal = Math.max(wk.target, wk.count);
+    let segs = "";
+    for (let idx = 0; idx < segTotal; idx++) {
+      const filled = idx < wk.count;
+      const bonusSeg = filled && idx >= wk.target;
+      segs += `<i class="wk-seg${filled ? " on" : ""}${bonusSeg ? " bonus" : ""}" aria-hidden="true"></i>`;
+    }
+    if (wk.frozen > 0 && h.weekly >= 2) {
+      segs += `<i class="wk-seg frz" title="Đã giảm 1 buổi do ngày nghỉ" aria-hidden="true"></i>`;
+    }
+    const rem = Math.max(0, wk.target - wk.count);
+    let statTxt = "";
+    if (wk.met) {
+      statTxt = wk.count > wk.target
+        ? `✓ Vượt chỉ tiêu (${wk.count}/${wk.target})`
+        : `✓ Đủ ${wk.count}/${wk.target} tuần này`;
+    } else if (wk.frozen > 0 && h.weekly === 1) {
+      statTxt = `❄️ Bảo lưu chuỗi · ${wk.count}/${wk.target}`;
+    } else if (wk.frozen > 0) {
+      statTxt = `❄️ Đã nghỉ (-1 buổi) · còn ${rem}`;
+    } else {
+      statTxt = `Còn ${rem}/${wk.target} buổi`;
+    }
+    wkMeterHtml = `<div class="wk-meter${wk.met ? " met" : ""}${wk.frozen > 0 ? " frz" : ""}" aria-label="Tiến độ tuần: ${wk.count} trên ${wk.target} buổi"><div class="wk-segs">${segs}</div><span class="wk-stat">${statTxt}</span></div>`;
+  }
+
   const dragClass = isTodayCard ? " drag-handle" : "";
   const dragAttr = isTodayCard ? ' data-drag-handle="1" title="Nhấn giữ để đổi vị trí"' : "";
 
-  return `<section class="card habit-card${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}${alertCls}${stamp ? " has-stamp" : ""}" data-habit-id="${h.id}">
+  return `<section class="card habit-card${weekly ? " is-weekly" : ""}${wk?.met ? " wk-met" : ""}${tdDone ? " done" : (tdFrz ? " frozen" : (tdSkipped ? " skipped" : ""))}${alertCls}${stamp ? " has-stamp" : ""}" data-habit-id="${h.id}">
     ${alertBgHtml}
     ${stamp}
     <div class="top">
@@ -147,7 +197,7 @@ export function card(h, targetDate = today) {
         </div>
         <div class="meta-sub">
           ${h.time ? `<span class="time-tag" title="Giờ thực hiện">${h.time}</span>` : ""}
-          <span class="${flCls}" title="${flTitle}" data-tip="${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi."><span>${flIcon}</span>${s.cur}</span>
+          <span class="${flCls}" title="${flTitle}" data-tip="${flTip}"><span>${flIcon}</span>${s.cur}${flUnitHtml}</span>
           ${wkPill}
           ${restWarnHtml}
         </div>
@@ -165,7 +215,9 @@ export function card(h, targetDate = today) {
         </details>
       </div>
     </div>
+    ${freezeBarHtml}
     ${skipBarHtml}
+    ${wkMeterHtml}
     <div class="week">${cells}</div>
     ${activeCrit ? `<div class="today-criterion"><span>${isTodayCard ? "Hôm nay" : "Hôm qua"}</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
     ${weekEditor}
@@ -367,10 +419,8 @@ export function renderStats() {
           </div>
           <div class="hme-actions">
             ${!rk ? `<button class="opt${done ? " on" : ""}" data-h="${h.id}" data-hmtoggle="${selK}">${done ? "Bỏ tick" : "✓ Tick bù"}</button>` : (done ? `<button class="opt" data-h="${h.id}" data-hmclear="${selK}">🗑️ Bỏ đánh dấu</button>` : "")}
-            ${weekly
-              ? `<button class="opt${skipped ? " on" : ""}" data-h="${h.id}" data-hmskip="${selK}">${skipped ? "Hủy bỏ qua" : "Bỏ qua"}</button>`
-              : `<button class="opt${isSelfFrozen(h, selK) ? " on" : ""}${fzBlocked ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${escapeHtml(fzBlocked ? frzChk.msg : (isSelfFrozen(h, selK) ? "Bỏ nghỉ ngày này" : "Nghỉ ngày này"))}">❄️ ${isSelfFrozen(h, selK) ? "Hủy nghỉ" : "Nghỉ"}</button>`
-            }
+            <button class="opt${isSelfFrozen(h, selK) ? " on" : ""}${fzBlocked ? " blocked" : ""}" data-h="${h.id}" data-hmfrz="${selK}" title="${escapeHtml(fzBlocked ? frzChk.msg : (isSelfFrozen(h, selK) ? "Bỏ nghỉ ngày này" : "Nghỉ ngày này"))}">❄️ ${isSelfFrozen(h, selK) ? "Hủy nghỉ" : "Nghỉ"}</button>
+            ${weekly ? `<button class="opt${skipped ? " on" : ""}" data-h="${h.id}" data-hmskip="${selK}">${skipped ? "Hủy bỏ qua" : "↷ Bỏ qua"}</button>` : ""}
           </div>
           ${rk ? `<div class="hm-ranks">${RANKS.map((r, i) => {
             const on = done && h.logs[selK].rank === i + 1;
@@ -386,7 +436,7 @@ export function renderStats() {
             <div><b>${pct(rate)}</b><span>Tỉ lệ tháng</span></div>
             <div><b>${mCur.done}</b><span>Ngày xong</span></div>
             ${rk ? `<div>${mCur.best ? sh(mCur.best) : "<b>–</b>"}<span>Cao nhất</span></div>` : ""}
-            <div class="all"><b>${s.best}</b><span>🏆 Kỷ lục</span></div>
+            <div class="all"><b>${s.best}${weekly ? " tuần" : ""}</b><span>🏆 Kỷ lục</span></div>
           </div>
         </div>
         ${editor}
@@ -400,9 +450,10 @@ export function renderStats() {
           <span class="srow-title-line">
             <span class="srow-nm">${escapeHtml(h.name)}</span>
             <span class="srow-kind ${rk ? "rk" : "tk"}">${rk ? "RANK" : "TICK"}</span>
+            ${weekly ? '<span class="srow-kind is-wk">TUẦN</span>' : ""}
             ${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}
           </span>
-          <span class="srow-sub">${habitScheduleLabel(h)} · 🔥 ${s.cur}</span>
+          <span class="srow-sub">${habitScheduleLabel(h)} · 🔥 ${s.cur}${weekly ? " tuần" : ""}</span>
         </span>
         <span class="srow-metrics">
           <span class="srow-rate ${tone}">${pct(rate)}</span>
@@ -610,7 +661,7 @@ export function initPager() {
 export function render() {
   if (!$("hero")) return;
   const habits = store.habits;
-  const settled = h => (isDone(h, tk) || isSkipped(h, tk) || (isWeekly(h) && weekStats(h, today).met)) && !store.holdIds.has(h.id);
+  const settled = h => (isDone(h, tk) || isSkipped(h, tk) || (isWeekly(h) && (weekStats(h, today).met || isFrozen(h, tk)))) && !store.holdIds.has(h.id);
   const n = habits.length;
   const scheduledToday = habits.filter(h => isDue(h, today));
   const todayVisible = habits.filter(h => (isScheduled(h, today) && !isSkipped(h, tk)) || isDone(h, tk));
@@ -671,10 +722,16 @@ export function render() {
   const isVictory = scheduledToday.length > 0 && activeTotal > 0 && d >= activeTotal && !gFrz;
   const medals = [];
   if (merit >= 85) medals.push({ icon: "🛡️", label: "Kỷ Luật Thép", tone: "ok", desc: "Điểm kỷ luật từ 85 trở lên (đang \"Vào guồng\", nhận ×1.25 Quân công)." });
-  const bestStreak = habits.reduce((max, h) => Math.max(max, calc(h).best), 0);
-  if (bestStreak >= 7) {
-    const streakLabel = bestStreak >= 30 ? "Bất Bại · 30N" : bestStreak >= 14 ? "Bất Bại · 14N" : "Bất Bại · 7N";
-    medals.push({ icon: "🔥", label: streakLabel, tone: "fire", desc: `Có thói quen từng giữ chuỗi liên tiếp ${bestStreak} ngày (mốc 7 / 14 / 30 ngày).` });
+  const bestDayStreak = habits.reduce((max, h) => isWeekly(h) ? max : Math.max(max, calc(h).best), 0);
+  const bestWeekStreak = habits.reduce((max, h) => isWeekly(h) ? Math.max(max, calc(h).best) : max, 0);
+  const eqStreak = Math.max(bestDayStreak, bestWeekStreak >= 4 ? 30 : bestWeekStreak >= 2 ? 14 : bestWeekStreak >= 1 ? 7 : 0);
+  if (eqStreak >= 7) {
+    const isWkBest = bestWeekStreak > 0 && (bestWeekStreak >= 4 ? 30 : bestWeekStreak >= 2 ? 14 : 7) >= bestDayStreak;
+    const streakLabel = eqStreak >= 30 ? "Bất Bại · 30N" : eqStreak >= 14 ? "Bất Bại · 14N" : "Bất Bại · 7N";
+    const desc = isWkBest
+      ? `Có thói quen tuần từng giữ chuỗi ${bestWeekStreak} tuần liên tiếp (mốc 1 / 2 / 4 tuần).`
+      : `Có thói quen từng giữ chuỗi liên tiếp ${bestDayStreak} ngày (mốc 7 / 14 / 30 ngày).`;
+    medals.push({ icon: "🔥", label: streakLabel, tone: "fire", desc });
   }
   const topRank = habits.reduce((max, h) => h.type === "ranked" ? Math.max(max, bestRank(h)) : max, 0);
   if (topRank >= 5) {

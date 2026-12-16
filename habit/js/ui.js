@@ -1,10 +1,10 @@
 import {
-  RANKS, MAX_FREEZES_PER_WEEK, FLAME_AT, FLAME_NAMES, FLAME_BONUS,
+  RANKS, MAX_FREEZES_PER_WEEK, FLAME_AT, FLAME_NAMES, WEEK_FLAME_AT, WEEK_FLAME_NAMES, FLAME_BONUS,
   DIFF_NAMES, DIFF_XP, RANK_XP, MILITARY_TITLES, LEVELS, TIER_STYLES,
   EMBLEM_NAMES, TK, $, bonusTxt, titleIndexOf, getLevelAt, reduceMotion,
   store, requestRender
 } from "./core.js";
-import { FROST, sh, flameSvg, tierCrestSvg, galleryPreview } from "./svg.js";
+import { FROST, sh, flameSvg, weeklyFlameSvg, tierCrestSvg, galleryPreview } from "./svg.js";
 import { calcCareer } from "./logic.js";
 
 let tt;
@@ -158,6 +158,12 @@ export function renderHelpPoints() {
       <span class="hf-name">${FLAME_NAMES[i + 1]}<small>từ ${n} ngày</small></span>
       <b class="hf-bonus${FLAME_BONUS[i + 1] ? "" : " none"}">${bonusTxt(i + 1)}</b>
     </div>`).join("");
+  const wfl = WEEK_FLAME_AT.map((n, i) => `
+    <div class="help-flame is-wk ft${i + 1}">
+      <span class="fl fl-wk lit hot ft${i + 1}"><span>${weeklyFlameSvg(i + 1)}</span></span>
+      <span class="hf-name">${WEEK_FLAME_NAMES[i + 1]}<small>từ ${n} tuần</small></span>
+      <b class="hf-bonus${FLAME_BONUS[i + 1] ? "" : " none"}">${bonusTxt(i + 1)}</b>
+    </div>`).join("");
   $("helpPoints").innerHTML = `
     <div class="help-box" style="margin-bottom:10px">
       <b>🎯 Điểm Quân công mỗi lần tích</b>
@@ -166,15 +172,16 @@ export function renderHelpPoints() {
       <p>Độ khó của thói quen thường tương ứng mức Quân công: <b>Thường = Vàng</b>, <b>Khó = Kim Cương</b>, <b>Rất khó = Cao Thủ</b>. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
     </div>
     <div class="help-box" style="margin-bottom:10px">
-      <b>🔥 Chuỗi lửa &amp; thưởng Quân công</b>
-      <p>Số bên cạnh lửa là số ngày tích liên tiếp. Mỗi lần lên mốc lửa, điểm Quân công của thói quen đó khi tick được cộng thêm theo bảng dưới. Mốc sau xa gấp nhiều lần mốc trước. Lửa sáng rực khi đã tích hôm nay, nhạt khi đang chờ tích.</p>
-      <div class="help-flames">${fl}</div>
+      <b>🔥 Lửa ngày &amp; 💠 Lửa tuần (thưởng Quân công)</b>
+      <p>Thói quen <b>theo ngày</b> tính chuỗi theo số ngày liên tiếp; thói quen <b>theo tuần</b> có ngọn lửa riêng màu ngọc–vương miện tính theo <b>số tuần</b> liên tiếp đạt chỉ tiêu.</p>
+      <div class="pt-group"><h4>Lửa ngày (theo thứ / hằng ngày)</h4><div class="help-flames">${fl}</div></div>
+      <div class="pt-group"><h4>Lửa tuần (số lần mỗi tuần)</h4><div class="help-flames">${wfl}</div></div>
     </div>
     <div class="help-box" style="margin-bottom:10px">
       <b>🔎 Ký hiệu thường gặp</b>
       <div class="lib-row" style="margin-top:10px">
-        <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg(2)}</span>5</span><small>Chờ tích<br>(chưa tích hôm nay)</small></div>
-        <div class="lib-item"><span class="fl"><span>${flameSvg(1)}</span>0</span><small>Chưa có chuỗi</small></div>
+        <div class="lib-item"><span class="fl lit ft2"><span>${flameSvg(2)}</span>5</span><small>Lửa ngày<br>(đang chờ)</small></div>
+        <div class="lib-item"><span class="fl fl-wk lit hot ft2"><span>${weeklyFlameSvg(2)}</span>2<span class="fl-u">tuần</span></span><small>Lửa tuần<br>(đạt chỉ tiêu)</small></div>
         <div class="lib-item"><span class="fl frz"><span>${FROST}</span>0</span><small>Đang nghỉ</small></div>
       </div>
       <div class="lib-row" style="margin-top:12px">
@@ -186,7 +193,7 @@ export function renderHelpPoints() {
     </div>
     <div class="help-box" style="margin-bottom:10px">
       <b>★ Sao bậc &amp; ❄️ Nghỉ / Bỏ qua</b>
-      <p>Số sao ở giữa thẻ quân hàm là <b>Bậc</b> trong danh hiệu hiện tại. Ô có bông tuyết là ngày nghỉ (tối đa ${MAX_FREEZES_PER_WEEK} ngày/tuần, không nghỉ 2 buổi liên tiếp — thẻ sẽ chuyển sang cảnh báo đỏ nếu bạn nghỉ hoặc bỏ lỡ). Với thói quen theo tuần (không cố định ngày), bấm <b>Bỏ qua</b> để tạm gác hôm nay.</p>
+      <p>Số sao ở giữa thẻ quân hàm là <b>Bậc</b> trong danh hiệu hiện tại. Ô có bông tuyết là ngày nghỉ (tối đa ${MAX_FREEZES_PER_WEEK} ngày/tuần, không nghỉ 2 buổi liên tiếp). Với thói quen tuần: chọn <b>❄️ Nghỉ</b> giảm 1 buổi tuần đó (nếu mục tiêu ≥2) hoặc bảo lưu chuỗi tuần (nếu 1 lần/tuần); chọn <b>Bỏ qua</b> để tạm gác hôm nay.</p>
     </div>`;
 }
 

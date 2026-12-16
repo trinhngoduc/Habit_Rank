@@ -1824,8 +1824,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v16"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v60'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v17"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v61'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -1960,8 +1960,147 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   assert.ok(storedAfterPush.tasks.some(t => t.id === 't2'));
 });
 
+test('Weekly habits support rest/freeze days, weekly streak chains, and dedicated weekly flames', async () => {
+  const core = await import('../habit/js/core.js');
+  const logic = await import('../habit/js/logic.js');
+  const svg = await import('../habit/js/svg.js');
 
+  // Pin deterministic Sunday 2026-04-19 (week: Mon 2026-04-13 .. Sun 2026-04-19)
+  core.refreshCurrentDates(new Date('2026-04-19T12:00:00'));
 
+  const resetStore = (habits, globalRest = {}) => {
+    core.store.habits = habits;
+    core.store.globalRest = globalRest;
+    core.store.careerStartKey = null;
+    core.store.careerResetHistory = [];
+  };
 
+  // 1. weeklyFlameTier milestones: [1, 2, 4, 8, 12, 24, 52]
+  assert.equal(core.weeklyFlameTier(0), 0);
+  assert.equal(core.weeklyFlameTier(1), 1);
+  assert.equal(core.weeklyFlameTier(2), 2);
+  assert.equal(core.weeklyFlameTier(4), 3);
+  assert.equal(core.weeklyFlameTier(8), 4);
+  assert.equal(core.weeklyFlameTier(12), 5);
+  assert.equal(core.weeklyFlameTier(24), 6);
+  assert.equal(core.weeklyFlameTier(52), 7);
 
+  // 2. Rest day for 3x/tuần habit reduces weekly target to 2; consecutive day or met week blocks freeze
+  const h3 = {
+    id: 'w3',
+    icon: '🏃',
+    name: 'Chạy bộ',
+    type: 'simple',
+    difficulty: 2,
+    weekly: 3,
+    startDate: '2026-04-06',
+    logs: {
+      // Week 1 (2026-04-06..12): 3 done -> met
+      '2026-04-06': { rank: null },
+      '2026-04-08': { rank: null },
+      '2026-04-10': { rank: null },
+      // Week 2 (2026-04-13..19): 1 freeze + 2 done -> target reduced 3->2, met!
+      '2026-04-13': { rank: null },
+      '2026-04-15': { frozen: true },
+      '2026-04-17': { rank: null }
+    }
+  };
+  resetStore([h3]);
 
+  const wsW2 = logic.weekStats(h3, new Date('2026-04-19T12:00:00'));
+  assert.equal(wsW2.count, 2);
+  assert.equal(wsW2.frozen, 1);
+  assert.equal(wsW2.target, 2);
+  assert.equal(wsW2.met, true);
+  assert.equal(logic.isDue(h3, new Date('2026-04-19T12:00:00')), false);
+
+  // Cannot freeze again in Week 2 (already met and max 1/week)
+  const frzBlocked = logic.canFreeze(h3, '2026-04-19');
+  assert.equal(frzBlocked.ok, false);
+
+  // Streak is 2 consecutive weeks (Week 1 + Week 2)
+  const s3 = logic.calc(h3);
+  assert.equal(s3.weekly, true);
+  assert.equal(s3.unit, 'week');
+  assert.equal(s3.cur, 2);
+  assert.equal(s3.best, 2);
+
+  // 3. Consecutive rest day guard & unmet week reset vs 1x/tuần preserved protection
+  const h1 = {
+    id: 'w1',
+    icon: '🧘',
+    name: 'Thiền sâu',
+    type: 'simple',
+    difficulty: 1,
+    weekly: 1,
+    startDate: '2026-03-30',
+    logs: {
+      // Week 1 (2026-03-30..04-05): 1 done
+      '2026-04-01': { rank: null },
+      // Week 2 (2026-04-06..12): 0 done, 1 frozen -> target stays 1, preserved = true -> keeps chain 1
+      '2026-04-08': { frozen: true },
+      // Week 3 (2026-04-13..19): 1 done -> chain grows to 2!
+      '2026-04-16': { rank: null }
+    }
+  };
+  resetStore([h1]);
+  const wsPreserved = logic.weekStats(h1, new Date('2026-04-10T12:00:00'));
+  assert.equal(wsPreserved.target, 1);
+  assert.equal(wsPreserved.preserved, true);
+  assert.equal(wsPreserved.met, false);
+  assert.equal(logic.calc(h1).cur, 2);
+
+  // Consecutive day across week boundary or same week cannot freeze
+  const hConsec = {
+    id: 'wc',
+    icon: '📖',
+    name: 'Đọc sách tuần',
+    type: 'simple',
+    weekly: 3,
+    startDate: '2026-04-13',
+    logs: { '2026-04-18': { frozen: true } }
+  };
+  resetStore([hConsec]);
+  assert.equal(logic.canFreeze(hConsec, '2026-04-19').ok, false);
+
+  // 4. Global rest integrates cleanly with weekly habits without recursion
+  const hGlobal = {
+    id: 'wg',
+    icon: '🏋️',
+    name: 'Gym tuần',
+    type: 'simple',
+    weekly: 3,
+    startDate: '2026-04-13',
+    logs: { '2026-04-14': { rank: null }, '2026-04-16': { rank: null } }
+  };
+  resetStore([hGlobal], { '2026-04-17': true });
+  assert.equal(logic.isFrozen(hGlobal, '2026-04-17'), true);
+  const wsGlobal = logic.weekStats(hGlobal, new Date('2026-04-19T12:00:00'));
+  assert.equal(wsGlobal.frozen, 1);
+  assert.equal(wsGlobal.target, 2);
+  assert.equal(wsGlobal.met, true);
+  // Global rest eligibility rejects today since weekly quota is already met
+  assert.equal(logic.canGlobalRest(new Date('2026-04-19T12:00:00')).ok, false);
+
+  // 5. Career XP bonus uses weeklyFlameTier (+10% at 2 weeks) and protects merit when preserved
+  resetStore([h3]);
+  const career = logic.calcCareer();
+  assert.ok(career.xp > 0);
+  const smap = logic.streakByDay(h3);
+  assert.equal(smap['2026-04-10'], 1);
+  assert.equal(smap['2026-04-17'], 2);
+
+  // 6. Dedicated weekly flame SVG + scoped CSS + dual Help modal assertions
+  for (let tier = 1; tier <= 7; tier++) {
+    const markup = svg.weeklyFlameSvg(tier);
+    assert.ok(markup.includes('wk-flame') && markup.includes('class="fb"'), `Missing weekly flame SVG structure for tier ${tier}`);
+  }
+  const hViews = read('habit/js/views.js');
+  const hUi = read('habit/js/ui.js');
+  const hThemes = read('habit/css/themes.css');
+  const hStats = read('habit/css/stats.css');
+  assert.ok(hViews.includes('weeklyFlameSvg') && hViews.includes('fl-wk') && hViews.includes('wk-meter') && hViews.includes('card-freeze-bar') && hViews.includes('srow-kind is-wk'));
+  assert.ok(hUi.includes('Lửa ngày') && hUi.includes('Lửa tuần') && hUi.includes('WEEK_FLAME_AT'));
+  assert.ok(hThemes.includes('.hb-root .fl.fl-wk') && hThemes.includes('.hb-root .fl.fl-wk.wk-warm'));
+  assert.ok(hStats.includes('.hb-root .habit-card.is-weekly') && hStats.includes('.hb-root .wk-meter') && hStats.includes('.hb-root .card-freeze-bar'));
+});
