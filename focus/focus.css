@@ -4649,6 +4649,7 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
 .q12-add-row .ic { width: 14px; height: 14px; }
 .q12-empty { margin: 6px 0; }
 .q12-empty-act { margin-top: 12px; }
+.q12-empty-act .lm { display: inline-flex; margin-bottom: 0; gap: 5px; white-space: nowrap; }
 
 /* --- Bảng hành động thực thi --- */
 .q12-act-tools {
@@ -4659,8 +4660,9 @@ button.yg-c:hover, button.yg-c:focus-visible, button.yg-c.on {
   flex-wrap: wrap;
   margin-left: auto;
 }
-.q12-act-tools .lm { margin-bottom: 0; min-height: 32px; padding: 0 9px; font-size: 12px; }
-.q12-reset-sort {
+.q12-act-tools .lm { margin-bottom: 0; min-height: 32px; padding: 0 9px; font-size: 12px; white-space: nowrap; }
+.q12-reset-sort,
+.q12-allwk-b {
   gap: 5px;
   padding: 0 9px;
   font-size: 12px;

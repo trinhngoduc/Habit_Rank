@@ -589,7 +589,7 @@ test('Quarter actions support list assignment, filtering, sidebar drag-drop, and
     pToggle: () => {},
     setTimeout,
     clearTimeout,
-    Date,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-08T12:00:00'])); } static now() { return new Date('2026-12-08T12:00:00').getTime(); } },
     Math,
     JSON,
     Set,
@@ -981,14 +981,16 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
     gSync: () => {},
     playState: () => ({ on: false, run: false }),
     pToggle: () => {},
-    setTimeout, clearTimeout, Date, Math, JSON, Set, Map, Array, URLSearchParams
+    setTimeout, clearTimeout,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-11T12:00:00'])); } static now() { return new Date('2026-12-11T12:00:00').getTime(); } },
+    Math, JSON, Set, Map, Array, URLSearchParams
   };
   vm.runInNewContext(
-    `${core}\n${quarter}\n;this.__out = { S, A, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar };`,
+    `${core}\n${quarter}\n;this.__out = { S, A, Q12ST, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CadenceHtml, q12KpiStripHtml, q12ActiveWkFilter, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar };`,
     ctx
   );
 
-  const { S, A, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar } = ctx.__out;
+  const { S, A, Q12ST, normQ12, q12Cur, q12SortMode, q12SortActions, q12ReorderAction, q12ReorderGoal, q12SortGoalsAuto, q12ActionsPanelHtml, q12CadenceHtml, q12KpiStripHtml, q12ActiveWkFilter, q12CycleSummary, q12AssignList, q12OnDropdown, q12AddActionFromBar } = ctx.__out;
   S.lists = [
     { id: 'inbox', n: 'Hộp thư', c: '#4466f2' },
     { id: 'jp', n: 'Tiếng Nhật', c: '#a855f7' },
@@ -1025,11 +1027,46 @@ test('Quarter actions and goals support auto-sort, criterion/column sort, and ma
   const autoIds = Array.from(q12SortActions(cyc, cyc.actions), a => a.id);
   assert.deepEqual(autoIds, ['a5', 'a4', 'a1', 'a2', 'a3', 'a6'], 'Default sort orders highest week first -> goal -> list -> name with done last');
 
-  // UI omits old sort toggles/column sort buttons and lists week dropdowns descending
-  const defaultHtml = q12ActionsPanelHtml(cyc, q12CycleSummary(cyc));
+  // Default state shows ONLY current week's actions (Tuần 11 for 2026-12-11) until user clicks "Xem tất cả"
+  const sm = q12CycleSummary(cyc);
+  assert.equal(sm.curWk, 11);
+  assert.equal(Q12ST.wkFilter, null);
+  assert.equal(q12ActiveWkFilter(sm), 11);
+  const defaultHtml = q12ActionsPanelHtml(cyc, sm);
+  assert.ok(defaultHtml.includes('4 việc · Tuần 11'), 'Default actions header must filter to current week only');
+  assert.ok(defaultHtml.includes('Từ vựng bài 3,4, 5') && !defaultHtml.includes('Từ bài 5') && !defaultHtml.includes('Ôn thi tuần 13'), 'Other weeks actions stay hidden until Xem tất cả');
+  assert.ok(defaultHtml.includes('data-a="q12fw" data-id="0"') && defaultHtml.includes('Xem tất cả'), 'Default panel must show Xem tất cả button');
+  assert.ok(!defaultHtml.includes('data-a="q12fclr"'), 'Default state must not show Xóa lọc button');
+  assert.ok(q12KpiStripHtml(cyc, sm).includes('Tuần hiện tại (T11)'), 'KPI strip must show Tuần hiện tại (T11) in default state');
+  const defCad = q12CadenceHtml(cyc, sm);
+  assert.ok(defCad.includes('q12-wcell on is-now') && defCad.includes('Xem tất cả'), 'Cadence grid highlights current week and offers Xem tất cả');
+
+  // Clicking "Xem tất cả" or choosing 0 in dropdown reveals every week's actions
+  A.q12fw('0');
+  assert.equal(Q12ST.wkFilter, 0);
+  assert.equal(q12ActiveWkFilter(sm), 0);
+  const allWkHtml = q12ActionsPanelHtml(cyc, sm);
+  assert.ok(allWkHtml.includes('6 việc · Tất cả 14 tuần') && allWkHtml.includes('Từ bài 5') && allWkHtml.includes('Ôn thi tuần 13'), 'Xem tất cả must reveal actions across all weeks');
+  assert.ok(allWkHtml.includes('data-a="q12fw" data-id="11"') && allWkHtml.includes('Tuần 11'), 'Xem tất cả mode offers quick return to current week');
+  assert.ok(q12CadenceHtml(cyc, sm).includes('Về Tuần 11'));
+
+  // Clicking current week or Xóa lọc returns to default current week only
+  A.q12fw('11');
+  assert.equal(q12ActiveWkFilter(sm), 11);
+  q12OnDropdown('q12fwdd', '0');
+  assert.equal(q12ActiveWkFilter(sm), 0);
+  A.q12fclr();
+  assert.equal(Q12ST.wkFilter, null);
+  assert.equal(q12ActiveWkFilter(sm), 11);
+
+  // Archived / out-of-range cycle (curWk === 0) defaults to showing all actions
+  const outSm = { ...sm, curWk: 0 };
+  assert.equal(q12ActiveWkFilter(outSm), 0);
+
   assert.ok(!defaultHtml.includes('data-dd="q12sort"') && !defaultHtml.includes('data-a="q12scol"') && !defaultHtml.includes('q12-auto-b') && !defaultHtml.includes('q12-grip'));
   assert.ok(!defaultHtml.includes('data-a="q12asort"'), 'Reset-to-default button should stay hidden until manual drag reorder');
-  assert.ok(defaultHtml.indexOf('Tuần 14') < defaultHtml.indexOf('Tuần 11') && defaultHtml.indexOf('Tuần 11') < defaultHtml.indexOf('Tuần 1 ('), 'Week dropdowns should list weeks descending');
+  const fwMenu = (defaultHtml.split('data-dd="q12fwdd"')[1] || '').split('role="listbox"')[1] || '';
+  assert.ok(fwMenu.indexOf('Tuần 14') < fwMenu.indexOf('Tuần 11') && fwMenu.indexOf('Tuần 11') < fwMenu.indexOf('Tuần 1 ('), 'Week dropdowns should list weeks descending');
 
   // Free drag-reorder updates ord, switches to manual, persists through normQ12, and shows "Về mặc định"
   const moved = q12ReorderAction('a3', 'a5', false);
@@ -1824,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v17"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v61'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v18"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v62'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
