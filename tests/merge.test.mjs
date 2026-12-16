@@ -1861,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v19"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v62'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v20"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v63'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2261,5 +2261,11 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   assert.ok(mainApp.includes('setAutoTickCheckFn(checkAutoTicks)') && mainApp.includes('checkAutoTicks()'));
   assert.ok(hStats.includes('.hb-root .srow-sub .fl') && hStats.includes('.hb-root .card-timer-bar') && hStats.includes('.hb-root .time-tag.is-auto'));
   assert.ok(hModals.includes('.hb-root .auto-tick-box') && hModals.includes('.hb-root .at-section') && hModals.includes('.hb-root .at-live-box'));
+
+  // Focus Lịch & Nhiệm vụ: clear separation between Overdue (Quá hạn) and Today (Hôm nay)
+  const fViews = read('focus/focus-views.js');
+  const fCss = read('focus/focus.css');
+  assert.ok(fViews.includes('task-sec is-over') && fViews.includes("k==='Hôm nay'?'today'") && fViews.includes('plan-cnts') && fViews.includes('grp-cnt'));
+  assert.ok(fCss.includes('.task-sec.is-over') && fCss.includes('.grp.today') && fCss.includes('.plan-cnts'));
 });
 

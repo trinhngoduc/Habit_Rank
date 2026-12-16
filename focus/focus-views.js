@@ -37,8 +37,8 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  const scopeMeta=`<span>${l.length} việc</span>`+(over?`<span aria-hidden="true">·</span><span class="late">${over} quá hạn</span>`:'')+(dn.length?`<span aria-hidden="true">·</span><span>${dn.length} đã xong</span>`:'');
  const qphTxt=qph('Thêm việc'+(cl?' vào “'+cl.n+'”':'')+' (vd: nộp bài mai !3)');
  const g={};l.forEach(t=>{const k=!t.due?'Chưa lên lịch':t.due<td?'Quá hạn':dueTxt(t.due);(g[k]=g[k]||[]).push(t)});
- const listHtml=Object.entries(g).map(([k,a])=>{const sa=sortGroup(a);return `<div class="grp ${k==='Quá hạn'?'late':''}">${k} · ${sa.length}</div><div class="lst" data-grp="${esc(k)}">${sa.map(t=>row(t,false,hideL,'l')).join('')}</div>`}).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
- const doneHtml=dn.length?`<details class="done-wrap" ${dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp">Đã hoàn thành · ${dn.length}</summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
+ const listHtml=Object.entries(g).map(([k,a])=>{const sa=sortGroup(a),cls=k==='Quá hạn'?'late':k==='Hôm nay'?'today':'';return `<div class="grp ${cls}"><span>${k}</span><em class="grp-cnt">${sa.length}</em></div><div class="lst" data-grp="${esc(k)}">${sa.map(t=>row(t,false,hideL,'l')).join('')}</div>`}).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
+ const doneHtml=dn.length?`<details class="done-wrap" ${dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp"><span>Đã hoàn thành</span><em class="grp-cnt">${dn.length}</em></summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
  const mc={1:'--m1',2:'--m2',3:'--m3',4:'--m4'};
  const mxHtml=`<div class="mx">${[1,2,3,4].map(q=>{const ql=allActive.filter(t=>quad(t)===q);
   const items=ql.map(t=>{const L=listOf(t),late=t.due&&t.due<td,on=sel===t.id&&selPane==='m';
@@ -157,6 +157,9 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  const fullLbl=d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
  const taskCnt=todo.length+over.length;
+ const cntHtml=over.length
+  ?`<span class="plan-cnts"><span class="cnt-late">${over.length} quá hạn</span><span aria-hidden="true">·</span><span class="cnt-today">${todo.length} ${day===td?'hôm nay':dayLbl}</span></span>`
+  :`<span class="cnt-b">${todo.length}</span>`;
  return `<div class="plan-bar">
   <div class="wk-wrap">
    <div class="today-info"><button class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button><span class="today-lbl"><b class="lbl-full">${fullLbl}</b><b class="lbl-short">${dayLbl}</b></span></div>
@@ -172,14 +175,17 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
   <section class="plan-left ${ptab==='tasks'?'m-on':''}">
    <div class="plan-lh">
     <h4>Nhiệm vụ · ${day===td?'Hôm nay':dayLbl}</h4>
-    <div class="plan-lacts">${(over.length||todo.length)?`<button type="button" class="lm ${(hasCustomOrd(over)||hasCustomOrd(todo))?'on':''}" data-a="resort" title="Sắp xếp lại theo thứ tự Cao → Thấp">${ic('sort')}<span>Sắp xếp lại</span></button>`:''}<span class="cnt-b">${todo.length}</span></div>
+    <div class="plan-lacts">${(over.length||todo.length)?`<button type="button" class="lm ${(hasCustomOrd(over)||hasCustomOrd(todo))?'on':''}" data-a="resort" title="Sắp xếp lại theo thứ tự Cao → Thấp">${ic('sort')}<span>Sắp xếp lại</span></button>`:''}${cntHtml}</div>
    </div>
    <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="${qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+' (vd: nộp bài !3)')}" enterkeyhint="done"></div>
    <div class="plan-left-scroll">
      ${soloB(new Set([...over,...todo,...done].map(t=>t.id)))}
-    ${over.length?`<div class="grp late">Quá hạn · ${over.length}</div><div class="lst" data-grp="plan-over">${over.map(t=>row(t,true)).join('')}</div>`:''}
-    <div class="lst" data-grp="plan-todo">${todo.map(t=>row(t,true)).join('')||'<p class="hint">Chưa có nhiệm vụ nào cho ngày này.</p>'}</div>
-    ${done.length?`<details class="done-wrap" ${done.some(t=>t.id===sel)?'open':''}><summary class="grp">Đã xong · ${done.length}</summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
+    ${over.length?`<section class="task-sec is-over" aria-label="Quá hạn"><div class="grp late"><span>Quá hạn</span><em class="grp-cnt">${over.length}</em></div><div class="lst" data-grp="plan-over">${over.map(t=>row(t,true)).join('')}</div></section>`:''}
+    <section class="task-sec ${day===td?'is-today':''}" aria-label="${day===td?'Hôm nay':dayLbl}">
+     ${(over.length||todo.length)?`<div class="grp ${day===td?'today':''}"><span>${day===td?'Hôm nay':dayLbl}</span><em class="grp-cnt">${todo.length}</em></div>`:''}
+     <div class="lst" data-grp="plan-todo">${todo.map(t=>row(t,true)).join('')||`<p class="hint">Chưa có nhiệm vụ nào cho ${day===td?'hôm nay':'ngày này'}.</p>`}</div>
+    </section>
+    ${done.length?`<details class="done-wrap" ${done.some(t=>t.id===sel)?'open':''}><summary class="grp"><span>Đã xong</span><em class="grp-cnt">${done.length}</em></summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
    </div>
   </section>
   <section class="plan-right ${ptab==='tl'?'m-on':''}">

@@ -1,5 +1,5 @@
 /* focus-sw.js — Legacy scope fallback service worker. */
-const VER='focus-v62',SHELL=['../','../index.html','widget.html','focus.css','focus-core.js','focus-sound.js','focus-ui.js','focus-pickers.js','focus-views.js','focus-actions.js','focus-quarter.js','focus-pomodoro.js','focus-float.js','focus-calendar.js','focus-dnd.js','focus-sync.js','focus-manifest.json','focus-icon.svg','focus-icon-192.png','focus-icon-512.png'];
+const VER='focus-v63',SHELL=['../','../index.html','widget.html','focus.css','focus-core.js','focus-sound.js','focus-ui.js','focus-pickers.js','focus-views.js','focus-actions.js','focus-quarter.js','focus-pomodoro.js','focus-float.js','focus-calendar.js','focus-dnd.js','focus-sync.js','focus-manifest.json','focus-icon.svg','focus-icon-192.png','focus-icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('focus-v')&&x!==VER).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin||u.pathname.startsWith('/api/'))return;
