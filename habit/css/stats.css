@@ -522,14 +522,135 @@
 .hb-root .time-row .inp { flex: 1; min-width: 0; margin-bottom: 0; }
 .hb-root .time-row .opt { flex: none; }
 .hb-root .time-tag {
-  flex: none; padding: 0; border: 0; background: transparent;
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent;
   color: var(--mut); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.hb-root .time-tag .auto-ic,
+.hb-root .srow-auto .auto-ic,
+.hb-root .card-timer-ic .auto-ic {
+  width: 12px; height: 12px; flex: none; display: block;
+}
+.hb-root .time-tag.is-auto {
+  color: var(--tc-ink, var(--ink));
+}
+.hb-root .time-tag .auto-badge {
+  font-style: normal;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tc, var(--ok)) 14%, transparent);
+  color: var(--tc-ink, var(--ok));
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
 }
 .hb-root .meta-sub .time-tag::after {
   content: "·";
-  margin-left: 7px;
+  margin-left: 3px;
   opacity: .55;
   font-weight: 900;
+}
+.hb-root .habit-menu-btn .hm-ic.timer {
+  color: var(--tc-ink, var(--ok));
+  background: color-mix(in srgb, var(--tc, var(--ok)) 14%, transparent);
+}
+.hb-root .habit-menu-btn.on-timer {
+  background: color-mix(in srgb, var(--tc, var(--ok)) 10%, transparent);
+}
+.hb-root .card-timer-bar {
+  margin-top: 7px;
+  padding: 6px 9px 7px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tc, var(--ok)) 32%, var(--line));
+  background: color-mix(in srgb, var(--tc, var(--ok)) 8%, var(--bg));
+  display: grid;
+  gap: 5px;
+}
+.hb-root .card-timer-bar.is-paused {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--bg);
+}
+.hb-root .card-timer-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.hb-root .card-timer-ic {
+  flex: none;
+  color: var(--tc-ink, var(--ok));
+  display: grid;
+  place-items: center;
+}
+.hb-root .card-timer-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.hb-root .card-timer-copy b {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hb-root .card-timer-rank {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tc, var(--ink)) 14%, transparent);
+  color: var(--tc-ink, var(--ink));
+  white-space: nowrap;
+}
+.hb-root .card-timer-time {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--tc-ink, var(--ink));
+  letter-spacing: .02em;
+}
+.hb-root .card-timer-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.hb-root .card-timer-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 3px 8px;
+  min-height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hb-root .card-timer-btn:hover { background: var(--empty); }
+.hb-root .card-timer-btn.cancel { color: var(--r5, #E6192E); }
+.hb-root .card-timer-track {
+  height: 3.5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--line) 75%, transparent);
+  overflow: hidden;
+}
+.hb-root .card-timer-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grad-bar, var(--ok));
+  transition: width 0.35s linear;
+}
+@media (max-width: 420px) {
+  .hb-root .card-timer-main { flex-wrap: wrap; row-gap: 4px; }
+  .hb-root .card-timer-acts { margin-left: auto; }
 }
 .hb-root .settings-action.on#notifBtn { background: color-mix(in srgb, var(--ok) 18%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--ok); }
 
@@ -681,7 +802,27 @@
 .hb-root .srow-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; text-align: left; }
 .hb-root .srow-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; }
 .hb-root .srow-nm { max-width: 100%; min-width: 0; font-size: 13.5px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hb-root .srow-sub { font-size: 11px; font-weight: 600; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-root .srow-sub {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px;
+  font-size: 11px; font-weight: 600; color: var(--mut); min-width: 0;
+}
+.hb-root .srow-sched { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-root .srow-sep { flex: none; opacity: .7; }
+.hb-root .srow-sub .fl { font-size: 11px; }
+.hb-root .srow-sub .fl .flame { height: 14px; width: 14px; }
+.hb-root .srow-sub .fl .flame.w2 { width: 21px; }
+.hb-root .srow-sub :is(.ft5, .ft6, .ft7).fl .flame { height: 15px; width: 15px; }
+.hb-root .srow-sub :is(.ft5, .ft6, .ft7).fl .flame.w2 { width: 22.5px; }
+.hb-root .srow-sub .fl.hot { padding: 1px 6px 1px 4.5px; }
+.hb-root .srow-sub .fl.frz { padding: 1px 6px 1px 4.5px; }
+.hb-root .srow-sub .fl.frz .frost { width: 12px; height: 12px; }
+.hb-root .srow-auto {
+  flex: none; display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 5px; border-radius: 5px;
+  background: color-mix(in srgb, var(--tc, var(--ok)) 12%, transparent);
+  color: var(--tc-ink, var(--mut));
+  font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
 
 .hb-root .srow-kind {
   flex: none; padding: 0 6px; border-radius: 6px;

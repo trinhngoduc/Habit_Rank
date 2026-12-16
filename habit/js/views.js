@@ -1,19 +1,68 @@
 import {
   RANKS, DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
-  SLOTS, WD_FULL, $, key, add, escapeHtml, today, tk, yesterday, yk, week, mondayOf,
+  SLOTS, WD_FULL, $, key, add, escapeHtml, formatTimerMs, isValidTimeStr, today, tk, yesterday, yk, week, mondayOf,
   formatShortDate, bonusTxt, flameTier, weeklyFlameTier, slotOf, titleIndexOf, getLevelAt,
   reduceMotion, store, saveLocalState, requestReminders
 } from "./core.js";
 import {
-  FROST, MENU_DOTS, MENU_SKIP, MENU_EDIT, MENU_TRASH,
+  FROST, MENU_DOTS, MENU_SKIP, MENU_EDIT, MENU_TIMER, AUTO_CLOCK_ICON, MENU_TRASH,
   WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
-  isFrozen, weekStats, isDue, canFreeze, canGlobalRest, getCardRestWarning,
+  isFrozen, weekStats, isDue, getAutoTickRank, canFreeze, canGlobalRest, getCardRestWarning,
   calc, calcCareer, bestRank, monthInfo, monthAgg, habitMonth, habitScheduleLabel
 } from "./logic.js";
 import { applyTitleTheme } from "./ui.js";
+
+export function buildFlameBadge(h, s, { targetDate = today, wk = null, interactive = true } = {}) {
+  const targetKey = key(targetDate);
+  const weekly = isWeekly(h);
+  const weekInfo = wk ?? (weekly ? weekStats(h, targetDate) : null);
+  const tdDone = isDone(h, targetKey);
+  const tdFrz = isFrozen(h, targetKey);
+  const ft = weekly ? weeklyFlameTier(s.cur) : flameTier(s.cur);
+  const flUnitHtml = weekly ? '<span class="fl-u">tuần</span>' : "";
+  const flWarm = weekly && s.cur === 0 && (weekInfo?.count || 0) > 0;
+  const flHot = tdDone || (weekly && !!weekInfo?.met);
+  const flCls = tdFrz && !tdDone
+    ? `fl${weekly ? " fl-wk" : ""} frz`
+    : (s.cur ? `fl${weekly ? " fl-wk" : ""} lit ft${ft}${flHot ? " hot" : ""}` : `fl${weekly ? " fl-wk" : ""}${flWarm ? " wk-warm" : ""}`);
+  const flIcon = tdFrz && !tdDone ? FROST : (weekly ? weeklyFlameSvg(ft || 1) : flameSvg(ft || 1));
+  const flNames = weekly ? WEEK_FLAME_NAMES : FLAME_NAMES;
+  const flTitle = weekly
+    ? `Chuỗi hiện tại ${s.cur} tuần${flNames[ft] ? " · " + flNames[ft] : (flWarm ? " · Đang nhóm lửa tuần đầu" : "")}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best} tuần`
+    : `Chuỗi hiện tại ${s.cur} ngày${flNames[ft] ? " · " + flNames[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
+  const flTip = weekly
+    ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
+    : `${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi.`;
+  const tipAttr = interactive ? ` data-tip="${escapeHtml(flTip)}"` : "";
+  return {
+    ft,
+    flHot,
+    flWarm,
+    flCls,
+    flTitle,
+    flTip,
+    html: `<span class="${flCls}" title="${escapeHtml(flTitle)}"${tipAttr}><span>${flIcon}</span>${s.cur}${flUnitHtml}</span>`
+  };
+}
+
+export function refreshTimerBars(nowMs = Date.now()) {
+  const listEl = $("list");
+  if (!listEl) return;
+  listEl.querySelectorAll(".card-timer-bar[data-timer-id]").forEach(bar => {
+    const id = bar.dataset.timerId;
+    const t = store.timers?.[id];
+    if (!t) return;
+    const remMs = t.paused ? t.leftMs : Math.max(0, t.endAt - nowMs);
+    const pct = t.totalMs > 0 ? Math.max(0, Math.min(100, (1 - remMs / t.totalMs) * 100)) : 0;
+    const timeEl = bar.querySelector(".card-timer-time");
+    if (timeEl) timeEl.textContent = formatTimerMs(remMs);
+    const fillEl = bar.querySelector(".card-timer-fill");
+    if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+  });
+}
 
 // ---- Render Thẻ Thói Quen (Hôm nay hoặc Hôm qua) ----
 export function card(h, targetDate = today) {
@@ -109,24 +158,22 @@ export function card(h, targetDate = today) {
     ? `<button class="big sq rank-open${tdDone ? " on-rank" : ""}" type="button" data-h="${h.id}" data-rankopen="1" aria-haspopup="dialog" aria-label="Chọn Quân công ${dayWord}">${tdDone ? sh(targetLog.rank) : EMPTY}</button>`
     : `<button class="big${tdDone ? " on" : ""}" data-h="${h.id}" data-big="1" aria-pressed="${tdDone}" aria-label="Hoàn thành ${dayWord}">✓</button>`;
 
-  const ft = weekly ? weeklyFlameTier(s.cur) : flameTier(s.cur);
-  const flUnitHtml = weekly ? '<span class="fl-u">tuần</span>' : "";
-  const flWarm = weekly && s.cur === 0 && wk.count > 0;
-  const flHot = tdDone || (weekly && wk.met);
+  const flame = buildFlameBadge(h, s, { targetDate, wk, interactive: true });
   const wkPill = wk
     ? `<span class="wk-prog${wk.met ? " met" : ""}${wk.frozen > 0 ? " has-frz" : ""}" title="Thói quen tuần: ${wk.count}/${wk.target} buổi" data-tip="Thói quen theo tuần: đã tích ${wk.count}/${wk.target} buổi tuần này.${wk.frozen ? ` (Đã nghỉ ${wk.frozen} ngày${h.weekly >= 2 ? ", giảm 1 buổi tuần này" : ", bảo lưu chuỗi tuần"})` : ""}">Tuần · ${wk.count}/${wk.target}</span>`
     : "";
-  const flCls = tdFrz && !tdDone
-    ? `fl${weekly ? " fl-wk" : ""} frz`
-    : (s.cur ? `fl${weekly ? " fl-wk" : ""} lit ft${ft}${flHot ? " hot" : ""}` : `fl${weekly ? " fl-wk" : ""}${flWarm ? " wk-warm" : ""}`);
-  const flIcon = tdFrz && !tdDone ? FROST : (weekly ? weeklyFlameSvg(ft || 1) : flameSvg(ft || 1));
-  const flNames = weekly ? WEEK_FLAME_NAMES : FLAME_NAMES;
-  const flTitle = weekly
-    ? `Chuỗi hiện tại ${s.cur} tuần${flNames[ft] ? " · " + flNames[ft] : (flWarm ? " · Đang nhóm lửa tuần đầu" : "")}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best} tuần`
-    : `Chuỗi hiện tại ${s.cur} ngày${flNames[ft] ? " · " + flNames[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
-  const flTip = weekly
-    ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
-    : `${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi.`;
+
+  const activeTimer = isTodayCard ? store.timers?.[h.id] : null;
+  const hasAutoClock = !!h.autoTick && isValidTimeStr(h.time);
+  const autoRankIdx = rk ? getAutoTickRank(h) : null;
+  const autoRankTxt = rk && hasAutoClock ? ` (${RANKS[autoRankIdx - 1]})` : "";
+  const timeHtml = h.time
+    ? `<span class="time-tag${hasAutoClock ? " is-auto" : ""}" title="${hasAutoClock ? `Hẹn tự động tick lúc ${h.time}${autoRankTxt}` : "Giờ thực hiện"}">${hasAutoClock ? `${AUTO_CLOCK_ICON}` : ""}${escapeHtml(h.time)}${hasAutoClock ? '<em class="auto-badge">Tự tick</em>' : ""}</span>`
+    : "";
+
+  const timerMenuBtn = isTodayCard
+    ? `<button class="habit-menu-btn${activeTimer || hasAutoClock ? " on-timer" : ""}" type="button" data-h="${h.id}" data-timeropen="1"><span class="hm-ic timer">${MENU_TIMER}</span><span class="hm-lbl">${activeTimer ? "Hẹn giờ · đang đếm" : hasAutoClock ? "Hẹn giờ tự tick ✓" : "Hẹn giờ tự tick"}</span></button>`
+    : "";
 
   const freezeMenuBtn = `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic frz">${FROST}</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
   const menuFirstAction = weekly
@@ -151,6 +198,28 @@ export function card(h, targetDate = today) {
   const skipBarHtml = tdSkipped
     ? `<div class="card-skip-bar"><span>Đã bỏ qua ${dayWord} · không trừ điểm kỷ luật</span><button type="button" class="skip-undo-btn" data-h="${h.id}" data-skip="1">Hoàn tác</button></div>`
     : "";
+
+  let timerBarHtml = "";
+  if (activeTimer && !tdDone && !tdFrz && !tdSkipped) {
+    const remMs = activeTimer.paused ? activeTimer.leftMs : Math.max(0, activeTimer.endAt - Date.now());
+    const pct = activeTimer.totalMs > 0 ? Math.max(0, Math.min(100, (1 - remMs / activeTimer.totalMs) * 100)) : 0;
+    const rankLbl = rk ? `<span class="card-timer-rank">${RANKS[(activeTimer.rank || 1) - 1]}</span>` : "";
+    timerBarHtml = `<div class="card-timer-bar${activeTimer.paused ? " is-paused" : ""}" data-timer-id="${h.id}">
+      <div class="card-timer-main">
+        <span class="card-timer-ic">${AUTO_CLOCK_ICON}</span>
+        <span class="card-timer-copy">
+          <b>${activeTimer.paused ? "Đang tạm dừng" : "Đếm ngược tự tick"}</b>
+          ${rankLbl}
+        </span>
+        <span class="card-timer-time">${formatTimerMs(remMs)}</span>
+        <div class="card-timer-acts">
+          <button type="button" class="card-timer-btn" data-h="${h.id}" data-timerpause="1" aria-label="${activeTimer.paused ? "Tiếp tục đếm ngược" : "Tạm dừng đếm ngược"}">${activeTimer.paused ? "Tiếp tục" : "Tạm dừng"}</button>
+          <button type="button" class="card-timer-btn cancel" data-h="${h.id}" data-timercancel="1" aria-label="Hủy hẹn giờ">Hủy</button>
+        </div>
+      </div>
+      <div class="card-timer-track"><i class="card-timer-fill" style="width:${pct.toFixed(1)}%"></i></div>
+    </div>`;
+  }
 
   let wkMeterHtml = "";
   if (weekly && wk) {
@@ -193,8 +262,8 @@ export function card(h, targetDate = today) {
           <div class="name">${escapeHtml(h.name)}</div>
         </div>
         <div class="meta-sub">
-          ${h.time ? `<span class="time-tag" title="Giờ thực hiện">${h.time}</span>` : ""}
-          <span class="${flCls}" title="${flTitle}" data-tip="${flTip}"><span>${flIcon}</span>${s.cur}${flUnitHtml}</span>
+          ${timeHtml}
+          ${flame.html}
           ${wkPill}
           ${restWarnHtml}
         </div>
@@ -204,6 +273,7 @@ export function card(h, targetDate = today) {
         <details class="habit-menu">
           <summary aria-label="Thao tác thói quen" title="Thao tác">${MENU_DOTS}</summary>
           <div class="habit-menu-items">
+            ${timerMenuBtn}
             ${menuFirstAction}
             <div class="habit-menu-sep" role="separator"></div>
             <button class="habit-menu-btn" type="button" data-h="${h.id}" data-edit="1"><span class="hm-ic edit">${MENU_EDIT}</span><span class="hm-lbl">Chỉnh sửa</span></button>
@@ -212,6 +282,7 @@ export function card(h, targetDate = today) {
         </details>
       </div>
     </div>
+    ${timerBarHtml}
     ${freezeBarHtml}
     ${skipBarHtml}
     ${wkMeterHtml}
@@ -440,6 +511,12 @@ export function renderStats() {
       </div>`;
     }
 
+    const statWk = weekly ? weekStats(h, today) : null;
+    const statFlame = buildFlameBadge(h, s, { targetDate: today, wk: statWk, interactive: false });
+    const statAutoTag = h.autoTick && isValidTimeStr(h.time)
+      ? `<span class="srow-auto" title="Tự động tick lúc ${escapeHtml(h.time)}">${AUTO_CLOCK_ICON}${escapeHtml(h.time)}</span>`
+      : "";
+
     return `<section class="srow${open ? " open" : ""}" data-sid="${h.id}">
       <button type="button" class="srow-hd" data-h="${h.id}" data-statopen="1" aria-expanded="${open}">
         <span class="srow-ico">${escapeHtml(h.icon || "✨")}</span>
@@ -450,7 +527,12 @@ export function renderStats() {
             ${weekly ? '<span class="srow-kind is-wk">TUẦN</span>' : ""}
             ${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}
           </span>
-          <span class="srow-sub">${habitScheduleLabel(h)} · 🔥 ${s.cur}${weekly ? " tuần" : ""}</span>
+          <span class="srow-sub">
+            <span class="srow-sched">${habitScheduleLabel(h)}</span>
+            <span class="srow-sep" aria-hidden="true">·</span>
+            ${statFlame.html}
+            ${statAutoTag}
+          </span>
         </span>
         <span class="srow-metrics">
           <span class="srow-rate ${tone}">${pct(rate)}</span>

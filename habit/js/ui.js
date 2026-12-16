@@ -31,7 +31,7 @@ export function toast(m, actionLabel, onAction, duration = 2500) {
 }
 
 export function burst(r, col) {
-  if (reduceMotion()) return;
+  if (reduceMotion() || !r) return;
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
   for (let i = 0; i < 12; i++) {
@@ -105,7 +105,8 @@ export function initTheme() {
 
 export function updateModalScrollLock() {
   const anyOpen = !$("editModal").hidden || !$("addModal").hidden || !$("promoModal").hidden ||
-    !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden || !$("rankSheet").hidden;
+    !$("helpModal").hidden || !$("rankGalleryModal").hidden || !$("resetModal").hidden || !$("rankSheet").hidden ||
+    !$("autoTickModal")?.hidden;
   document.body.classList.toggle("hb-modal-open", anyOpen);
 }
 

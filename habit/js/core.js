@@ -23,6 +23,24 @@ export function isDateKey(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+export function isValidTimeStr(value) {
+  return typeof value === "string" && /^([01]\d|2[0-3]):([0-5]\d)$/.test(value);
+}
+
+export function autoTickTargetTs(timeStr, refDate = today) {
+  if (!isValidTimeStr(timeStr) || !(refDate instanceof Date) || !Number.isFinite(refDate.getTime())) return null;
+  const [hh, mm] = timeStr.split(":").map(Number);
+  return new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), hh, mm, 0, 0).getTime();
+}
+
+export function formatTimerMs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
 export let nowTime = new Date();
 export let today = new Date(nowTime);
 today.setHours(0, 0, 0, 0);
@@ -215,6 +233,7 @@ export const LEGACY_SK = "atomic-rank-v4";
 export const TK = "atomic-rank-theme";
 export const SYNC_META_KEY = "atomic-rank-sync-meta-v1";
 export const NOTIF_KEY = "atomic-rank-notif";
+export const TIMER_SK = "atomic-rank-timers-v1";
 
 const seed = (o, r) => Object.fromEntries(o.map((x, i) => [key(add(today, x)), { rank: r ? r[i] : null }]));
 
@@ -333,6 +352,49 @@ export function loadSyncMeta() {
 
 const initialState = loadState();
 
+export function loadTimers() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(TIMER_SK) : null;
+    if (!raw) return Object.create(null);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return Object.create(null);
+    const out = Object.create(null);
+    for (const [id, t] of Object.entries(parsed)) {
+      if (!t || typeof t !== "object") continue;
+      const totalMs = Number(t.totalMs);
+      const endAt = Number(t.endAt);
+      const leftMs = Number(t.leftMs);
+      const paused = !!t.paused;
+      const rank = Number.isInteger(t.rank) ? Math.max(1, Math.min(6, t.rank)) : 1;
+      if (!Number.isFinite(totalMs) || totalMs <= 0) continue;
+      if (paused ? (!Number.isFinite(leftMs) || leftMs <= 0) : !Number.isFinite(endAt)) continue;
+      out[id] = {
+        totalMs,
+        endAt: paused ? 0 : endAt,
+        leftMs: paused ? leftMs : Math.max(0, endAt - Date.now()),
+        paused,
+        rank,
+        dateKey: isDateKey(t.dateKey) ? t.dateKey : tk
+      };
+    }
+    return out;
+  } catch {
+    return Object.create(null);
+  }
+}
+
+export function saveTimers() {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const clean = {};
+    for (const [id, t] of Object.entries(store.timers || {})) {
+      if (t) clean[id] = t;
+    }
+    if (Object.keys(clean).length) localStorage.setItem(TIMER_SK, JSON.stringify(clean));
+    else localStorage.removeItem(TIMER_SK);
+  } catch { /* ignore storage errors */ }
+}
+
 export const store = {
   habits: initialState.habits,
   globalRest: initialState.globalRest,
@@ -367,7 +429,15 @@ export const store = {
   editWeekly: 3,
   newSlot: "",
   editSlot: "",
+  newAutoTick: false,
+  newAutoTickRank: 1,
+  editAutoTick: false,
+  editAutoTickRank: 1,
   editingId: null,
+  autoTickHabitId: null,
+  autoTickDailyOn: false,
+  autoTickDailyRank: 1,
+  autoTickCountdownRank: 1,
   editDays: [...ALL_DAYS],
   editType: "simple",
   holdIds: new Set(),
@@ -376,6 +446,7 @@ export const store = {
   previewLv: null,
   dragState: null,
   sheetCtx: null,
+  timers: loadTimers(),
   deferredInstall: null
 };
 
@@ -429,6 +500,7 @@ export const reduceMotion = () => typeof window !== "undefined" && window.matchM
 let renderFn = () => {};
 let cloudSaveFn = () => {};
 let remindersFn = () => {};
+let autoTickCheckFn = () => {};
 
 export function setRenderFn(fn) {
   renderFn = typeof fn === "function" ? fn : () => {};
@@ -449,4 +521,11 @@ export function setScheduleRemindersFn(fn) {
 }
 export function requestReminders() {
   remindersFn();
+}
+
+export function setAutoTickCheckFn(fn) {
+  autoTickCheckFn = typeof fn === "function" ? fn : () => {};
+}
+export function requestAutoTickCheck() {
+  autoTickCheckFn();
 }

@@ -1,6 +1,6 @@
 import {
   DAYS, MAX_FREEZES_PER_WEEK, FLAME_BONUS, RANK_XP, DIFF_XP,
-  key, add, isDateKey, today, tk, yk, mondayOf, formatShortDate,
+  key, add, isDateKey, isValidTimeStr, autoTickTargetTs, today, tk, yk, mondayOf, formatShortDate,
   flameTier, weeklyFlameTier, getLevelAt, maxLvIndexForXp, store
 } from "./core.js";
 
@@ -124,6 +124,32 @@ export function isDue(h, d) {
   if (isSkipped(h, k)) return false;
   const w = weekStats(h, d);
   return w.target > 0 && w.count < w.target;
+}
+
+export function getAutoTickRank(h) {
+  if (!h || h.type !== "ranked") return null;
+  const n = Number(h.autoTickRank);
+  return Number.isInteger(n) && n >= 1 && n <= 6 ? n : 1;
+}
+
+export function shouldScheduledAutoTick(h, refDate = today, nowMs = Date.now()) {
+  if (!h || !h.autoTick || !isValidTimeStr(h.time)) return false;
+  if (!(refDate instanceof Date) || !Number.isFinite(refDate.getTime())) return false;
+  const k = key(refDate);
+  if (k < habitStartKey(h)) return false;
+  if (store.globalRest[k]) return false;
+  if (isDone(h, k) || isFrozen(h, k) || isSkipped(h, k)) return false;
+  if (h.autoTickDoneKey === k) return false;
+  if (isWeekly(h)) {
+    const w = weekStats(h, refDate);
+    if (!w.target || w.met) return false;
+  } else if (!isScheduled(h, refDate)) {
+    return false;
+  }
+  const targetTs = autoTickTargetTs(h.time, refDate);
+  if (!Number.isFinite(targetTs)) return false;
+  if (Number.isFinite(h.autoTickArmedAt) && targetTs < h.autoTickArmedAt) return false;
+  return nowMs >= targetTs;
 }
 
 export function adjacentScheduledKey(h, dateObj, dir) {

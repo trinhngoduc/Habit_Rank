@@ -214,6 +214,19 @@
             <button class="opt" type="button" data-d="3">Rất khó · +45</button>
           </div>
         </div>
+        <div class="auto-tick-box" id="editAutoTickBox">
+          <button class="auto-tick-toggle" id="editAutoTickBtn" type="button" aria-pressed="false">
+            <span class="att-copy">
+              <b>⏱ Tự động tick khi đến giờ</b>
+              <small id="editAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
+            </span>
+            <span class="att-state" id="editAutoTickState">Tắt</span>
+          </button>
+          <div class="auto-tick-ranks" id="editAutoTickRankWrap" hidden>
+            <span class="lbl">Mức Quân công tự tick</span>
+            <div class="opts at-rank-opts" id="editAutoTickRanks"></div>
+          </div>
+        </div>
         <div id="editCritWrap" hidden>
           <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng mức Quân công</label>
           <div class="crit-grid" id="editCritGrid"></div>
@@ -294,11 +307,100 @@
             <button class="opt" type="button" data-d="3">Rất khó · +45</button>
           </div>
         </div>
+        <div class="auto-tick-box" id="addAutoTickBox">
+          <button class="auto-tick-toggle" id="addAutoTickBtn" type="button" aria-pressed="false">
+            <span class="att-copy">
+              <b>⏱ Tự động tick khi đến giờ</b>
+              <small id="addAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
+            </span>
+            <span class="att-state" id="addAutoTickState">Tắt</span>
+          </button>
+          <div class="auto-tick-ranks" id="addAutoTickRankWrap" hidden>
+            <span class="lbl">Mức Quân công tự tick</span>
+            <div class="opts at-rank-opts" id="addAutoTickRanks"></div>
+          </div>
+        </div>
         <div id="addCritWrap" hidden>
           <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng bậc rank (tùy chọn)</label>
           <div class="crit-grid" id="addCritGrid"></div>
         </div>
         <button class="btn-primary" id="save" type="button" style="margin-top:6px">Lưu thói quen</button>
+      </div>
+    </div>
+
+    <div class="modal-bg" id="autoTickModal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="autoTickTitle">
+        <div class="modal-hdr">
+          <div>
+            <h2 id="autoTickTitle">Hẹn giờ tự động tick</h2>
+            <p class="at-sub" id="atHabitName"></p>
+          </div>
+          <button class="tbtn sq" id="closeAutoTick" type="button" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="at-section">
+          <div class="at-sec-hdr">
+            <b>⏱ Đếm ngược rồi tự tick</b>
+            <span>Hết giờ sẽ tự hoàn thành hôm nay</span>
+          </div>
+          <div class="at-live-box" id="atLiveBox" hidden>
+            <span class="at-live-time" id="atLiveTime">00:00</span>
+            <div class="at-live-acts">
+              <button class="opt" id="atLivePause" type="button">Tạm dừng</button>
+              <button class="opt danger" id="atLiveCancel" type="button">Hủy</button>
+            </div>
+          </div>
+          <div class="opts at-presets" id="atPresets">
+            <button class="opt" type="button" data-atmin="5">5p</button>
+            <button class="opt" type="button" data-atmin="10">10p</button>
+            <button class="opt on" type="button" data-atmin="15">15p</button>
+            <button class="opt" type="button" data-atmin="25">25p</button>
+            <button class="opt" type="button" data-atmin="30">30p</button>
+            <button class="opt" type="button" data-atmin="45">45p</button>
+            <button class="opt" type="button" data-atmin="60">60p</button>
+          </div>
+          <div class="at-custom-row">
+            <label class="at-num-f">
+              <span>Phút</span>
+              <input class="inp" id="atMinInput" type="number" min="0" max="240" value="15" inputmode="numeric">
+            </label>
+            <label class="at-num-f">
+              <span>Giây</span>
+              <input class="inp" id="atSecInput" type="number" min="0" max="59" value="0" inputmode="numeric">
+            </label>
+          </div>
+          <div class="auto-tick-ranks" id="atCountdownRankWrap" hidden>
+            <span class="lbl">Mức Quân công khi hết giờ</span>
+            <div class="opts at-rank-opts" id="atCountdownRanks"></div>
+          </div>
+          <button class="btn-primary" id="atStartBtn" type="button">Bắt đầu đếm ngược</button>
+        </div>
+
+        <div class="at-section">
+          <div class="at-sec-hdr">
+            <b>⏰ Hẹn giờ cố định hằng ngày</b>
+            <span>Tự động tick mỗi ngày khi đến giờ</span>
+          </div>
+          <button class="auto-tick-toggle" id="atDailyToggle" type="button" aria-pressed="false">
+            <span class="att-copy">
+              <b>Bật tự động tick theo giờ</b>
+              <small id="atDailyHint">Tự đánh dấu vào các ngày có lịch</small>
+            </span>
+            <span class="att-state" id="atDailyState">Tắt</span>
+          </button>
+          <div class="at-daily-time-row">
+            <label class="lbl" for="atDailyTime">Giờ tự động tick</label>
+            <div class="time-row">
+              <input class="inp" id="atDailyTime" type="time">
+              <button class="opt" id="atDailyClearTime" type="button">Bỏ giờ</button>
+            </div>
+          </div>
+          <div class="auto-tick-ranks" id="atDailyRankWrap" hidden>
+            <span class="lbl">Mức Quân công tự tick</span>
+            <div class="opts at-rank-opts" id="atDailyRanks"></div>
+          </div>
+          <button class="btn-primary at-save-btn" id="atSaveDailyBtn" type="button">Lưu lịch hẹn giờ</button>
+        </div>
       </div>
     </div>
 

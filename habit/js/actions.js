@@ -1,12 +1,13 @@
 import {
   RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES,
-  FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, today, tk, yesterday, yk, mondayOf,
+  FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, isValidTimeStr, formatTimerMs, saveTimers,
+  today, tk, yesterday, yk, mondayOf,
   bonusTxt, flameTier, weeklyFlameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
 } from "./core.js";
 import { sh } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
-  isFrozen, weekStats, isDue, getFreezeCountThisWeek, canFreeze,
+  isFrozen, weekStats, isDue, getAutoTickRank, shouldScheduledAutoTick, getFreezeCountThisWeek, canFreeze,
   canGlobalRest, calc, calcCareer, bestRank
 } from "./logic.js";
 import {
@@ -14,7 +15,14 @@ import {
   holdThenSettle, showPromotion, closePromotion
 } from "./ui.js";
 import { scheduleCloudSave, save } from "./sync.js";
-import { render, renderStats } from "./views.js";
+import { render, renderStats, refreshTimerBars } from "./views.js";
+
+function clearHabitTimer(id) {
+  if (store.timers?.[id]) {
+    delete store.timers[id];
+    saveTimers();
+  }
+}
 
 // ---- Logic Ghi Log & Hiệu Ứng ----
 export function setLog(h, k, rank) {
@@ -26,7 +34,10 @@ export function setLog(h, k, rank) {
     return false;
   }
   h.logs[k] = { rank: h.type === "ranked" ? rank : null, frozen: false, skipped: false };
-  if (k === tk) holdThenSettle(h.id);
+  if (k === tk) {
+    clearHabitTimer(h.id);
+    holdThenSettle(h.id);
+  }
   scheduleCloudSave();
   return true;
 }
@@ -389,8 +400,44 @@ function renderSlot(p, v) {
   $(p + "Slot").querySelectorAll("[data-sl]").forEach(b => b.classList.toggle("on", b.dataset.sl === v));
 }
 
+function renderAutoTickRankChips(container, selectedRank) {
+  if (!container) return;
+  const active = Number.isInteger(selectedRank) ? Math.max(1, Math.min(6, selectedRank)) : 1;
+  container.innerHTML = RANKS.map((r, i) =>
+    `<button class="opt${active === i + 1 ? " on" : ""}" type="button" data-atrank="${i + 1}">${r}</button>`
+  ).join("");
+}
+
+function renderModalAutoTick(p) {
+  const on = p === "add" ? store.newAutoTick : store.editAutoTick;
+  const rank = p === "add" ? store.newAutoTickRank : store.editAutoTickRank;
+  const type = p === "add" ? store.nt : store.editType;
+  const timeVal = $(p + "Time")?.value || "";
+  const btn = $(p + "AutoTickBtn");
+  const stateEl = $(p + "AutoTickState");
+  const hintEl = $(p + "AutoTickHint");
+  const rankWrap = $(p + "AutoTickRankWrap");
+  if (btn) {
+    btn.classList.toggle("on", !!on);
+    btn.setAttribute("aria-pressed", !!on);
+  }
+  if (stateEl) stateEl.textContent = on ? "Bật" : "Tắt";
+  if (hintEl) {
+    hintEl.textContent = on
+      ? (isValidTimeStr(timeVal)
+        ? `Tự đánh dấu hoàn thành lúc ${timeVal} vào các ngày có lịch`
+        : "Chọn giờ cụ thể ở trên để hẹn tự động tick")
+      : "Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt";
+  }
+  if (rankWrap) {
+    rankWrap.hidden = !(on && type === "ranked");
+    renderAutoTickRankChips($(p + "AutoTickRanks"), rank);
+  }
+}
+
 function openAddModal() {
   store.newMode = "days"; store.newWeekly = 3; store.newSlot = "";
+  store.newAutoTick = false; store.newAutoTickRank = 1;
   $("addTime").value = "";
   renderSched("add", store.newMode, store.newWeekly);
   renderSlot("add", store.newSlot);
@@ -406,6 +453,7 @@ function openAddModal() {
   store.newDiff = 1;
   renderDiff("addDiff", store.newDiff);
   $("addDiffWrap").hidden = false;
+  renderModalAutoTick("add");
   buildCritInputs($("addCritGrid"));
   $("addModal").hidden = false;
   updateModalScrollLock();
@@ -426,8 +474,13 @@ function addHabit() {
     toast("Ngày bắt đầu không thể ở tương lai");
     return $("startDate").focus();
   }
+  const timeVal = $("addTime").value || "";
+  if (store.newAutoTick && !isValidTimeStr(timeVal)) {
+    toast("Vui lòng chọn giờ cụ thể để bật tự động tick");
+    return $("addTime").focus();
+  }
   const criteria = Array.from($("addCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
-  store.habits.push({
+  const h = {
     id: "h" + Date.now(),
     createdAt: tk,
     startDate,
@@ -435,15 +488,22 @@ function addHabit() {
     days: store.newMode === "weekly" || store.newDays.length === ALL_DAYS.length ? [] : [...store.newDays],
     weekly: store.newMode === "weekly" ? store.newWeekly : 0,
     slot: store.newSlot,
-    time: $("addTime").value || "",
+    time: timeVal,
+    autoTick: !!store.newAutoTick,
+    autoTickRank: store.nt === "ranked" ? store.newAutoTickRank : null,
+    autoTickArmedAt: store.newAutoTick ? Date.now() : null,
+    autoTickDoneKey: "",
     name: v,
     type: store.nt,
     criteria,
     difficulty: store.nt === "simple" ? store.newDiff : 1,
     logs: {}
-  });
+  };
+  store.habits.push(h);
   closeAddModal();
   render();
+  scheduleReminders();
+  checkAutoTicks();
   scheduleCloudSave();
   toast("Đã thêm thói quen mới");
 }
@@ -464,6 +524,8 @@ function openEditModal(h) {
   renderSlot("edit", store.editSlot);
   $("editTime").value = h.time || "";
   store.editType = h.type || "simple";
+  store.editAutoTick = !!h.autoTick && isValidTimeStr(h.time);
+  store.editAutoTickRank = getAutoTickRank(h) || 1;
   $("editNm").value = h.name;
   $("editStartDate").max = tk;
   $("editStartDate").value = habitStartKey(h);
@@ -472,10 +534,147 @@ function openEditModal(h) {
   store.editDiff = h.difficulty || 1;
   renderDiff("editDiff", store.editDiff);
   $("editDiffWrap").hidden = store.editType === "ranked";
+  renderModalAutoTick("edit");
   buildCritInputs($("editCritGrid"), h.criteria || []);
   $("editModal").hidden = false;
   updateModalScrollLock();
   $("editNm").focus();
+}
+
+function refreshAutoTickModalLive(nowMs = Date.now()) {
+  const modal = $("autoTickModal");
+  if (!modal || modal.hidden) return;
+  const h = store.habits.find(x => x.id === store.autoTickHabitId);
+  if (!h) return;
+  const t = store.timers?.[h.id];
+  const liveBox = $("atLiveBox");
+  if (!liveBox) return;
+  if (!t) {
+    liveBox.hidden = true;
+    return;
+  }
+  const remMs = t.paused ? t.leftMs : Math.max(0, t.endAt - nowMs);
+  liveBox.hidden = false;
+  $("atLiveTime").textContent = formatTimerMs(remMs);
+  $("atLivePause").textContent = t.paused ? "Tiếp tục" : "Tạm dừng";
+}
+
+function renderAutoTickModalControls(h) {
+  const rk = h.type === "ranked";
+  $("atCountdownRankWrap").hidden = !rk;
+  if (rk) renderAutoTickRankChips($("atCountdownRanks"), store.autoTickCountdownRank);
+
+  const on = !!store.autoTickDailyOn;
+  const dailyBtn = $("atDailyToggle");
+  dailyBtn.classList.toggle("on", on);
+  dailyBtn.setAttribute("aria-pressed", on);
+  $("atDailyState").textContent = on ? "Bật" : "Tắt";
+  const tVal = $("atDailyTime").value;
+  $("atDailyHint").textContent = on
+    ? (isValidTimeStr(tVal) ? `Tự động tick hằng ngày lúc ${tVal}` : "Chọn giờ cụ thể bên dưới")
+    : "Tự đánh dấu vào các ngày có lịch";
+  $("atDailyRankWrap").hidden = !(on && rk);
+  if (on && rk) renderAutoTickRankChips($("atDailyRanks"), store.autoTickDailyRank);
+}
+
+function openAutoTickModal(h) {
+  store.autoTickHabitId = h.id;
+  $("atHabitName").textContent = `${h.icon || "✨"} ${h.name}`;
+  $("atMinInput").value = "15";
+  $("atSecInput").value = "0";
+  $("atPresets").querySelectorAll("[data-atmin]").forEach(b => b.classList.toggle("on", b.dataset.atmin === "15"));
+  store.autoTickCountdownRank = getAutoTickRank(h) || 1;
+  store.autoTickDailyOn = !!h.autoTick && isValidTimeStr(h.time);
+  store.autoTickDailyRank = getAutoTickRank(h) || 1;
+  $("atDailyTime").value = h.time || "";
+  renderAutoTickModalControls(h);
+  refreshAutoTickModalLive();
+  $("autoTickModal").hidden = false;
+  updateModalScrollLock();
+  requestAnimationFrame(() => $("atStartBtn").focus());
+}
+
+function closeAutoTickModal() {
+  $("autoTickModal").hidden = true;
+  store.autoTickHabitId = null;
+  updateModalScrollLock();
+}
+
+export function checkAutoTicks(nowMs = Date.now()) {
+  let changed = false;
+  let dirtyTimers = false;
+  const countdownDone = [];
+  const scheduledDone = [];
+  let celebratoryLast = null;
+
+  for (const [id, t] of Object.entries(store.timers || {})) {
+    if (!t) continue;
+    if (t.dateKey && t.dateKey !== tk) {
+      delete store.timers[id];
+      dirtyTimers = true;
+      continue;
+    }
+    const h = store.habits.find(x => x.id === id);
+    if (!h) {
+      delete store.timers[id];
+      dirtyTimers = true;
+      continue;
+    }
+    if (isDone(h, tk) || isFrozen(h, tk) || isSkipped(h, tk)) {
+      delete store.timers[id];
+      dirtyTimers = true;
+      continue;
+    }
+    if (!t.paused && t.endAt <= nowMs) {
+      delete store.timers[id];
+      dirtyTimers = true;
+      const pb = bestRank(h), pc = calc(h).cur, prevInfo = calcCareer().info;
+      const rank = h.type === "ranked" ? (t.rank || 1) : 1;
+      const rect = document.querySelector(`.habit-card[data-habit-id="${h.id}"] .big`)?.getBoundingClientRect() || null;
+      const ok = setLog(h, tk, rank);
+      if (ok) {
+        store.last = h.id + tk;
+        celebratoryLast = { h, rect, pb, pc, prevInfo };
+        countdownDone.push(h.name);
+        changed = true;
+      }
+    }
+  }
+  if (dirtyTimers) saveTimers();
+
+  store.habits.forEach(h => {
+    if (!shouldScheduledAutoTick(h, today, nowMs)) return;
+    h.autoTickDoneKey = tk;
+    const rank = h.type === "ranked" ? (getAutoTickRank(h) || 1) : 1;
+    const ok = setLog(h, tk, rank);
+    if (ok) {
+      store.last = h.id + tk;
+      scheduledDone.push(h.name);
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    render();
+    refreshAutoTickModalLive(nowMs);
+    if (celebratoryLast && countdownDone.length === 1 && !scheduledDone.length) {
+      const { h, rect, pb, pc, prevInfo } = celebratoryLast;
+      celebrate(h, tk, rect, pb, pc, prevInfo);
+      toast(`⏱ Hết giờ! Đã tự động tick "${countdownDone[0]}"`, undefined, undefined, 4200);
+    } else {
+      const dueNow = store.habits.filter(x => isDue(x, today) || isDone(x, tk));
+      const allDoneToday = dueNow.length && dueNow.some(x => isDone(x, tk)) && dueNow.every(x => isDone(x, tk) || isFrozen(x, tk) || isSkipped(x, tk));
+      window.FocusSound?.play?.(allDoneToday ? "habitAllDone" : "habitCheck");
+      const parts = [];
+      if (countdownDone.length) parts.push(`⏱ Đếm ngược xong: ${countdownDone.join(", ")}`);
+      if (scheduledDone.length) parts.push(`⏰ Tự động tick: ${scheduledDone.join(", ")}`);
+      toast(parts.join(" · "), undefined, undefined, 4500);
+    }
+  } else if (dirtyTimers) {
+    render();
+    refreshAutoTickModalLive(nowMs);
+  }
+  return changed;
 }
 
 // ---- Nhắc giờ (Notifications & Reminders) ----
@@ -724,12 +923,40 @@ export function initActions() {
         return;
       }
 
+      if (t.dataset.timeropen) {
+        t.closest(".habit-menu")?.removeAttribute("open");
+        openAutoTickModal(h);
+        return;
+      }
+
+      if (t.dataset.timerpause) {
+        const cur = store.timers?.[h.id];
+        if (!cur) return;
+        const nowMs = Date.now();
+        store.timers[h.id] = cur.paused
+          ? { ...cur, paused: false, endAt: nowMs + cur.leftMs }
+          : { ...cur, paused: true, leftMs: Math.max(1000, cur.endAt - nowMs), endAt: 0 };
+        saveTimers();
+        render();
+        refreshAutoTickModalLive(nowMs);
+        return;
+      }
+
+      if (t.dataset.timercancel) {
+        clearHabitTimer(h.id);
+        render();
+        refreshAutoTickModalLive();
+        toast("Đã hủy hẹn giờ đếm ngược");
+        return;
+      }
+
       if (t.dataset.del) {
         t.closest(".habit-menu")?.removeAttribute("open");
         toast(`Xóa thói quen "${h.name}"?`, "🗑️ Xóa", () => {
           const curIdx = habits.findIndex(x => x.id === h.id);
           if (curIdx === -1) return;
           const removed = habits.splice(curIdx, 1)[0];
+          clearHabitTimer(removed.id);
           render();
           scheduleCloudSave();
           toast(`Đã xóa "${removed.name}"`, "Hoàn tác", () => {
@@ -1062,6 +1289,7 @@ export function initActions() {
     if (!$("promoModal").hidden) closePromotion();
     if (!$("resetModal").hidden) closeResetModal();
     if (!$("rankSheet").hidden) closeRankSheet();
+    if (!$("autoTickModal").hidden) closeAutoTickModal();
   });
 
   // Day selector
@@ -1095,16 +1323,37 @@ export function initActions() {
   ["add", "edit"].forEach(p => {
     $(p + "Time").addEventListener("change", () => {
       const v = $(p + "Time").value;
-      if (!v) return;
-      const sl = slotOfTime(v);
-      if (p === "add") store.newSlot = sl; else store.editSlot = sl;
-      renderSlot(p, sl);
+      if (v) {
+        const sl = slotOfTime(v);
+        if (p === "add") store.newSlot = sl; else store.editSlot = sl;
+        renderSlot(p, sl);
+      }
+      renderModalAutoTick(p);
+    });
+    $(p + "AutoTickBtn").addEventListener("click", () => {
+      const next = !(p === "add" ? store.newAutoTick : store.editAutoTick);
+      if (p === "add") store.newAutoTick = next; else store.editAutoTick = next;
+      if (next && !$(p + "Time").value) {
+        $(p + "Time").value = "21:00";
+        const sl = slotOfTime("21:00");
+        if (p === "add") store.newSlot = sl; else store.editSlot = sl;
+        renderSlot(p, sl);
+      }
+      renderModalAutoTick(p);
+    });
+    $(p + "AutoTickRanks").addEventListener("click", e => {
+      const b = e.target.closest("[data-atrank]");
+      if (!b) return;
+      const r = Number(b.dataset.atrank);
+      if (p === "add") store.newAutoTickRank = r; else store.editAutoTickRank = r;
+      renderModalAutoTick(p);
     });
     $(p + "Modal").addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.timeclear !== undefined) {
         $(p + "Time").value = "";
+        renderModalAutoTick(p);
       } else if (b.dataset.sl !== undefined) {
         if (p === "add") store.newSlot = b.dataset.sl; else store.editSlot = b.dataset.sl;
         renderSlot(p, b.dataset.sl);
@@ -1115,6 +1364,108 @@ export function initActions() {
         if (p === "add") store.newWeekly = Number(b.dataset.wn); else store.editWeekly = Number(b.dataset.wn);
         renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly);
       }
+    });
+  });
+
+  // Auto-Tick Timer Modal
+  $("closeAutoTick").onclick = closeAutoTickModal;
+  $("autoTickModal").addEventListener("click", e => {
+    if (e.target === $("autoTickModal")) { closeAutoTickModal(); return; }
+    const b = e.target.closest("button");
+    if (!b) return;
+    const h = store.habits.find(x => x.id === store.autoTickHabitId);
+    if (!h) return;
+
+    if (b.dataset.atmin) {
+      $("atMinInput").value = b.dataset.atmin;
+      $("atSecInput").value = "0";
+      $("atPresets").querySelectorAll("[data-atmin]").forEach(c => c.classList.toggle("on", c === b));
+    } else if (b.closest("#atCountdownRanks") && b.dataset.atrank) {
+      store.autoTickCountdownRank = Number(b.dataset.atrank);
+      renderAutoTickModalControls(h);
+    } else if (b.closest("#atDailyRanks") && b.dataset.atrank) {
+      store.autoTickDailyRank = Number(b.dataset.atrank);
+      renderAutoTickModalControls(h);
+    } else if (b.id === "atDailyToggle") {
+      store.autoTickDailyOn = !store.autoTickDailyOn;
+      if (store.autoTickDailyOn && !$("atDailyTime").value) {
+        $("atDailyTime").value = "21:00";
+        $("atDailyTime").focus();
+      }
+      renderAutoTickModalControls(h);
+    } else if (b.id === "atDailyClearTime") {
+      $("atDailyTime").value = "";
+      store.autoTickDailyOn = false;
+      renderAutoTickModalControls(h);
+    } else if (b.id === "atLivePause") {
+      const cur = store.timers?.[h.id];
+      if (!cur) return;
+      const nowMs = Date.now();
+      store.timers[h.id] = cur.paused
+        ? { ...cur, paused: false, endAt: nowMs + cur.leftMs }
+        : { ...cur, paused: true, leftMs: Math.max(1000, cur.endAt - nowMs), endAt: 0 };
+      saveTimers();
+      render();
+      refreshAutoTickModalLive(nowMs);
+    } else if (b.id === "atLiveCancel") {
+      clearHabitTimer(h.id);
+      render();
+      refreshAutoTickModalLive();
+      toast("Đã hủy hẹn giờ đếm ngược");
+    } else if (b.id === "atStartBtn") {
+      const mins = Math.max(0, Math.min(240, parseInt($("atMinInput").value || "0", 10) || 0));
+      const secs = Math.max(0, Math.min(59, parseInt($("atSecInput").value || "0", 10) || 0));
+      const totalMs = (mins * 60 + secs) * 1000;
+      if (totalMs <= 0) return toast("Vui lòng đặt thời gian lớn hơn 0 giây");
+      if (isDone(h, tk)) return toast("Thói quen hôm nay đã hoàn thành rồi");
+      const nowMs = Date.now();
+      store.timers[h.id] = {
+        totalMs,
+        endAt: nowMs + totalMs,
+        leftMs: totalMs,
+        paused: false,
+        rank: h.type === "ranked" ? store.autoTickCountdownRank : 1,
+        dateKey: tk
+      };
+      saveTimers();
+      closeAutoTickModal();
+      render();
+      toast(`⏱ Bắt đầu đếm ngược ${formatTimerMs(totalMs)} · tự động tick "${h.name}"`, undefined, undefined, 4000);
+    } else if (b.id === "atSaveDailyBtn") {
+      const timeVal = $("atDailyTime").value || "";
+      if (store.autoTickDailyOn && !isValidTimeStr(timeVal)) {
+        toast("Vui lòng chọn giờ cụ thể để bật tự động tick");
+        return $("atDailyTime").focus();
+      }
+      const prevTime = h.time || "";
+      const prevAuto = !!h.autoTick;
+      h.time = timeVal;
+      if (timeVal && !h.slot) h.slot = slotOfTime(timeVal);
+      h.autoTick = !!store.autoTickDailyOn;
+      h.autoTickRank = h.type === "ranked" ? store.autoTickDailyRank : null;
+      if (h.autoTick && (!prevAuto || prevTime !== timeVal)) {
+        h.autoTickArmedAt = Date.now();
+        h.autoTickDoneKey = "";
+      } else if (!h.autoTick) {
+        h.autoTickArmedAt = null;
+      }
+      save();
+      render();
+      scheduleReminders();
+      checkAutoTicks();
+      closeAutoTickModal();
+      toast(h.autoTick ? `⏰ Đã hẹn tự động tick "${h.name}" lúc ${h.time}` : `Đã tắt tự động tick theo giờ cho "${h.name}"`);
+    }
+  });
+  $("atDailyTime").addEventListener("change", () => {
+    const h = store.habits.find(x => x.id === store.autoTickHabitId);
+    if (h) renderAutoTickModalControls(h);
+  });
+  ["atMinInput", "atSecInput"].forEach(id => {
+    $(id).addEventListener("input", () => {
+      const m = $("atMinInput").value;
+      const s = Number($("atSecInput").value || 0);
+      $("atPresets").querySelectorAll("[data-atmin]").forEach(c => c.classList.toggle("on", s === 0 && c.dataset.atmin === String(m)));
     });
   });
 
@@ -1130,6 +1481,7 @@ export function initActions() {
       $("types").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
       $("addCritWrap").hidden = store.nt !== "ranked";
       $("addDiffWrap").hidden = store.nt === "ranked";
+      renderModalAutoTick("add");
     } else if (b.id === "save") {
       addHabit();
     }
@@ -1147,6 +1499,7 @@ export function initActions() {
       $("editTypes").querySelectorAll(".opt").forEach(c => c.classList.toggle("on", c === b));
       $("editCritWrap").hidden = store.editType !== "ranked";
       $("editDiffWrap").hidden = store.editType === "ranked";
+      renderModalAutoTick("edit");
     }
   });
   $("saveEdit").onclick = () => {
@@ -1163,12 +1516,27 @@ export function initActions() {
       toast("Ngày bắt đầu không thể ở tương lai");
       return $("editStartDate").focus();
     }
+    const timeVal = $("editTime").value || "";
+    if (store.editAutoTick && !isValidTimeStr(timeVal)) {
+      toast("Vui lòng chọn giờ cụ thể để bật tự động tick");
+      return $("editTime").focus();
+    }
+    const prevTime = h.time || "";
+    const prevAuto = !!h.autoTick;
     h.name = v;
     h.icon = $("editIconInput").value.trim() || "✨";
     h.days = store.editMode === "weekly" || store.editDays.length === ALL_DAYS.length ? [] : [...store.editDays];
     h.weekly = store.editMode === "weekly" ? store.editWeekly : 0;
     h.slot = store.editSlot;
-    h.time = $("editTime").value || "";
+    h.time = timeVal;
+    h.autoTick = !!store.editAutoTick;
+    h.autoTickRank = store.editType === "ranked" ? store.editAutoTickRank : null;
+    if (h.autoTick && (!prevAuto || prevTime !== timeVal)) {
+      h.autoTickArmedAt = Date.now();
+      h.autoTickDoneKey = "";
+    } else if (!h.autoTick) {
+      h.autoTickArmedAt = null;
+    }
     h.type = store.editType;
     h.difficulty = store.editType === "simple" ? store.editDiff : 1;
     h.startDate = startDate;
@@ -1179,6 +1547,8 @@ export function initActions() {
     $("editModal").hidden = true;
     updateModalScrollLock();
     render();
+    scheduleReminders();
+    checkAutoTicks();
     scheduleCloudSave();
     toast("Đã lưu thay đổi");
   };
@@ -1221,4 +1591,17 @@ export function initActions() {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     toast(ios ? "Safari: bấm nút Chia sẻ rồi chọn “Thêm vào Màn hình chính”" : "Chrome: bấm ⋮ rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”", undefined, undefined, 7000);
   };
+
+  if (!store.timerLoopId) {
+    store.timerLoopId = setInterval(() => {
+      const nowMs = Date.now();
+      const hasRunning = Object.values(store.timers || {}).some(t => t && !t.paused);
+      const modalOpen = !$("autoTickModal")?.hidden;
+      if (hasRunning || modalOpen) {
+        refreshTimerBars(nowMs);
+        refreshAutoTickModalLive(nowMs);
+      }
+      checkAutoTicks(nowMs);
+    }, 1000);
+  }
 }

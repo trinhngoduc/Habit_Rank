@@ -1,6 +1,6 @@
 import {
   $, isDateKey, normalizeCareerResetHistory, stableSerialize,
-  store, syncState, saveSyncMeta, markLocalDirty, saveLocalState, requestRender
+  store, syncState, saveSyncMeta, markLocalDirty, saveLocalState, requestRender, requestAutoTickCheck
 } from "./core.js";
 import { toast, uiConfirm } from "./ui.js";
 
@@ -106,6 +106,7 @@ function applyRemoteState(remoteState, remoteSignature, remoteRev, uid, toastMes
     saveSyncMeta();
     saveLocalState();
     requestRender();
+    requestAutoTickCheck();
   } finally {
     store.applyingCloudState = false;
   }

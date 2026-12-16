@@ -1861,7 +1861,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v18"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(sw.includes('"atomic-focus-v19"') && sw.includes('"focus/focus-sound.js"'));
   assert.ok(fsw.includes("'focus-v62'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -2141,3 +2141,125 @@ test('Weekly habits support rest/freeze days, weekly streak chains, and dedicate
   assert.ok(hThemes.includes('.hb-root .fl.fl-wk') && hThemes.includes('.hb-root .fl.fl-wk.wk-warm'));
   assert.ok(hStats.includes('.hb-root .habit-card.is-weekly') && hStats.includes('.hb-root .wk-meter') && hStats.includes('.hb-root .card-freeze-bar'));
 });
+
+test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick enforces all safety guards', async () => {
+  const core = await import('../habit/js/core.js');
+  const logic = await import('../habit/js/logic.js');
+
+  // 1. Time parsing and countdown formatting helpers
+  assert.equal(core.isValidTimeStr('06:30'), true);
+  assert.equal(core.isValidTimeStr('23:59'), true);
+  assert.equal(core.isValidTimeStr('24:00'), false);
+  assert.equal(core.isValidTimeStr('6:30'), false);
+  assert.equal(core.formatTimerMs(0), '00:00');
+  assert.equal(core.formatTimerMs(65_000), '01:05');
+  assert.equal(core.formatTimerMs(3_661_000), '1:01:01');
+
+  const refDate = new Date('2026-04-20T00:00:00'); // Monday
+  core.refreshCurrentDates(new Date('2026-04-20T12:00:00'));
+  const target0800 = core.autoTickTargetTs('08:00', refDate);
+  const expected0800 = new Date(2026, 3, 20, 8, 0, 0, 0).getTime();
+  assert.equal(target0800, expected0800);
+
+  // 2. getAutoTickRank clamps / defaults cleanly
+  assert.equal(logic.getAutoTickRank({ type: 'simple', autoTickRank: 4 }), null);
+  assert.equal(logic.getAutoTickRank({ type: 'ranked' }), 1);
+  assert.equal(logic.getAutoTickRank({ type: 'ranked', autoTickRank: 5 }), 5);
+  assert.equal(logic.getAutoTickRank({ type: 'ranked', autoTickRank: 9 }), 1);
+
+  // 3. shouldScheduledAutoTick behavior & safety guards
+  const resetStore = (habits, globalRest = {}) => {
+    core.store.habits = habits;
+    core.store.globalRest = globalRest;
+    core.store.careerStartKey = null;
+    core.store.careerResetHistory = [];
+  };
+
+  const dailyHabit = {
+    id: 'at-daily',
+    name: 'Uống nước sáng',
+    type: 'simple',
+    time: '08:00',
+    autoTick: true,
+    autoTickArmedAt: expected0800 - 60_000,
+    startDate: '2026-04-10',
+    logs: {}
+  };
+  resetStore([dailyHabit]);
+
+  // Before target time -> false; at/after target time -> true
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 - 1), false);
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800), true);
+
+  // Armed after target time already passed today -> does not fire unexpectedly today, catches up next scheduled day
+  dailyHabit.autoTickArmedAt = expected0800 + 3_600_000;
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 7_200_000), false);
+  const nextDay = new Date('2026-04-21T00:00:00');
+  const next0800 = core.autoTickTargetTs('08:00', nextDay);
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, nextDay, next0800 + 10_000), true);
+
+  // Manual uncheck guard (autoTickDoneKey === tk) -> does not re-auto-tick same day
+  dailyHabit.autoTickArmedAt = expected0800 - 60_000;
+  dailyHabit.autoTickDoneKey = '2026-04-20';
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 60_000), false);
+  dailyHabit.autoTickDoneKey = '';
+
+  // Already done / frozen / skipped / globalRest -> skipped
+  dailyHabit.logs['2026-04-20'] = { rank: null };
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 60_000), false);
+  dailyHabit.logs['2026-04-20'] = { frozen: true };
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 60_000), false);
+  dailyHabit.logs['2026-04-20'] = { skipped: true };
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 60_000), false);
+  delete dailyHabit.logs['2026-04-20'];
+
+  resetStore([dailyHabit], { '2026-04-20': true });
+  assert.equal(logic.shouldScheduledAutoTick(dailyHabit, refDate, expected0800 + 60_000), false);
+
+  // Off-schedule weekday -> skipped
+  const monOnlyHabit = {
+    ...dailyHabit,
+    id: 'at-sched',
+    days: [1] // Tuesday only in 0=Mon? Wait: DAYS index 0=Mon, 1=Tue
+  };
+  resetStore([monOnlyHabit]);
+  assert.equal(logic.shouldScheduledAutoTick(monOnlyHabit, refDate, expected0800 + 60_000), false); // Monday 2026-04-20 off-schedule
+  assert.equal(logic.shouldScheduledAutoTick(monOnlyHabit, nextDay, next0800 + 60_000), true); // Tuesday scheduled
+
+  // Weekly habit skips auto-tick once weekly quota is already met
+  const weeklyAuto = {
+    id: 'at-wk',
+    name: 'Chạy bộ',
+    type: 'simple',
+    weekly: 2,
+    time: '08:00',
+    autoTick: true,
+    autoTickArmedAt: expected0800 - 86_400_000,
+    startDate: '2026-04-13',
+    logs: { '2026-04-20': { rank: null } }
+  };
+  resetStore([weeklyAuto]);
+  assert.equal(logic.shouldScheduledAutoTick(weeklyAuto, nextDay, next0800 + 1000), true);
+  weeklyAuto.logs['2026-04-21'] = { rank: null };
+  const wedDay = new Date('2026-04-22T00:00:00');
+  const wed0800 = core.autoTickTargetTs('08:00', wedDay);
+  assert.equal(logic.shouldScheduledAutoTick(weeklyAuto, wedDay, wed0800 + 1000), false);
+
+  // 4. Stats flame parity + Auto-tick UI & CSS wiring checks
+  const hViews = read('habit/js/views.js');
+  const hActions = read('habit/js/actions.js');
+  const hStats = read('habit/css/stats.css');
+  const hModals = read('habit/css/modals.css');
+  const html = read('index.html');
+  const mainApp = read('app.js');
+
+  assert.ok(hViews.includes('export function buildFlameBadge') && hViews.includes('buildFlameBadge(h, s, { targetDate: today, wk: statWk, interactive: false })'));
+  assert.ok(!hViews.includes('🔥 ${s.cur}'), 'Stats row must use buildFlameBadge SVG instead of raw fire emoji');
+  assert.ok(hViews.includes('card-timer-bar') && hViews.includes('data-timerpause') && hViews.includes('time-tag${hasAutoClock ? " is-auto" : ""}') && hViews.includes('srow-auto'));
+  assert.ok(hActions.includes('checkAutoTicks') && hActions.includes('openAutoTickModal') && hActions.includes('dataset.timerpause'));
+  assert.ok(html.includes('id="autoTickModal"') && html.includes('id="addAutoTickBox"') && html.includes('id="editAutoTickBox"'));
+  assert.ok(mainApp.includes('setAutoTickCheckFn(checkAutoTicks)') && mainApp.includes('checkAutoTicks()'));
+  assert.ok(hStats.includes('.hb-root .srow-sub .fl') && hStats.includes('.hb-root .card-timer-bar') && hStats.includes('.hb-root .time-tag.is-auto'));
+  assert.ok(hModals.includes('.hb-root .auto-tick-box') && hModals.includes('.hb-root .at-section') && hModals.includes('.hb-root .at-live-box'));
+});
+
