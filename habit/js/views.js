@@ -5,7 +5,8 @@ import {
   reduceMotion, store, saveLocalState, requestReminders
 } from "./core.js";
 import {
-  FROST, WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
+  FROST, MENU_DOTS, MENU_SKIP, MENU_EDIT, MENU_TRASH,
+  WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
@@ -127,13 +128,9 @@ export function card(h, targetDate = today) {
     ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
     : `${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi.`;
 
-  const skipQuickBtn = weekly && !tdDone && !tdSkipped && !tdFrz && !wk?.met
-    ? `<button class="skip-btn" type="button" data-h="${h.id}" data-skip="1" title="Bỏ qua ${dayWord} (chỉ tính tuần)" aria-label="Bỏ qua ${dayWord}">Bỏ qua</button>`
-    : "";
-
-  const freezeMenuBtn = `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic">❄️</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
+  const freezeMenuBtn = `<button class="habit-menu-btn${isFrzTarget ? " on" : ""}" type="button" data-h="${h.id}" data-frz="1" title="${escapeHtml(frzTitle)}" ${canToggleFreeze ? "" : "disabled"}><span class="hm-ic frz">${FROST}</span><span class="hm-lbl">${isFrzTarget ? "Hủy nghỉ" : frzLabel}</span></button>`;
   const menuFirstAction = weekly
-    ? `${freezeMenuBtn}<button class="habit-menu-btn${tdSkipped ? " on" : ""}" type="button" data-h="${h.id}" data-skip="1"><span class="hm-ic">↷</span><span class="hm-lbl">${tdSkipped ? "Hủy bỏ qua" : `Bỏ qua ${dayWord}`}</span></button>`
+    ? `${freezeMenuBtn}<button class="habit-menu-btn${tdSkipped ? " on-skip" : ""}" type="button" data-h="${h.id}" data-skip="1"><span class="hm-ic skip">${MENU_SKIP}</span><span class="hm-lbl">${tdSkipped ? "Hủy bỏ qua" : `Bỏ qua ${dayWord}`}</span></button>`
     : freezeMenuBtn;
 
   const rw = isTodayCard ? getCardRestWarning(h) : null;
@@ -203,14 +200,14 @@ export function card(h, targetDate = today) {
         </div>
       </div>
       <div class="card-controls">
-        ${skipQuickBtn}
         ${act}
         <details class="habit-menu">
-          <summary aria-label="Thao tác thói quen" title="Thao tác">⋮</summary>
+          <summary aria-label="Thao tác thói quen" title="Thao tác">${MENU_DOTS}</summary>
           <div class="habit-menu-items">
             ${menuFirstAction}
-            <button class="habit-menu-btn" type="button" data-h="${h.id}" data-edit="1"><span class="hm-ic">✏️</span><span class="hm-lbl">Chỉnh sửa</span></button>
-            <button class="habit-menu-btn danger" type="button" data-h="${h.id}" data-del="1"><span class="hm-ic">🗑️</span><span class="hm-lbl">Xóa</span></button>
+            <div class="habit-menu-sep" role="separator"></div>
+            <button class="habit-menu-btn" type="button" data-h="${h.id}" data-edit="1"><span class="hm-ic edit">${MENU_EDIT}</span><span class="hm-lbl">Chỉnh sửa</span></button>
+            <button class="habit-menu-btn danger" type="button" data-h="${h.id}" data-del="1"><span class="hm-ic del">${MENU_TRASH}</span><span class="hm-lbl">Xóa</span></button>
           </div>
         </details>
       </div>
