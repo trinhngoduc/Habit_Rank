@@ -1861,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v20"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v63'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v22"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v65'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2267,5 +2267,45 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   const fCss = read('focus/focus.css');
   assert.ok(fViews.includes('task-sec is-over') && fViews.includes("k==='Hôm nay'?'today'") && fViews.includes('plan-cnts') && fViews.includes('grp-cnt'));
   assert.ok(fCss.includes('.task-sec.is-over') && fCss.includes('.grp.today') && fCss.includes('.plan-cnts'));
+
+  // Focus Clock Studio & Mobile Dock redesign checks
+  const fPomo = read('focus/focus-pomodoro.js');
+  const fAct = read('focus/focus-actions.js');
+  assert.ok(fPomo.includes('DIAL_TICKS') && fPomo.includes('pEtaText') && fPomo.includes('pmSoundSummary') && fPomo.includes('pm-studio') && fPomo.includes('pm-mode-sw') && fPomo.includes('dial-knob') && fPomo.includes('pm-mini-bar'));
+  assert.ok(fAct.includes('pmpick:') && fAct.includes('pmsub:') && fAct.includes("e.target.id==='pm-sa'"));
+  assert.ok(fCss.includes('.pm-surface') && fCss.includes('.pm-grid') && fCss.includes('.pm-mini-bar') && fCss.includes('.pm-mode-sw') && fCss.includes('.pp-meta'));
+
+  // Desktop Windows Taskbar-docked Live Capsule parity & geometry checks
+  const dMain = read('desktop/main.js');
+  const dPreload = read('desktop/preload.js');
+  const fWidget = read('focus/widget.html');
+  const dWidget = read('desktop/widget.html');
+  assert.equal(fWidget, dWidget, 'focus/widget.html and desktop/widget.html must stay synced');
+  assert.ok(dMain.includes("dock: { width: 248, height: 42 }") && dMain.includes('computeTaskbarDockGeometry') && dMain.includes('clampDockedBounds') && dMain.includes('setWidgetDockSide') && dMain.includes('updateTaskbarProgress') && dMain.includes('modeVersion: 2'));
+  assert.ok(dPreload.includes('setDockSide'));
+  assert.ok(fWidget.includes('dock-view') && fWidget.includes('dockHit') && fWidget.includes('bubSideBtn') && fWidget.includes('bubPinBtn') && fWidget.includes('dock: { width: 248, height: 42 }'));
+
+  // Extract and unit-test computeTaskbarDockGeometry math (Windows 11 bottom 48px Taskbar, left/right, top Taskbar)
+  const dockFnMatch = dMain.match(/function computeTaskbarDockGeometry[\s\S]*?\n\}\n/);
+  assert.ok(dockFnMatch, 'computeTaskbarDockGeometry must exist in desktop/main.js');
+  const dockCtx = {};
+  vm.runInNewContext(`${dockFnMatch[0]};this.computeTaskbarDockGeometry = computeTaskbarDockGeometry;`, dockCtx);
+  const win11Display = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1032 } };
+  const geoLeft = dockCtx.computeTaskbarDockGeometry(win11Display, 248, 42, 'left', null);
+  assert.equal(geoLeft.edge, 'bottom');
+  assert.equal(geoLeft.dir, 'up');
+  assert.equal(geoLeft.align, 'left');
+  assert.equal(geoLeft.x, 10);
+  assert.equal(geoLeft.y, 1035); // centered vertically inside 48px taskbar (1032 + (48-42)/2)
+  const geoRight = dockCtx.computeTaskbarDockGeometry(win11Display, 248, 42, 'right', null);
+  assert.equal(geoRight.align, 'right');
+  assert.equal(geoRight.dir, 'up');
+  assert.equal(geoRight.y, 1035);
+  assert.ok(geoRight.x > 1200 && geoRight.x + 248 < 1920);
+  const topTbDisplay = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 48, width: 1920, height: 1032 } };
+  const geoTop = dockCtx.computeTaskbarDockGeometry(topTbDisplay, 248, 42, 'left', null);
+  assert.equal(geoTop.edge, 'top');
+  assert.equal(geoTop.dir, 'down');
+  assert.equal(geoTop.y, 3);
 });
 

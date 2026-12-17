@@ -142,10 +142,31 @@ const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:P.taskTit
 function pSetTask(id){if(P.tid===id)return true;if(isDirty())return false;
  P.tid=id;const tObj=task(id);P.taskTitle=tObj?lbl(tObj):'';P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('task');return true}
 
+const DIAL_TICKS=(()=>{let s='<g class="dial-ticks" aria-hidden="true">';for(let i=0;i<60;i++){const maj=i%5===0,a=i*Math.PI/30,r1=maj?44.5:46.4,r2=48.5;s+=`<line class="${maj?'maj':'min'}" x1="${(60+r1*Math.cos(a)).toFixed(2)}" y1="${(60+r1*Math.sin(a)).toFixed(2)}" x2="${(60+r2*Math.cos(a)).toFixed(2)}" y2="${(60+r2*Math.sin(a)).toFixed(2)}"/>`}return s+'</g>'})();
+function pTodaySummary(){
+ const d0=new Date();d0.setHours(0,0,0,0);const a=+d0,b=a+864e5;
+ const logs=(S.log||[]).filter(l=>l.ts>=a&&l.ts<b);
+ return {count:logs.length,min:Math.round(logs.reduce((x,l)=>x+(Number(l.m)||0),0))};
+}
+function pEtaText(l,T){
+ if(P.run){const end=new Date(Date.now()+l*1000);return 'Xong lúc '+pad(end.getHours())+':'+pad(end.getMinutes())}
+ if(isDirty()){const pct=Math.max(0,Math.min(100,Math.round((l/Math.max(1,T))*100)));return 'Tạm dừng · còn '+pct+'%'}
+ return P.mode==='f'?`Nghỉ ${bshort()}p sau phiên`:`Tiếp: tập trung ${S.cfg.f}p`;
+}
+function pmSoundSummary(){
+ const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
+ if(cfg.muted)return {muted:true,on:false,txt:'Đang tắt tiếng'};
+ const isB=P.mode==='b',ambId=isB?cfg.ambientBreak:cfg.ambient;
+ const list=isB?(typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[]):(typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[]);
+ const item=list.find(x=>x.id===ambId);
+ const on=!!(ambId&&ambId!=='off');
+ return {muted:false,on,txt:on?(item?item.name:'Đang bật'):(isB?'Nghỉ yên tĩnh':'Không tiếng nền')};
+}
+
 const qchips=(compact=false)=>{
  const ps=getPresets();if(!ps.length)return '';
  const curF=S.cfg.f,curB=bshort();
- return `<div class="pm-q ${compact?'compact':''}" role="group" aria-label="Chọn nhanh thời gian">${ps.map(p=>`<button type="button" data-a="qpreset" data-id="${p.f}:${p.b}" class="${p.f===curF&&p.b===curB&&P.mode==='f'?'on':''}" title="Tập trung ${p.f} phút · Nghỉ ${p.b} phút"><b>${p.f}p</b><span>${compact?`${p.b}p`:`nghỉ ${p.b}p`}</span></button>`).join('')}</div>`;
+ return `<div class="pm-q ${compact?'compact':''}" role="group" aria-label="Chọn nhanh thời gian">${ps.map(p=>`<button type="button" data-a="qpreset" data-id="${p.f}:${p.b}" class="${p.f===curF&&p.b===curB&&P.mode==='f'?'on':''}" title="Tập trung ${p.f} phút · Nghỉ ${p.b} phút"><b>${p.f}p</b><span>${compact?`${p.b}p`:`· nghỉ ${p.b}p`}</span></button>`).join('')}</div>`;
 };
 const pmAuxBtns=()=>{
  const needNotif=typeof Notification!=='undefined'&&Notification.permission==='default';
@@ -153,38 +174,101 @@ const pmAuxBtns=()=>{
  if(!needNotif&&!needAuth)return '';
  return `<div class="pm-aux">${needNotif?`<button type="button" class="pm-aux-b" data-a="pnotif">${ic('bell')}<span>Bật thông báo hết giờ</span></button>`:''}${needAuth?`<button type="button" class="pm-aux-b" data-a="sync">${ic('cloud')}<span>Đăng nhập để đồng bộ đồng hồ</span></button>`:''}</div>`;
 };
-const pmFull=(inline=false)=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();return `<div class="pm-full ${inline?'inline':''} ${P.mode==='b'?'brk':''}">
-  ${inline?'':`<button class="pm-x" data-a="pmx" aria-label="Thu nhỏ">${ic('x')}</button>${pOk?`<button class="pm-pip ${pOn?'on':''}" data-a="pip" title="Đồng hồ nổi">${ic('pip')}</button>`:''}`}
-  <div class="pm-top">
-    <span class="pm-label">${P.mode==='f'?'TẬP TRUNG':'NGHỈ NGƠI'}</span>
-    <div class="pm-task-row">
-      ${ptDd('pm-dd',false)}
+const pmContextHtml=()=>{
+ const t=task(P.tid),dirty=isDirty(),snd=pmSoundSummary();
+ const L=t?listOf(t):null,subs=t&&Array.isArray(t.sub)?t.sub:[];
+ const subDone=subs.filter(x=>x.d).length;
+ const sp=t?spent(t.id):0;
+ const metaParts=[];
+ if(t){
+  if(L&&L.id!=='inbox')metaParts.push(`<span class="pm-meta-list"><i style="background:${L.c}"></i>${esc(L.n)}</span>`);
+  if(t.due)metaParts.push(`<span class="${t.due<dstr()?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`);
+  if(sp>=1)metaParts.push(`<span>Đã tập trung ${fmt(sp)}</span>`);
+ }
+ const picks=(!t&&!dirty)?S.tasks.filter(x=>!x.done).sort(cmp).slice(0,4):[];
+ return `<div class="pm-right">
+  <div class="pm-task-box">
+   <div class="pm-sec-hd"><span>Việc đang tập trung</span></div>
+   ${ptDd('pm-dd',false)}
+   ${metaParts.length?`<div class="pm-task-meta">${metaParts.join('<span aria-hidden="true">·</span>')}</div>`:''}
+  </div>
+  <div class="pm-sub-box">
+   ${t?`<div class="pm-subs-wrap">
+    <div class="pm-sec-hd"><span>Việc con</span><em class="pm-sec-cnt">${subs.length?`${subDone}/${subs.length}`:'0'}</em></div>
+    ${subs.length?`<div class="pm-subs">${subs.map((x,i)=>`<button type="button" class="pm-sub-it ${x.d?'dn':''}" data-a="pmsub" data-id="${i}"><span class="ck mini ${x.d?'dn':''}"></span><span class="pm-sub-txt">${esc(x.t)}</span></button>`).join('')}</div>`:''}
+    <div class="pm-sa-wrap">${ic('plus','pm-sa-ic')}<input autocomplete="off" id="pm-sa" class="pm-sa" placeholder="Thêm bước nhỏ, nhấn Enter…" enterkeyhint="done"></div>
+   </div>`:picks.length?`<div class="pm-picks-wrap">
+    <div class="pm-sec-hd"><span>Chọn nhanh việc ưu tiên</span></div>
+    <div class="pm-picks">${picks.map(x=>{const xL=listOf(x);return `<button type="button" class="pm-pick-it" data-a="pmpick" data-id="${x.id}"><span class="pm-pick-dot" style="background:${xL.id!=='inbox'?xL.c:pcolVar(x)}"></span><span class="pm-pick-t">${esc(x.t)}</span>${x.due?`<span class="pm-pick-d ${x.due<dstr()?'late':''}">${dueTxt(x.due)}</span>`:''}</button>`}).join('')}</div>
+   </div>`:`<div class="pm-empty-ctx">${dirty?'Đang chạy phiên không gắn nhiệm vụ.':'Chọn một nhiệm vụ ở trên để theo dõi thời gian và việc con.'}</div>`}
+   <button type="button" class="pm-snd-row ${snd.muted?'muted':snd.on?'on':''}" data-a="sndpop">
+    <span class="pm-snd-l">${ic(snd.muted?'volumeX':'volume2')}<span>Âm thanh &amp; tiếng nền</span></span>
+    <span class="pm-snd-v"><span>${esc(snd.txt)}</span>${ic('chevronRight')}</span>
+   </button>
+   ${pmAuxBtns()}
+  </div>
+ </div>`;
+};
+const pmFull=(inline=false)=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();
+ const tdSum=pTodaySummary(),snd=pmSoundSummary(),l=left(),T=pTotal(),isF=P.mode==='f';
+ return `<div class="pm-full ${inline?'inline':''} ${!isF?'brk':''} ${P.run?'is-run':''} ${dirty?'is-dirty':''}">
+  <div class="pm-studio">
+   <header class="pm-hdr">
+    <div class="pm-mode-sw" role="tablist" aria-label="Chế độ đồng hồ">
+     <button type="button" role="tab" aria-selected="${isF}" class="${isF?'on':''}" data-a="pmode" data-id="f">Tập trung</button>
+     <button type="button" role="tab" aria-selected="${!isF}" class="${!isF?'on':''}" data-a="pmode" data-id="b">Nghỉ ngơi</button>
+    </div>
+    <div class="pm-hdr-r">
+     <div class="pm-stat-line" aria-label="Thống kê hôm nay">
+      <span>Hôm nay</span><span aria-hidden="true">·</span><strong>${tdSum.count} phiên</strong><span aria-hidden="true">·</span><strong>${fmt(tdSum.min)}</strong>
+     </div>
+     <div class="pm-tools">
+      <button type="button" class="pm-tb pm-snd-b ${snd.muted?'muted':snd.on?'on':''}" data-a="sndpop" title="${snd.muted?'Đang tắt tiếng (bấm để bật)':'Âm thanh & tiếng nền'}" aria-label="Âm thanh và tiếng nền">${ic(snd.muted?'volumeX':'volume2')}</button>
+      <button type="button" class="pm-tb" data-a="pcustom" title="Tùy chỉnh khung giờ, nghỉ & âm thanh" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>
+      ${!inline&&pOk?`<button type="button" class="pm-tb pm-pip ${pOn?'on':''}" data-a="pip" title="Đồng hồ trên Taskbar" aria-label="Đồng hồ trên Taskbar">${ic('pip')}</button>`:''}
+      ${inline?'':`<button type="button" class="pm-tb pm-x" data-a="pmx" title="Thu nhỏ" aria-label="Thu nhỏ">${ic('x')}</button>`}
+     </div>
+    </div>
+   </header>
+   <div class="pm-surface">
+    <div class="pm-grid">
+     <div class="pm-left">
+      <div class="pm-stage">
+       <div class="ring ring-edit" data-a="pcustom" title="Bấm vào đồng hồ để chỉnh thời gian">
+        <svg viewBox="0 0 120 120">
+         <circle class="dial-in" cx="60" cy="60" r="41.5"/>
+         ${DIAL_TICKS}
+         <circle class="bg" cx="60" cy="60" r="54"/>
+         <circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/>
+         <circle class="dial-knob" cx="60" cy="6" r="3.1"/>
+        </svg>
+        <div class="pm-dial-in">
+         <span class="pm-label">${isF?'Tập trung':'Nghỉ ngơi'}</span>
+         <span class="pmt"></span>
+         <span class="pm-eta">${pEtaText(l,T)}</span>
+        </div>
+       </div>
+      </div>
+      <div class="pm-deck">
+       <button type="button" class="pm-step" data-a="padj" data-id="-5" title="Bớt 5 phút" aria-label="Bớt 5 phút">−5p</button>
+       <button type="button" class="pri pm-btn" data-a="pp">${ic(P.run?'pause':'play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
+       <button type="button" class="pm-step" data-a="padj" data-id="5" title="Thêm 5 phút" aria-label="Thêm 5 phút">+5p</button>
+      </div>
+      ${(!P.run&&dirty)||!isF?`<div class="pm-sub-ctl">${!P.run&&dirty?`<button type="button" class="pm-btn-ghost" data-a="pstop">${ic('stop')}<span>Kết thúc</span></button>`:''}${!isF?`<button type="button" class="pm-btn-ghost" data-a="pskip">${ic('skip')}<span>Bỏ qua nghỉ</span></button>`:''}</div>`:''}
       ${qchips(false)}
+     </div>
+     ${pmContextHtml()}
     </div>
+   </div>
   </div>
-  <div class="pm-stage">
-    <button type="button" class="pm-step" data-a="padj" data-id="-5" title="Bớt 5 phút" aria-label="Bớt 5 phút">−</button>
-    <div class="ring ring-edit" data-a="pcustom" title="Bấm vào đồng hồ để chỉnh thời gian">
-      <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg>
-      <span class="pmt"></span>
-    </div>
-    <button type="button" class="pm-step" data-a="padj" data-id="5" title="Thêm 5 phút" aria-label="Thêm 5 phút">+</button>
-  </div>
-  <div class="ctl">
-    <button class="pri pm-btn" data-a="pp">${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</button>
-    ${!P.run&&dirty?`<button class="pm-btn-ghost" data-a="pstop">Kết thúc</button>`:''}
-    ${P.mode==='b'?`<button class="pm-btn-ghost" data-a="pskip">Bỏ qua</button>`:''}
-  </div>
-  ${pmAuxBtns()}
-  ${inline?`<button type="button" class="pm-cfg-b" data-a="pcustom">${ic('settings')}<span>Tùy chỉnh khung giờ, nghỉ & âm thanh</span></button>`:''}
-</div>`};
+ </div>`};
 
 const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();return `<div class="pp-row">
   <div class="pp-main">
    <button type="button" class="ring mini" data-a="pp" title="${P.run?'Tạm dừng':'Bắt đầu'}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-ic">${P.run?ic('pause'):ic('play')}</span></button>
    <div class="pp-clock">
     <button type="button" class="pp-step" data-a="padj" data-id="-5" title="Bớt 5 phút" aria-label="Bớt 5 phút">−</button>
-    <button type="button" class="pp-time" data-a="pcustom" title="Bấm để tùy chỉnh thời gian"><span class="pmt"></span><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':'Nghỉ'}</span></button>
+    <button type="button" class="pp-time" data-a="pcustom" title="Bấm để tùy chỉnh thời gian"><span class="pmt"></span><span class="pp-meta"><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':'Nghỉ'}</span><span class="pp-eta"></span></span></button>
     <button type="button" class="pp-step" data-a="padj" data-id="5" title="Thêm 5 phút" aria-label="Thêm 5 phút">+</button>
    </div>
   </div>
@@ -195,14 +279,14 @@ const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pO
   <div class="pp-ctrl">
    <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
    ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
-   ${pOk?`<button class="pp-ib ${pOn?'on':''}" data-a="pip" title="Đồng hồ nổi">${ic('pip')}</button>`:''}
+   ${pOk?`<button class="pp-ib ${pOn?'on':''}" data-a="pip" title="Đồng hồ trên Taskbar">${ic('pip')}</button>`:''}
    ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
    <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
   </div>
  </div>`};
 
-function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||''),isB=P.mode==='b',pm=$('#pomo');if(pm){pm.classList.toggle('idle',!isDirty());pm.classList.toggle('brk',isB);
- pm.innerHTML=`<div class="pm-mini" data-a="pmtap"><span class="pmt"></span><span class="nm">${isB?('Nghỉ'+(tNm?' · '+esc(tNm):'')):(tNm?esc(tNm):'Chưa chọn việc')}</span><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${P.run?ic('pause'):ic('play')}</button></div>`+pmFull();}
+function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||''),isB=P.mode==='b',pm=$('#pomo');if(pm){pm.classList.toggle('idle',!isDirty());pm.classList.toggle('brk',isB);pm.classList.toggle('run',!!P.run);
+ pm.innerHTML=`<div class="pm-mini" data-a="pmtap"><div class="pm-mini-l"><span class="pm-mini-dot"></span><span class="pmt"></span><span class="pm-mini-sep" aria-hidden="true">·</span><span class="nm">${isB?('Nghỉ'+(tNm?' · '+esc(tNm):'')):(tNm?esc(tNm):'Tập trung')}</span></div><button class="pp" data-a="pp" aria-label="Bắt đầu/Tạm dừng">${ic(P.run?'pause':'play')}</button><span class="pm-mini-bar" aria-hidden="true"><i class="pm-mini-fill"></i></span></div>`+pmFull();}
  const bar=$('#plan-pomo');if(bar){bar.classList.toggle('running',P.run);bar.classList.toggle('brk',P.mode==='b');bar.innerHTML=pmBar()}
  const pmv=$('#v .pm-view');if(pmv)pmv.innerHTML=pmFull(true);
  $$('[data-a="play"]').forEach(b=>{const s=playState(b.dataset.id),pk=b.classList.contains('pk-play');b.classList.toggle('on',s.on);b.title=s.title;b.innerHTML=ic(s.run?'pause':'play')+(pk?'':`<span>${s.label}</span>`)});
@@ -211,8 +295,17 @@ function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||''),isB=P.m
  if(typeof syncSoundButtons==='function')syncSoundButtons();
  pipRender();tickPomo(true)}
 let _pomoTickSig='';
-function tickPomo(force=false){pipTick();const l=left(),T=pTotal(),sig=`${l}|${T}|${P.run?1:0}`;if(!force&&sig===_pomoTickSig)return;_pomoTickSig=sig;const s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>{if(x.textContent!==s)x.textContent=s});
- $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-l/T));const ttl=P.run?`${s} · Focus`:'Focus';if(document.title!==ttl)document.title=ttl}
+function tickPomo(force=false){pipTick();const l=left(),T=pTotal(),sig=`${l}|${T}|${P.run?1:0}|${P.mode}|${S.cfg.f}|${bshort()}`;if(!force&&sig===_pomoTickSig)return;_pomoTickSig=sig;const s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>{if(x.textContent!==s)x.textContent=s});
+ const ratio=Math.max(0,Math.min(1,l/Math.max(1,T))),ang=ratio*Math.PI*2;
+ const kx=(60+54*Math.cos(ang)).toFixed(2),ky=(60+54*Math.sin(ang)).toFixed(2);
+ $$('.ring > svg .fg').forEach(f=>f.style.strokeDashoffset=339.3*(1-ratio));
+ $$('.ring > svg .dial-knob').forEach(k=>{k.setAttribute('cx',kx);k.setAttribute('cy',ky);k.style.opacity=l>0&&l<T?'1':'0'});
+ const eta=pEtaText(l,T);$$('.pm-eta').forEach(x=>{if(x.textContent!==eta)x.textContent=eta});
+ const ppEta=P.run?('· '+pad(new Date(Date.now()+l*1000).getHours())+':'+pad(new Date(Date.now()+l*1000).getMinutes())):'';
+ $$('.pp-eta').forEach(x=>{if(x.textContent!==ppEta)x.textContent=ppEta});
+ const fillPct=((1-ratio)*100).toFixed(1)+'%';
+ $$('.pm-mini-fill').forEach(x=>{if(x.style.width!==fillPct)x.style.width=fillPct});
+ const ttl=P.run?`${s} · Focus`:'Focus';if(document.title!==ttl)document.title=ttl}
 setInterval(()=>{if(P.run){const l=left();if(l<=0)pEnd();else{tickPomo();if(l!==lastT&&tickOn()){lastT=l;tick()}}}},500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.run){if(left()<=0)pEnd();else{lock();tickPomo(true)}}});
 {const _unlock=()=>{try{if(typeof FocusSound!=='undefined'&&!FocusSound.getConfig().muted)FocusSound.unlock?.()}catch(_){}};document.addEventListener('pointerdown',_unlock,{passive:true});document.addEventListener('keydown',_unlock,{passive:true})}

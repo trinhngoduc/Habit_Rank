@@ -13,7 +13,7 @@ function syncSoundButtons(){
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
  const muted=!!cfg.muted;
  const ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(cfg,typeof P!=='undefined'&&!!P.run,typeof P!=='undefined'&&P.mode?P.mode:'f'):(!muted&&cfg.ambient&&cfg.ambient!=='off'&&(!cfg.ambientAuto||(typeof P!=='undefined'&&P.run)));
- [$('#sndb'),$('#mhd-snd')].forEach(el=>{
+ [$('#sndb'),$('#mhd-snd'),...$$('.pm-snd-b')].forEach(el=>{
   if(!el)return;
   el.innerHTML=ic(muted?'volumeX':'volume2');
   el.classList.toggle('muted',muted);
@@ -83,7 +83,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    ${swH('af','Tự động tập trung lại','Hết giờ nghỉ thì bắt đầu phiên mới')}
    ${swH('liveAlert','Hiện trên Live Alerts (Android)','Đếm ngược với màu Tập trung / Nghỉ')}
    ${window.FocusAndroid?.isAndroid?`${swH('liveAlertSec','Hiện giây trên thanh Live Alerts (24:19)','Tắt để chỉ hiện phút (24p), tránh nháy số mỗi giây')}<div class="gr"><span><b>Quyền Live Alerts trên OPPO</b><small>${window.FocusAndroid?.getLiveAlertsCapability?.()==='promoted'?'Đã bật Live Alerts (ColorOS 16)':'Bật Cảnh báo trực tiếp cho Focus trong cài đặt'}</small></span><button type="button" class="snd-prev-b" data-a="androidlivecfg">Mở cài đặt</button></div>`:''}
-   ${window.FocusDesktop?.isDesktop?swH('afloat','Tự động bật đồng hồ nổi','Hiện đồng hồ nổi gọn nhẹ khi chạy Pomodoro'):''}
+   ${window.FocusDesktop?.isDesktop?swH('afloat','Tự động bật đồng hồ trên Taskbar','Ghim đồng hồ gọn vào thanh Taskbar khi chạy Pomodoro'):''}
    ${swH('syncTimer','Đồng bộ đồng hồ giữa thiết bị','Đồng bộ đếm ngược qua tài khoản Google')}
   </div></div>
   <div class="pmf-p" data-p="s" ${T==='s'?'':'hidden'}>
@@ -408,8 +408,10 @@ bdel:()=>{FocusSound?.play?.('uiDelete');gDel(S.blocks.find(b=>b.id===dctx.id));
 bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid)},
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
 padj:id=>pAdj(+id),
+pmpick:id=>{if(!id)return;if(pSetTask(id))renderPomo()},
+pmsub:id=>{const t=task(P.tid),idx=+id,sub=t?.sub?.[idx];if(!sub)return;sub.d=!sub.d;FocusSound?.play?.(sub.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},
 pcustom:()=>openPomoCustom(),
-pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('mode');renderPomo();openPomoCustom('t')},
+pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('mode');renderPomo();if($('#pform'))openPomoCustom('t')},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},
 pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v},
 qpreset:async id=>{const [f,b]=String(id||'').split(':').map(Number);if(!f)return;if(await pPickPreset(f,b)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+f+'p tập trung · '+(b||bshort())+'p nghỉ','ok')}},
@@ -572,6 +574,7 @@ document.addEventListener('keydown',e=>{
  const v=e.target.value?.trim();if(!v)return;
  if(e.target.id==='q'){e.target.value='';qadd(v)}
  else if(e.target.id==='sa'){const t=task(sel);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});FocusSound?.play?.('uiAdd');sortSubtasks(t);save();render();$('#sa')?.focus()}
+ else if(e.target.id==='pm-sa'){const t=task(P.tid);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});FocusSound?.play?.('uiAdd');sortSubtasks(t);save();render();$('#pm-sa')?.focus()}
  else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q,lid=view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox',o=applyQuad({id:uid(),t:v,done:false,l:lid,p:0,tags:[],due:(q===1||q===3)?dstr():'',est:0},q);e.target.value='';S.tasks.push(o);FocusSound?.play?.('uiAdd');save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input')?.focus()}}
 });
 const setF=(t,f,el)=>{const v=el.value;if(f==='l')t.l=v||'inbox';else if(f==='due')setTaskDue(t,v);else t[f]=v};

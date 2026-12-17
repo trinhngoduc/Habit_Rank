@@ -29,6 +29,7 @@ const PARTITION = 'persist:focus-main';
 const GITHUB_REPO_URL = 'https://github.com/trinhngoduc/Habit_Rank';
 const REMOTE_PKG_URL = 'https://raw.githubusercontent.com/trinhngoduc/Habit_Rank/main/desktop/package.json';
 const WIDGET_SIZES = {
+  dock: { width: 248, height: 42 },
   mini: { width: 182, height: 74 },
   std: { width: 264, height: 154 },
 };
@@ -41,16 +42,18 @@ let mainWindow = null;
 let widgetWindow = null;
 let tray = null;
 let isQuitting = false;
-let currentWidgetSize = 'std';
-let currentWidgetDims = { ...WIDGET_SIZES.std };
+let currentWidgetSize = 'dock';
+let currentWidgetDims = { ...WIDGET_SIZES.dock };
 let currentWidgetBubble = false;
-let currentBubbleAnchor = { dir: 'down', align: 'right' };
+let currentDockSide = 'left';
+let currentBubbleAnchor = { dir: 'up', align: 'left' };
 let preBubbleBounds = null;
 let latestTimerState = {
   mode: 'f',
   run: false,
   left: 25 * 60,
   total: 25 * 60,
+  dirty: false,
   task: '',
   todayMin: 0,
   todayCount: 0,
@@ -135,37 +138,42 @@ function getWidgetStateFile() {
 
 function normalizeWidgetSize(sizeOrOpts) {
   if (sizeOrOpts && typeof sizeOrOpts === 'object') {
-    const size = WIDGET_SIZES[sizeOrOpts.size] ? sizeOrOpts.size : (currentWidgetSize || 'std');
-    const base = WIDGET_SIZES[size] || WIDGET_SIZES.std;
+    const size = WIDGET_SIZES[sizeOrOpts.size] ? sizeOrOpts.size : (currentWidgetSize || 'dock');
+    const base = WIDGET_SIZES[size] || WIDGET_SIZES.dock;
     const width = Number.isFinite(Number(sizeOrOpts.width))
       ? Math.max(150, Math.min(540, Math.round(Number(sizeOrOpts.width))))
       : base.width;
     const height = Number.isFinite(Number(sizeOrOpts.height))
-      ? Math.max(68, Math.min(700, Math.round(Number(sizeOrOpts.height))))
+      ? Math.max(36, Math.min(700, Math.round(Number(sizeOrOpts.height))))
       : base.height;
     return { size, width, height };
   }
-  const size = WIDGET_SIZES[sizeOrOpts] ? sizeOrOpts : 'std';
+  const size = WIDGET_SIZES[sizeOrOpts] ? sizeOrOpts : 'dock';
   return { size, ...WIDGET_SIZES[size] };
 }
 
 function loadWidgetState() {
   try {
     const raw = JSON.parse(fs.readFileSync(getWidgetStateFile(), 'utf8'));
-    const size = WIDGET_SIZES[raw?.size] ? raw.size : 'std';
+    const migrated = raw?.modeVersion === 2;
+    const size = migrated && WIDGET_SIZES[raw?.size] ? raw.size : 'dock';
+    const dockSide = raw?.dockSide === 'right' ? 'right' : 'left';
     return {
+      modeVersion: 2,
       x: Number.isFinite(raw?.x) ? Math.round(raw.x) : null,
       y: Number.isFinite(raw?.y) ? Math.round(raw.y) : null,
+      dockX: Number.isFinite(raw?.dockX) ? Math.round(raw.dockX) : null,
+      dockSide,
       size,
     };
   } catch {
-    return { x: null, y: null, size: 'std' };
+    return { modeVersion: 2, x: null, y: null, dockX: null, dockSide: 'left', size: 'dock' };
   }
 }
 
 function saveWidgetState(partial) {
   const prev = loadWidgetState();
-  const next = { ...prev, ...partial };
+  const next = { ...prev, ...partial, modeVersion: 2 };
   try {
     fs.writeFileSync(getWidgetStateFile(), JSON.stringify(next, null, 2), 'utf8');
   } catch {
@@ -206,6 +214,60 @@ function getTargetDisplay(x, y, width, height) {
     return nearest;
   }
   return screen.getPrimaryDisplay();
+}
+
+function computeTaskbarDockGeometry(display, width, height, dockSide = 'left', dockX = null) {
+  const b = display ? display.bounds : { x: 0, y: 0, width: 1366, height: 768 };
+  const wa = display ? display.workArea : { x: 0, y: 0, width: 1366, height: 720 };
+
+  const bottomTb = wa.y === b.y ? Math.max(0, (b.y + b.height) - (wa.y + wa.height)) : 0;
+  const topTb = wa.y > b.y ? (wa.y - b.y) : 0;
+
+  let y;
+  let dir = 'up';
+  let edge = 'bottom';
+
+  if (bottomTb >= 30) {
+    const tbTop = wa.y + wa.height;
+    y = tbTop + Math.max(1, Math.round((bottomTb - height) / 2));
+    dir = 'up';
+    edge = 'bottom';
+  } else if (topTb >= 30) {
+    y = b.y + Math.max(1, Math.round((topTb - height) / 2));
+    dir = 'down';
+    edge = 'top';
+  } else {
+    y = wa.y + Math.max(4, wa.height - height - 6);
+    dir = 'up';
+    edge = 'float';
+  }
+
+  const minX = b.x + 6;
+  const maxX = Math.max(minX, b.x + b.width - width - 6);
+  let x;
+  if (Number.isFinite(dockX)) {
+    x = Math.max(minX, Math.min(Math.round(dockX), maxX));
+  } else if (dockSide === 'right') {
+    const trayReserve = edge === 'bottom' ? 258 : 16;
+    x = Math.max(minX, Math.min(b.x + b.width - width - trayReserve, maxX));
+  } else {
+    x = Math.max(minX, Math.min(b.x + 10, maxX));
+  }
+
+  const align = (x + width / 2) > (b.x + b.width / 2) ? 'right' : 'left';
+  return { x, y, width, height, dir, align, edge };
+}
+
+function clampDockedBounds(x, y, width, height, display) {
+  const b = display ? display.bounds : { x: 0, y: 0, width: 1366, height: 768 };
+  const minX = b.x + 4;
+  const maxX = Math.max(minX, b.x + b.width - width - 4);
+  const minY = b.y + 2;
+  const maxY = Math.max(minY, b.y + b.height - height - 1);
+  return {
+    x: Math.max(minX, Math.min(Math.round(x), maxX)),
+    y: Math.max(minY, Math.min(Math.round(y), maxY)),
+  };
 }
 
 function clampWidgetPosition(x, y, width, height, allowEdge = true) {
@@ -404,13 +466,27 @@ function buildTrayMenu() {
       click: () => showMainWindow(),
     },
     {
-      label: widgetOpen ? 'Ẩn / Đóng Đồng hồ nổi' : 'Mở Đồng hồ nổi',
+      label: widgetOpen ? 'Ẩn đồng hồ Taskbar' : 'Hiện đồng hồ Taskbar',
       click: () => {
         if (widgetWindow && !widgetWindow.isDestroyed()) {
           closeWidgetWindow();
         } else {
           openWidgetWindow();
         }
+      },
+    },
+    {
+      label: currentWidgetSize === 'dock' ? 'Chuyển sang thẻ nổi' : 'Ghim lại vào Taskbar',
+      visible: widgetOpen,
+      click: () => {
+        setWidgetWindowSize(currentWidgetSize === 'dock' ? 'std' : 'dock');
+      },
+    },
+    {
+      label: currentDockSide === 'left' ? 'Đặt bên phải Taskbar' : 'Đặt bên trái Taskbar',
+      visible: widgetOpen && currentWidgetSize === 'dock',
+      click: () => {
+        setWidgetDockSide(currentDockSide === 'left' ? 'right' : 'left');
       },
     },
     {
@@ -446,7 +522,23 @@ function buildTrayMenu() {
   ]);
 }
 
+function updateTaskbarProgress() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const tot = Math.max(1, Number(latestTimerState.total) || 1);
+  const lft = Math.max(0, Math.min(tot, Number(latestTimerState.left) || 0));
+  if (latestTimerState.run) {
+    const ratio = Math.max(0.02, Math.min(1, (tot - lft) / tot));
+    mainWindow.setProgressBar(ratio, { mode: latestTimerState.mode === 'b' ? 'paused' : 'normal' });
+  } else if (latestTimerState.dirty && lft < tot) {
+    const ratio = Math.max(0.02, Math.min(1, (tot - lft) / tot));
+    mainWindow.setProgressBar(ratio, { mode: 'paused' });
+  } else {
+    mainWindow.setProgressBar(-1);
+  }
+}
+
 function updateTrayDisplay(forceMenu = false) {
+  updateTaskbarProgress();
   if (!tray) return;
   const modeLabel = latestTimerState.mode === 'b'
     ? (latestTimerState.isLong ? 'Nghỉ dài' : 'Nghỉ ngơi')
@@ -455,7 +547,7 @@ function updateTrayDisplay(forceMenu = false) {
   tray.setToolTip(tip);
 
   const widgetOpen = !!(widgetWindow && !widgetWindow.isDestroyed());
-  const sig = `${latestTimerState.mode}|${latestTimerState.run}|${latestTimerState.isLong}|${widgetOpen}`;
+  const sig = `${latestTimerState.mode}|${latestTimerState.run}|${latestTimerState.isLong}|${widgetOpen}|${currentWidgetSize}|${currentDockSide}`;
   if (forceMenu || sig !== lastTrayMenuSig) {
     lastTrayMenuSig = sig;
     tray.setContextMenu(buildTrayMenu());
@@ -625,6 +717,7 @@ function openWidgetWindow(requestedSize) {
   currentWidgetSize = target.size;
   currentWidgetDims = { width: target.width, height: target.height };
   currentWidgetBubble = false;
+  currentDockSide = saved.dockSide || 'left';
 
   if (widgetWindow && !widgetWindow.isDestroyed()) {
     setWidgetWindowSize(target);
@@ -636,7 +729,18 @@ function openWidgetWindow(requestedSize) {
     return true;
   }
 
-  const pos = clampWidgetPosition(saved.x, saved.y, target.width, target.height, true);
+  let pos;
+  if (target.size === 'dock') {
+    const display = Number.isFinite(saved.dockX)
+      ? getTargetDisplay(saved.dockX, saved.y ?? 0, target.width, target.height)
+      : screen.getPrimaryDisplay();
+    const dockGeo = computeTaskbarDockGeometry(display, target.width, target.height, currentDockSide, saved.dockX);
+    pos = { x: dockGeo.x, y: dockGeo.y };
+    currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+  } else {
+    pos = clampWidgetPosition(saved.x, saved.y, target.width, target.height, true);
+    currentBubbleAnchor = { dir: 'down', align: 'right' };
+  }
 
   widgetWindow = new BrowserWindow({
     x: pos.x,
@@ -689,6 +793,13 @@ function openWidgetWindow(requestedSize) {
     syncInitialToWidget();
   });
 
+  widgetWindow.on('blur', () => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    if (currentWidgetSize === 'dock') {
+      widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+    }
+  });
+
   widgetWindow.webContents.on('did-fail-load', (_e, errorCode, _desc, _url, isMainFrame) => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
     if (!isMainFrame || errorCode === -3 || widgetWindow._fallbackTriggered) return;
@@ -726,7 +837,14 @@ function openWidgetWindow(requestedSize) {
       if (!widgetWindow || widgetWindow.isDestroyed()) return;
       if (currentWidgetBubble) return;
       const [wx, wy] = widgetWindow.getPosition();
-      saveWidgetState({ x: wx, y: wy, size: currentWidgetSize });
+      if (currentWidgetSize === 'dock') {
+        const disp = getTargetDisplay(wx, wy, currentWidgetDims.width, currentWidgetDims.height);
+        const b = disp ? disp.bounds : { x: 0, width: 1366 };
+        currentDockSide = (wx + currentWidgetDims.width / 2) > (b.x + b.width / 2) ? 'right' : 'left';
+        saveWidgetState({ dockX: wx, dockSide: currentDockSide, size: 'dock' });
+      } else {
+        saveWidgetState({ x: wx, y: wy, size: currentWidgetSize });
+      }
     }, 180);
   });
 
@@ -753,7 +871,53 @@ function closeWidgetWindow() {
   return true;
 }
 
+function repositionDockedWidget() {
+  if (!widgetWindow || widgetWindow.isDestroyed() || currentWidgetSize !== 'dock' || currentWidgetBubble) return;
+  const saved = loadWidgetState();
+  const bounds = widgetWindow.getBounds();
+  const display = getTargetDisplay(bounds.x, bounds.y, bounds.width, bounds.height);
+  const base = WIDGET_SIZES.dock;
+  const dockGeo = computeTaskbarDockGeometry(display, base.width, base.height, currentDockSide, saved.dockX);
+  currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+  widgetWindow.setResizable(true);
+  widgetWindow.setBounds({ x: dockGeo.x, y: dockGeo.y, width: base.width, height: base.height });
+  widgetWindow.setResizable(false);
+  widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+  widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
+  widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
+}
+
+function setWidgetDockSide(side) {
+  currentDockSide = side === 'right' ? 'right' : 'left';
+  saveWidgetState({ dockSide: currentDockSide, dockX: null });
+  if (widgetWindow && !widgetWindow.isDestroyed() && currentWidgetSize === 'dock') {
+    const bounds = widgetWindow.getBounds();
+    const display = getTargetDisplay(bounds.x, bounds.y, bounds.width, bounds.height);
+    const base = WIDGET_SIZES.dock;
+    const dockGeo = computeTaskbarDockGeometry(display, base.width, base.height, currentDockSide, null);
+    currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+    if (currentWidgetBubble) {
+      const targetX = currentBubbleAnchor.align === 'right'
+        ? (dockGeo.x + base.width - bounds.width)
+        : dockGeo.x;
+      const targetY = currentBubbleAnchor.dir === 'up'
+        ? (dockGeo.y + base.height - bounds.height)
+        : dockGeo.y;
+      const clamped = clampDockedBounds(targetX, targetY, bounds.width, bounds.height, display);
+      preBubbleBounds = { x: dockGeo.x, y: dockGeo.y, width: base.width, height: base.height };
+      widgetWindow.setPosition(clamped.x, clamped.y);
+    } else {
+      widgetWindow.setPosition(dockGeo.x, dockGeo.y);
+    }
+    widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
+    widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
+  }
+  updateTrayDisplay(true);
+  return true;
+}
+
 function setWidgetWindowSize(sizeOrOpts) {
+  const prevSize = currentWidgetSize;
   const next = normalizeWidgetSize(sizeOrOpts);
   const wasBubble = currentWidgetBubble;
   const isBubble = Boolean(sizeOrOpts && typeof sizeOrOpts === 'object' && sizeOrOpts.bubble);
@@ -765,42 +929,83 @@ function setWidgetWindowSize(sizeOrOpts) {
     const oldBounds = widgetWindow.getBounds();
     const display = getTargetDisplay(oldBounds.x, oldBounds.y, oldBounds.width, oldBounds.height);
     const wa = display ? display.workArea : { x: 0, y: 0, width: 1280, height: 720 };
+    const saved = loadWidgetState();
 
     let targetX;
     let targetY;
+    let pos;
 
-    if (!wasBubble && !isBubble) {
+    if (!wasBubble && !isBubble && prevSize !== next.size && next.size === 'dock') {
+      preBubbleBounds = null;
+      const dockGeo = computeTaskbarDockGeometry(display, next.width, next.height, currentDockSide, saved.dockX);
+      currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+      pos = { x: dockGeo.x, y: dockGeo.y };
+    } else if (!wasBubble && !isBubble && prevSize === 'dock' && next.size !== 'dock') {
+      preBubbleBounds = null;
+      if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+        pos = clampWidgetPosition(saved.x, saved.y, next.width, next.height, false);
+      } else {
+        targetX = oldBounds.x;
+        targetY = wa.y + wa.height - next.height - 14;
+        pos = clampWidgetPosition(targetX, targetY, next.width, next.height, false);
+      }
+      currentBubbleAnchor = { dir: 'up', align: currentDockSide };
+    } else if (!wasBubble && !isBubble) {
       preBubbleBounds = null;
       // Anchor bottom-right on mini <-> std toggle so the toggle button stays at the exact same screen pixel
       targetX = oldBounds.x + oldBounds.width - next.width;
       targetY = oldBounds.y + oldBounds.height - next.height;
+      pos = clampWidgetPosition(targetX, targetY, next.width, next.height, true);
     } else if (!wasBubble && isBubble) {
       preBubbleBounds = { ...oldBounds };
-      const cx = oldBounds.x + oldBounds.width / 2;
-      const cy = oldBounds.y + oldBounds.height / 2;
-      const spaceBelow = (wa.y + wa.height) - oldBounds.y;
-      const spaceAbove = (oldBounds.y + oldBounds.height) - wa.y;
-      const preferUp = cy > wa.y + wa.height / 2 || (spaceBelow < next.height && spaceAbove >= spaceBelow);
-      const preferRight = cx > wa.x + wa.width / 2 || (oldBounds.x + next.width > wa.x + wa.width);
-      currentBubbleAnchor = {
-        dir: preferUp ? 'up' : 'down',
-        align: preferRight ? 'right' : 'left',
-      };
-      targetX = currentBubbleAnchor.align === 'right'
-        ? oldBounds.x + oldBounds.width - next.width
-        : oldBounds.x;
-      targetY = currentBubbleAnchor.dir === 'up'
-        ? oldBounds.y + oldBounds.height - next.height
-        : oldBounds.y;
+      if (next.size === 'dock') {
+        const dockGeo = computeTaskbarDockGeometry(display, oldBounds.width, oldBounds.height, currentDockSide, oldBounds.x);
+        currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+        targetX = currentBubbleAnchor.align === 'right'
+          ? oldBounds.x + oldBounds.width - next.width
+          : oldBounds.x;
+        targetY = currentBubbleAnchor.dir === 'up'
+          ? oldBounds.y + oldBounds.height - next.height
+          : oldBounds.y;
+        pos = clampDockedBounds(targetX, targetY, next.width, next.height, display);
+      } else {
+        const cx = oldBounds.x + oldBounds.width / 2;
+        const cy = oldBounds.y + oldBounds.height / 2;
+        const spaceBelow = (wa.y + wa.height) - oldBounds.y;
+        const spaceAbove = (oldBounds.y + oldBounds.height) - wa.y;
+        const preferUp = cy > wa.y + wa.height / 2 || (spaceBelow < next.height && spaceAbove >= spaceBelow);
+        const preferRight = cx > wa.x + wa.width / 2 || (oldBounds.x + next.width > wa.x + wa.width);
+        currentBubbleAnchor = {
+          dir: preferUp ? 'up' : 'down',
+          align: preferRight ? 'right' : 'left',
+        };
+        targetX = currentBubbleAnchor.align === 'right'
+          ? oldBounds.x + oldBounds.width - next.width
+          : oldBounds.x;
+        targetY = currentBubbleAnchor.dir === 'up'
+          ? oldBounds.y + oldBounds.height - next.height
+          : oldBounds.y;
+        pos = clampWidgetPosition(targetX, targetY, next.width, next.height, false);
+      }
     } else if (wasBubble && !isBubble) {
       const ref = preBubbleBounds || oldBounds;
       preBubbleBounds = null;
-      targetX = currentBubbleAnchor.align === 'right'
-        ? ref.x + ref.width - next.width
-        : ref.x;
-      targetY = currentBubbleAnchor.dir === 'up'
-        ? ref.y + ref.height - next.height
-        : ref.y;
+      if (next.size === 'dock') {
+        const dockGeo = computeTaskbarDockGeometry(display, next.width, next.height, currentDockSide, saved.dockX);
+        targetX = currentBubbleAnchor.align === 'right'
+          ? ref.x + ref.width - next.width
+          : ref.x;
+        targetY = dockGeo.y;
+        pos = clampDockedBounds(targetX, targetY, next.width, next.height, display);
+      } else {
+        targetX = currentBubbleAnchor.align === 'right'
+          ? ref.x + ref.width - next.width
+          : ref.x;
+        targetY = currentBubbleAnchor.dir === 'up'
+          ? ref.y + ref.height - next.height
+          : ref.y;
+        pos = clampWidgetPosition(targetX, targetY, next.width, next.height, true);
+      }
     } else {
       targetX = currentBubbleAnchor.align === 'right'
         ? oldBounds.x + oldBounds.width - next.width
@@ -808,9 +1013,11 @@ function setWidgetWindowSize(sizeOrOpts) {
       targetY = currentBubbleAnchor.dir === 'up'
         ? oldBounds.y + oldBounds.height - next.height
         : oldBounds.y;
+      pos = next.size === 'dock'
+        ? clampDockedBounds(targetX, targetY, next.width, next.height, display)
+        : clampWidgetPosition(targetX, targetY, next.width, next.height, false);
     }
 
-    const pos = clampWidgetPosition(targetX, targetY, next.width, next.height, !isBubble);
     widgetWindow.setResizable(true);
     widgetWindow.setMinimumSize(1, 1);
     widgetWindow.setMaximumSize(2000, 2000);
@@ -821,16 +1028,22 @@ function setWidgetWindowSize(sizeOrOpts) {
       height: next.height,
     });
     widgetWindow.setResizable(false);
+    widgetWindow.setAlwaysOnTop(true, 'screen-saver');
     widgetWindow.webContents.send('focus:widget-size', next.size);
     widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
     widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
     if (!isBubble) {
-      saveWidgetState({ x: pos.x, y: pos.y, size: next.size });
+      if (next.size === 'dock') {
+        saveWidgetState({ dockX: pos.x, dockSide: currentDockSide, size: 'dock' });
+      } else {
+        saveWidgetState({ x: pos.x, y: pos.y, size: next.size });
+      }
     }
   } else {
     preBubbleBounds = null;
     saveWidgetState({ size: next.size });
   }
+  updateTrayDisplay(true);
   return true;
 }
 
@@ -841,6 +1054,20 @@ function moveWidgetWindowBy(dx, dy) {
   if (!rx && !ry) return;
   if (currentWidgetBubble) preBubbleBounds = null;
   const bounds = widgetWindow.getBounds();
+  if (currentWidgetSize === 'dock' && !currentWidgetBubble) {
+    const disp = getTargetDisplay(bounds.x, bounds.y, bounds.width, bounds.height);
+    const b = disp ? disp.bounds : { x: 0, width: 1366 };
+    const dockGeo = computeTaskbarDockGeometry(disp, bounds.width, bounds.height, currentDockSide, bounds.x + rx);
+    const nextSide = (dockGeo.x + bounds.width / 2) > (b.x + b.width / 2) ? 'right' : 'left';
+    const alignChanged = dockGeo.align !== currentBubbleAnchor.align;
+    currentDockSide = nextSide;
+    currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
+    widgetWindow.setPosition(dockGeo.x, dockGeo.y);
+    if (alignChanged) {
+      widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
+    }
+    return;
+  }
   const pos = clampWidgetPosition(bounds.x + rx, bounds.y + ry, bounds.width, bounds.height, !currentWidgetBubble);
   widgetWindow.setPosition(pos.x, pos.y);
 }
@@ -1248,16 +1475,22 @@ app.whenReady().then(() => {
   ipcMain.handle('focus:open-widget', (_event, size) => openWidgetWindow(size));
   ipcMain.handle('focus:close-widget', () => closeWidgetWindow());
   ipcMain.handle('focus:set-widget-size', (_event, sizeOrOpts) => setWidgetWindowSize(sizeOrOpts));
+  ipcMain.handle('focus:set-dock-side', (_event, side) => setWidgetDockSide(side));
   ipcMain.handle('focus:get-state', () => ({
     state: latestTimerState,
     size: currentWidgetSize,
     dir: currentBubbleAnchor.dir,
     align: currentBubbleAnchor.align,
+    dockSide: currentDockSide,
   }));
   ipcMain.handle('focus:reload-fresh', () => clearWebCacheAndReload());
   ipcMain.handle('focus:check-updates', () => checkForUpdates(true));
   ipcMain.handle('focus:get-version', () => app.getVersion());
   ipcMain.handle('focus:google-signin', () => signInWithGoogleExternal());
+
+  screen.on('display-metrics-changed', () => repositionDockedWidget());
+  screen.on('display-added', () => repositionDockedWidget());
+  screen.on('display-removed', () => repositionDockedWidget());
 
   ipcMain.on('focus:move-widget', (_event, delta) => {
     if (!delta || typeof delta !== 'object') return;

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('FocusDesktop', {
   openWidget: (size) => ipcRenderer.invoke('focus:open-widget', size),
   closeWidget: () => ipcRenderer.invoke('focus:close-widget'),
   setWidgetSize: (sizeOrOpts) => ipcRenderer.invoke('focus:set-widget-size', sizeOrOpts),
+  setDockSide: (side) => ipcRenderer.invoke('focus:set-dock-side', side),
   moveWidgetBy: (dx, dy) => ipcRenderer.send('focus:move-widget', { dx, dy }),
   sendTimerState: (payload) => ipcRenderer.send('focus:timer-state', payload),
   onCommand: (cb) => subscribe('focus:command', cb),

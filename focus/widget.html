@@ -56,6 +56,8 @@
   body.dir-up .wrap{flex-direction:column-reverse}
   body.align-left .wrap{align-items:flex-start}
   body.align-right .wrap{align-items:flex-end}
+  body.dock .wrap{padding:3px 6px}
+  body.dock.bubble-open .wrap{padding:8px 8px 3px}
 
   .card{
     position:relative;
@@ -76,6 +78,18 @@
     box-shadow:var(--shadow-mini);
     -webkit-app-region:no-drag;
   }
+  body.dock .card{
+    width:236px;
+    height:36px;
+    border-radius:10px;
+    box-shadow:0 1px 4px rgba(15,23,42,.08);
+    -webkit-app-region:no-drag;
+  }
+  @media (prefers-color-scheme:dark){
+    body.dock .card{
+      box-shadow:0 1px 6px rgba(0,0,0,.35);
+    }
+  }
   .card.is-break{
     --accent:var(--break);
     --accent-soft:var(--break-soft);
@@ -85,7 +99,7 @@
     -webkit-app-region:no-drag;
   }
 
-  /* Fixed bottom-right expand/collapse button in exact same spot for both std & mini */
+  /* Fixed bottom-right expand/collapse button in std & mini */
   .size-btn{
     position:absolute;
     right:10px;
@@ -107,6 +121,7 @@
   .size-btn svg{width:13px;height:13px}
   body.mini .size-btn .ico-shrink{display:none}
   body:not(.mini) .size-btn .ico-expand{display:none}
+  body.dock .size-btn{display:none}
 
   /* ---------- Standard View ---------- */
   .std-view{
@@ -116,7 +131,8 @@
     flex-direction:column;
     justify-content:space-between;
   }
-  body.mini .std-view{display:none}
+  body.mini .std-view,
+  body.dock .std-view{display:none}
 
   .std-top{
     display:flex;
@@ -380,6 +396,125 @@
     transition:width .45s linear,background .2s;
   }
 
+  /* ---------- Taskbar Dock Live Capsule View ---------- */
+  .dock-view{
+    display:none;
+    position:relative;
+    width:100%;
+    height:100%;
+  }
+  body.dock .dock-view{display:block}
+  .dock-hit{
+    position:absolute;
+    inset:0 36px 2px 0;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:0 6px 0 10px;
+    cursor:pointer;
+    border-radius:10px 0 0 10px;
+    transition:background .15s;
+    min-width:0;
+  }
+  .dock-view.has-skip .dock-hit{inset:0 62px 2px 0}
+  .dock-hit:hover,
+  body.bubble-open.dock .dock-hit{
+    background:var(--surface);
+  }
+  .dock-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--accent);
+    flex:none;
+  }
+  .card.is-run .dock-dot{animation:pulse 1.6s ease-in-out infinite}
+  .dock-time{
+    font-size:13.5px;
+    font-weight:800;
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+    color:var(--ink);
+    flex:none;
+  }
+  .dock-sep{
+    color:var(--muted);
+    opacity:.55;
+    font-size:11px;
+    flex:none;
+  }
+  .dock-task{
+    flex:1;
+    min-width:0;
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--muted);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .dock-sub{
+    flex:none;
+    font-size:10px;
+    font-weight:700;
+    color:var(--accent);
+    font-variant-numeric:tabular-nums;
+  }
+  .dock-acts{
+    position:absolute;
+    right:5px;
+    top:50%;
+    transform:translateY(-52%);
+    display:flex;
+    align-items:center;
+    gap:3px;
+    z-index:2;
+  }
+  .dock-skip{
+    width:23px;
+    height:23px;
+    border-radius:7px;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .dock-skip:hover{background:var(--accent-soft);color:var(--accent)}
+  .dock-skip svg{width:11px;height:11px}
+  .dock-pp{
+    width:25px;
+    height:25px;
+    border-radius:50%;
+    border:0;
+    background:var(--accent-soft);
+    color:var(--accent);
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:background .15s,color .15s,transform .12s;
+  }
+  .dock-pp:hover{background:var(--accent);color:#fff}
+  .dock-pp:active{transform:scale(.9)}
+  .dock-pp svg{width:11px;height:11px}
+  .dock-bar{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    height:2.5px;
+    background:var(--line);
+    overflow:hidden;
+  }
+  .dock-fill{
+    height:100%;
+    width:0%;
+    background:var(--accent);
+    transition:width .45s linear,background .2s;
+  }
+
   /* ---------- Clean Dropdown Bubble ---------- */
   .bubble{
     display:none;
@@ -392,6 +527,9 @@
     box-shadow:var(--shadow);
     overflow:hidden;
     flex-direction:column;
+  }
+  body.dock .bubble{
+    width:252px;
   }
   body.dir-up .bubble{
     margin-top:0;
@@ -602,6 +740,32 @@
   }
   .sub-go:hover{filter:brightness(1.06)}
 
+  .bub-foot{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    padding:6px 9px;
+    border-top:1px solid var(--line);
+    background:var(--surface);
+  }
+  .bub-foot-btn{
+    border:0;
+    border-radius:6px;
+    padding:3px 7px;
+    background:transparent;
+    color:var(--muted);
+    font:600 10.5px/1.2 inherit;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .bub-foot-btn:hover{background:var(--accent-soft);color:var(--accent)}
+  .bub-foot-btn.danger:hover{background:rgba(239,68,68,.12);color:#ef4444}
+  .bub-foot-btn svg{width:11px;height:11px}
+
   [hidden]{display:none!important}
 </style>
 </head>
@@ -670,8 +834,26 @@
         <div class="mini-bar"><div class="mini-fill" id="miniFill"></div></div>
       </div>
 
+      <!-- Taskbar Dock Live Capsule -->
+      <div class="dock-view" id="dockView">
+        <div class="dock-hit" id="dockHit" title="Bấm để mở việc & việc con · Kéo ngang để chỉnh vị trí trên Taskbar">
+          <span class="dock-dot" id="dockDot"></span>
+          <span class="dock-time" id="dockTime">25:00</span>
+          <span class="dock-sep" aria-hidden="true">·</span>
+          <span class="dock-task" id="dockTask">Tập trung</span>
+          <span class="dock-sub" id="dockSubCnt" hidden></span>
+        </div>
+        <div class="dock-acts">
+          <button class="dock-skip" id="dockSkipBtn" type="button" title="Bỏ qua giờ nghỉ" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+          <button class="dock-pp" id="dockPp" type="button" title="Bắt đầu / Tạm dừng"></button>
+        </div>
+        <div class="dock-bar"><div class="dock-fill" id="dockFill"></div></div>
+      </div>
+
       <!-- Fixed 1-spot Expand/Collapse button -->
-      <button class="size-btn" id="sizeToggleBtn" type="button" title="Thu nhỏ / Mở rộng">
+      <button class="size-btn" id="sizeToggleBtn" type="button" title="Ghim vào Taskbar / Mở rộng">
         <svg class="ico-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         <svg class="ico-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
@@ -689,7 +871,7 @@
         </div>
         <div class="bub-acts">
           <button class="bub-link" id="bubSwitchBtn" type="button">Đổi việc</button>
-          <button class="bub-close" id="bubCloseBtn" type="button" title="Đóng">
+          <button class="bub-close" id="bubCloseBtn" type="button" title="Đóng bảng">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
           </button>
         </div>
@@ -708,6 +890,20 @@
       <div id="bubPickView" hidden>
         <div class="bub-list" id="pickList"></div>
       </div>
+
+      <div class="bub-foot">
+        <button class="bub-foot-btn" id="bubSideBtn" type="button" title="Đổi vị trí Trái / Phải trên Taskbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 8 21 12 17 16"/><polyline points="7 8 3 12 7 16"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          <span id="bubSideTxt">Sang phải</span>
+        </button>
+        <button class="bub-foot-btn" id="bubPinBtn" type="button" title="Chuyển giữa Ghim Taskbar và Thẻ nổi">
+          <span id="bubPinTxt">Thẻ nổi</span>
+        </button>
+        <button class="bub-foot-btn" id="bubOpenBtn" type="button" title="Mở app chính">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </button>
+        <button class="bub-foot-btn danger" id="bubHideBtn" type="button" title="Ẩn đồng hồ">Ẩn</button>
+      </div>
     </div>
   </div>
 
@@ -718,6 +914,7 @@
 
   const CIRC = 2 * Math.PI * 24;
   const BASE_DIMS = {
+    dock: { width: 248, height: 42 },
     mini: { width: 182, height: 74 },
     std: { width: 264, height: 154 },
   };
@@ -751,6 +948,16 @@
   const miniPp = $('miniPp');
   const miniFill = $('miniFill');
 
+  const dockView = $('dockView');
+  const dockHit = $('dockHit');
+  const dockDot = $('dockDot');
+  const dockTime = $('dockTime');
+  const dockTask = $('dockTask');
+  const dockSubCnt = $('dockSubCnt');
+  const dockSkipBtn = $('dockSkipBtn');
+  const dockPp = $('dockPp');
+  const dockFill = $('dockFill');
+
   const bubbleEl = $('bubble');
   const bubDot = $('bubDot');
   const bubTitle = $('bubTitle');
@@ -764,11 +971,18 @@
   const subAddForm = $('subAddForm');
   const subInp = $('subInp');
   const pickList = $('pickList');
+  const bubSideBtn = $('bubSideBtn');
+  const bubSideTxt = $('bubSideTxt');
+  const bubPinBtn = $('bubPinBtn');
+  const bubPinTxt = $('bubPinTxt');
+  const bubOpenBtn = $('bubOpenBtn');
+  const bubHideBtn = $('bubHideBtn');
 
   const qs = new URLSearchParams(location.search);
-  let curMode = qs.get('size') === 'mini' ? 'mini' : 'std';
-  let curDir = 'down';
-  let curAlign = 'right';
+  const _qsSize = qs.get('size');
+  let curMode = BASE_DIMS[_qsSize] ? _qsSize : 'dock';
+  let curDir = 'up';
+  let curAlign = 'left';
   let bubbleOpen = false;
   let bubbleTab = 'sub';
   let curState = {
@@ -810,24 +1024,28 @@
   }
 
   function applyBodyClasses() {
+    document.body.classList.toggle('dock', curMode === 'dock');
     document.body.classList.toggle('mini', curMode === 'mini');
     document.body.classList.toggle('bubble-open', bubbleOpen);
     document.body.classList.toggle('dir-up', curDir === 'up');
     document.body.classList.toggle('dir-down', curDir !== 'up');
     document.body.classList.toggle('align-left', curAlign === 'left');
     document.body.classList.toggle('align-right', curAlign !== 'left');
-    sizeToggleBtn.title = curMode === 'mini' ? 'Mở rộng' : 'Thu nhỏ';
+    sizeToggleBtn.title = curMode === 'std' ? 'Ghim vào Taskbar' : 'Mở rộng';
+    bubSideBtn.hidden = curMode !== 'dock';
+    bubSideTxt.textContent = curAlign === 'right' ? 'Sang trái' : 'Sang phải';
+    bubPinTxt.textContent = curMode === 'dock' ? 'Thẻ nổi' : 'Ghim Taskbar';
   }
 
   function syncWindowSizeNow() {
     if (!api?.setWidgetSize) return;
-    const base = BASE_DIMS[curMode] || BASE_DIMS.std;
+    const base = BASE_DIMS[curMode] || BASE_DIMS.dock;
     let width = base.width;
     let height = base.height;
     if (bubbleOpen) {
-      const bubH = bubbleEl.offsetHeight || 110;
-      width = 264;
-      height = Math.min(410, base.height + 8 + bubH);
+      const bubH = bubbleEl.offsetHeight || 120;
+      width = curMode === 'dock' ? 268 : 264;
+      height = Math.min(420, base.height + 8 + bubH);
     }
     const key = `${curMode}|${width}|${height}|${bubbleOpen ? 1 : 0}`;
     if (key === lastSentKey) return;
@@ -905,7 +1123,7 @@
     bubTitle.textContent = curState.taskTitle || curState.task || 'Chưa chọn việc';
 
     const metaParts = [];
-    if (curMode === 'mini') {
+    if (curMode === 'mini' || curMode === 'dock') {
       metaParts.push(`Hôm nay ${Math.round(Number(curState.todayMin) || 0)}p`);
       metaParts.push(`${Math.round(Number(curState.todayCount) || 0)} phiên`);
     }
@@ -943,23 +1161,33 @@
     const timeStr = fmtTime(left);
     stdTime.textContent = timeStr;
     miniTime.textContent = timeStr;
+    dockTime.textContent = timeStr;
 
     stdModeTag.hidden = !isBreak;
     stdModeTag.textContent = curState.isLong ? 'Nghỉ dài' : 'Nghỉ';
     skipBtn.hidden = !isBreak;
+    dockSkipBtn.hidden = !isBreak;
+    dockView.classList.toggle('has-skip', isBreak);
 
     stdDot.style.background = dotColor;
     miniDot.style.background = dotColor;
+    dockDot.style.background = dotColor;
 
-    stdTaskName.textContent = curState.taskTitle || curState.task || (isBreak ? 'Giờ nghỉ ngơi' : 'Chưa chọn việc');
+    const titleText = curState.taskTitle || curState.task || (isBreak ? 'Giờ nghỉ ngơi' : 'Chưa chọn việc');
+    stdTaskName.textContent = titleText;
+    dockTask.textContent = isBreak ? ('Nghỉ' + (curState.taskTitle ? ' · ' + curState.taskTitle : '')) : (curState.taskTitle || curState.task || 'Tập trung');
 
     const subs = Array.isArray(curState.subtasks) ? curState.subtasks : [];
     if (subs.length) {
       const done = subs.filter((s) => s.d).length;
-      stdSubCnt.textContent = `${done}/${subs.length}`;
+      const cntTxt = `${done}/${subs.length}`;
+      stdSubCnt.textContent = cntTxt;
       stdSubCnt.hidden = false;
+      dockSubCnt.textContent = cntTxt;
+      dockSubCnt.hidden = false;
     } else {
       stdSubCnt.hidden = true;
+      dockSubCnt.hidden = true;
     }
 
     todayMinEl.textContent = `${Math.round(Number(curState.todayMin) || 0)}p`;
@@ -968,6 +1196,7 @@
     const ico = isRun ? PAUSE_ICO : PLAY_ICO;
     stdPp.innerHTML = ico;
     miniPp.innerHTML = ico;
+    dockPp.innerHTML = ico;
 
     ringFill.style.strokeDasharray = CIRC.toFixed(2);
     ringFill.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
@@ -976,7 +1205,9 @@
     const angle = ratio * Math.PI * 2;
     ringDot.setAttribute('cx', (30 + 24 * Math.cos(angle)).toFixed(2));
     ringDot.setAttribute('cy', (30 + 24 * Math.sin(angle)).toFixed(2));
-    miniFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    const pct = `${(ratio * 100).toFixed(1)}%`;
+    miniFill.style.width = pct;
+    dockFill.style.width = pct;
 
     if (bubbleOpen) renderBubble();
   }
@@ -984,19 +1215,37 @@
   // Controls
   stdPp.addEventListener('click', () => send('toggle'));
   miniPp.addEventListener('click', () => send('toggle'));
+  dockPp.addEventListener('click', () => send('toggle'));
   skipBtn.addEventListener('click', () => send('skip'));
+  dockSkipBtn.addEventListener('click', () => send('skip'));
   openBtn.addEventListener('click', () => send('openMain'));
+  bubOpenBtn.addEventListener('click', () => send('openMain'));
   closeBtn.addEventListener('click', () => send('close'));
+  bubHideBtn.addEventListener('click', () => send('close'));
 
   stdTaskBtn.addEventListener('click', () => {
     setBubbleOpen(!bubbleOpen);
   });
 
   sizeToggleBtn.addEventListener('click', () => {
-    curMode = curMode === 'mini' ? 'std' : 'mini';
+    curMode = curMode === 'std' ? 'dock' : 'std';
     applyBodyClasses();
     if (bubbleOpen) renderBubble();
     syncWindowSizeNow();
+  });
+
+  bubPinBtn.addEventListener('click', () => {
+    curMode = curMode === 'dock' ? 'std' : 'dock';
+    bubbleOpen = false;
+    applyBodyClasses();
+    syncWindowSizeNow();
+  });
+
+  bubSideBtn.addEventListener('click', () => {
+    const nextSide = curAlign === 'right' ? 'left' : 'right';
+    curAlign = nextSide;
+    applyBodyClasses();
+    api?.setDockSide?.(nextSide);
   });
 
   bubCloseBtn.addEventListener('click', () => setBubbleOpen(false));
@@ -1032,43 +1281,47 @@
     renderBubble();
   });
 
-  // Mini hit: drag (>4px) moves window, tap/click (<=4px) toggles bubble
-  let dragState = null;
-  miniHit.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    dragState = {
-      id: e.pointerId,
-      startX: e.screenX,
-      startY: e.screenY,
-      lastX: e.screenX,
-      lastY: e.screenY,
-      moved: false,
+  // Hit drag-or-tap helper (works for both miniHit and dockHit)
+  const bindHitArea = (el, horizontalOnly) => {
+    let dragState = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      dragState = {
+        id: e.pointerId,
+        startX: e.screenX,
+        startY: e.screenY,
+        lastX: e.screenX,
+        lastY: e.screenY,
+        moved: false,
+      };
+      try { el.setPointerCapture(e.pointerId); } catch {}
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!dragState || e.pointerId !== dragState.id) return;
+      const totalDist = Math.hypot(e.screenX - dragState.startX, e.screenY - dragState.startY);
+      if (totalDist > 4) dragState.moved = true;
+      if (dragState.moved && api?.moveWidgetBy) {
+        const dx = e.screenX - dragState.lastX;
+        const dy = horizontalOnly ? 0 : (e.screenY - dragState.lastY);
+        if (dx || dy) api.moveWidgetBy(dx, dy);
+      }
+      dragState.lastX = e.screenX;
+      dragState.lastY = e.screenY;
+    });
+    const endPointer = (e) => {
+      if (!dragState || e.pointerId !== dragState.id) return;
+      const wasMoved = dragState.moved;
+      dragState = null;
+      try { el.releasePointerCapture(e.pointerId); } catch {}
+      if (!wasMoved) setBubbleOpen(!bubbleOpen);
     };
-    try { miniHit.setPointerCapture(e.pointerId); } catch {}
-  });
-  miniHit.addEventListener('pointermove', (e) => {
-    if (!dragState || e.pointerId !== dragState.id) return;
-    const totalDist = Math.hypot(e.screenX - dragState.startX, e.screenY - dragState.startY);
-    if (totalDist > 4) dragState.moved = true;
-    if (dragState.moved && api?.moveWidgetBy) {
-      const dx = e.screenX - dragState.lastX;
-      const dy = e.screenY - dragState.lastY;
-      if (dx || dy) api.moveWidgetBy(dx, dy);
-    }
-    dragState.lastX = e.screenX;
-    dragState.lastY = e.screenY;
-  });
-  const endMiniPointer = (e) => {
-    if (!dragState || e.pointerId !== dragState.id) return;
-    const wasMoved = dragState.moved;
-    dragState = null;
-    try { miniHit.releasePointerCapture(e.pointerId); } catch {}
-    if (!wasMoved) setBubbleOpen(!bubbleOpen);
+    el.addEventListener('pointerup', endPointer);
+    el.addEventListener('pointercancel', (e) => {
+      if (dragState && e.pointerId === dragState.id) dragState = null;
+    });
   };
-  miniHit.addEventListener('pointerup', endMiniPointer);
-  miniHit.addEventListener('pointercancel', (e) => {
-    if (dragState && e.pointerId === dragState.id) dragState = null;
-  });
+  bindHitArea(miniHit, false);
+  bindHitArea(dockHit, true);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && bubbleOpen) setBubbleOpen(false);
@@ -1085,7 +1338,7 @@
       }
     });
     api.onWidgetSize?.((size) => {
-      if (size === 'mini' || size === 'std') {
+      if (BASE_DIMS[size]) {
         curMode = size;
         applyBodyClasses();
       }
@@ -1104,7 +1357,7 @@
     });
     api.getInitialState?.().then((init) => {
       if (!init) return;
-      if (init.size === 'mini' || init.size === 'std') curMode = init.size;
+      if (BASE_DIMS[init.size]) curMode = init.size;
       if (init.dir === 'up' || init.dir === 'down') curDir = init.dir;
       if (init.align === 'left' || init.align === 'right') curAlign = init.align;
       if (init.state && typeof init.state === 'object') curState = { ...curState, ...init.state };

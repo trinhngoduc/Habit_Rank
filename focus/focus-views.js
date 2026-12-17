@@ -425,7 +425,7 @@ function renderNav(){
 function renderDetail(){render()}
 
 let _tlS=null,_fb=0,_pendingRender=false;
-const activeViewField=()=>{const a=document.activeElement;return a&&$('#v')?.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog')?a:null};
+const activeViewField=()=>{const a=document.activeElement;return a&&($('#v')?.contains(a)||$('#pomo')?.contains(a))&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog')?a:null};
 function render(skip){
  const ae=activeViewField();
  if(skip==='bg'&&ae){_pendingRender=true;return}
@@ -434,6 +434,7 @@ function render(skip){
  if(ae){
   if(ae.id==='q')fk='#q';
   else if(ae.id==='sa')fk='#sa';
+  else if(ae.id==='pm-sa')fk='#pm-sa';
   else if(ae.id==='q12-add-inp')fk='#q12-add-inp';
   else if(ae.id==='q12-search')fk='#q12-search';
   else if(ae.classList.contains('mq-inp')&&ae.dataset.q)fk=`.mq-inp[data-q="${ae.dataset.q}"]`;
@@ -444,7 +445,7 @@ function render(skip){
   }
   if(fk){fVal=ae.value;try{ss=ae.selectionStart??0;se=ae.selectionEnd??0}catch(_){}}
  }
- const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'',q12Draft=$('#q12-add-inp')?.value||'';
+ const qDraft=$('#q')?.value||'',saDraft=$('#sa')?.value||'',pmSaDraft=$('#pm-sa')?.value||'',q12Draft=$('#q12-add-inp')?.value||'';
  const mqDrafts=$$('.mq-add.open').map(w=>({q:w.dataset.qa,v:w.querySelector('.mq-inp')?.value||''}));
  const tw=$('.tl-wrap'),ls=$('.plan-left-scroll,.nv-lscroll'),sbn=$('#sb-nav'),ml=$('.m-lists'),ygs=$('.yg-scroll');
  if(tw)_tlS=tw.scrollTop;
@@ -511,6 +512,7 @@ function render(skip){
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}
  if(qDraft&&$('#q'))$('#q').value=qDraft;
  if(saDraft&&$('#sa'))$('#sa').value=saDraft;
+ if(pmSaDraft&&$('#pm-sa'))$('#pm-sa').value=pmSaDraft;
  if(q12Draft&&$('#q12-add-inp'))$('#q12-add-inp').value=q12Draft;
  mqDrafts.forEach(d=>{const w=$(`.mq-add[data-qa="${d.q}"]`),inp=w?.querySelector('.mq-inp');if(w){w.classList.add('open');if(inp&&d.v)inp.value=d.v}});
  $$('.sk-inp').forEach(el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'});
