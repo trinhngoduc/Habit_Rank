@@ -1014,11 +1014,37 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .pp-ib .ic { width: 15px; height: 15px; }
 .pp-ib:hover { border-color: var(--line-2); color: var(--ink); background: var(--elev); }
 
+.pm-mode-sw.compact {
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: none;
+}
+.pm-mode-sw.compact button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+.plan-pomo.brk .pm-mode-sw.compact button.on {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
 @media (min-width: 900px) and (max-width: 1180px) {
   .pp-row { gap: 8px; }
   .pp-mid { padding-left: 8px; gap: 6px; }
+  .pp-dd { min-width: 104px; }
   .pp-ctrl { padding-left: 8px; gap: 5px; }
+  .pm-mode-sw.compact button { padding: 0 8px; font-size: 11.5px; }
   .pp-mid .pm-q.compact button { padding: 0 7px; font-size: 11.5px; }
+}
+@media (min-width: 900px) and (max-width: 1080px) {
+  .pp-mid .pm-q.compact { display: none; }
 }
 
 .plan-ctrl {

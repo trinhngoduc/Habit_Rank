@@ -481,7 +481,17 @@ padj:id=>pAdj(+id),
 pmpick:id=>{if(!id)return;if(pSetTask(id))renderPomo()},
 pmsub:id=>{const t=task(P.tid),idx=+id,sub=t?.sub?.[idx];if(!sub)return;sub.d=!sub.d;FocusSound?.play?.(sub.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},
 pcustom:()=>openPomoCustom(),
-pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('mode');renderPomo();if($('#pform'))openPomoCustom('t')},
+pmode:async id=>{
+ if(P.mode===id)return;
+ if(id==='f'&&P.mode==='b'){pSkip();if($('#pform'))openPomoCustom('t');return}
+ if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;
+ if(typeof cancelDeferredFocusLog==='function')cancelDeferredFocusLog();
+ if(P.run)pPause();
+ P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';
+ pSave('mode');renderPomo();
+ FocusSound?.stopRingtone?.(true);FocusSound?.syncAmbient?.();
+ if($('#pform'))openPomoCustom('t');
+},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},
 pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v;applyPomoTimeFields({clamp:true})},
 qpreset:async id=>{const [f,b]=String(id||'').split(':').map(Number);if(!f)return;if(await pPickPreset(f,b)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+f+'p tập trung · '+(b||bshort())+'p nghỉ','ok')}},

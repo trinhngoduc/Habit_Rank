@@ -1861,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v23"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v66'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v25"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v68'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2383,6 +2383,7 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   const barHtml = dPmBar();
   assert.ok(barHtml.includes('class="pp-time" data-a="pmo"'), 'Clicking clock readout must maximize Studio');
   assert.ok(barHtml.includes('class="pp-steps"') && barHtml.includes('class="pp-read"'), 'Bottom bar must render grouped steppers and stacked readout');
+  assert.ok(barHtml.includes('class="pm-mode-sw compact"') && barHtml.includes('class="on" data-a="pmode" data-id="f">Tập trung</button>') && barHtml.includes('data-a="pmode" data-id="b">Nghỉ ngơi</button>'), 'Bottom bar must render Tập trung | Nghỉ ngơi segmented switcher');
   assert.ok(barHtml.includes('class="pp-ib" data-a="pcustom"'), 'Rightmost tool button must open Pomodoro settings');
   assert.equal(barHtml.includes('data-a="pmo" title="Phóng to'), false, 'Separate maximize icon button must be removed');
 
@@ -2410,4 +2411,17 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   mrInp.value = '8';
   dApply({ clamp: true });
   assert.equal(dS.cfg.minrec, 8, 'minrec field adjustment must immediately save');
+
+  dlOpen = false;
+  dP.tot = dS.cfg.f * 60;
+  dP.left = dP.tot;
+  await dA.pmode('b');
+  assert.equal(dP.mode, 'b', 'Clicking Nghỉ button must switch timer to break mode');
+  assert.equal(dP.tot, 300, 'Break mode must use configured break duration');
+  const brkBarHtml = dPmBar();
+  assert.ok(brkBarHtml.includes('class="on" data-a="pmode" data-id="b">Nghỉ ngơi</button>') && brkBarHtml.includes('class="" data-a="pmode" data-id="f">Tập trung</button>'), 'Break bottom bar must highlight Nghỉ ngơi tab in segmented switcher');
+
+  await dA.pmode('f');
+  assert.equal(dP.mode, 'f', 'Switching back from break must return to focus mode cleanly');
+  assert.equal(dP.tot, dS.cfg.f * 60);
 });
