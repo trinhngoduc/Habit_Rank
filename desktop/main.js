@@ -524,23 +524,7 @@ function buildTrayMenu() {
   ]);
 }
 
-function updateTaskbarProgress() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const tot = Math.max(1, Number(latestTimerState.total) || 1);
-  const lft = Math.max(0, Math.min(tot, Number(latestTimerState.left) || 0));
-  if (latestTimerState.run) {
-    const ratio = Math.max(0.02, Math.min(1, (tot - lft) / tot));
-    mainWindow.setProgressBar(ratio, { mode: latestTimerState.mode === 'b' ? 'paused' : 'normal' });
-  } else if (latestTimerState.dirty && lft < tot) {
-    const ratio = Math.max(0.02, Math.min(1, (tot - lft) / tot));
-    mainWindow.setProgressBar(ratio, { mode: 'paused' });
-  } else {
-    mainWindow.setProgressBar(-1);
-  }
-}
-
 function updateTrayDisplay(forceMenu = false) {
-  updateTaskbarProgress();
   if (!tray) return;
   const modeLabel = latestTimerState.mode === 'b'
     ? (latestTimerState.isLong ? 'Nghỉ dài' : 'Nghỉ ngơi')
