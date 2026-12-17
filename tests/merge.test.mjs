@@ -2282,6 +2282,7 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   const dWidget = read('desktop/widget.html');
   assert.equal(fWidget, dWidget, 'focus/widget.html and desktop/widget.html must stay synced');
   assert.ok(dMain.includes("dock: { width: 248, height: 42 }") && dMain.includes('computeTaskbarDockGeometry') && dMain.includes('clampDockedBounds') && dMain.includes('setWidgetDockSide') && dMain.includes('updateTaskbarProgress') && dMain.includes('modeVersion: 2'));
+  assert.ok(dMain.includes('promoteWidgetTopmost') && dMain.includes('scheduleWidgetTopmostReassert') && dMain.includes('syncDockKeepTopWatchdog') && dMain.includes('moveTop()'));
   assert.ok(dPreload.includes('setDockSide'));
   assert.ok(fWidget.includes('dock-view') && fWidget.includes('dockHit') && fWidget.includes('bubSideBtn') && fWidget.includes('bubPinBtn') && fWidget.includes('dock: { width: 248, height: 42 }'));
 

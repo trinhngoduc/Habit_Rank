@@ -64,6 +64,8 @@ let updaterInitialized = false;
 let updateCheckInFlight = false;
 let interactiveUpdateCheck = false;
 let activeAuthCancel = null;
+let widgetTopmostTimers = [];
+let dockKeepTopInterval = null;
 const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -651,6 +653,18 @@ function createMainWindow() {
   });
   mainWindow.on('resize', scheduleSaveWinState);
   mainWindow.on('move', scheduleSaveWinState);
+  mainWindow.on('blur', () => {
+    if (currentWidgetSize === 'dock') scheduleWidgetTopmostReassert();
+  });
+  mainWindow.on('focus', () => {
+    if (currentWidgetSize === 'dock') scheduleWidgetTopmostReassert();
+  });
+  mainWindow.on('minimize', () => {
+    if (currentWidgetSize === 'dock') scheduleWidgetTopmostReassert();
+  });
+  mainWindow.on('restore', () => {
+    if (currentWidgetSize === 'dock') scheduleWidgetTopmostReassert();
+  });
 
   mainWindow.on('close', (e) => {
     clearTimeout(winStateTimer);
@@ -707,6 +721,57 @@ function loadWidgetSource(win) {
   }
 }
 
+function clearWidgetTopmostTimers() {
+  while (widgetTopmostTimers.length) {
+    clearTimeout(widgetTopmostTimers.pop());
+  }
+}
+
+function promoteWidgetTopmost() {
+  if (!widgetWindow || widgetWindow.isDestroyed() || !widgetWindow.isVisible()) return;
+  try {
+    widgetWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+    widgetWindow.moveTop();
+  } catch {
+    // Ignore errors during window teardown
+  }
+}
+
+function scheduleWidgetTopmostReassert() {
+  clearWidgetTopmostTimers();
+  promoteWidgetTopmost();
+  for (const delay of [50, 180, 420]) {
+    const t = setTimeout(() => {
+      promoteWidgetTopmost();
+    }, delay);
+    widgetTopmostTimers.push(t);
+  }
+}
+
+function syncDockKeepTopWatchdog() {
+  const shouldRun = Boolean(
+    widgetWindow &&
+    !widgetWindow.isDestroyed() &&
+    currentWidgetSize === 'dock'
+  );
+  if (shouldRun && !dockKeepTopInterval) {
+    dockKeepTopInterval = setInterval(() => {
+      if (!widgetWindow || widgetWindow.isDestroyed()) {
+        clearInterval(dockKeepTopInterval);
+        dockKeepTopInterval = null;
+        return;
+      }
+      if (currentWidgetSize !== 'dock' || !widgetWindow.isVisible()) return;
+      if (!widgetWindow.isFocused()) {
+        promoteWidgetTopmost();
+      }
+    }, 350);
+  } else if (!shouldRun && dockKeepTopInterval) {
+    clearInterval(dockKeepTopInterval);
+    dockKeepTopInterval = null;
+  }
+}
+
 function openWidgetWindow(requestedSize) {
   const saved = loadWidgetState();
   const target = normalizeWidgetSize(
@@ -723,7 +788,8 @@ function openWidgetWindow(requestedSize) {
     setWidgetWindowSize(target);
     widgetWindow.setSkipTaskbar(true);
     widgetWindow.showInactive();
-    widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+    scheduleWidgetTopmostReassert();
+    syncDockKeepTopWatchdog();
     sendToMain('widgetOpened');
     updateTrayDisplay(true);
     return true;
@@ -770,7 +836,7 @@ function openWidgetWindow(requestedSize) {
 
   widgetWindow.setSkipTaskbar(true);
   widgetWindow.webContents.setUserAgent(CLEAN_UA);
-  widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+  widgetWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   try {
     widgetWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   } catch {
@@ -789,15 +855,19 @@ function openWidgetWindow(requestedSize) {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
     widgetWindow.setSkipTaskbar(true);
     widgetWindow.showInactive();
-    widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+    scheduleWidgetTopmostReassert();
+    syncDockKeepTopWatchdog();
     syncInitialToWidget();
+  });
+
+  widgetWindow.on('show', () => {
+    scheduleWidgetTopmostReassert();
+    syncDockKeepTopWatchdog();
   });
 
   widgetWindow.on('blur', () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;
-    if (currentWidgetSize === 'dock') {
-      widgetWindow.setAlwaysOnTop(true, 'screen-saver');
-    }
+    scheduleWidgetTopmostReassert();
   });
 
   widgetWindow.webContents.on('did-fail-load', (_e, errorCode, _desc, _url, isMainFrame) => {
@@ -850,14 +920,17 @@ function openWidgetWindow(requestedSize) {
 
   widgetWindow.on('closed', () => {
     clearTimeout(moveTimer);
+    clearWidgetTopmostTimers();
     widgetWindow = null;
     currentWidgetBubble = false;
     preBubbleBounds = null;
+    syncDockKeepTopWatchdog();
     sendToMain('widgetClosed');
     updateTrayDisplay(true);
   });
 
   loadWidgetSource(widgetWindow);
+  syncDockKeepTopWatchdog();
 
   sendToMain('widgetOpened');
   updateTrayDisplay(true);
@@ -882,7 +955,7 @@ function repositionDockedWidget() {
   widgetWindow.setResizable(true);
   widgetWindow.setBounds({ x: dockGeo.x, y: dockGeo.y, width: base.width, height: base.height });
   widgetWindow.setResizable(false);
-  widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+  promoteWidgetTopmost();
   widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
   widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
 }
@@ -909,6 +982,7 @@ function setWidgetDockSide(side) {
     } else {
       widgetWindow.setPosition(dockGeo.x, dockGeo.y);
     }
+    promoteWidgetTopmost();
     widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
     widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
   }
@@ -1028,7 +1102,8 @@ function setWidgetWindowSize(sizeOrOpts) {
       height: next.height,
     });
     widgetWindow.setResizable(false);
-    widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+    promoteWidgetTopmost();
+    syncDockKeepTopWatchdog();
     widgetWindow.webContents.send('focus:widget-size', next.size);
     widgetWindow.webContents.send('focus:widget-dir', currentBubbleAnchor.dir);
     widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
@@ -1041,6 +1116,7 @@ function setWidgetWindowSize(sizeOrOpts) {
     }
   } else {
     preBubbleBounds = null;
+    syncDockKeepTopWatchdog();
     saveWidgetState({ size: next.size });
   }
   updateTrayDisplay(true);
@@ -1063,6 +1139,7 @@ function moveWidgetWindowBy(dx, dy) {
     currentDockSide = nextSide;
     currentBubbleAnchor = { dir: dockGeo.dir, align: dockGeo.align };
     widgetWindow.setPosition(dockGeo.x, dockGeo.y);
+    promoteWidgetTopmost();
     if (alignChanged) {
       widgetWindow.webContents.send('focus:widget-align', currentBubbleAnchor.align);
     }
@@ -1070,6 +1147,7 @@ function moveWidgetWindowBy(dx, dy) {
   }
   const pos = clampWidgetPosition(bounds.x + rx, bounds.y + ry, bounds.width, bounds.height, !currentWidgetBubble);
   widgetWindow.setPosition(pos.x, pos.y);
+  promoteWidgetTopmost();
 }
 
 function getDialogParent() {
@@ -1437,6 +1515,11 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  clearWidgetTopmostTimers();
+  if (dockKeepTopInterval) {
+    clearInterval(dockKeepTopInterval);
+    dockKeepTopInterval = null;
+  }
   saveMainWindowState();
   if (activeAuthCancel) activeAuthCancel('quit');
 });
