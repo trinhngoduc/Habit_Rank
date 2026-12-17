@@ -1861,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v25"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v68'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v26"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v69'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2332,14 +2332,17 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
     showModal() { dlOpen = true; },
     close() { dlOpen = false; }
   };
+  const docListeners = {};
+  let ddOpenState = false;
+  const openDdMock = { classList: { remove: cls => { if (cls === 'open') ddOpenState = false; } } };
   const dockVmCtx = {
     location: { search: '' },
     innerWidth: 1440,
     window: { FocusDesktop: { isDesktop: true }, innerWidth: 1440 },
     document: {
       querySelector: sel => sel === '#dl' ? dlMock : sel === '#pform' ? (dlOpen ? formMock : null) : sel === '#pform input[name="m"]' ? mInp : null,
-      querySelectorAll: () => [],
-      addEventListener: () => {}
+      querySelectorAll: sel => (sel === '.dd.open' && ddOpenState) ? [openDdMock] : [],
+      addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); }
     },
     localStorage: { getItem: k => fStore.get(k) ?? null, setItem: (k, v) => fStore.set(k, String(v)) },
     cloudSave: () => { saveCalls++; },
@@ -2424,4 +2427,26 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   await dA.pmode('f');
   assert.equal(dP.mode, 'f', 'Switching back from break must return to focus mode cleanly');
   assert.equal(dP.tot, dS.cfg.f * 60);
+
+  // Verify outside click and Escape dismiss open dropdowns (.dd.open) while inside click preserves them
+  const makeTarget = insideDd => ({
+    id: '',
+    classList: { contains: () => false },
+    closest: sel => sel === '.dd' ? (insideDd ? openDdMock : null) : null
+  });
+  ddOpenState = true;
+  (docListeners.click || []).forEach(fn => fn({ target: makeTarget(true) }));
+  assert.equal(ddOpenState, true, 'Clicking inside .dd must not dismiss open dropdown');
+
+  (docListeners.click || []).forEach(fn => fn({ target: makeTarget(false) }));
+  assert.equal(ddOpenState, false, 'Clicking anywhere outside .dd must dismiss task selector dropdown');
+
+  ddOpenState = true;
+  let escPrevented = false;
+  (docListeners.keydown || []).forEach(fn => fn({ key: 'Escape', target: makeTarget(false), preventDefault: () => { escPrevented = true; } }));
+  assert.equal(ddOpenState, false, 'Pressing Escape must dismiss open dropdown');
+  assert.equal(escPrevented, true);
+
+  const cssNow = read('focus/focus.css');
+  assert.ok(cssNow.includes('.pp-dd { flex: 1 1 200px; min-width: 120px; max-width: none; }'), 'Task dropdown in bottom bar must expand cleanly across available width');
 });
