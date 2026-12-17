@@ -1,5 +1,5 @@
 /* Focus & Habit — service worker: chạy offline, tự cập nhật và xử lý thông báo */
-const VERSION = "atomic-focus-v22";
+const VERSION = "atomic-focus-v23";
 const CORE = [
   "./",
   "index.html",

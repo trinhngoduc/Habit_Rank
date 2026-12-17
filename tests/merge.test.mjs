@@ -1861,8 +1861,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v22"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v65'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v23"') && sw.includes('"focus/focus-sound.js"'));
+  assert.ok(fsw.includes("'focus-v66'") && fsw.includes("'focus-sound.js'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2272,8 +2272,10 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   const fPomo = read('focus/focus-pomodoro.js');
   const fAct = read('focus/focus-actions.js');
   assert.ok(fPomo.includes('DIAL_TICKS') && fPomo.includes('pEtaText') && fPomo.includes('pmSoundSummary') && fPomo.includes('pm-studio') && fPomo.includes('pm-mode-sw') && fPomo.includes('dial-knob') && fPomo.includes('pm-mini-bar'));
+  assert.ok(fPomo.includes('class="pp-time" data-a="pmo"') && fPomo.includes('class="pp-ib" data-a="pcustom"') && !fPomo.includes("ic('maximize')"));
   assert.ok(fAct.includes('pmpick:') && fAct.includes('pmsub:') && fAct.includes("e.target.id==='pm-sa'"));
-  assert.ok(fCss.includes('.pm-surface') && fCss.includes('.pm-grid') && fCss.includes('.pm-mini-bar') && fCss.includes('.pm-mode-sw') && fCss.includes('.pp-meta'));
+  assert.ok(fAct.includes('applyPomoTimeFields') && !fAct.includes('<div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>'));
+  assert.ok(fCss.includes('.pm-surface') && fCss.includes('.pm-grid') && fCss.includes('.pm-mini-bar') && fCss.includes('.pm-mode-sw') && fCss.includes('.pp-meta') && fCss.includes('.pp-steps') && fCss.includes('.pp-read') && fCss.includes('.pp-dot'));
 
   // Desktop Windows Taskbar-docked Live Capsule parity & geometry checks
   const dMain = read('desktop/main.js');
@@ -2308,5 +2310,104 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
   assert.equal(geoTop.edge, 'top');
   assert.equal(geoTop.dir, 'down');
   assert.equal(geoTop.y, 3);
-});
 
+  // Functional vm verification for redesigned bottom dock & auto-save Pomodoro settings
+  const fCore = read('focus/focus-core.js');
+  const fStore = new Map();
+  let saveCalls = 0;
+  let pSaveCalls = 0;
+  let dlOpen = false;
+  let dlHtml = '';
+  const mInp = { name: 'm', value: '25', focus: () => {} };
+  const mbInp = { name: 'mb', value: '5' };
+  const mrInp = { name: 'mr', value: '5' };
+  const formMock = {
+    querySelector: sel => sel === 'input[name="m"]' ? mInp : sel === 'input[name="mb"]' ? mbInp : sel === 'input[name="mr"]' ? mrInp : null,
+    querySelectorAll: () => []
+  };
+  const dlMock = {
+    get open() { return dlOpen; },
+    set innerHTML(v) { dlHtml = String(v); },
+    get innerHTML() { return dlHtml; },
+    showModal() { dlOpen = true; },
+    close() { dlOpen = false; }
+  };
+  const dockVmCtx = {
+    location: { search: '' },
+    innerWidth: 1440,
+    window: { FocusDesktop: { isDesktop: true }, innerWidth: 1440 },
+    document: {
+      querySelector: sel => sel === '#dl' ? dlMock : sel === '#pform' ? (dlOpen ? formMock : null) : sel === '#pform input[name="m"]' ? mInp : null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    localStorage: { getItem: k => fStore.get(k) ?? null, setItem: (k, v) => fStore.set(k, String(v)) },
+    cloudSave: () => { saveCalls++; },
+    remind: () => {},
+    gSync: () => {},
+    pSave: () => { pSaveCalls++; },
+    pSched: () => {},
+    pUnsched: () => {},
+    pNotify: () => {},
+    render: () => {},
+    pipOK: () => true,
+    pipIsOn: () => false,
+    pipRender: () => {},
+    pipTick: () => {},
+    toast: () => {},
+    uiConfirm: async () => true,
+    uiDialog: async () => null,
+    FocusSound: undefined,
+    SOUND_CFG_DEF: {},
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    Number,
+    String,
+    Boolean,
+    FormData: class {},
+    URLSearchParams
+  };
+  vm.runInNewContext(`${fCore}\n${fPomo}\n${fAct}\n;this.__out = { S, P, A, pmBar, openPomoCustom, applyPomoTimeFields };`, dockVmCtx);
+  const { S: dS, P: dP, A: dA, pmBar: dPmBar, openPomoCustom: dOpenCfg, applyPomoTimeFields: dApply } = dockVmCtx.__out;
+  dP.tot = 1500;
+  dP.left = 1500;
+
+  const barHtml = dPmBar();
+  assert.ok(barHtml.includes('class="pp-time" data-a="pmo"'), 'Clicking clock readout must maximize Studio');
+  assert.ok(barHtml.includes('class="pp-steps"') && barHtml.includes('class="pp-read"'), 'Bottom bar must render grouped steppers and stacked readout');
+  assert.ok(barHtml.includes('class="pp-ib" data-a="pcustom"'), 'Rightmost tool button must open Pomodoro settings');
+  assert.equal(barHtml.includes('data-a="pmo" title="Phóng to'), false, 'Separate maximize icon button must be removed');
+
+  dOpenCfg('t');
+  assert.equal(dlOpen, true);
+  assert.equal(dlHtml.includes('>Hủy<'), false, 'Settings modal must not render Cancel button');
+  assert.equal(dlHtml.includes('>Lưu</button>'), false, 'Settings modal must not render Save button');
+
+  const prevSaveCalls = saveCalls;
+  dA.pstep(1);
+  assert.equal(mInp.value, 30);
+  assert.equal(dS.cfg.f, 30, 'Stepping minutes in settings must immediately save S.cfg.f');
+  assert.equal(dP.tot, 1800, 'Idle timer total must immediately update to 30m');
+  assert.equal(dP.left, 1800, 'Idle timer remaining must immediately update to 30m');
+  assert.equal(dlOpen, true, 'Instant-save adjustment must keep settings dialog open');
+  assert.ok(saveCalls > prevSaveCalls, 'Adjustment must persist immediately');
+  assert.equal(JSON.parse(fStore.get('focus-v1') || '{}')?.cfg?.f, 30, 'Persisted state in localStorage must contain cfg.f = 30');
+
+  // Verify adjusting while an active session is mid-countdown saves S.cfg.f without clobbering P.left
+  dP.left = 900;
+  dA.pstep(1);
+  assert.equal(dS.cfg.f, 35, 'Active session setting change must still persist S.cfg.f');
+  assert.equal(dP.left, 900, 'Active session remaining time must stay intact');
+
+  mrInp.value = '8';
+  dApply({ clamp: true });
+  assert.equal(dS.cfg.minrec, 8, 'minrec field adjustment must immediately save');
+});

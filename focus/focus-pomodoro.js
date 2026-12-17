@@ -265,10 +265,12 @@ const pmFull=(inline=false)=>{const dirty=isDirty(),pOk=typeof pipOK==='function
 
 const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pOn=typeof pipIsOn==='function'&&pipIsOn();return `<div class="pp-row">
   <div class="pp-main">
-   <button type="button" class="ring mini" data-a="pp" title="${P.run?'Tạm dừng':'Bắt đầu'}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-ic">${P.run?ic('pause'):ic('play')}</span></button>
-   <div class="pp-clock">
+   <button type="button" class="pp-time" data-a="pmo" title="Bấm vào đồng hồ để phóng to">
+    <span class="ring mini" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" stroke-dasharray="339.3"/></svg><span class="pp-dot"></span></span>
+    <span class="pp-read"><span class="pmt"></span><span class="pp-meta"><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':'Nghỉ'}</span><span class="pp-eta"></span></span></span>
+   </button>
+   <div class="pp-steps" role="group" aria-label="Điều chỉnh nhanh 5 phút">
     <button type="button" class="pp-step" data-a="padj" data-id="-5" title="Bớt 5 phút" aria-label="Bớt 5 phút">−</button>
-    <button type="button" class="pp-time" data-a="pcustom" title="Bấm để tùy chỉnh thời gian"><span class="pmt"></span><span class="pp-meta"><span class="pp-mode ${P.mode==='b'?'brk':''}">${P.mode==='f'?'Tập trung':'Nghỉ'}</span><span class="pp-eta"></span></span></button>
     <button type="button" class="pp-step" data-a="padj" data-id="5" title="Thêm 5 phút" aria-label="Thêm 5 phút">+</button>
    </div>
   </div>
@@ -278,10 +280,10 @@ const pmBar=()=>{const dirty=isDirty(),pOk=typeof pipOK==='function'&&pipOK(),pO
   </div>
   <div class="pp-ctrl">
    <button class="pri pp-go" data-a="pp">${P.run?ic('pause'):ic('play')}<span>${P.run?'Tạm dừng':dirty?'Tiếp tục':'Bắt đầu'}</span></button>
-   ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc & lưu phiên">${ic('stop')}</button>`:''}
-   ${pOk?`<button class="pp-ib ${pOn?'on':''}" data-a="pip" title="Đồng hồ trên Taskbar">${ic('pip')}</button>`:''}
-   ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
-   <button class="pp-ib" data-a="pmo" title="Phóng to đồng hồ">${ic('maximize')}</button>
+   ${dirty?`<button class="pp-ib" data-a="pstop" title="Kết thúc &amp; lưu phiên" aria-label="Kết thúc phiên">${ic('stop')}</button>`:''}
+   ${P.mode==='b'?`<button class="pp-ib" data-a="pskip" title="Bỏ qua giờ nghỉ" aria-label="Bỏ qua giờ nghỉ">${ic('skip')}</button>`:''}
+   ${pOk?`<button class="pp-ib ${pOn?'on':''}" data-a="pip" title="Đồng hồ trên Taskbar" aria-label="Đồng hồ trên Taskbar">${ic('pip')}</button>`:''}
+   <button class="pp-ib" data-a="pcustom" title="Cài đặt Pomodoro" aria-label="Cài đặt Pomodoro">${ic('settings')}</button>
   </div>
  </div>`};
 

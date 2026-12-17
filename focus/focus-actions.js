@@ -150,9 +150,79 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    </div>
   </div>
  </div>
- <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div></form>`;
+ </form>`;
  $('#dl').showModal();
  if(T==='t'){const i=$('#pform input[name="m"]');if(i)i.focus()}
+}
+function applyPomoTimeFields(opts={}){
+ const f=$('#pform');if(!f)return;
+ const isF=P.mode==='f',clamp=!!opts.clamp;
+ const mInp=f.querySelector('input[name="m"]');
+ const otherInp=f.querySelector(`input[name="${isF?'mb':'mf'}"]`);
+ const mrInp=f.querySelector('input[name="mr"]');
+ let changed=false,timerChanged=false;
+
+ const rawMr=mrInp?String(mrInp.value??'').trim():'';
+ if(rawMr!==''||clamp){
+  const mr=Math.max(0,Math.min(60,Math.round(+(rawMr||0))));
+  if(mrInp&&clamp&&String(mr)!==rawMr)mrInp.value=mr;
+  if(S.cfg.minrec!==mr){S.cfg.minrec=mr;changed=true}
+ }
+
+ const rawM=mInp?String(mInp.value??'').trim():'';
+ const mxM=isF?180:60;
+ if(rawM!==''||clamp){
+  const parsed=Math.round(+rawM);
+  if(Number.isFinite(parsed)&&(clamp||(parsed>=1&&parsed<=mxM))){
+   const v=Math.max(1,Math.min(mxM,parsed));
+   if(mInp&&clamp&&String(v)!==rawM)mInp.value=v;
+   if(isF){
+    if(S.cfg.f!==v){
+     S.cfg.f=v;
+     const mp=getPresets().find(x=>x.f===v);
+     if(mp){S.cfg.b=mp.b;if(otherInp)otherInp.value=mp.b}
+     changed=true;timerChanged=true;
+    }
+   }else{
+    if(S.cfg.b!==v){S.cfg.b=v;changed=true;timerChanged=true}
+   }
+  }
+ }
+
+ const rawO=otherInp?String(otherInp.value??'').trim():'';
+ const mxO=isF?60:180;
+ if(rawO!==''||clamp){
+  const parsed=Math.round(+rawO);
+  if(Number.isFinite(parsed)&&(clamp||(parsed>=1&&parsed<=mxO))){
+   const ov=Math.max(1,Math.min(mxO,parsed));
+   if(otherInp&&clamp&&String(ov)!==rawO)otherInp.value=ov;
+   if(isF){
+    if(S.cfg.b!==ov){S.cfg.b=ov;changed=true;timerChanged=true}
+   }else{
+    if(S.cfg.f!==ov){S.cfg.f=ov;changed=true;timerChanged=true}
+   }
+  }
+ }
+
+ const ps=getPresets(),curF=S.cfg.f,curB=bshort(),curPreset=ps.find(x=>x.f===curF);
+ if(curPreset&&curPreset.b!==curB){
+  curPreset.b=curB;S.cfg.qp=ps;changed=true;
+  const binp=f.querySelector(`.qk-binp[data-qf="${curF}"]`);
+  if(binp&&String(binp.value)!==String(curB))binp.value=curB;
+ }
+ f.querySelectorAll('.qk-row').forEach(row=>{
+  const qf=+(row.querySelector('.qk-binp')?.dataset.qf||0);
+  row.classList.toggle('on',qf===curF);
+ });
+
+ if(!changed)return;
+ if(timerChanged&&!isDirty()){
+  P.tot=pBaseTotal();P.left=P.tot;P.remoteOwner='';
+  save(1);pSave('preset');renderPomo();
+ }else{
+  save(1);
+  if(timerChanged)renderPomo();
+ }
 }
 function logDdOptHtml(id,lbl,cur,meta=''){const on=String(id)===String(cur);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(id)}"><span class="dd-t">${lbl}</span>${meta||''}${on?ic('check'):''}</button>`}
 function logDdMenuHtml(curTid,q='',showDone=false){
@@ -413,7 +483,7 @@ pmsub:id=>{const t=task(P.tid),idx=+id,sub=t?.sub?.[idx];if(!sub)return;sub.d=!s
 pcustom:()=>openPomoCustom(),
 pmode:async id=>{if(P.mode===id)return;if(isDirty()&&!await uiConfirm('Đổi chế độ?','Phiên đang chạy dở sẽ bị hủy và không được ghi nhận.','Đổi chế độ','dg'))return;if(P.run)pPause();P.mode=id;P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('mode');renderPomo();if($('#pform'))openPomoCustom('t')},
 ptab:(id)=>{pmTab=id;$$('.pmf-p').forEach(x=>x.hidden=x.dataset.p!==id);$$('.pmf-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.id===id))},
-pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v},
+pstep:(id)=>{const i=$('#pform input[name="m"]');if(!i)return;const st=P.mode==='f'?5:1,v=Math.max(1,Math.min(P.mode==='f'?180:60,(+i.value||0)+ +id*st));i.value=v;applyPomoTimeFields({clamp:true})},
 qpreset:async id=>{const [f,b]=String(id||'').split(':').map(Number);if(!f)return;if(await pPickPreset(f,b)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+f+'p tập trung · '+(b||bshort())+'p nghỉ','ok')}},
 qpick:async id=>{const ps=getPresets(),p=ps.find(x=>x.f===+id);if(await pSetMin(+id,p?p.b:undefined)){$('#dl').open&&$('#dl').close();toast('Đã đặt '+id+' phút','ok')}},
 qdel:id=>{S.cfg.qp=getPresets().filter(x=>x.f!==+id);save(1);renderPomo();openPomoCustom()},
@@ -487,7 +557,7 @@ sndambb:(id,b)=>{
  if(id!=='off'&&!(typeof P!=='undefined'&&P.run&&P.mode==='b'))FocusSound?.previewBreakTick?.(id);
 },
 openaudio:()=>{closeSoundPopover();openPomoCustom('s')}};
-document.addEventListener('click',e=>{if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
+document.addEventListener('click',e=>{if(e.target?.id==='dl'&&$('#pform')){FocusSound?.stopRingtone?.();e.target.close();return}if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{
  if(e.target.id==='qsform'){
   e.preventDefault();const f=e.target,fd=new FormData(f),mode=String(fd.get('mode')||'new');
@@ -521,22 +591,12 @@ document.addEventListener('submit',async e=>{
   l.tid=t?t.id:null;l.n=t?t.t:String(fd.get('n')||'').trim();l.m=m;l.e=l.ts+m*6e4;
   save();$('#dl').close();render();toast('Đã cập nhật phiên tập trung','ok');return;
  }
- if(e.target.id!=='pform')return;e.preventDefault();const fd=new FormData(e.target),v=Math.round(+fd.get('m'));
- S.cfg.minrec=Math.max(0,Math.min(60,Math.round(+fd.get('mr'))||0));
- const otherVal=Math.round(+(P.mode==='f'?fd.get('mb'):fd.get('mf'))||0);
- let nextB=bshort(),nextF=S.cfg.f;
- if(P.mode==='f'){nextF=v;if(otherVal>=1&&otherVal<=60)nextB=otherVal}
- else{nextB=v;if(otherVal>=1&&otherVal<=180)nextF=otherVal}
- const ps=getPresets(),curPreset=ps.find(x=>x.f===nextF);
- if(curPreset){curPreset.b=nextB;S.cfg.qp=ps}
- save();
- if(P.mode==='f'){if(v>=1&&v<=180&&!await pSetMin(v,nextB))return}
- else{S.cfg.f=Math.max(1,Math.min(180,nextF));if(v>=1&&v<=60&&!await pSetMin(v))return}
- $('#dl').close();renderPomo()});
+ if(e.target.id!=='pform')return;e.preventDefault();applyPomoTimeFields({clamp:true});$('#dl').close()});
 document.addEventListener('input',e=>{
  if(e.target.id==='log-dd-q'){const f=$('#logform'),lst=f?.querySelector('.dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=logDdMenuHtml(tid,e.target.value,lst.dataset.done==='1');return}
  if(e.target.id==='qs-dd-q'){const f=$('#qsform'),lst=f?.querySelector('[data-dd="qstask"] .dd-list');if(!lst)return;const tid=f.querySelector('input[name="tid"]')?.value||'';lst.innerHTML=qsTaskMenuHtml(tid,e.target.value);return}
  if(e.target.closest('#qsform')&&['day','st','d'].includes(e.target.name)){qsSyncRange($('#qsform'));return}
+ if(e.target.closest('#pform')&&['m','mb','mf','mr'].includes(e.target.name)){applyPomoTimeFields();return}
  if(e.target.classList.contains('vol-r')){
   const v=+e.target.value,isAmb=e.target.classList.contains('amb-r');
   if(isAmb)S.cfg.ambientVol=v;else S.cfg.vol=v;
@@ -547,6 +607,7 @@ document.addEventListener('input',e=>{
  }
 });
 document.addEventListener('change',e=>{
+ if(e.target.closest('#pform')&&['m','mb','mf','mr'].includes(e.target.name)){applyPomoTimeFields({clamp:true});return}
  if(e.target.classList.contains('vol-r')&&!e.target.classList.contains('amb-r'))FocusSound?.previewPack?.(S.cfg.soundPack||'crisp');
  if(e.target.classList.contains('qk-binp')){
   const qf=+e.target.dataset.qf,b=Math.max(1,Math.min(60,Math.round(+e.target.value||defBrk(qf))));
