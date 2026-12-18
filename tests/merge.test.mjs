@@ -492,7 +492,7 @@ test('Android APK project uses Live Alerts countdown + Focus/Break colors withou
   assert.equal(liveKt.includes('RemoteViews'), false, 'Live Alerts notifications must not use custom RemoteViews');
 
   const soundJs = read('focus/focus-sound.js');
-  assert.ok(soundJs.includes('tickBus.gain.value = 7.5') && soundJs.includes('peak: 0.58 * v'), 'Focus and Break tick sounds must use boosted audible gains');
+  assert.ok(soundJs.includes('tickBus.gain.value = 1.25') && soundJs.includes("playSample(o, dest, 'uiWood'"), 'Focus and Break tick sounds must use clean calibrated gains without compressor overdrive');
 
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/java/com/focus/app/FloatingTimerService.kt')), false);
   assert.equal(fs.existsSync(path.join(root, 'android/app/src/main/res/layout/floating_timer.xml')), false);
@@ -1521,6 +1521,25 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   }
   assert.ok(actions.includes("prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')}"));
   assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true'));
+
+  // 7. Studio audio assets & clean architecture checks (no TV-static blips/hiss, tickLoft preserved)
+  const audioDirFiles = [
+    'amb-rain.mp3', 'amb-wind.mp3', 'amb-brown.mp3',
+    'tick-wood-a.mp3', 'tick-wood-b.mp3', 'tick-pendulum-a.mp3', 'tick-pendulum-b.mp3',
+    'tick-quartz-a.mp3', 'tick-quartz-b.mp3', 'tick-drop-a.mp3', 'tick-drop-b.mp3',
+    'ui-wood-tap.mp3', 'ui-pop.mp3', 'ring-bell.mp3', 'ring-crystal.mp3'
+  ];
+  for (const fname of audioDirFiles) {
+    assert.ok(fs.existsSync(path.join(process.cwd(), 'focus/audio', fname)), `Missing audio asset focus/audio/${fname}`);
+    assert.ok(sound.includes(fname), `focus-sound.js must wire focus/audio/${fname}`);
+  }
+  assert.ok(!sound.includes('rainDropTimer'), 'Rain ambient must use real rain sample without synthetic droplet oscillator blips');
+  assert.ok(!sound.includes('airGain'), 'Break clock ticks must not inject pink-noise room hiss');
+  assert.ok(sound.includes("style === 'tickLoft'") && sound.includes('659.25'), 'tickLoft bamboo tick must stay preserved');
+  assert.equal(FocusSound.previewPack('arcade'), true);
+  assert.equal(FocusSound.previewPack('crisp'), true);
+  assert.equal(FocusSound.previewPack('zen'), true);
+  assert.equal(FocusSound.previewPack('wood'), true);
 });
 
 test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, break-end alerts, sid dedup, and Android alarms', async () => {
@@ -1861,8 +1880,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v26"') && sw.includes('"focus/focus-sound.js"'));
-  assert.ok(fsw.includes("'focus-v69'") && fsw.includes("'focus-sound.js'"));
+  assert.ok(sw.includes('"atomic-focus-v27"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
+  assert.ok(fsw.includes("'focus-v70'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
