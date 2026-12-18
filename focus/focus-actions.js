@@ -27,13 +27,11 @@ function renderSoundPopoverHtml(){
  const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[];
  const ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
  const brkAmbs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[];
- const muted=!!cfg.muted,vol=cfg.vol??60,ambVol=cfg.ambientVol??35;
+ const muted=!!cfg.muted,vol=cfg.vol??60,ambVol=cfg.ambientVol??35,brkVol=cfg.ambientBreakVol??35;
  return `<div class="snd-pop-hd"><b>Âm thanh</b><button type="button" class="snd-mute-b ${muted?'muted':'on'}" data-a="sndmute" aria-pressed="${muted}">${ic(muted?'volumeX':'volume2')}<span>${muted?'Đang tắt tiếng':'Đang bật'}</span></button></div>
- <label class="gr vol snd-pop-vol"><span><b>Hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
- <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
- <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền tập trung</span><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div></div>
- <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền lúc nghỉ</span><div class="snd-pop-chips">${brkAmbs.map(m=>`<button type="button" class="${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div></div>
- ${(cfg.ambient!=='off'||(cfg.ambientBreak&&cfg.ambientBreak!=='off'))?`<label class="gr vol snd-pop-vol"><span><b>Âm lượng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>`:''}
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" data-vol="sfx" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label></div>
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền tập trung</span><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng nền tập trung</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label></div>
+ <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền lúc nghỉ</span><div class="snd-pop-chips">${brkAmbs.map(m=>`<button type="button" class="${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng lúc nghỉ</b><small class="vol-v">${brkVol}%</small></span><input type="range" class="vol-r brk-r" data-vol="brk" min="0" max="100" step="5" value="${brkVol}" style="--p:${brkVol}%"></label></div>
  <button type="button" class="snd-pop-more" data-a="openaudio">${ic('settings')}<span>Cài đặt âm thanh chi tiết</span></button>`;
 }
 function openSoundPopover(anchor){
@@ -57,7 +55,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sndpop'))closeS
 let pmTab='t';
 function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab;
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():S.cfg;
- const vol=cfg.vol??60,ambVol=cfg.ambientVol??35,muted=!!cfg.muted;
+ const vol=cfg.vol??60,ambVol=cfg.ambientVol??35,brkVol=cfg.ambientBreakVol??35,muted=!!cfg.muted;
  const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[],rings=typeof FocusSound!=='undefined'?FocusSound.RINGTONES:[],ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[],ambsBrk=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[];
  $('#dl').innerHTML=`<form class="fm pmf" id="pform">
  <div class="pmf-top">
@@ -91,7 +89,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="snd-grp-h"><b>Chung &amp; Chất âm</b></div>
     <div class="gl">
      <button type="button" class="sw ${!muted?'on':''}" role="switch" aria-checked="${!muted}" data-a="sndmute"><span><b>Âm thanh toàn ứng dụng</b><small>Tắt toàn bộ hiệu ứng, chuông và tiếng nền</small></span><i></i></button>
-     <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
+     <label class="gr vol"><span><b>Âm lượng hiệu ứng</b><small>Chỉ lưu trên thiết bị này</small><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" data-vol="sfx" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label>
      <div class="snd-sec">
       <div class="snd-sec-h"><span><b>Chất âm tương tác</b><small>Tích việc, thói quen và nút bấm</small></span><button type="button" class="snd-prev-b" data-a="prevtick">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-grid packs">${packs.map(p=>`<button type="button" class="snd-opt ${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
@@ -107,6 +105,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
       <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Phát liên tục khi đang tập trung</small></span></div>
       <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
      </div>
+     <label class="gr vol"><span><b>Âm lượng nền tập trung</b><small>Chỉ lưu trên thiết bị này</small><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
      ${swH('sndFocus','Chuông báo hết giờ tập trung','Báo khi xong phiên để chuyển sang nghỉ')}
      <div class="snd-sec">
       <div class="snd-sec-h"><span><b>Kiểu chuông hết tập trung</b><small>Chạm chọn để nghe thử</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="f">${ic('play')}<span>Nghe thử</span></button></div>
@@ -122,6 +121,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
       <div class="snd-sec-h"><span><b>Tiếng nền lúc nghỉ</b><small>Nhịp tích tắc êm dịu hoặc tắt</small></span><button type="button" class="snd-prev-b" data-a="prevambb">${ic('play')}<span>Nghe thử</span></button></div>
       <div class="snd-chips" data-amb-kind="b">${ambsBrk.map(m=>`<button type="button" class="snd-chip ${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
      </div>
+     <label class="gr vol"><span><b>Âm lượng lúc nghỉ</b><small>Chỉ lưu trên thiết bị này</small><small class="vol-v">${brkVol}%</small></span><input type="range" class="vol-r brk-r" data-vol="brk" min="0" max="100" step="5" value="${brkVol}" style="--p:${brkVol}%"></label>
      ${swH('sndBreak','Chuông báo hết giờ nghỉ','Báo khi hết giờ nghỉ')}
      <div class="snd-sec">
       <div class="snd-sec-h"><span><b>Kiểu chuông hết nghỉ</b><small>Chạm chọn để nghe thử</small></span><button type="button" class="snd-prev-b" data-a="prev" data-id="b">${ic('play')}<span>Nghe thử</span></button></div>
@@ -133,7 +133,6 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    <div class="snd-grp">
     <div class="snd-grp-h"><b>Điều khiển Tiếng nền &amp; Đồng hồ</b></div>
     <div class="gl">
-     <label class="gr vol"><span><b>Âm lượng tiếng nền</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
      ${swH('ambientAuto','Chỉ phát khi đồng hồ chạy','Tự bật khi chạy và tắt dần khi dừng')}
      ${swH('sfxPomoAct','Âm bấm đồng hồ','Bắt đầu, Tạm dừng và Đặt lại')}
      ${swH('vib','Rung khi hết giờ','Trên thiết bị hỗ trợ')}
@@ -608,17 +607,23 @@ document.addEventListener('input',e=>{
  if(e.target.closest('#qsform')&&['day','st','d'].includes(e.target.name)){qsSyncRange($('#qsform'));return}
  if(e.target.closest('#pform')&&['m','mb','mf','mr'].includes(e.target.name)){applyPomoTimeFields();return}
  if(e.target.classList.contains('vol-r')){
-  const v=+e.target.value,isAmb=e.target.classList.contains('amb-r');
-  if(isAmb)S.cfg.ambientVol=v;else S.cfg.vol=v;
-  const selCls=isAmb?'.vol-r.amb-r':'.vol-r:not(.amb-r)';
-  $$(selCls).forEach(r=>{r.value=v;r.style.setProperty('--p',v+'%');const lbl=r.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%'});
-  if(isAmb)FocusSound?.syncAmbient?.();
-  save(1);
+  const v=+e.target.value,kind=e.target.dataset.vol||(e.target.classList.contains('amb-r')?'amb':e.target.classList.contains('brk-r')?'brk':'sfx');
+  if(kind==='amb')S.cfg.ambientVol=v;
+  else if(kind==='brk')S.cfg.ambientBreakVol=v;
+  else S.cfg.vol=v;
+  $$(`.vol-r[data-vol="${kind}"]`).forEach(r=>{r.value=v;r.style.setProperty('--p',v+'%');const lbl=r.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%'});
+  if(kind==='amb'||kind==='brk'){FocusSound?.syncAmbient?.();syncSoundButtons()}
+  if(typeof saveLocalAudioVols==='function')saveLocalAudioVols();
+  else if(typeof safeStorageSet==='function')safeStorageSet(KEY,JSON.stringify(S));
  }
 });
 document.addEventListener('change',e=>{
  if(e.target.closest('#pform')&&['m','mb','mf','mr'].includes(e.target.name)){applyPomoTimeFields({clamp:true});return}
- if(e.target.classList.contains('vol-r')&&!e.target.classList.contains('amb-r'))FocusSound?.previewPack?.(S.cfg.soundPack||'crisp');
+ if(e.target.classList.contains('vol-r')){
+  const v=+e.target.value,kind=e.target.dataset.vol||(e.target.classList.contains('amb-r')?'amb':e.target.classList.contains('brk-r')?'brk':'sfx');
+  if(kind==='sfx'&&v>0)FocusSound?.previewPack?.(S.cfg.soundPack||'crisp');
+  else if(kind==='brk'&&v>0&&!(typeof P!=='undefined'&&P.run&&P.mode==='b')&&S.cfg.ambientBreak!=='off')FocusSound?.previewBreakTick?.(S.cfg.ambientBreak);
+ }
  if(e.target.classList.contains('qk-binp')){
   const qf=+e.target.dataset.qf,b=Math.max(1,Math.min(60,Math.round(+e.target.value||defBrk(qf))));
   e.target.value=b;

@@ -1417,12 +1417,12 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   vm.runInContext(sound, vmCtx);
   vm.runInContext(sync, vmCtx);
   vm.runInContext(pomo, vmCtx);
-  vm.runInContext(';this.__out = { S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, pStart, tickOn, AMBIENT_BREAK_MODES };', vmCtx);
+  vm.runInContext(';this.__out = { S, getS: () => S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, pStart, tickOn, AMBIENT_BREAK_MODES, saveLocalAudioVols, loadLocalAudioVols, partitionFocusState, syncComparable, applyRemoteData };', vmCtx);
 
-  const { S, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, tickOn, AMBIENT_BREAK_MODES } = ctx.__out;
+  const { S, getS, P, norm, normSoundCfg, canPlaySoundEvent, resolveAmbientMode, shouldAmbientPlay, hasFocusData, FocusSound, pEnd, tickOn, AMBIENT_BREAK_MODES, saveLocalAudioVols, loadLocalAudioVols, partitionFocusState, syncComparable, applyRemoteData } = ctx.__out;
 
   // 1. Defaults, legacy migration, and clean empty workspace
-  assert.deepEqual(Array.from(AMBIENT_BREAK_MODES, m => m.id), ['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop', 'off']);
+  assert.deepEqual(Array.from(AMBIENT_BREAK_MODES, m => m.id), ['tick', 'tickQuartz', 'tickLoft', 'off']);
   const def = normSoundCfg({});
   assert.equal(def.sndFocus, true);
   assert.equal(def.sndBreak, true);
@@ -1430,6 +1430,7 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(def.ringFocus, 'classic');
   assert.equal(def.ringBreak, 'crystal');
   assert.equal(def.ambientBreak, 'tick');
+  assert.equal(def.ambientBreakVol, 35);
   assert.equal(hasFocusData(norm({})), false);
 
   const legRing = normSoundCfg({ ringtone: 'zen', snd: false, ambientBreak: 'rain' });
@@ -1438,20 +1439,27 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(legRing.sndFocus, false);
   assert.equal(legRing.sndBreak, false);
   assert.equal(legRing.ambientBreak, 'tick', 'Removed non-tick break modes should migrate cleanly to default tick');
+  assert.equal(normSoundCfg({ ambientBreak: 'tickPendulum' }).ambientBreak, 'tick', 'Removed tickPendulum must fall back to tick');
+  assert.equal(normSoundCfg({ ambientBreak: 'tickDrop' }).ambientBreak, 'tick', 'Removed tickDrop must fall back to tick');
 
-  // 2. Independent focus vs break ringtone gating
+  // 2. Independent focus vs break ringtone gating and independent 3-slider gating
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: false, sndBreak: true }, 'ringFocus'), false);
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: false, sndBreak: true }, 'ringBreak'), true);
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringFocus'), true);
   assert.equal(canPlaySoundEvent({ ...def, sndFocus: true, sndBreak: false }, 'ringBreak'), false);
+  assert.equal(canPlaySoundEvent({ ...def, vol: 0, ambientBreakVol: 45, tkb: true }, 'tickBreak'), true, 'tickBreak uses ambientBreakVol independently of vol');
+  assert.equal(canPlaySoundEvent({ ...def, vol: 80, ambientBreakVol: 0, tkb: true }, 'tickBreak'), false, 'tickBreak mutes when ambientBreakVol is 0');
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientVol: 0, ambientBreak: 'tickLoft', ambientBreakVol: 40 }, true, 'b'), 'tickLoft', 'Break ambient stays active via ambientBreakVol when ambientVol is 0');
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientVol: 60, ambientBreak: 'tickLoft', ambientBreakVol: 0 }, true, 'b'), 'off', 'Break ambient mutes when ambientBreakVol is 0');
+  assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientVol: 60, ambientBreakVol: 0 }, true, 'f'), 'rain', 'Focus ambient uses ambientVol independently of ambientBreakVol');
 
-  // 3. Break ambient resolution (only 5 tick-tock styles + off)
+  // 3. Break ambient resolution (only 3 tick-tock styles + off)
   assert.equal(resolveAmbientMode(def, true, 'b'), 'tick');
   assert.equal(shouldAmbientPlay(def, true, 'b'), true);
   assert.equal(resolveAmbientMode(def, false, 'b'), 'off');
   assert.equal(resolveAmbientMode({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), 'off');
   assert.equal(shouldAmbientPlay({ ...def, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), false);
-  for (const style of ['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop']) {
+  for (const style of ['tick', 'tickQuartz', 'tickLoft']) {
     assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: style }, true, 'b'), style);
     assert.equal(shouldAmbientPlay({ ...def, ambient: 'off', ambientBreak: style }, true, 'b'), true);
     assert.equal(resolveAmbientMode({ ...def, ambient: 'off', ambientBreak: style }, true, 'f'), 'off');
@@ -1460,7 +1468,7 @@ test('Break sound & ambient settings work independently and end-of-timer rington
 
   // Break ambient tick styles activate smoothly and suppress redundant tickBreak interval ticks even when tkb=true
   P.run = true; P.mode = 'b';
-  S.cfg.ambientBreak = 'tickPendulum'; S.cfg.tkb = true;
+  S.cfg.ambientBreak = 'tickQuartz'; S.cfg.tkb = true;
   assert.equal(FocusSound.syncAmbient(), true);
   assert.equal(FocusSound.isAmbientActive(), true);
   assert.equal(tickOn(), false, 'tickOn must suppress redundant tickBreak when any break tick ambient is active');
@@ -1522,16 +1530,24 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.ok(actions.includes("prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')}"));
   assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true'));
 
-  // 7. Studio audio assets & clean architecture checks (no TV-static blips/hiss, tickLoft preserved)
+  for (const volAttr of ['data-vol="sfx"', 'data-vol="amb"', 'data-vol="brk"', 'saveLocalAudioVols()']) {
+    assert.ok(actions.includes(volAttr), `Audio UI/actions missing independent local volume slider hook: ${volAttr}`);
+  }
+
+  // 7. Studio audio assets & clean architecture checks (no TV-static blips/hiss, tickLoft preserved, pendulum/drop removed)
   const audioDirFiles = [
     'amb-rain.mp3', 'amb-wind.mp3', 'amb-brown.mp3',
-    'tick-wood-a.mp3', 'tick-wood-b.mp3', 'tick-pendulum-a.mp3', 'tick-pendulum-b.mp3',
-    'tick-quartz-a.mp3', 'tick-quartz-b.mp3', 'tick-drop-a.mp3', 'tick-drop-b.mp3',
+    'tick-wood-a.mp3', 'tick-wood-b.mp3',
+    'tick-quartz-a.mp3', 'tick-quartz-b.mp3',
     'ui-wood-tap.mp3', 'ui-pop.mp3', 'ring-bell.mp3', 'ring-crystal.mp3'
   ];
   for (const fname of audioDirFiles) {
     assert.ok(fs.existsSync(path.join(process.cwd(), 'focus/audio', fname)), `Missing audio asset focus/audio/${fname}`);
     assert.ok(sound.includes(fname), `focus-sound.js must wire focus/audio/${fname}`);
+  }
+  for (const removed of ['tick-pendulum-a.mp3', 'tick-pendulum-b.mp3', 'tick-drop-a.mp3', 'tick-drop-b.mp3']) {
+    assert.equal(fs.existsSync(path.join(process.cwd(), 'focus/audio', removed)), false, `Removed audio asset should not exist: ${removed}`);
+    assert.equal(sound.includes(removed), false, `focus-sound.js must not reference removed ${removed}`);
   }
   assert.ok(!sound.includes('rainDropTimer'), 'Rain ambient must use real rain sample without synthetic droplet oscillator blips');
   assert.ok(!sound.includes('airGain'), 'Break clock ticks must not inject pink-noise room hiss');
@@ -1540,6 +1556,26 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(FocusSound.previewPack('crisp'), true);
   assert.equal(FocusSound.previewPack('zen'), true);
   assert.equal(FocusSound.previewPack('wood'), true);
+
+  // 8. All 3 volume sliders stay strictly device-local and never sync across devices
+  S.cfg.vol = 15;
+  S.cfg.ambientVol = 80;
+  S.cfg.ambientBreakVol = 25;
+  saveLocalAudioVols();
+  assert.deepEqual({ ...loadLocalAudioVols() }, { vol: 15, ambientVol: 80, ambientBreakVol: 25 });
+  assert.equal(hasFocusData(norm({ cfg: { vol: 10, ambientVol: 95, ambientBreakVol: 5 } })), false, 'Local-only volume tweaks must not mark workspace dirty for cloud sync');
+  const partitioned = partitionFocusState(S);
+  assert.equal('vol' in partitioned.core.cfg, false);
+  assert.equal('ambientVol' in partitioned.core.cfg, false);
+  assert.equal('ambientBreakVol' in partitioned.core.cfg, false);
+  const diffVolA = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 5, ambientVol: 10, ambientBreakVol: 15 } });
+  const diffVolB = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 95, ambientVol: 90, ambientBreakVol: 85 } });
+  assert.equal(syncComparable(diffVolA), syncComparable(diffVolB), 'Cloud comparison must ignore device-local volume sliders');
+  applyRemoteData({ tasks: [{ id: 'v1', t: 'Focus from phone', l: 'inbox', p: 1 }], cfg: { vol: 100, ambientVol: 100, ambientBreakVol: 100, ambient: 'rain' } }, 12);
+  assert.equal(getS().cfg.vol, 15, 'applyRemoteData must preserve local SFX volume');
+  assert.equal(getS().cfg.ambientVol, 80, 'applyRemoteData must preserve local focus ambient volume');
+  assert.equal(getS().cfg.ambientBreakVol, 25, 'applyRemoteData must preserve local break volume');
+  assert.equal(getS().cfg.ambient, 'rain', 'applyRemoteData still applies synced non-volume audio settings');
 });
 
 test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, break-end alerts, sid dedup, and Android alarms', async () => {
@@ -1880,8 +1916,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v27"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
-  assert.ok(fsw.includes("'focus-v70'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v28"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
+  assert.ok(fsw.includes("'focus-v71'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));

@@ -74,7 +74,7 @@ const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none"
 const dd=o=>{const cur=o.opts.find(x=>x[0]!=='__sep__'&&String(x[0])===String(o.val)),hasVal=!!(cur&&cur[0]!==''),lb=hasVal?cur[1]:(o.ph||(cur?cur[1]:'')),curMeta=hasVal&&cur[2]?cur[2]:'';
  return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${hasVal?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span class="dd-t">${lb}</span>${curMeta}${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n,m])=>{if(v==='__sep__')return `<div class="dd-sep" role="presentation">${n}</div>`;const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span class="dd-t">${n}</span>${m||''}${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
-const KEY='focus-v1',SYNC_KEY=KEY+'-sync',TIMER_SYNC_KEY=KEY+'-psync';let CFG=null;
+const KEY='focus-v1',SYNC_KEY=KEY+'-sync',TIMER_SYNC_KEY=KEY+'-psync',LOCAL_VOL_KEY=KEY+'-vol',LOCAL_VOL_KEYS=['vol','ambientVol','ambientBreakVol'];let CFG=null;
 const q12WeekMonday=d=>{const x=typeof d==='string'?toD(d):new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const q12QuarterBounds=(y,q)=>{
  const yr=Math.max(2000,Math.min(2100,+y||new Date().getFullYear())),qn=Math.max(1,Math.min(4,+q||1)),sm=(qn-1)*3;
@@ -121,7 +121,33 @@ const normQ12=q=>{
 };
 const norm=s=>{const base={tasks:[],blocks:[],log:[],cfg:{f:25},lists:[{id:'inbox',n:'Hộp thư',c:'#4466f2'}],upd:0,...s};delete base._liveTimer;if(typeof normSoundCfg==='function')base.cfg=normSoundCfg(base.cfg);base.q12=normQ12(base.q12);return base};
 const safeStorageSet=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){console.warn('localStorage write failed:',e);return false}};
+const loadLocalAudioVols=(fbCfg)=>{
+ try{
+  const raw=localStorage.getItem(LOCAL_VOL_KEY);
+  const parsed=raw?JSON.parse(raw):null;
+  const out={};
+  for(const k of LOCAL_VOL_KEYS){
+   const n=Number(parsed?.[k]??fbCfg?.[k]);
+   if(Number.isFinite(n))out[k]=Math.max(0,Math.min(100,Math.round(n)));
+  }
+  return out;
+ }catch{return{}}
+};
+const applyLocalAudioVols=(cfg,srcVols)=>{
+ if(!cfg||typeof cfg!=='object')return cfg;
+ const v=srcVols||loadLocalAudioVols(cfg);
+ for(const k of LOCAL_VOL_KEYS){
+  if(Number.isFinite(Number(v?.[k])))cfg[k]=Math.max(0,Math.min(100,Math.round(Number(v[k]))));
+ }
+ return cfg;
+};
 let S=norm(JSON.parse(localStorage.getItem(KEY)||'{}'));
+(()=>{
+ const hasLocal=localStorage.getItem(LOCAL_VOL_KEY)!=null;
+ const vols=loadLocalAudioVols(S.cfg);
+ applyLocalAudioVols(S.cfg,vols);
+ if(!hasLocal&&Object.keys(vols).length)safeStorageSet(LOCAL_VOL_KEY,JSON.stringify(vols));
+})();
 const loadSyncMeta=()=>{try{const r=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return{uid:typeof r?.uid==='string'?r.uid:null,rev:Number.isFinite(r?.rev)?r.rev:0,dirty:!!r?.dirty}}catch{return{uid:null,rev:0,dirty:false}}};
 let syncMeta=loadSyncMeta();
 const saveSyncMeta=()=>{safeStorageSet(SYNC_KEY,JSON.stringify(syncMeta))};
@@ -132,7 +158,8 @@ const saveTimerSyncMeta=()=>{safeStorageSet(TIMER_SYNC_KEY,JSON.stringify(timerS
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tot:0,tid:null,taskTitle:'',sid:'',remoteOwner:'',st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};P.lng=false;
 const _initV=new URLSearchParams(location.search).get('view');
 let view=['plan','today','quarter','pomo','stats','habit'].includes(_initV)?_initV:(_initV==='matrix'?'today':'plan'),flt='all',tmode=_initV==='matrix'?'matrix':'list',ptab='tl',mquad=0,sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
-let rmT=0;const save=q=>{S.upd=Date.now();safeStorageSet(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
+let rmT=0;const saveLocalAudioVols=(cfg=S?.cfg)=>{const v={};for(const k of LOCAL_VOL_KEYS){const n=Number(cfg?.[k]);if(Number.isFinite(n))v[k]=Math.max(0,Math.min(100,Math.round(n)))}safeStorageSet(LOCAL_VOL_KEY,JSON.stringify(v));if(S&&typeof S==='object')safeStorageSet(KEY,JSON.stringify(S))};
+const save=q=>{S.upd=Date.now();safeStorageSet(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=(opts)=>{const o=typeof opts==='string'?{reason:opts}:(opts||{});safeStorageSet(KEY+'-p',JSON.stringify(P));if(!o.localOnly&&typeof cloudTimerSave==='function')cloudTimerSave(o.reason||'sync',o)};
 const task=id=>S.tasks.find(t=>t.id===id),fmt=m=>m>=60?Math.floor(m/60)+'g'+pad(Math.round(m%60)):Math.round(m)+'p';
 const QP=[0,3,2,1,0];

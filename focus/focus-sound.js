@@ -26,13 +26,11 @@ var AMBIENT_MODES = [
 
 var AMBIENT_BREAK_MODES = [
   { id: 'tick', name: 'Đồng hồ gỗ' },
-  { id: 'tickPendulum', name: 'Quả lắc cổ' },
   { id: 'tickQuartz', name: 'Kim giây êm' },
   { id: 'tickLoft', name: 'Gõ trúc dịu' },
-  { id: 'tickDrop', name: 'Giọt nước êm' },
   { id: 'off', name: 'Tắt khi nghỉ' }
 ];
-var BREAK_TICK_IDS = new Set(['tick', 'tickPendulum', 'tickQuartz', 'tickLoft', 'tickDrop']);
+var BREAK_TICK_IDS = new Set(['tick', 'tickQuartz', 'tickLoft']);
 
 var SOUND_CFG_DEF = {
   minrec: 5,
@@ -59,6 +57,7 @@ var SOUND_CFG_DEF = {
   ambient: 'off',
   ambientBreak: 'tick',
   ambientVol: 35,
+  ambientBreakVol: 35,
   ambientAuto: false,
   syncTimer: true,
   liveAlert: true,
@@ -86,6 +85,7 @@ function normSoundCfg(raw) {
   src.f = Math.max(1, Math.min(180, fNum));
   src.vol = clampPct(src.vol, SOUND_CFG_DEF.vol);
   src.ambientVol = clampPct(src.ambientVol, SOUND_CFG_DEF.ambientVol);
+  src.ambientBreakVol = clampPct(src.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol);
   src.muted = src.muted === true;
   const legacySnd = src.snd !== undefined ? !!src.snd : SOUND_CFG_DEF.snd;
   src.sndFocus = src.sndFocus !== undefined ? !!src.sndFocus : legacySnd;
@@ -114,6 +114,9 @@ function normSoundCfg(raw) {
 
 function canPlaySoundEvent(cfg, ev) {
   if (!cfg || cfg.muted) return false;
+  if (ev === 'tickBreak') {
+    return !!cfg.tkb && clampPct(cfg.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol) > 0;
+  }
   if (clampPct(cfg.vol, SOUND_CFG_DEF.vol) <= 0) return false;
   switch (ev) {
     case 'taskCheck':
@@ -130,8 +133,6 @@ function canPlaySoundEvent(cfg, ev) {
       return !!cfg.sfxPomoAct;
     case 'tickFocus':
       return !!cfg.tkf;
-    case 'tickBreak':
-      return !!cfg.tkb;
     case 'ringFocus':
       return cfg.sndFocus !== undefined ? !!cfg.sndFocus : !!cfg.snd;
     case 'ringBreak':
@@ -148,12 +149,13 @@ function canPlaySoundEvent(cfg, ev) {
 
 function resolveAmbientMode(cfg, pomoRun, pomoMode = 'f') {
   if (!cfg || cfg.muted) return 'off';
-  if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return 'off';
   if (pomoRun && pomoMode === 'b') {
+    if (clampPct(cfg.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol) <= 0) return 'off';
     const brk = cfg.ambientBreak || SOUND_CFG_DEF.ambientBreak;
     if (BREAK_TICK_IDS.has(brk)) return brk;
     return 'off';
   }
+  if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return 'off';
   if (cfg.ambientAuto && !pomoRun) return 'off';
   return AMBIENT_MODE_IDS.has(cfg.ambient) ? cfg.ambient : 'off';
 }
@@ -190,12 +192,8 @@ const FocusSound = (() => {
     brown: 'amb-brown.mp3',
     tickWoodA: 'tick-wood-a.mp3',
     tickWoodB: 'tick-wood-b.mp3',
-    tickPendulumA: 'tick-pendulum-a.mp3',
-    tickPendulumB: 'tick-pendulum-b.mp3',
     tickQuartzA: 'tick-quartz-a.mp3',
     tickQuartzB: 'tick-quartz-b.mp3',
-    tickDropA: 'tick-drop-a.mp3',
-    tickDropB: 'tick-drop-b.mp3',
     uiWood: 'ui-wood-tap.mp3',
     uiPop: 'ui-pop.mp3',
     ringBell: 'ring-bell.mp3',
@@ -257,9 +255,7 @@ const FocusSound = (() => {
     preloaded = true;
     const core = [
       'tickWoodA', 'tickWoodB',
-      'tickPendulumA', 'tickPendulumB',
       'tickQuartzA', 'tickQuartzB',
-      'tickDropA', 'tickDropB',
       'uiWood', 'uiPop',
       'ringBell', 'ringCrystal'
     ];
@@ -643,7 +639,7 @@ const FocusSound = (() => {
     src.stop(t0 + dur + 0.015);
   }
 
-  // Real sample-first clock & droplet tick-tock engine; preserves exact user-approved "Gõ trúc dịu" (tickLoft)
+  // Real sample-first clock tick-tock engine; preserves exact user-approved "Gõ trúc dịu" (tickLoft)
   function playClockStyleTick(o, dest, style, alt, volScale, delay = 0) {
     const v = Math.max(0.08, Math.min(2.2, volScale));
     if (style === 'tickLoft') {
@@ -655,31 +651,12 @@ const FocusSound = (() => {
       return;
     }
 
-    if (style === 'tickPendulum') {
-      const key = alt ? 'tickPendulumB' : 'tickPendulumA';
-      if (playSample(o, dest, key, { delay, peak: 0.58 * v })) return;
-      void loadSample(key);
-      // Clean warm walnut pendulum fallback (zero pitch-bend whine)
-      microNoiseBurst(o, dest, alt ? 580 : 700, 2.0, delay, 0.012, 0.12 * v);
-      modalPulse(o, dest, alt ? 196 : 233, { delay, dur: 0.058, attack: 0.0028, peak: 0.3 * v, filterFreq: 860 });
-      return;
-    }
-
     if (style === 'tickQuartz') {
       const key = alt ? 'tickQuartzB' : 'tickQuartzA';
       if (playSample(o, dest, key, { delay, peak: 0.44 * v })) return;
       void loadSample(key);
       microNoiseBurst(o, dest, alt ? 1150 : 1420, 2.6, delay, 0.009, 0.15 * v);
       modalPulse(o, dest, alt ? 420 : 510, { delay, dur: 0.022, attack: 0.0018, peak: 0.14 * v, filterFreq: 1450 });
-      return;
-    }
-
-    if (style === 'tickDrop') {
-      const key = alt ? 'tickDropB' : 'tickDropA';
-      if (playSample(o, dest, key, { delay, peak: 0.72 * v })) return;
-      void loadSample(key);
-      const f = alt ? 587.33 : 698.46;
-      modalPulse(o, dest, f, { delay, dur: 0.048, attack: 0.003, peak: 0.24 * v, filterFreq: 1650 });
       return;
     }
 
@@ -1095,7 +1072,10 @@ const FocusSound = (() => {
     const o = ensureCtx();
     if (!o || !masterBus) return false;
     const pack = SOUND_PACK_IDS.has(opts.pack) ? opts.pack : cfg.soundPack;
-    const v = clampPct(opts.vol ?? cfg.vol, SOUND_CFG_DEF.vol) / 100;
+    const isBreakTickEv = ev === 'tickBreak';
+    const rawVol = isBreakTickEv ? (opts.vol ?? cfg.ambientBreakVol) : (opts.vol ?? cfg.vol);
+    const defVol = isBreakTickEv ? SOUND_CFG_DEF.ambientBreakVol : SOUND_CFG_DEF.vol;
+    const v = clampPct(rawVol, defVol) / 100;
     if (v <= 0) return false;
     try {
       playEventRecipe(o, sfxBus || masterBus, ev, pack, v);
@@ -1226,9 +1206,7 @@ const FocusSound = (() => {
 
       // Warm up decoded buffers for selected tick style immediately
       if (mode === 'tick') { void loadSample('tickWoodA'); void loadSample('tickWoodB'); }
-      else if (mode === 'tickPendulum') { void loadSample('tickPendulumA'); void loadSample('tickPendulumB'); }
       else if (mode === 'tickQuartz') { void loadSample('tickQuartzA'); void loadSample('tickQuartzB'); }
-      else if (mode === 'tickDrop') { void loadSample('tickDropA'); void loadSample('tickDropB'); }
 
       ambTickAlt = 0;
       playClockStyleTick(o, tickBus, mode, ambTickAlt, 1.0, 0.08);
@@ -1279,15 +1257,16 @@ const FocusSound = (() => {
       if (ambState) stopAmbient(false);
       return false;
     }
+    const isTick = BREAK_TICK_IDS.has(nextMode);
+    const activeVol = isTick ? cfg.ambientBreakVol : cfg.ambientVol;
     if (ambState && ambState.mode === nextMode) {
       if (ctx && ambState.master) {
-        const isTick = BREAK_TICK_IDS.has(nextMode);
-        const target = (clampPct(cfg.ambientVol, 35) / 100) * (isTick ? 0.72 : 0.58);
+        const target = (clampPct(activeVol, 35) / 100) * (isTick ? 0.72 : 0.58);
         ambState.master.gain.setTargetAtTime(Math.max(0.001, target), ctx.currentTime, 0.08);
       }
       return true;
     }
-    return startAmbient(nextMode, cfg.ambientVol);
+    return startAmbient(nextMode, activeVol);
   }
 
   function toggleMute() {
@@ -1308,7 +1287,8 @@ const FocusSound = (() => {
     const style = BREAK_TICK_IDS.has(styleId)
       ? styleId
       : (BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick');
-    const v = Math.max(0.55, (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) / 100) * 1.35);
+    const pct = clampPct(cfg.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol);
+    const v = Math.max(0.32, (pct / 100) * 1.35);
     playClockStyleTick(o, sfxBus || masterBus, style, 0, v, 0);
     playClockStyleTick(o, sfxBus || masterBus, style, 1, v, 0.5);
     return true;

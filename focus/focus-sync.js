@@ -4,7 +4,9 @@
 let fb=null,user=null,saveT=0,syncReady=false,resolvingConflict=false,pushChain=Promise.resolve();
 const CID=Date.now()+'-'+Math.random().toString(36).slice(2);
 const status=(m,k='cloud')=>{const el=$('#sync');if(el)el.innerHTML=ic(k)+`<span>${esc(m)}</span>`};
-const hasCustomCfg=cfg=>{if(!cfg||typeof cfg!=='object')return false;const def=typeof SOUND_CFG_DEF!=='undefined'?{f:25,...SOUND_CFG_DEF}:{f:25};return Object.entries(cfg).some(([k,v])=>!(k in def)?v!==undefined:JSON.stringify(v)!==JSON.stringify(def[k]))};
+const CLOUD_IGNORED_CFG_KEYS=typeof LOCAL_VOL_KEYS!=='undefined'?LOCAL_VOL_KEYS:['vol','ambientVol','ambientBreakVol'];
+const stripLocalAudioCfg=cfg=>{if(!cfg||typeof cfg!=='object')return{};const out={...cfg};for(const k of CLOUD_IGNORED_CFG_KEYS)delete out[k];return out};
+const hasCustomCfg=cfg=>{if(!cfg||typeof cfg!=='object')return false;const def=typeof SOUND_CFG_DEF!=='undefined'?{f:25,...SOUND_CFG_DEF}:{f:25};return Object.entries(cfg).some(([k,v])=>CLOUD_IGNORED_CFG_KEYS.includes(k)?false:(!(k in def)?v!==undefined:JSON.stringify(v)!==JSON.stringify(def[k])))};
 const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||hasCustomCfg(s.cfg)));
 
 /* ---------- Chia tách dữ liệu thành nhiều document nhỏ (tránh giới hạn 1 MB/document của Firestore) ---------- */
@@ -120,7 +122,7 @@ function partitionFocusState(s,curYear){
   tasks:coreTasks,
   blocks:coreBlocks,
   log:[],
-  cfg:clean.cfg,
+  cfg:stripLocalAudioCfg(clean.cfg),
   lists:clean.lists,
   q12:{cur:curCid,cycles:activeCycles},
   upd:clean.upd||0,
@@ -589,7 +591,11 @@ function reportFirestoreError(error,operationType,path){
  return errInfo;
 }
 function applyRemoteData(d,remoteRev,msg='Đã đồng bộ'){
- S=norm(d);
+ const localVols=typeof loadLocalAudioVols==='function'?loadLocalAudioVols(S?.cfg):{};
+ const next=norm(d);
+ if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(next.cfg,localVols);
+ else for(const k of CLOUD_IGNORED_CFG_KEYS){if(Number.isFinite(Number(S?.cfg?.[k])))next.cfg[k]=S.cfg[k]}
+ S=next;
  lastRemoteDataSig=syncComparable(S);
  if(typeof safeStorageSet==='function')safeStorageSet(KEY,JSON.stringify(S));
  else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}
@@ -755,6 +761,7 @@ async function push(_retry=0){
     const msg=String(err?.code||err?.message||'');
     if(/permission-denied/i.test(msg)){
      const legacyBase=norm(S);
+     legacyBase.cfg=stripLocalAudioCfg(legacyBase.cfg);
      const legacyJson=JSON.stringify(legacyBase);
      if(legacyJson.length<=880000){
       console.warn('Shards subcollection denied, falling back to single-doc sync.');
@@ -961,7 +968,8 @@ function applyRemote(d,remoteRev=syncMeta.rev){
  applyRemoteData(d,remoteRev);
 }
 addEventListener('storage',e=>{
- if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}
+ if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(d.cfg);syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}
+ if(typeof LOCAL_VOL_KEY!=='undefined'&&e.key===LOCAL_VOL_KEY&&e.newValue){try{if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(S.cfg);if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.()}catch(_){}}
  if(e.key===KEY+'-p'&&e.newValue&&typeof P!=='undefined'){
   try{
    const np=JSON.parse(e.newValue);
