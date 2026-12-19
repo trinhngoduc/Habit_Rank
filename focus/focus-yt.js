@@ -163,11 +163,50 @@
     }
   }
 
+  function buildPlayerConfig(rawCfg, originStr = '') {
+    const cfg = normYoutubeCfg(rawCfg);
+    const playerVars = {
+      rel: 0,
+      playsinline: 1,
+      enablejsapi: 1,
+      fs: 1
+    };
+    if (originStr && /^https?:\/\//.test(originStr)) {
+      playerVars.origin = originStr;
+    }
+    const opts = {
+      host: 'https://www.youtube-nocookie.com',
+      width: '100%',
+      height: '100%',
+      playerVars
+    };
+    if (cfg.ytListId) {
+      playerVars.listType = 'playlist';
+      playerVars.list = cfg.ytListId;
+    } else if (cfg.ytVideoId) {
+      opts.videoId = cfg.ytVideoId;
+    }
+    return opts;
+  }
+
+  function buildFallbackEmbedUrl(rawCfg) {
+    const cfg = normYoutubeCfg(rawCfg);
+    if (cfg.ytListId) {
+      return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(cfg.ytListId)}&playsinline=1&rel=0`;
+    }
+    if (cfg.ytVideoId) {
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(cfg.ytVideoId)}?playsinline=1&rel=0`;
+    }
+    return '';
+  }
+
   // Runtime player state
   let apiLoading = null;
   let player = null;
   let playerReady = false;
   let loadedSig = '';
+  let mountToken = 0;
+  let fallbackActive = false;
   let dockOpen = false;
   let dockMin = false;
   let ytPlaying = false;
@@ -446,6 +485,7 @@
     player = null;
     playerReady = false;
     loadedSig = '';
+    fallbackActive = false;
     ytPlaying = false;
     ytBuffering = false;
     ytTitle = '';
@@ -453,13 +493,48 @@
     ytCount = 0;
     ytError = '';
     const slot = typeof document !== 'undefined' ? document.getElementById('yt-frame-slot') : null;
-    if (slot) slot.innerHTML = '';
+    if (slot) {
+      if (slot.tagName === 'IFRAME') {
+        const div = document.createElement('div');
+        div.id = 'yt-frame-slot';
+        slot.replaceWith(div);
+      } else {
+        slot.innerHTML = '';
+      }
+    }
+  }
+
+  function mountFallbackIframe(dock, cfg, sig) {
+    const url = buildFallbackEmbedUrl(cfg);
+    if (!url || !dock) return false;
+    const stage = dock.querySelector('.yt-stage');
+    if (!stage) return false;
+    destroyPlayer();
+    const oldSlot = document.getElementById('yt-frame-slot');
+    const iframe = document.createElement('iframe');
+    iframe.id = 'yt-frame-slot';
+    iframe.src = url;
+    iframe.width = '100%';
+    iframe.height = '100%';
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    iframe.title = cfg.ytListId ? 'Playlist YouTube' : 'Video YouTube';
+    if (oldSlot) oldSlot.replaceWith(iframe);
+    else stage.prepend(iframe);
+    loadedSig = sig;
+    fallbackActive = true;
+    ytError = '';
+    syncUi();
+    return true;
   }
 
   async function mountOrLoad(autoPlayAfterLoad = false) {
     const cfg = currentCfg();
     const sig = currentSig(cfg);
     if (!sig) {
+      mountToken++;
       destroyPlayer();
       syncUi();
       return false;
@@ -476,12 +551,13 @@
       }
       return true;
     }
+    if (fallbackActive && loadedSig === sig) return true;
 
+    const myToken = ++mountToken;
     const ok = await ensureApi();
+    if (myToken !== mountToken) return false;
     if (!ok || !window.YT || typeof window.YT.Player !== 'function') {
-      ytError = 'Không tải được trình phát YouTube. Hãy kiểm tra kết nối mạng.';
-      syncUi();
-      return false;
+      return mountFallbackIframe(dock, cfg, sig);
     }
 
     ytError = '';
@@ -502,11 +578,16 @@
         applyPlayerVolume();
         syncUi();
         return true;
-      } catch (_) {
+      } catch (err) {
+        console.warn('[FocusYT] switch source failed, remounting:', err);
         destroyPlayer();
       }
     }
 
+    // Ensure clean <div> slot before mounting a fresh YT.Player instance
+    if (player || fallbackActive || document.getElementById('yt-frame-slot')?.tagName === 'IFRAME') {
+      destroyPlayer();
+    }
     const stage = dock.querySelector('.yt-stage');
     if (stage && !document.getElementById('yt-frame-slot')) {
       const div = document.createElement('div');
@@ -514,63 +595,54 @@
       stage.prepend(div);
     }
 
-    loadedSig = sig;
-    const pVars = {
-      rel: 0,
-      modestbranding: 1,
-      playsinline: 1,
-      enablejsapi: 1,
-      fs: 1,
-      origin: typeof location !== 'undefined' && /^https?:/.test(location.origin) ? location.origin : undefined
-    };
-    if (cfg.ytListId) {
-      pVars.listType = 'playlist';
-      pVars.list = cfg.ytListId;
-    }
-
-    try {
-      player = new window.YT.Player('yt-frame-slot', {
-        host: 'https://www.youtube-nocookie.com',
-        width: '100%',
-        height: '100%',
-        videoId: cfg.ytListId ? undefined : cfg.ytVideoId,
-        playerVars: pVars,
-        events: {
-          onReady: () => {
-            playerReady = true;
-            ytError = '';
-            try { player.setLoop(ytLoop); } catch (_) {}
-            try { player.setShuffle(ytShuffle); } catch (_) {}
-            applyPlayerVolume();
-            refreshMeta();
-            const wantNow = shouldYoutubePlay(
-              currentCfg(),
-              typeof P !== 'undefined' && !!P?.run,
-              typeof P !== 'undefined' && P?.mode ? P.mode : 'f'
-            );
-            if (autoPlayAfterLoad || wantNow || manualOverridePlay) {
-              try { player.playVideo(); } catch (_) {}
-            }
-            syncUi();
-          },
-          onStateChange: ev => {
-            const st = ev?.data;
-            // 1 = PLAYING, 2 = PAUSED, 3 = BUFFERING, 0 = ENDED
-            ytPlaying = st === 1;
-            ytBuffering = st === 3;
-            if (st === 1) ytError = '';
-            refreshMeta();
-            syncUi();
-          },
-          onError: ev => {
-            ytPlaying = false;
-            ytBuffering = false;
-            ytError = mapYoutubeError(ev?.data);
-            syncUi();
-          }
+    const originStr = typeof location !== 'undefined' ? location.origin : '';
+    const pConfig = buildPlayerConfig(cfg, originStr);
+    pConfig.events = {
+      onReady: () => {
+        if (myToken !== mountToken) return;
+        playerReady = true;
+        fallbackActive = false;
+        ytError = '';
+        try { player.setLoop(ytLoop); } catch (_) {}
+        try { player.setShuffle(ytShuffle); } catch (_) {}
+        applyPlayerVolume();
+        refreshMeta();
+        const wantNow = shouldYoutubePlay(
+          currentCfg(),
+          typeof P !== 'undefined' && !!P?.run,
+          typeof P !== 'undefined' && P?.mode ? P.mode : 'f'
+        );
+        if (autoPlayAfterLoad || wantNow || manualOverridePlay) {
+          try { player.playVideo(); } catch (_) {}
         }
-      });
-    } catch (_) {
+        syncUi();
+      },
+      onStateChange: ev => {
+        if (myToken !== mountToken) return;
+        const st = ev?.data;
+        // 1 = PLAYING, 2 = PAUSED, 3 = BUFFERING, 0 = ENDED
+        ytPlaying = st === 1;
+        ytBuffering = st === 3;
+        if (st === 1) ytError = '';
+        refreshMeta();
+        syncUi();
+      },
+      onError: ev => {
+        if (myToken !== mountToken) return;
+        ytPlaying = false;
+        ytBuffering = false;
+        ytError = mapYoutubeError(ev?.data);
+        syncUi();
+      }
+    };
+
+    loadedSig = sig;
+    try {
+      player = new window.YT.Player('yt-frame-slot', pConfig);
+    } catch (err) {
+      console.warn('[FocusYT] YT.Player init failed, falling back to direct embed:', err);
+      if (mountFallbackIframe(dock, cfg, sig)) return true;
+      destroyPlayer();
       ytError = 'Không khởi tạo được trình phát YouTube.';
       syncUi();
       return false;
@@ -647,8 +719,8 @@
       typeof P !== 'undefined' && !!P?.run,
       typeof P !== 'undefined' && P?.mode ? P.mode : 'f'
     );
-    void mountOrLoad(autoNow || !!opts.playNow);
     if (opts.playNow && !autoNow) manualOverridePlay = true;
+    void mountOrLoad(autoNow || !!opts.playNow);
     syncUi();
     return { ok: true, parsed };
   }
@@ -794,6 +866,8 @@
     hasYoutubeSource,
     shouldYoutubePlay,
     mapYoutubeError,
+    buildPlayerConfig,
+    buildFallbackEmbedUrl,
     summaryText,
     syncWithTimer,
     setSource,

@@ -1929,8 +1929,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v37"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v80'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v38"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v81'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2581,7 +2581,7 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
     setTimeout, clearTimeout
   };
   vm.runInNewContext(ytCode, ctx);
-  const { parseYoutubeInput, normYoutubeCfg, hasYoutubeSource, shouldYoutubePlay, mapYoutubeError } = ctx.window.FocusYT;
+  const { parseYoutubeInput, normYoutubeCfg, hasYoutubeSource, shouldYoutubePlay, mapYoutubeError, buildPlayerConfig, buildFallbackEmbedUrl } = ctx.window.FocusYT;
 
   // Playlist & video parsing
   assert.equal(parseYoutubeInput('').kind, 'empty');
@@ -2632,6 +2632,33 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
   assert.ok(mapYoutubeError(100).includes('Không công khai'));
   assert.ok(mapYoutubeError(101).includes('Không công khai'));
   assert.ok(mapYoutubeError(150).includes('Không công khai'));
+
+  // YT.Player config regression: never pass videoId: undefined on playlists or origin: undefined
+  const plCfg = buildPlayerConfig({ ytListId: 'PL1234567890abcdef', ytVideoId: 'dQw4w9WgXcQ' }, 'https://example.com');
+  assert.equal(Object.prototype.hasOwnProperty.call(plCfg, 'videoId'), false);
+  assert.equal(plCfg.playerVars.listType, 'playlist');
+  assert.equal(plCfg.playerVars.list, 'PL1234567890abcdef');
+  assert.equal(plCfg.playerVars.origin, 'https://example.com');
+  assert.equal(Object.values(plCfg).includes(undefined), false);
+  assert.equal(Object.values(plCfg.playerVars).includes(undefined), false);
+
+  const plNoOrigin = buildPlayerConfig({ ytListId: 'PL1234567890abcdef' }, 'null');
+  assert.equal(Object.prototype.hasOwnProperty.call(plNoOrigin.playerVars, 'origin'), false);
+
+  const vidCfg = buildPlayerConfig({ ytVideoId: 'dQw4w9WgXcQ' }, 'https://example.com');
+  assert.equal(vidCfg.videoId, 'dQw4w9WgXcQ');
+  assert.equal(Object.prototype.hasOwnProperty.call(vidCfg.playerVars, 'list'), false);
+
+  // Allowlisted direct iframe fallback URLs
+  assert.equal(
+    buildFallbackEmbedUrl({ ytListId: 'PL1234567890abcdef' }),
+    'https://www.youtube-nocookie.com/embed/videoseries?list=PL1234567890abcdef&playsinline=1&rel=0'
+  );
+  assert.equal(
+    buildFallbackEmbedUrl({ ytVideoId: 'dQw4w9WgXcQ' }),
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0'
+  );
+  assert.equal(buildFallbackEmbedUrl({ ytListId: 'bad!' }), '');
 
   // Wiring checks: integrated inside Tiếng nền tập trung + ? guide bubble
   assert.ok(html.includes('src="focus/focus-yt.js"'));
