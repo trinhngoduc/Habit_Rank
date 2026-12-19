@@ -1929,8 +1929,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v40"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v83'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v41"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v84'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2581,7 +2581,7 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
     setTimeout, clearTimeout
   };
   vm.runInNewContext(ytCode, ctx);
-  const { parseYoutubeInput, normYoutubeCfg, hasYoutubeSource, shouldYoutubePlay, mapYoutubeError, buildPlayerConfig, buildFallbackEmbedUrl } = ctx.window.FocusYT;
+  const { parseYoutubeInput, normYoutubeCfg, hasYoutubeSource, shouldYoutubePlay, mapYoutubeError, buildPlayerConfig, buildFallbackEmbedUrl, extractVideoIdsFromRssJson } = ctx.window.FocusYT;
 
   // Playlist & video parsing
   assert.equal(parseYoutubeInput('').kind, 'empty');
@@ -2656,6 +2656,20 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
   assert.equal(resCfg.playerVars.playlist, 'NNU6easVvRI,T19Wrw1Tn34');
   assert.equal(Object.prototype.hasOwnProperty.call(resCfg.playerVars, 'list'), false);
   assert.ok(read('server.js').includes("app.get('/api/yt-playlist'"));
+
+  // Client-side RSS JSON parser fallback for static hosts (GitHub Pages / Desktop app)
+  const rssParsed = extractVideoIdsFromRssJson({
+    status: 'ok',
+    feed: { title: 'Study' },
+    items: [
+      { guid: 'yt:video:NNU6easVvRI', link: 'https://www.youtube.com/watch?v=NNU6easVvRI' },
+      { guid: 'yt:video:NNU6easVvRI', link: 'https://www.youtube.com/watch?v=NNU6easVvRI' },
+      { guid: 'invalid', link: 'https://www.youtube.com/watch?v=T19Wrw1Tn34' },
+      { guid: 'yt:video:bad', link: 'javascript:alert(1)' }
+    ]
+  });
+  assert.equal(rssParsed.title, 'Study');
+  assert.deepEqual([...rssParsed.ids], ['NNU6easVvRI', 'T19Wrw1Tn34']);
 
   // Allowlisted direct iframe fallback URLs
   assert.equal(

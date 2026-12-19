@@ -207,6 +207,30 @@
     return '';
   }
 
+  function extractVideoIdsFromRssJson(json) {
+    if (!json || typeof json !== 'object' || json.status !== 'ok') return { title: '', ids: [] };
+    const title = typeof json.feed?.title === 'string' ? json.feed.title.trim() : '';
+    const seen = new Set();
+    const ids = [];
+    const items = Array.isArray(json.items) ? json.items : [];
+    for (const it of items) {
+      let id = '';
+      if (typeof it?.guid === 'string' && it.guid.startsWith('yt:video:')) {
+        id = it.guid.slice('yt:video:'.length).trim();
+      }
+      if (!VIDEO_ID_RE.test(id) && typeof it?.link === 'string') {
+        const parsed = parseYoutubeInput(it.link);
+        if (parsed.videoId) id = parsed.videoId;
+      }
+      if (VIDEO_ID_RE.test(id) && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+        if (ids.length >= 100) break;
+      }
+    }
+    return { title, ids };
+  }
+
   // Runtime player state
   let apiLoading = null;
   let player = null;
@@ -371,7 +395,7 @@
     const cfg = currentCfg();
     if (!hasYoutubeSource(cfg)) return { on: false, playing: false, txt: 'Chưa thêm link' };
     if (cfg.muted) return { on: false, playing: false, txt: 'Tắt tiếng' };
-    if (ytError) return { on: false, playing: false, txt: 'Cần mở quyền' };
+    if (ytError) return { on: false, playing: false, txt: 'Bị chặn nhúng' };
     if (ytPlaying) {
       const pos = ytCount > 0 ? ` ${ytIndex + 1}/${ytCount}` : '';
       return { on: true, playing: true, txt: `Đang phát${pos}` };
@@ -554,6 +578,66 @@
     return true;
   }
 
+  async function fetchPlaylistViaApi(listId) {
+    try {
+      const r = await fetch(`/api/yt-playlist?list=${encodeURIComponent(listId)}`);
+      if (!r.ok) return null;
+      const ct = r.headers?.get?.('content-type') || '';
+      if (ct && !ct.includes('json')) return null;
+      const data = await r.json();
+      const validIds = Array.isArray(data?.videoIds)
+        ? data.videoIds.filter(id => typeof id === 'string' && VIDEO_ID_RE.test(id))
+        : [];
+      if (!validIds.length) return null;
+      return {
+        title: typeof data.title === 'string' ? data.title.trim() : '',
+        videoIds: validIds,
+        skippedCount: Number(data.skippedCount) || 0
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function isVideoEmbeddableClient(videoId) {
+    if (!VIDEO_ID_RE.test(videoId)) return false;
+    try {
+      const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
+      const opts = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(4500) }
+        : undefined;
+      const r = await fetch(url, opts);
+      return r.ok;
+    } catch {
+      return true;
+    }
+  }
+
+  async function fetchPlaylistViaClientRss(listId) {
+    try {
+      const rssUrl = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(listId)}`;
+      const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+      const opts = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(7000) }
+        : undefined;
+      const r = await fetch(apiUrl, opts);
+      if (!r.ok) return null;
+      const json = await r.json();
+      const { title, ids } = extractVideoIdsFromRssJson(json);
+      if (!ids.length) return null;
+      const checks = await Promise.all(ids.map(id => isVideoEmbeddableClient(id)));
+      const playable = ids.filter((_, idx) => checks[idx]);
+      if (!playable.length) return null;
+      return {
+        title,
+        videoIds: playable,
+        skippedCount: ids.length - playable.length
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async function tryResolveAndMountPlaylist(cfg, sig, autoPlayAfterLoad) {
     if (!cfg.ytListId || typeof fetch !== 'function') return false;
     if (resolveAttemptedSig === sig) return false;
@@ -562,27 +646,19 @@
     ytError = '';
     syncUi();
     try {
-      const r = await fetch(`/api/yt-playlist?list=${encodeURIComponent(cfg.ytListId)}`);
-      if (!r.ok) {
-        resolvingActive = false;
-        return false;
-      }
-      const data = await r.json();
-      if (currentSig(currentCfg()) !== sig) {
-        resolvingActive = false;
-        return false;
-      }
-      const validIds = Array.isArray(data?.videoIds)
-        ? data.videoIds.filter(id => typeof id === 'string' && VIDEO_ID_RE.test(id))
-        : [];
-      if (!validIds.length) {
+      // 1) Same-origin Express route when available (handles up to 100 videos)
+      // 2) Pure client-side RSS + YouTube oEmbed fallback for static hosts (GitHub Pages / Desktop app)
+      const resolvedData =
+        (await fetchPlaylistViaApi(cfg.ytListId)) ||
+        (await fetchPlaylistViaClientRss(cfg.ytListId));
+      if (!resolvedData || currentSig(currentCfg()) !== sig) {
         resolvingActive = false;
         return false;
       }
       resolvedSig = sig;
-      resolvedIds = validIds;
-      resolvedTitle = typeof data.title === 'string' ? data.title.trim() : '';
-      resolvedSkipped = Number(data.skippedCount) || 0;
+      resolvedIds = resolvedData.videoIds;
+      resolvedTitle = resolvedData.title;
+      resolvedSkipped = resolvedData.skippedCount;
       autoSkipCount = 0;
       resolvingActive = false;
       destroyPlayer();
@@ -996,6 +1072,7 @@
     mapYoutubeError,
     buildPlayerConfig,
     buildFallbackEmbedUrl,
+    extractVideoIdsFromRssJson,
     summaryText,
     syncWithTimer,
     setSource,
