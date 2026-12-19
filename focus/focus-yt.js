@@ -175,7 +175,7 @@
       playerVars.origin = originStr;
     }
     const opts = {
-      host: 'https://www.youtube-nocookie.com',
+      host: 'https://www.youtube.com',
       width: '100%',
       height: '100%',
       playerVars
@@ -192,10 +192,10 @@
   function buildFallbackEmbedUrl(rawCfg) {
     const cfg = normYoutubeCfg(rawCfg);
     if (cfg.ytListId) {
-      return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(cfg.ytListId)}&playsinline=1&rel=0`;
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(cfg.ytListId)}&playsinline=1&rel=0`;
     }
     if (cfg.ytVideoId) {
-      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(cfg.ytVideoId)}?playsinline=1&rel=0`;
+      return `https://www.youtube.com/embed/${encodeURIComponent(cfg.ytVideoId)}?playsinline=1&rel=0`;
     }
     return '';
   }
@@ -386,6 +386,7 @@
       const subEl = el.querySelector('.yt-sub');
       if (subEl) {
         if (ytError) subEl.textContent = 'Lỗi nhúng · xem bên dưới';
+        else if (fallbackActive) subEl.textContent = 'Nhúng trực tiếp · điều khiển trong video';
         else if (ytPlaying) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Đang phát`;
         else if (ytBuffering) subEl.textContent = 'Đang tải…';
         else if (cfg.ytAutoFocus) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Tự bật khi tập trung`;
@@ -403,30 +404,36 @@
       }
 
       const ppBtn = el.querySelector('[data-yt="toggle"]');
-      if (ppBtn) ppBtn.innerHTML = icFn(ytPlaying ? 'pause' : 'play') || (ytPlaying ? '❚❚' : '▶');
+      if (ppBtn) {
+        ppBtn.innerHTML = icFn(ytPlaying ? 'pause' : 'play') || (ytPlaying ? '❚❚' : '▶');
+        ppBtn.disabled = fallbackActive;
+      }
 
       const shBtn = el.querySelector('[data-yt="shuffle"]');
       if (shBtn) {
-        shBtn.classList.toggle('on', ytShuffle);
-        shBtn.setAttribute('aria-pressed', String(ytShuffle));
+        shBtn.classList.toggle('on', !fallbackActive && ytShuffle);
+        shBtn.setAttribute('aria-pressed', String(!fallbackActive && ytShuffle));
       }
       const lpBtn = el.querySelector('[data-yt="loop"]');
       if (lpBtn) {
-        lpBtn.classList.toggle('on', ytLoop);
-        lpBtn.setAttribute('aria-pressed', String(ytLoop));
+        lpBtn.classList.toggle('on', !fallbackActive && ytLoop);
+        lpBtn.setAttribute('aria-pressed', String(!fallbackActive && ytLoop));
       }
 
       const isPl = !!cfg.ytListId;
       ['prev', 'next', 'shuffle', 'loop'].forEach(k => {
         const b = el.querySelector(`[data-yt="${k}"]`);
-        if (b) b.disabled = !isPl;
+        if (b) b.disabled = fallbackActive || !isPl;
       });
 
       const errEl = el.querySelector('.yt-err');
       if (errEl) {
         errEl.hidden = !ytError;
         if (ytError) {
-          errEl.innerHTML = `${icFn('alert')}<span>${escFn(ytError)}</span>`;
+          const nextAct = cfg.ytListId && ytCount > 1
+            ? `<button type="button" class="yt-err-b" data-yt="next">Bài tiếp</button>`
+            : '';
+          errEl.innerHTML = `${icFn('alert')}<span>${escFn(ytError)}</span><div class="yt-err-acts">${nextAct}<a class="yt-err-b" href="${escFn(externalUrl(cfg))}" target="_blank" rel="noopener noreferrer">Mở YouTube</a><button type="button" class="yt-err-b" data-yt="edit">Đổi link</button></div>`;
         }
       }
 
@@ -436,8 +443,9 @@
       if (volInp) {
         volInp.value = String(cfg.ytVol);
         volInp.style.setProperty('--p', `${cfg.ytVol}%`);
+        volInp.disabled = fallbackActive;
       }
-      if (volLbl) volLbl.textContent = cfg.muted ? 'Tắt tiếng' : `${vol}%`;
+      if (volLbl) volLbl.textContent = fallbackActive ? 'Trong video' : (cfg.muted ? 'Tắt tiếng' : `${vol}%`);
     }
 
     // Update integrated YouTube row inside Tiếng nền tập trung (popover, settings grid, guide bubble & Pomodoro Studio summary)
@@ -607,6 +615,13 @@
         try { player.setShuffle(ytShuffle); } catch (_) {}
         applyPlayerVolume();
         refreshMeta();
+        let vdata = null;
+        try { vdata = typeof player.getVideoData === 'function' ? player.getVideoData() : null; } catch (_) {}
+        if (vdata && vdata.isPlayable === false && (vdata.errorCode === 'auth' || (!vdata.title && ytCount === 0))) {
+          ytError = mapYoutubeError(150);
+          syncUi();
+          return;
+        }
         const wantNow = shouldYoutubePlay(
           currentCfg(),
           typeof P !== 'undefined' && !!P?.run,

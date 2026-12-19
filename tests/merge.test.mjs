@@ -1929,8 +1929,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v38"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v81'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v39"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v82'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2639,6 +2639,7 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
   assert.equal(plCfg.playerVars.listType, 'playlist');
   assert.equal(plCfg.playerVars.list, 'PL1234567890abcdef');
   assert.equal(plCfg.playerVars.origin, 'https://example.com');
+  assert.equal(plCfg.host, 'https://www.youtube.com');
   assert.equal(Object.values(plCfg).includes(undefined), false);
   assert.equal(Object.values(plCfg.playerVars).includes(undefined), false);
 
@@ -2652,11 +2653,11 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
   // Allowlisted direct iframe fallback URLs
   assert.equal(
     buildFallbackEmbedUrl({ ytListId: 'PL1234567890abcdef' }),
-    'https://www.youtube-nocookie.com/embed/videoseries?list=PL1234567890abcdef&playsinline=1&rel=0'
+    'https://www.youtube.com/embed/videoseries?list=PL1234567890abcdef&playsinline=1&rel=0'
   );
   assert.equal(
     buildFallbackEmbedUrl({ ytVideoId: 'dQw4w9WgXcQ' }),
-    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0'
+    'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0'
   );
   assert.equal(buildFallbackEmbedUrl({ ytListId: 'bad!' }), '');
 
