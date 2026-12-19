@@ -1114,7 +1114,7 @@ const FocusSound = (() => {
     return playRingtone(mode, { force: true, ignoreMute: true, ringtone: ringId });
   }
 
-  // Soft warm Brownian noise fallback (only used cleanly while amb-brown/rain/wind buffer is loading or offline-first)
+  // Soft warm Brownian noise fallback (used briefly while amb-brown/rain/wind buffer loads or offline-first)
   function createWarmBrownFallback(o, secs = 10) {
     const len = Math.max(1024, Math.floor((o.sampleRate || 44100) * secs));
     const buf = o.createBuffer(1, len, o.sampleRate || 44100);
@@ -1122,8 +1122,8 @@ const FocusSound = (() => {
     let last = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
-      last = (last + 0.018 * w) * 0.996;
-      data[i] = last * 2.4;
+      last = (last + 0.045 * w) * 0.992;
+      data[i] = last * 1.65;
     }
     const fade = Math.min(Math.floor((o.sampleRate || 44100) * 0.4), Math.floor(len / 6));
     for (let i = 0; i < fade; i++) {
@@ -1131,6 +1131,12 @@ const FocusSound = (() => {
       data[i] = data[i] * Math.sin(0.5 * Math.pi * t) + data[len - fade + i] * Math.cos(0.5 * Math.pi * t);
     }
     return buf;
+  }
+
+  function ambGainMult(mode) {
+    if (BREAK_TICK_IDS.has(mode)) return 0.72;
+    if (mode === 'brown') return 0.85;
+    return 0.58;
   }
 
   function stopAmbient(immediate = false) {
@@ -1187,7 +1193,7 @@ const FocusSound = (() => {
     const id = ++ambSeq;
     const master = o.createGain();
     const isTick = BREAK_TICK_IDS.has(mode);
-    const targetGain = (clampPct(ambVol, 35) / 100) * (isTick ? 0.72 : 0.58);
+    const targetGain = (clampPct(ambVol, 35) / 100) * ambGainMult(mode);
     master.gain.setValueAtTime(0.0001, o.currentTime);
     master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + (isTick ? 0.14 : 0.45));
     master.connect(masterBus);
@@ -1231,10 +1237,10 @@ const FocusSound = (() => {
         bed.loop = true;
         const lp = o.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = mode === 'brown' ? 280 : 380;
+        lp.frequency.value = mode === 'brown' ? 1450 : 380;
         lp.Q.value = 0.707;
         const bedGain = o.createGain();
-        bedGain.gain.value = mode === 'brown' ? 0.55 : 0.16;
+        bedGain.gain.value = mode === 'brown' ? 0.65 : 0.16;
         bed.connect(lp);
         lp.connect(bedGain);
         bedGain.connect(master);
@@ -1261,7 +1267,7 @@ const FocusSound = (() => {
     const activeVol = isTick ? cfg.ambientBreakVol : cfg.ambientVol;
     if (ambState && ambState.mode === nextMode) {
       if (ctx && ambState.master) {
-        const target = (clampPct(activeVol, 35) / 100) * (isTick ? 0.72 : 0.58);
+        const target = (clampPct(activeVol, 35) / 100) * ambGainMult(nextMode);
         ambState.master.gain.setTargetAtTime(Math.max(0.001, target), ctx.currentTime, 0.08);
       }
       return true;

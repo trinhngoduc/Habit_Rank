@@ -1551,6 +1551,8 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   }
   assert.ok(!sound.includes('rainDropTimer'), 'Rain ambient must use real rain sample without synthetic droplet oscillator blips');
   assert.ok(!sound.includes('airGain'), 'Break clock ticks must not inject pink-noise room hiss');
+  assert.ok(sound.includes("mode === 'brown' ? 1450"), 'Brown noise fallback must not choke mids below 280 Hz');
+  assert.ok(sound.includes("if (mode === 'brown') return 0.85;"), 'Brown noise uses calibrated presence gain');
   assert.ok(sound.includes("style === 'tickLoft'") && sound.includes('659.25'), 'tickLoft bamboo tick must stay preserved');
   assert.equal(FocusSound.previewPack('arcade'), true);
   assert.equal(FocusSound.previewPack('crisp'), true);
@@ -1916,8 +1918,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v28"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
-  assert.ok(fsw.includes("'focus-v71'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v29"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
+  assert.ok(fsw.includes("'focus-v72'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
