@@ -1161,6 +1161,7 @@ test('FocusSound normalizes legacy & custom settings, gates events cleanly, and 
   assert.equal(POMO_RINGTONES.length, 5);
   assert.equal(AMBIENT_MODES.length, 10);
   assert.deepEqual(Array.from(AMBIENT_MODES, m => m.id), ['off', 'rain', 'wind', 'brown', 'pink', 'green', 'white', 'alpha', 'beta', 'gamma']);
+  assert.ok(Array.from(AMBIENT_MODES).every(m => typeof m.when === 'string' && m.when.length > 10), 'Every ambient mode must define a concise Vietnamese usage note');
 
   // Fresh normalized empty workspace must not trigger hasFocusData
   const emptyNorm = norm({});
@@ -1531,8 +1532,8 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.ok(actions.includes("prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')}"));
   assert.ok(pomo.includes('FocusSound?.stopRingtone?.(true)') && pomo.includes('pStart({quiet:true'));
 
-  for (const volAttr of ['data-vol="sfx"', 'data-vol="amb"', 'data-vol="brk"', 'saveLocalAudioVols()']) {
-    assert.ok(actions.includes(volAttr), `Audio UI/actions missing independent local volume slider hook: ${volAttr}`);
+  for (const volAttr of ['data-vol="sfx"', 'data-vol="amb"', 'data-vol="brk"', 'saveLocalAudioVols()', 'data-a="ambguide"', 'openAmbGuide', 'positionAmbGuide', 'ambguidepop']) {
+    assert.ok(actions.includes(volAttr), `Audio UI/actions missing independent local volume slider hook or bubble guide: ${volAttr}`);
   }
 
   // 7. Studio audio assets & clean architecture checks (no TV-static blips/hiss, tickLoft preserved, pendulum/drop removed)
@@ -1921,8 +1922,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v30"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v73'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v33"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v76'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));

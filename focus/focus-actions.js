@@ -21,16 +21,87 @@ function syncSoundButtons(){
   el.title=muted?'Đang tắt tiếng (bấm để bật)':ambOn?'Âm thanh · Đang phát tiếng nền':'Âm thanh & Tiếng nền';
  });
 }
-function closeSoundPopover(){const el=$('#sndpop');if(el){el.remove();if(typeof popClosedAt!=='undefined')popClosedAt=Date.now()}}
+function closeSoundPopover(){closeAmbGuide();const el=$('#sndpop');if(el){el.remove();if(typeof popClosedAt!=='undefined')popClosedAt=Date.now()}}
+function syncAmbGuideButtons(){
+ const open=!!$('#ambguidepop');
+ $$('.snd-q-b').forEach(btn=>{btn.classList.toggle('on',open);btn.setAttribute('aria-expanded',String(open))});
+}
+function closeAmbGuide(){
+ const el=$('#ambguidepop');
+ if(el)el.remove();
+ syncAmbGuideButtons();
+}
+function renderAmbientGuideHtml(){
+ const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
+ const ambs=(typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[]).filter(m=>m.id!=='off'&&m.when);
+ return `<div class="snd-guide-hd"><b>Khi nào nên dùng loại nào?</b><button type="button" class="snd-guide-x" data-a="ambguideclose" aria-label="Đóng ghi chú">${ic('x')}</button></div><div class="snd-guide-list">${ambs.map(m=>`<div class="snd-guide-it ${cfg.ambient===m.id?'cur':''}" data-gid="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.when)}</span></div>`).join('')}</div><p class="snd-guide-tip">Mẹo: Loại hợp nhất là loại khiến bạn quên mất mình đang bật nó. Với Alpha / Beta / Gamma nên đeo tai nghe để rõ hiệu ứng nhất.</p>`;
+}
+function positionAmbGuide(pop,anchor){
+ const ar=anchor?anchor.getBoundingClientRect():{left:innerWidth/2,right:innerWidth/2,top:100,bottom:120,width:20,height:20};
+ const hostEl=anchor?.closest('#sndpop,#pform');
+ const hr=hostEl?hostEl.getBoundingClientRect():ar;
+ const gap=12,pad=10,botPad=innerWidth<900?78:12;
+ const spaceR=innerWidth-hr.right-gap-pad,spaceL=hr.left-gap-pad;
+ const sideSpace=Math.max(spaceR,spaceL);
+ const useCompact=innerWidth<560||(sideSpace<432);
+ pop.classList.toggle('compact',useCompact);
+ const maxBubbleH=Math.max(180,innerHeight-pad-botPad);
+ pop.style.maxHeight=maxBubbleH+'px';
+ pop.style.setProperty('--guide-list-max',Math.max(96,Math.min(500,maxBubbleH-108))+'px');
+ const bw=pop.offsetWidth||(useCompact?308:432),bh=Math.min(pop.offsetHeight||360,maxBubbleH);
+ const acx=ar.left+ar.width/2,acy=ar.top+ar.height/2;
+ if(spaceR>=bw){
+  const left=hr.right+gap;
+  const top=Math.max(pad,Math.min(innerHeight-botPad-bh,acy-Math.min(bh*0.26,96)));
+  pop.dataset.side='right';
+  pop.style.left=left+'px';pop.style.top=top+'px';
+  pop.style.setProperty('--arr-y',Math.max(20,Math.min(bh-20,acy-top))+'px');
+ }else if(spaceL>=bw){
+  const left=hr.left-bw-gap;
+  const top=Math.max(pad,Math.min(innerHeight-botPad-bh,acy-Math.min(bh*0.26,96)));
+  pop.dataset.side='left';
+  pop.style.left=left+'px';pop.style.top=top+'px';
+  pop.style.setProperty('--arr-y',Math.max(20,Math.min(bh-20,acy-top))+'px');
+ }else{
+  pop.classList.add('compact');
+  const cbw=pop.offsetWidth||308;
+  const left=Math.max(pad,Math.min(innerWidth-cbw-pad,(innerWidth-cbw)/2));
+  const below=innerHeight-botPad-ar.bottom-gap;
+  const above=ar.top-gap-pad;
+  const useBelow=below>=above||below>=240;
+  const avail=Math.max(160,useBelow?below:above);
+  pop.style.maxHeight=avail+'px';
+  pop.style.setProperty('--guide-list-max',Math.max(88,avail-108)+'px');
+  const effH=Math.min(pop.offsetHeight||bh,avail);
+  const top=useBelow?Math.max(pad,Math.min(innerHeight-botPad-effH,ar.bottom+gap)):Math.max(pad,ar.top-effH-gap);
+  pop.dataset.side=useBelow?'bottom':'top';
+  pop.style.left=left+'px';pop.style.top=top+'px';
+  pop.style.setProperty('--arr-x',Math.max(22,Math.min(cbw-22,acx-left))+'px');
+ }
+}
+function openAmbGuide(anchor){
+ const cur=$('#ambguidepop');
+ if(cur){const same=cur._anchor===anchor;closeAmbGuide();if(same)return}
+ const pop=document.createElement('div');
+ pop.id='ambguidepop';pop.className='snd-guide-pop';
+ pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Ghi chú vai trò các loại âm thanh nền');
+ pop.innerHTML=renderAmbientGuideHtml();
+ pop._anchor=anchor||null;
+ const dlg=$('#dl');
+ (dlg&&dlg.open&&anchor?.closest('#dl')?dlg:document.body).appendChild(pop);
+ positionAmbGuide(pop,anchor);
+ syncAmbGuideButtons();
+}
 function renderSoundPopoverHtml(){
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
  const packs=typeof FocusSound!=='undefined'?FocusSound.PACKS:[];
  const ambs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[];
  const brkAmbs=typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[];
  const muted=!!cfg.muted,vol=cfg.vol??60,ambVol=cfg.ambientVol??35,brkVol=cfg.ambientBreakVol??35;
+ const gOpen=!!$('#ambguidepop');
  return `<div class="snd-pop-hd"><b>Âm thanh</b><button type="button" class="snd-mute-b ${muted?'muted':'on'}" data-a="sndmute" aria-pressed="${muted}">${ic(muted?'volumeX':'volume2')}<span>${muted?'Đang tắt tiếng':'Đang bật'}</span></button></div>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" data-vol="sfx" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label></div>
- <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền tập trung</span><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.desc||'')}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng nền tập trung</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label></div>
+ <div class="snd-pop-sec"><div class="snd-pop-lb-r"><span class="snd-pop-lb">Tiếng nền tập trung</span><button type="button" class="snd-q-b ${gOpen?'on':''}" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="${gOpen}" title="Vai trò &amp; khi nào dùng từng loại">?</button></div><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.when||m.desc||'')}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng nền tập trung</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label></div>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền lúc nghỉ</span><div class="snd-pop-chips">${brkAmbs.map(m=>`<button type="button" class="${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng lúc nghỉ</b><small class="vol-v">${brkVol}%</small></span><input type="range" class="vol-r brk-r" data-vol="brk" min="0" max="100" step="5" value="${brkVol}" style="--p:${brkVol}%"></label></div>
  <button type="button" class="snd-pop-more" data-a="openaudio">${ic('settings')}<span>Cài đặt âm thanh chi tiết</span></button>`;
 }
@@ -49,8 +120,20 @@ function openSoundPopover(anchor){
  top=Math.max(10,Math.min(Math.max(10,innerHeight-ph-10),top));
  pop.style.left=left+'px';pop.style.top=top+'px';
 }
-document.addEventListener('pointerdown',e=>{const pop=$('#sndpop');if(pop&&!e.target.closest('#sndpop,#sndb,#mhd-snd'))closeSoundPopover()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sndpop'))closeSoundPopover()});
+document.addEventListener('pointerdown',e=>{
+ const gp=$('#ambguidepop');
+ if(gp&&!e.target.closest('#ambguidepop,.snd-q-b'))closeAmbGuide();
+ const pop=$('#sndpop');
+ if(pop&&!e.target.closest('#sndpop,#ambguidepop,#sndb,#mhd-snd'))closeSoundPopover();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if($('#ambguidepop')){e.preventDefault();closeAmbGuide();return}
+  if($('#sndpop'))closeSoundPopover();
+ }
+});
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('resize',()=>{const gp=$('#ambguidepop');if(gp&&gp._anchor)positionAmbGuide(gp,gp._anchor)});
+document.addEventListener('close',e=>{if(e.target?.id==='dl')closeAmbGuide()},true);
 
 let pmTab='t';
 function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f:bshort(),ps=getPresets(),mx=f?180:60,T=pmTab;
@@ -101,9 +184,9 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="snd-grp-h"><b>Trong lúc Tập trung</b></div>
     <div class="gl">
      ${swH('tkf','Tích tắc khi tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
-     <div class="snd-sec">
-      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Phát liên tục khi đang tập trung</small></span></div>
-      <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
+     <div class="snd-sec" data-amb-sec="f">
+      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Phát liên tục khi đang tập trung</small></span><button type="button" class="snd-q-b" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="false" title="Vai trò &amp; khi nào dùng từng loại">?</button></div>
+      <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.when||m.desc||'')}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
      </div>
      <label class="gr vol"><span><b>Âm lượng nền tập trung</b><small>Chỉ lưu trên thiết bị này</small><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
      ${swH('sndFocus','Chuông báo hết giờ tập trung','Báo khi xong phiên để chuyển sang nghỉ')}
@@ -554,6 +637,7 @@ sndamb:(id,b)=>{
  FocusSound?.syncAmbient?.();
  syncSoundButtons();
  const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
+ const gp=$('#ambguidepop');if(gp){gp.querySelectorAll('.snd-guide-it').forEach(x=>x.classList.toggle('cur',x.dataset.gid===id));const newAnchor=pop?.querySelector('.snd-q-b');if(newAnchor&&gp._anchor?.closest('#sndpop'))gp._anchor=newAnchor}
  b?.closest('.snd-grid')?.querySelectorAll('[data-a="sndamb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
 },
 sndambb:(id,b)=>{
@@ -565,6 +649,8 @@ sndambb:(id,b)=>{
  $('#pform')?.querySelectorAll('[data-a="sndambb"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));
  if(id!=='off'&&!(typeof P!=='undefined'&&P.run&&P.mode==='b'))FocusSound?.previewBreakTick?.(id);
 },
+ambguide:(_id,b)=>{openAmbGuide(b)},
+ambguideclose:()=>{closeAmbGuide()},
 openaudio:()=>{closeSoundPopover();openPomoCustom('s')}};
 document.addEventListener('click',e=>{if(!e.target?.closest?.('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'));if(e.target?.id==='dl'&&$('#pform')){FocusSound?.stopRingtone?.();e.target.close();return}if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{

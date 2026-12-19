@@ -18,16 +18,16 @@ var POMO_RINGTONES = [
 ];
 
 var AMBIENT_MODES = [
-  { id: 'off', name: 'Tắt', desc: 'Không phát tiếng nền' },
-  { id: 'rain', name: 'Mưa rơi', desc: 'Tiếng mưa mái hiên tự nhiên' },
-  { id: 'wind', name: 'Gió nhẹ', desc: 'Làn gió thiên nhiên êm dịu' },
-  { id: 'brown', name: 'Brown Noise', desc: 'Ồn nâu trầm ấm che tạp âm' },
-  { id: 'pink', name: 'Pink Noise', desc: 'Ồn hồng cân bằng, hỗ trợ trí nhớ' },
-  { id: 'green', name: 'Green Noise', desc: 'Ồn xanh 500 Hz, học lâu đỡ mỏi' },
-  { id: 'white', name: 'White Noise', desc: 'Ồn trắng dịu, chắn tiếng nói' },
-  { id: 'alpha', name: 'Alpha 10 Hz', desc: 'Thư giãn tỉnh táo, đọc hiểu sâu' },
-  { id: 'beta', name: 'Beta 15 Hz', desc: 'Tỉnh táo logic, hợp toán & code' },
-  { id: 'gamma', name: 'Gamma 40 Hz', desc: 'Tập trung cao độ, ghi nhớ sâu' }
+  { id: 'off', name: 'Tắt', desc: 'Không phát tiếng nền', when: 'Khi bạn ở nơi yên tĩnh tuyệt đối và không cần âm nền.' },
+  { id: 'rain', name: 'Mưa rơi', desc: 'Tiếng mưa mái hiên tự nhiên', when: 'Thư giãn, giảm căng thẳng, đọc nhẹ khi đầu óc hơi áp lực.' },
+  { id: 'wind', name: 'Gió nhẹ', desc: 'Làn gió thiên nhiên êm dịu', when: 'Tạo không gian thoáng khi viết lách, sáng tạo hoặc lên ý tưởng.' },
+  { id: 'brown', name: 'Brown Noise', desc: 'Ồn nâu trầm ấm che tạp âm', when: 'Dễ xao nhãng, nghĩ lan man (ADHD) hoặc chặn tiếng ồn trầm.' },
+  { id: 'pink', name: 'Pink Noise', desc: 'Ồn hồng cân bằng, hỗ trợ trí nhớ', when: 'Đọc hiểu, học thuộc, ghi nhớ dài hạn và giữ nhịp đều.' },
+  { id: 'green', name: 'Green Noise', desc: 'Ồn xanh 500 Hz, học lâu đỡ mỏi', when: 'Học liền nhiều tiếng, đọc tài liệu dài mà không bị mỏi tai.' },
+  { id: 'white', name: 'White Noise', desc: 'Ồn trắng dịu, chắn tiếng nói', when: 'Học ở quán cà phê, nơi đông người để chặn tiếng nói chuyện.' },
+  { id: 'alpha', name: 'Alpha 10 Hz', desc: 'Thư giãn tỉnh táo, đọc hiểu sâu', when: 'Đọc sách, ghi chép, vào guồng tập trung thoải mái (nên đeo tai nghe).' },
+  { id: 'beta', name: 'Beta 15 Hz', desc: 'Tỉnh táo logic, hợp toán & code', when: 'Giải bài tập, làm toán, lập trình, tư duy logic nhanh (nên đeo tai nghe).' },
+  { id: 'gamma', name: 'Gamma 40 Hz', desc: 'Tập trung cao độ, ghi nhớ sâu', when: 'Ôn thi gấp, tổng hợp kiến thức khó, cần tập trung tối đa (nên đeo tai nghe).' }
 ];
 
 var AMBIENT_BREAK_MODES = [
