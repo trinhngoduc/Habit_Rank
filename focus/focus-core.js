@@ -66,7 +66,10 @@ const ICO={
   fileText:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>',
   volume2:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
   volumeX:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>',
-  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  skipBack:'<path d="M18.4 6 9.4 12l9 6Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 5.8v12.4" stroke-width="2.6"/>',
+  shuffle:'<path d="m18 14 3 3-3 3"/><path d="m18 4 3 3-3 3"/><path d="M3 17h3.5a4 4 0 0 0 3.2-1.6l4.6-6.8A4 4 0 0 1 17.5 7H21"/><path d="M3 7h3.5a4 4 0 0 1 2.7 1.1"/><path d="M14.3 15.9a4 4 0 0 0 3.2 1.1H21"/>',
+  externalLink:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
 };
 const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]||''}</svg>`;
 
@@ -74,7 +77,7 @@ const ic=(k,c='')=>`<svg class="ic${c?' '+c:''}" viewBox="0 0 24 24" fill="none"
 const dd=o=>{const cur=o.opts.find(x=>x[0]!=='__sep__'&&String(x[0])===String(o.val)),hasVal=!!(cur&&cur[0]!==''),lb=hasVal?cur[1]:(o.ph||(cur?cur[1]:'')),curMeta=hasVal&&cur[2]?cur[2]:'';
  return `<div class="dd ${o.up?'up':''} ${o.dis?'dis':''} ${o.cls||''}" data-dd="${o.key}"><button type="button" class="dd-b ${hasVal?'':'empty'}" data-a="ddt" ${o.dis?'disabled':''}><span class="dd-t">${lb}</span>${curMeta}${ic('chevronDown')}</button><div class="dd-m" role="listbox">${o.opts.map(([v,n,m])=>{if(v==='__sep__')return `<div class="dd-sep" role="presentation">${n}</div>`;const on=String(v)===String(o.val);return `<button type="button" class="dd-o ${on?'on':''}" role="option" aria-selected="${on}" data-a="ddo" data-id="${esc(v)}"><span class="dd-t">${n}</span>${m||''}${on?ic('check'):''}</button>`}).join('')}</div></div>`};
 
-const KEY='focus-v1',SYNC_KEY=KEY+'-sync',TIMER_SYNC_KEY=KEY+'-psync',LOCAL_VOL_KEY=KEY+'-vol',LOCAL_VOL_KEYS=['vol','ambientVol','ambientBreakVol'];let CFG=null;
+const KEY='focus-v1',SYNC_KEY=KEY+'-sync',TIMER_SYNC_KEY=KEY+'-psync',LOCAL_VOL_KEY=KEY+'-vol',LOCAL_VOL_KEYS=['vol','ambientVol','ambientBreakVol','ytVol'];let CFG=null;
 const q12WeekMonday=d=>{const x=typeof d==='string'?toD(d):new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const q12QuarterBounds=(y,q)=>{
  const yr=Math.max(2000,Math.min(2100,+y||new Date().getFullYear())),qn=Math.max(1,Math.min(4,+q||1)),sm=(qn-1)*3;

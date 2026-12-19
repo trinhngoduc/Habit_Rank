@@ -159,8 +159,12 @@ function pmSoundSummary(){
  const isB=P.mode==='b',ambId=isB?cfg.ambientBreak:cfg.ambient;
  const list=isB?(typeof FocusSound!=='undefined'?FocusSound.AMBIENTS_BREAK:[]):(typeof FocusSound!=='undefined'?FocusSound.AMBIENTS:[]);
  const item=list.find(x=>x.id===ambId);
- const on=!!(ambId&&ambId!=='off');
- return {muted:false,on,txt:on?(item?item.name:'Đang bật'):(isB?'Nghỉ yên tĩnh':'Không tiếng nền')};
+ const ambOn=!!(ambId&&ambId!=='off');
+ const ytHas=!isB&&typeof FocusYT!=='undefined'&&FocusYT.hasYoutubeSource(cfg);
+ const ytPlay=ytHas&&typeof FocusYT.isPlaying==='function'&&FocusYT.isPlaying();
+ if(ytHas&&ambOn)return {muted:false,on:true,txt:`${item?item.name:'Nền'} + YouTube`};
+ if(ytHas)return {muted:false,on:true,txt:ytPlay?'YouTube · Đang phát':'Playlist YouTube'};
+ return {muted:false,on:ambOn,txt:ambOn?(item?item.name:'Đang bật'):(isB?'Nghỉ yên tĩnh':'Không tiếng nền')};
 }
 
 const qchips=(compact=false)=>{
@@ -298,6 +302,7 @@ function renderPomo(){const t=task(P.tid),tNm=t?lbl(t):(P.taskTitle||''),isB=P.m
  const pOn=typeof pipIsOn==='function'&&pipIsOn();
  $$('[data-a="pip"]').forEach(b=>b.classList.toggle('on',!!pOn));
  if(typeof syncSoundButtons==='function')syncSoundButtons();
+ if(typeof FocusYT!=='undefined'&&typeof FocusYT.syncUi==='function')FocusYT.syncUi();
  pipRender();tickPomo(true)}
 let _pomoTickSig='';
 function tickPomo(force=false){pipTick();const l=left(),T=pTotal(),sig=`${l}|${T}|${P.run?1:0}|${P.mode}|${S.cfg.f}|${bshort()}`;if(!force&&sig===_pomoTickSig)return;_pomoTickSig=sig;const s=pad(Math.floor(l/60))+':'+pad(l%60);$$('.pmt').forEach(x=>{if(x.textContent!==s)x.textContent=s});

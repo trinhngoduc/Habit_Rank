@@ -67,7 +67,12 @@ var SOUND_CFG_DEF = {
   ambientAuto: true,
   syncTimer: true,
   liveAlert: true,
-  liveAlertSec: true
+  liveAlertSec: true,
+  ytUrl: '',
+  ytListId: '',
+  ytVideoId: '',
+  ytAutoFocus: true,
+  ytVol: 45
 };
 
 var SOUND_PACK_IDS = new Set(SOUND_PACKS.map(x => x.id));
@@ -115,6 +120,20 @@ function normSoundCfg(raw) {
   src.syncTimer = src.syncTimer !== undefined ? !!src.syncTimer : SOUND_CFG_DEF.syncTimer;
   src.liveAlert = src.liveAlert !== undefined ? !!src.liveAlert : SOUND_CFG_DEF.liveAlert;
   src.liveAlertSec = src.liveAlertSec !== undefined ? !!src.liveAlertSec : SOUND_CFG_DEF.liveAlertSec;
+  if (typeof FocusYT !== 'undefined' && typeof FocusYT.normYoutubeCfg === 'function') {
+    const yt = FocusYT.normYoutubeCfg(src);
+    src.ytUrl = yt.ytUrl;
+    src.ytListId = yt.ytListId;
+    src.ytVideoId = yt.ytVideoId;
+    src.ytAutoFocus = yt.ytAutoFocus;
+    src.ytVol = yt.ytVol;
+  } else {
+    src.ytUrl = typeof src.ytUrl === 'string' ? src.ytUrl : SOUND_CFG_DEF.ytUrl;
+    src.ytListId = typeof src.ytListId === 'string' ? src.ytListId : SOUND_CFG_DEF.ytListId;
+    src.ytVideoId = typeof src.ytVideoId === 'string' ? src.ytVideoId : SOUND_CFG_DEF.ytVideoId;
+    src.ytAutoFocus = src.ytAutoFocus !== undefined ? !!src.ytAutoFocus : SOUND_CFG_DEF.ytAutoFocus;
+    src.ytVol = clampPct(src.ytVol, SOUND_CFG_DEF.ytVol);
+  }
   return src;
 }
 
@@ -1355,6 +1374,9 @@ const FocusSound = (() => {
     const cfg = currentCfg();
     const pomoRun = typeof P !== 'undefined' && !!P?.run;
     const pomoMode = typeof P !== 'undefined' && P?.mode ? P.mode : 'f';
+    if (typeof FocusYT !== 'undefined' && typeof FocusYT.syncWithTimer === 'function') {
+      try { FocusYT.syncWithTimer(); } catch (_) {}
+    }
     const nextMode = resolveAmbientMode(cfg, pomoRun, pomoMode);
     if (nextMode === 'off') {
       if (ambState) stopAmbient(false);

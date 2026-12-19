@@ -4,7 +4,7 @@
 let fb=null,user=null,saveT=0,syncReady=false,resolvingConflict=false,pushChain=Promise.resolve();
 const CID=Date.now()+'-'+Math.random().toString(36).slice(2);
 const status=(m,k='cloud')=>{const el=$('#sync');if(el)el.innerHTML=ic(k)+`<span>${esc(m)}</span>`};
-const CLOUD_IGNORED_CFG_KEYS=typeof LOCAL_VOL_KEYS!=='undefined'?LOCAL_VOL_KEYS:['vol','ambientVol','ambientBreakVol'];
+const CLOUD_IGNORED_CFG_KEYS=typeof LOCAL_VOL_KEYS!=='undefined'?LOCAL_VOL_KEYS:['vol','ambientVol','ambientBreakVol','ytVol'];
 const stripLocalAudioCfg=cfg=>{if(!cfg||typeof cfg!=='object')return{};const out={...cfg};for(const k of CLOUD_IGNORED_CFG_KEYS)delete out[k];return out};
 const hasCustomCfg=cfg=>{if(!cfg||typeof cfg!=='object')return false;const def=typeof SOUND_CFG_DEF!=='undefined'?{f:25,...SOUND_CFG_DEF}:{f:25};return Object.entries(cfg).some(([k,v])=>CLOUD_IGNORED_CFG_KEYS.includes(k)?false:(!(k in def)?v!==undefined:JSON.stringify(v)!==JSON.stringify(def[k])))};
 const hasFocusData=s=>!!(s&&(s.tasks?.length||s.blocks?.length||s.log?.length||(s.lists?.length||0)>1||s.gs||s.gk||hasCustomCfg(s.cfg)));
