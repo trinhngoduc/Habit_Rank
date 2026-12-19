@@ -460,7 +460,7 @@ function render(skip){
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&cmode==='d'&&ptab==='tasks')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
    (view==='plan'&&(cmode==='w'||ptab==='tl'))?`<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
-  const muted=!!S.cfg?.muted,ambOn=!muted&&S.cfg?.ambient&&S.cfg.ambient!=='off'&&(!S.cfg.ambientAuto||P.run);
+  const muted=!!S.cfg?.muted,ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(S.cfg,!!P.run,P.mode||'f'):(!muted&&P.run&&(P.mode||'f')==='f'&&S.cfg?.ambient&&S.cfg.ambient!=='off');
   mh.innerHTML=viewBtns+`<button type="button" id="mhd-snd" class="mhd-b ${muted?'muted':ambOn?'on':''}" data-a="sndpop" title="${muted?'Đang tắt tiếng (bấm để bật)':'Âm thanh & Tiếng nền'}" aria-label="Âm thanh và tiếng nền">${ic(muted?'volumeX':'volume2')}</button>`;
  }
  const twl=tw&&tw.classList.contains('wkc-scroll')?tw.scrollLeft:null;

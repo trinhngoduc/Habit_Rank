@@ -1199,12 +1199,15 @@ test('FocusSound normalizes legacy & custom settings, gates events cleanly, and 
   assert.equal(canPlaySoundEvent({ ...base, sfxUi: false }, 'uiSchedule'), false);
   assert.equal(canPlaySoundEvent({ ...base, sfxPomoAct: false }, 'pomoStart'), false);
 
-  // Ambient playback rules
-  assert.equal(shouldAmbientPlay(base, false), false);
-  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: false }, false), true);
-  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, false), false);
-  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, true), true);
-  assert.equal(shouldAmbientPlay({ ...base, ambient: 'brown', muted: true }, true), false);
+  // Ambient playback rules: focus ambient only plays while the focus timer is actively running
+  assert.equal(shouldAmbientPlay(base, false, 'f'), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: false }, false, 'f'), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, false, 'f'), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: true }, true, 'f'), true);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientAuto: false }, true, 'f'), true);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientBreak: 'off' }, true, 'b'), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'rain', ambientBreak: 'off' }, false, 'b'), false);
+  assert.equal(shouldAmbientPlay({ ...base, ambient: 'brown', muted: true }, true, 'f'), false);
 
   // Verify sound hooks are wired across Focus, Quarter, and Habit modules
   assert.ok(actions.includes("FocusSound?.play?.('taskCheck')") && actions.includes("'subtaskCheck'"));
@@ -1523,7 +1526,7 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(P.mode, 'f');
 
   // 6. UI & controls check
-  for (const heading of ['Chung &amp; Chất âm', 'Trong lúc Tập trung', 'Trong lúc Nghỉ ngơi', 'Điều khiển Tiếng nền &amp; Đồng hồ', 'Nhiệm vụ &amp; Thói quen']) {
+  for (const heading of ['Chung &amp; Chất âm', 'Trong lúc Tập trung', 'Trong lúc Nghỉ ngơi', 'Điều khiển Đồng hồ', 'Nhiệm vụ &amp; Thói quen']) {
     assert.ok(actions.includes(heading), `Audio settings tab missing group: ${heading}`);
   }
   for (const attr of ['sndFocus', 'sndBreak', 'sndringf', 'sndringb', 'sndambb']) {
@@ -1922,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v34"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v77'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v35"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v78'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2534,11 +2537,23 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
     Math, Date, JSON, Set, Array, Number, String, Boolean, Object, Promise, URL
   };
   vm.runInNewContext(sndCode, ambCtx);
+  ambCtx.window.FocusSound.syncAmbient();
+  assert.equal(ambCtx.window.FocusSound.isAmbientActive(), false, 'Focus ambient must stay off while timer is stopped');
+  ambCtx.P.run = true;
+  ambCtx.P.mode = 'f';
   for (const m of ['rain', 'wind', 'brown', 'pink', 'green', 'white', 'alpha', 'beta', 'gamma', 'off', 'brown']) {
     ambCtx.S.cfg.ambient = m;
     ambCtx.window.FocusSound.syncAmbient();
   }
   assert.equal(ambCtx.window.FocusSound.isAmbientActive(), true);
+  ambCtx.S.cfg.ambientBreak = 'off';
+  ambCtx.P.mode = 'b';
+  ambCtx.window.FocusSound.syncAmbient();
+  assert.equal(ambCtx.window.FocusSound.isAmbientActive(), false, 'Focus ambient must turn off during break mode');
+  ambCtx.P.mode = 'f';
+  ambCtx.P.run = false;
+  ambCtx.window.FocusSound.syncAmbient();
+  assert.equal(ambCtx.window.FocusSound.isAmbientActive(), false, 'Focus ambient must turn off when paused');
   assert.ok(createdBufs.length >= 2, 'Expected click noise + cached warm brown fallback buffers');
   for (const b of createdBufs) {
     const arr = b.getChannelData(0);

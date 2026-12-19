@@ -12,7 +12,7 @@ const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="swit
 function syncSoundButtons(){
  const cfg=typeof FocusSound!=='undefined'?FocusSound.getConfig():(S.cfg||{});
  const muted=!!cfg.muted;
- const ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(cfg,typeof P!=='undefined'&&!!P.run,typeof P!=='undefined'&&P.mode?P.mode:'f'):(!muted&&cfg.ambient&&cfg.ambient!=='off'&&(!cfg.ambientAuto||(typeof P!=='undefined'&&P.run)));
+ const ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(cfg,typeof P!=='undefined'&&!!P.run,typeof P!=='undefined'&&P.mode?P.mode:'f'):(!muted&&typeof P!=='undefined'&&!!P.run&&(P.mode||'f')==='f'&&cfg.ambient&&cfg.ambient!=='off');
  [$('#sndb'),$('#mhd-snd'),...$$('.pm-snd-b')].forEach(el=>{
   if(!el)return;
   el.innerHTML=ic(muted?'volumeX':'volume2');
@@ -101,7 +101,7 @@ function renderSoundPopoverHtml(){
  const gOpen=!!$('#ambguidepop');
  return `<div class="snd-pop-hd"><b>Âm thanh</b><button type="button" class="snd-mute-b ${muted?'muted':'on'}" data-a="sndmute" aria-pressed="${muted}">${ic(muted?'volumeX':'volume2')}<span>${muted?'Đang tắt tiếng':'Đang bật'}</span></button></div>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Chất âm thanh</span><div class="snd-pop-chips">${packs.map(p=>`<button type="button" class="${cfg.soundPack===p.id?'on':''}" data-a="sndpack" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng hiệu ứng</b><small class="vol-v">${vol}%</small></span><input type="range" class="vol-r" data-vol="sfx" min="0" max="100" step="5" value="${vol}" style="--p:${vol}%"></label></div>
- <div class="snd-pop-sec"><div class="snd-pop-lb-r"><span class="snd-pop-lb">Tiếng nền tập trung</span><button type="button" class="snd-q-b ${gOpen?'on':''}" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="${gOpen}" title="Vai trò &amp; khi nào dùng từng loại">?</button></div><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.when||m.desc||'')}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng nền tập trung</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label></div>
+ <div class="snd-pop-sec"><div class="snd-pop-lb-r"><span class="snd-pop-lb">Tiếng nền tập trung</span><button type="button" class="snd-q-b ${gOpen?'on':''}" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="${gOpen}" title="Vai trò &amp; khi nào dùng từng loại">?</button></div><div class="snd-pop-chips">${ambs.map(m=>`<button type="button" class="${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.when||m.desc||'')}">${esc(m.name)}</button>`).join('')}</div><small class="snd-pop-note">Chỉ tự bật khi đồng hồ tập trung đang chạy (không bật lúc nghỉ).</small><label class="gr vol snd-pop-vol"><span><b>Âm lượng nền tập trung</b><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label></div>
  <div class="snd-pop-sec"><span class="snd-pop-lb">Tiếng nền lúc nghỉ</span><div class="snd-pop-chips">${brkAmbs.map(m=>`<button type="button" class="${cfg.ambientBreak===m.id?'on':''}" data-a="sndambb" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div><label class="gr vol snd-pop-vol"><span><b>Âm lượng lúc nghỉ</b><small class="vol-v">${brkVol}%</small></span><input type="range" class="vol-r brk-r" data-vol="brk" min="0" max="100" step="5" value="${brkVol}" style="--p:${brkVol}%"></label></div>
  <button type="button" class="snd-pop-more" data-a="openaudio">${ic('settings')}<span>Cài đặt âm thanh chi tiết</span></button>`;
 }
@@ -185,7 +185,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
     <div class="gl">
      ${swH('tkf','Tích tắc khi tập trung','Nhịp gõ đều giúp giữ nhịp làm việc')}
      <div class="snd-sec" data-amb-sec="f">
-      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Phát liên tục khi đang tập trung</small></span><button type="button" class="snd-q-b" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="false" title="Vai trò &amp; khi nào dùng từng loại">?</button></div>
+      <div class="snd-sec-h"><span><b>Tiếng nền tập trung</b><small>Chỉ tự bật khi đồng hồ tập trung đang chạy (không tính giờ nghỉ)</small></span><button type="button" class="snd-q-b" data-a="ambguide" aria-label="Xem vai trò từng loại âm thanh" aria-expanded="false" title="Vai trò &amp; khi nào dùng từng loại">?</button></div>
       <div class="snd-grid ambs">${ambs.map(m=>`<button type="button" class="snd-opt ${cfg.ambient===m.id?'on':''}" data-a="sndamb" data-id="${m.id}" title="${esc(m.when||m.desc||'')}"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
      </div>
      <label class="gr vol"><span><b>Âm lượng nền tập trung</b><small>Chỉ lưu trên thiết bị này</small><small class="vol-v">${ambVol}%</small></span><input type="range" class="vol-r amb-r" data-vol="amb" min="0" max="100" step="5" value="${ambVol}" style="--p:${ambVol}%"></label>
@@ -214,9 +214,8 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
    </div>
 
    <div class="snd-grp">
-    <div class="snd-grp-h"><b>Điều khiển Tiếng nền &amp; Đồng hồ</b></div>
+    <div class="snd-grp-h"><b>Điều khiển Đồng hồ</b></div>
     <div class="gl">
-     ${swH('ambientAuto','Chỉ phát khi đồng hồ chạy','Tự bật khi chạy và tắt dần khi dừng')}
      ${swH('sfxPomoAct','Âm bấm đồng hồ','Bắt đầu, Tạm dừng và Đặt lại')}
      ${swH('vib','Rung khi hết giờ','Trên thiết bị hỗ trợ')}
     </div>
@@ -634,7 +633,12 @@ sndring:(id,b)=>{
 },
 sndamb:(id,b)=>{
  S.cfg.ambient=id;save(1);
+ const inFocusRun=typeof P!=='undefined'&&!!P.run&&(P.mode||'f')==='f';
  FocusSound?.syncAmbient?.();
+ if(!inFocusRun){
+  if(id&&id!=='off')FocusSound?.previewAmbient?.(id,S.cfg.ambientVol);
+  else FocusSound?.stopAmbientPreview?.();
+ }
  syncSoundButtons();
  const pop=$('#sndpop');if(pop)pop.innerHTML=renderSoundPopoverHtml();
  const gp=$('#ambguidepop');if(gp){gp.querySelectorAll('.snd-guide-it').forEach(x=>x.classList.toggle('cur',x.dataset.gid===id));const newAnchor=pop?.querySelector('.snd-q-b');if(newAnchor&&gp._anchor?.closest('#sndpop'))gp._anchor=newAnchor}
@@ -698,7 +702,7 @@ document.addEventListener('input',e=>{
   else if(kind==='brk')S.cfg.ambientBreakVol=v;
   else S.cfg.vol=v;
   $$(`.vol-r[data-vol="${kind}"]`).forEach(r=>{r.value=v;r.style.setProperty('--p',v+'%');const lbl=r.closest('.vol')?.querySelector('.vol-v');if(lbl)lbl.textContent=v+'%'});
-  if(kind==='amb'||kind==='brk'){FocusSound?.syncAmbient?.();syncSoundButtons()}
+  if(kind==='amb'||kind==='brk'){FocusSound?.syncAmbient?.();if(kind==='amb')FocusSound?.updatePreviewVolume?.(v);syncSoundButtons()}
   if(typeof saveLocalAudioVols==='function')saveLocalAudioVols();
   else if(typeof safeStorageSet==='function')safeStorageSet(KEY,JSON.stringify(S));
  }

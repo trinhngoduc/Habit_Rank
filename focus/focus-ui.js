@@ -9,11 +9,18 @@ function uiField(f){
  return `<label class="ui-fl"><span class="ui-lb">${esc(f.label||'')}</span><input name="${f.name}" type="${f.type||'text'}" value="${esc(f.value??'')}" placeholder="${esc(f.ph||'')}" autocomplete="off" ${f.max?`maxlength="${f.max}"`:''}></label>`}
 function uiDialog(o){return new Promise(res=>{
  const d=$('#ui');if(uiRes){const r=uiRes;uiRes=null;r(null)}uiRes=res;
- d.className='ui';
+ const hasFields=Array.isArray(o.fields)&&o.fields.length>0;
+ const isConfirm=!hasFields;
+ const hasCancel=o.cancel!==false;
+ const hasExtra=!!o.extra;
+ const btnCnt=(hasCancel?1:0)+(hasExtra?1:0)+1;
+ d.className=`ui${isConfirm?' is-confirm':' is-form'}${o.kind==='dg'?' is-dg':''}`;
  d.innerHTML=`<form class="ui-f" novalidate>
-  <div class="ui-h"><span class="ui-ic ${o.kind||''}">${ic(o.icon||'info')}</span><div><h3>${esc(o.title||'')}</h3>${o.msg?`<p>${esc(o.msg).replace(/\n/g,'<br>')}</p>`:''}</div></div>
-  ${(o.fields||[]).map(uiField).join('')}
-  <div class="ui-b">${o.extra?`<button type="button" class="ui-x" data-ui="x">${esc(o.extra)}</button>`:''}<span class="sp"></span>${o.cancel===false?'':`<button type="button" data-ui="c">${esc(o.cancel||'Hủy')}</button>`}<button type="submit" class="pri ${o.kind==='dg'?'dg':''}">${esc(o.ok||'OK')}</button></div></form>`;
+  <div class="ui-body">
+   <div class="ui-h"><span class="ui-ic ${o.kind||''}">${ic(o.icon||'info')}</span><div class="ui-ht"><h3>${esc(o.title||'')}</h3>${o.msg?`<p>${esc(o.msg).replace(/\n/g,'<br>')}</p>`:''}</div></div>
+   ${hasFields?`<div class="ui-fields">${o.fields.map(uiField).join('')}</div>`:''}
+  </div>
+  <div class="ui-b ${btnCnt===1?'is-1':btnCnt===2&&!hasExtra?'is-2':hasExtra?'is-x':''}">${hasExtra?`<button type="button" class="ui-x" data-ui="x">${esc(o.extra)}</button>`:''}${hasCancel?`<button type="button" class="ui-c" data-ui="c">${esc(o.cancel||'Hủy')}</button>`:''}<button type="submit" class="pri ${o.kind==='dg'?'dg':''}">${esc(o.ok||'OK')}</button></div></form>`;
  const f=d.querySelector('form'),fin=v=>{if(uiRes!==res)return;uiRes=null;if(d.open)d.close();res(v)};
  f.onsubmit=e=>{e.preventDefault();const out={};new FormData(f).forEach((v,k)=>out[k]=String(v));
   const bad=(o.fields||[]).find(x=>x.req&&!(out[x.name]||'').trim());

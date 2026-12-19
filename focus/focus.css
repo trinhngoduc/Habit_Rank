@@ -2811,16 +2811,47 @@ input[type=range] { padding: 0; border: 0; background: none; height: 22px; accen
 input[type=range]:focus { box-shadow: none; background: none; }
 
 /* ===== Hộp thoại thông báo tự thiết kế ===== */
-dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
-.ui-f { display: grid; gap: 14px; padding: 22px; }
+dialog.ui {
+  padding: 0; width: min(92vw, 392px); border-radius: 24px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--line-2) 86%, transparent);
+  background: color-mix(in srgb, var(--elev) 96%, transparent);
+  box-shadow: 0 24px 64px rgba(10, 15, 35, .24), 0 6px 18px rgba(10, 15, 35, .08);
+}
+dialog.ui.is-confirm { width: min(92vw, 356px); }
+dialog.ui.is-confirm:has(.ui-b.is-x) { width: min(94vw, 404px); }
+.ui-f { display: grid; gap: 0; padding: 0; }
+.ui-body { display: grid; gap: 14px; padding: 22px 22px 18px; }
+dialog.ui.is-confirm .ui-body { padding: 26px 24px 20px; }
 .ui-h { display: flex; gap: 14px; align-items: flex-start; }
-.ui-ic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: var(--pri); background: var(--hl); }
-.ui-ic.dg { color: var(--q1); background: color-mix(in srgb, var(--q1) 12%, transparent); }
-.ui-ic .ic { width: 20px; height: 20px; }
-.ui-h h3 { margin: 2px 0 0; font-size: 16.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
-.ui-h p { margin: 5px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+dialog.ui.is-confirm .ui-h { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+.ui-ht { min-width: 0; display: grid; gap: 5px; }
+.ui-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  display: grid; place-items: center; color: var(--pri);
+  background: color-mix(in srgb, var(--pri) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pri) 18%, transparent);
+}
+dialog.ui.is-confirm .ui-ic {
+  width: 52px; height: 52px; border-radius: 17px;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--pri) 14%, transparent);
+}
+.ui-ic.dg {
+  color: #e11d48;
+  background: color-mix(in srgb, #f43f5e 11%, transparent);
+  border-color: color-mix(in srgb, #f43f5e 22%, transparent);
+}
+dialog.ui.is-confirm .ui-ic.dg {
+  box-shadow: 0 8px 20px color-mix(in srgb, #f43f5e 16%, transparent);
+}
+.ui-ic .ic { width: 21px; height: 21px; }
+dialog.ui.is-confirm .ui-ic .ic { width: 24px; height: 24px; }
+.ui-h h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; color: var(--ink); }
+dialog.ui.is-confirm .ui-h h3 { font-size: 18px; }
+.ui-h p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--mut); overflow-wrap: anywhere; }
+dialog.ui.is-confirm .ui-h p { max-width: 32ch; margin: 0 auto; }
+.ui-fields { display: grid; gap: 12px; }
 .ui-fl { display: grid; gap: 6px; }
-.ui-lb { font-size: 12px; font-weight: 600; color: var(--mut); }
+.ui-lb { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .ui-sws { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px; }
 .ui-sw { position: relative; cursor: pointer; }
 .ui-sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -2828,11 +2859,50 @@ dialog.ui { padding: 0; width: min(92vw, 400px); border-radius: 22px; }
 .ui-sw:hover i { transform: scale(1.1); }
 .ui-sw input:checked + i { box-shadow: 0 0 0 2px var(--elev), 0 0 0 4px var(--c); transform: scale(1.04); }
 .ui-sw input:focus-visible + i { outline: 2px solid var(--pri); outline-offset: 3px; }
-.ui-b { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.ui-b .sp { flex: 1; }
-.ui-b button { padding: 9px 15px; border-radius: 11px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.ui-b .pri.dg { background: var(--q1); border-color: var(--q1); color: #fff; }
-.ui-b .ui-x { color: var(--q1); border-color: color-mix(in srgb, var(--q1) 35%, transparent); background: transparent; }
+.ui-b {
+  display: flex; align-items: center; justify-content: flex-end; gap: 9px;
+  padding: 13px 18px; margin: 0;
+  background: color-mix(in srgb, var(--bg) 72%, var(--elev));
+  border-top: 1px solid var(--line);
+}
+.ui-b.is-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ui-b.is-1 { display: grid; grid-template-columns: 1fr; }
+.ui-b.is-x { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.ui-b.is-x .ui-x { margin-right: auto; }
+.ui-b button {
+  min-height: 40px; padding: 9px 15px; border-radius: 12px;
+  font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.ui-b button:active { transform: scale(.98); }
+.ui-b button:focus { outline: none; }
+.ui-b button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 24%, transparent); }
+.ui-b .pri.dg:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, #f43f5e 28%, transparent); }
+.ui-b .ui-c {
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.ui-b .ui-c:hover { background: var(--bg); border-color: color-mix(in srgb, var(--ink) 20%, var(--line-2)); }
+.ui-b .pri {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pri) 92%, #fff), var(--pri));
+  color: #fff; border: 1px solid color-mix(in srgb, var(--pri) 82%, #000);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--pri) 26%, transparent);
+}
+.ui-b .pri:hover { filter: brightness(1.04); box-shadow: 0 6px 16px color-mix(in srgb, var(--pri) 32%, transparent); }
+.ui-b .pri.dg {
+  background: linear-gradient(180deg, #f43f5e, #e11d48);
+  border: 1px solid #be123c; color: #fff;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, .24);
+}
+.ui-b .pri.dg:hover { filter: brightness(1.05); box-shadow: 0 6px 16px rgba(225, 29, 72, .3); }
+.ui-b .ui-x {
+  color: #e11d48;
+  border: 1px solid color-mix(in srgb, #f43f5e 30%, transparent);
+  background: color-mix(in srgb, #f43f5e 7%, var(--card));
+}
+.ui-b .ui-x:hover { background: color-mix(in srgb, #f43f5e 14%, var(--card)); border-color: color-mix(in srgb, #f43f5e 45%, transparent); }
 .ui-f.shake { animation: uishake .36s ease; }
 @keyframes uishake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
@@ -3838,6 +3908,7 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: visible; bor
 .snd-pop-sec { display: grid; gap: 6px; padding: 8px 9px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .snd-pop-lb { font-size: 11.5px; font-weight: 700; color: var(--mut); }
 .snd-pop-lb-r { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.snd-pop-note { font-size: 10.6px; line-height: 1.3; color: var(--mut); margin-top: -1px; }
 .snd-q-b {
   width: 22px; height: 22px; padding: 0; box-sizing: border-box; border-radius: 50%; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
@@ -5932,18 +6003,23 @@ body.vh main:has(#hbApp[data-hb-theme="dark"]) { background: #0D131A; }
     overscroll-behavior: contain;
   }
   dialog.ui {
-    width: min(calc(100vw - 28px), 336px);
+    width: min(calc(100vw - 28px), 344px);
     padding: 0;
-    border-radius: 18px;
+    border-radius: 22px;
   }
-  .ui-f { padding: 14px; gap: 10px; }
-  .ui-h { gap: 10px; }
-  .ui-ic { width: 34px; height: 34px; border-radius: 10px; }
-  .ui-ic .ic { width: 17px; height: 17px; }
-  .ui-h h3 { font-size: 15px; }
-  .ui-h p { margin-top: 3px; font-size: 12.5px; line-height: 1.42; }
-  .ui-b { margin-top: 2px; gap: 6px; }
-  .ui-b button { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 13px; }
+  .ui-body { padding: 18px 16px 15px; gap: 11px; }
+  dialog.ui.is-confirm .ui-body { padding: 22px 18px 16px; }
+  .ui-h { gap: 11px; }
+  .ui-ic { width: 38px; height: 38px; border-radius: 12px; }
+  dialog.ui.is-confirm .ui-ic { width: 46px; height: 46px; border-radius: 15px; }
+  .ui-ic .ic { width: 19px; height: 19px; }
+  dialog.ui.is-confirm .ui-ic .ic { width: 22px; height: 22px; }
+  .ui-h h3 { font-size: 15.5px; }
+  dialog.ui.is-confirm .ui-h h3 { font-size: 16.5px; }
+  .ui-h p { font-size: 13px; line-height: 1.45; }
+  .ui-b { padding: 11px 14px; gap: 8px; }
+  .ui-b.is-2 { gap: 8px; }
+  .ui-b button { min-height: 40px; padding: 8px 12px; border-radius: 11px; font-size: 13px; }
 
   .fm { gap: 9px; }
   .fm h3 { font-size: 15.5px; }

@@ -64,7 +64,7 @@ var SOUND_CFG_DEF = {
   ambientBreak: 'tick',
   ambientVol: 35,
   ambientBreakVol: 35,
-  ambientAuto: false,
+  ambientAuto: true,
   syncTimer: true,
   liveAlert: true,
   liveAlertSec: true
@@ -104,7 +104,7 @@ function normSoundCfg(raw) {
   src.sfxHabit = src.sfxHabit !== undefined ? !!src.sfxHabit : SOUND_CFG_DEF.sfxHabit;
   src.sfxUi = src.sfxUi !== undefined ? !!src.sfxUi : SOUND_CFG_DEF.sfxUi;
   src.sfxPomoAct = src.sfxPomoAct !== undefined ? !!src.sfxPomoAct : SOUND_CFG_DEF.sfxPomoAct;
-  src.ambientAuto = src.ambientAuto === true;
+  src.ambientAuto = true;
   src.soundPack = SOUND_PACK_IDS.has(src.soundPack) ? src.soundPack : SOUND_CFG_DEF.soundPack;
   const legacyRing = POMO_RINGTONE_IDS.has(src.ringtone) ? src.ringtone : '';
   src.ringFocus = POMO_RINGTONE_IDS.has(src.ringFocus) ? src.ringFocus : (legacyRing || SOUND_CFG_DEF.ringFocus);
@@ -154,15 +154,14 @@ function canPlaySoundEvent(cfg, ev) {
 }
 
 function resolveAmbientMode(cfg, pomoRun, pomoMode = 'f') {
-  if (!cfg || cfg.muted) return 'off';
-  if (pomoRun && pomoMode === 'b') {
+  if (!cfg || cfg.muted || !pomoRun) return 'off';
+  if (pomoMode === 'b') {
     if (clampPct(cfg.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol) <= 0) return 'off';
     const brk = cfg.ambientBreak || SOUND_CFG_DEF.ambientBreak;
     if (BREAK_TICK_IDS.has(brk)) return brk;
     return 'off';
   }
   if (clampPct(cfg.ambientVol, SOUND_CFG_DEF.ambientVol) <= 0) return 'off';
-  if (cfg.ambientAuto && !pomoRun) return 'off';
   return AMBIENT_MODE_IDS.has(cfg.ambient) ? cfg.ambient : 'off';
 }
 
@@ -228,7 +227,9 @@ const FocusSound = (() => {
   let preloaded = false;
 
   // Ambient engine state
-  let ambState = null; // { id, mode, src, bedGain, master, nodes }
+  let ambState = null; // { id, mode, srcs, bedGain, master, nodes, stopped }
+  let ambPreviewState = null;
+  let ambPreviewTimer = 0;
   let ambSeq = 0;
   let ambTickTimer = 0;
   let ambTickAlt = 0;
@@ -1176,7 +1177,29 @@ const FocusSound = (() => {
     return 0.58;
   }
 
+  function stopAmbientPreview(immediate = false) {
+    if (ambPreviewTimer) {
+      clearTimeout(ambPreviewTimer);
+      ambPreviewTimer = 0;
+    }
+    if (!ambPreviewState) return;
+    const st = ambPreviewState;
+    ambPreviewState = null;
+    st.stopped = true;
+    try {
+      const o = ctx;
+      if (o && st.master) {
+        smoothGain(o, st.master.gain, 0.0001, immediate ? 0.025 : 0.22);
+      }
+      setTimeout(() => {
+        st.srcs?.forEach(s => { try { s.stop(); } catch (_) {} });
+        st.nodes?.forEach(n => { try { n.disconnect(); } catch (_) {} });
+      }, immediate ? 55 : 280);
+    } catch (_) {}
+  }
+
   function stopAmbient(immediate = false) {
+    stopAmbientPreview(true);
     if (ambTickTimer) {
       clearInterval(ambTickTimer);
       ambTickTimer = 0;
@@ -1197,9 +1220,10 @@ const FocusSound = (() => {
     } catch (_) {}
   }
 
-  function attachSampleLoop(o, st, mode) {
+  function attachSampleLoop(o, st, mode, isPreview = false) {
     const buf = sampleCache[mode];
-    if (!buf || !ambState || ambState.id !== st.id || st.stopped || typeof o.createBufferSource !== 'function') return;
+    const active = isPreview ? ambPreviewState : ambState;
+    if (!buf || !active || active.id !== st.id || st.stopped || typeof o.createBufferSource !== 'function') return;
     try {
       if (o.state === 'suspended' && typeof o.resume === 'function') {
         const p = o.resume();
@@ -1223,6 +1247,38 @@ const FocusSound = (() => {
         smoothGain(o, st.bedGain.gain, 0.0001, 0.28);
       }
     } catch (_) {}
+  }
+
+  function previewAmbient(mode, ambVol) {
+    const cfg = currentCfg();
+    const idMode = AMBIENT_MODE_IDS.has(mode) ? mode : cfg.ambient;
+    if (!idMode || idMode === 'off') {
+      stopAmbientPreview(false);
+      return false;
+    }
+    const o = ensureCtx();
+    if (!o || !masterBus) return false;
+    stopAmbientPreview(true);
+    const id = ++ambSeq;
+    const volPct = clampPct(ambVol ?? cfg.ambientVol, SOUND_CFG_DEF.ambientVol);
+    if (volPct <= 0) return false;
+    const master = o.createGain();
+    const targetGain = (volPct / 100) * ambGainMult(idMode);
+    const now = o.currentTime;
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), now + 0.22);
+    master.connect(masterBus);
+    const st = { id, mode: idMode, srcs: [], bedGain: null, master, nodes: [master], stopped: false };
+    ambPreviewState = st;
+    if (sampleCache[idMode]) {
+      attachSampleLoop(o, st, idMode, true);
+    } else {
+      void loadSample(idMode, () => attachSampleLoop(o, st, idMode, true));
+    }
+    ambPreviewTimer = setTimeout(() => {
+      if (ambPreviewState && ambPreviewState.id === id) stopAmbientPreview(false);
+    }, 2800);
+    return true;
   }
 
   function startAmbient(mode, ambVol) {
@@ -1304,6 +1360,7 @@ const FocusSound = (() => {
       if (ambState) stopAmbient(false);
       return false;
     }
+    stopAmbientPreview(true);
     const isTick = BREAK_TICK_IDS.has(nextMode);
     const activeVol = isTick ? cfg.ambientBreakVol : cfg.ambientVol;
     if (ambState && ambState.mode === nextMode) {
@@ -1318,6 +1375,12 @@ const FocusSound = (() => {
       return true;
     }
     return startAmbient(nextMode, activeVol);
+  }
+
+  function updatePreviewVolume(volPct) {
+    if (!ambPreviewState || !ctx || !ambPreviewState.master) return;
+    const target = (clampPct(volPct, 35) / 100) * ambGainMult(ambPreviewState.mode);
+    smoothGain(ctx, ambPreviewState.master.gain, Math.max(0.001, target), 0.08);
   }
 
   function toggleMute() {
@@ -1362,6 +1425,9 @@ const FocusSound = (() => {
     previewPack,
     previewRingtone,
     previewBreakTick,
+    previewAmbient,
+    stopAmbientPreview,
+    updatePreviewVolume,
     syncAmbient,
     stopAmbient,
     toggleMute,

@@ -57,7 +57,7 @@ async function pPickPreset(f,b){
  }
  if(isDirty()&&!await uiConfirm('Đổi khung giờ?','Đồng hồ đang chạy dở sẽ được đặt lại theo khung giờ mới.','Đổi'))return false;
  P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;S.cfg.f=f;S.cfg.b=b;P.tot=f*60;P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';
- save(1);pSave('preset');renderPomo();return true;
+ save(1);pSave('preset');renderPomo();FocusSound?.syncAmbient?.();return true;
 }
 /* Tăng / giảm nhanh thời gian (±5 phút mặc định), kể cả khi đang trong phiên */
 async function pAdj(deltaMin){
