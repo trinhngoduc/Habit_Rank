@@ -1922,8 +1922,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v33"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v76'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v34"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v77'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2510,4 +2510,40 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
 
   const cssNow = read('focus/focus.css');
   assert.ok(cssNow.includes('.pp-dd { flex: 1 1 200px; min-width: 120px; max-width: none; }'), 'Task dropdown in bottom bar must expand cleanly across available width');
+
+  // Regression guard: ambient fallback buffer must never produce NaN/Infinity samples (fixes Math.pi -> Math.PI poison)
+  const sndCode = read('focus/focus-sound.js');
+  assert.equal(/Math\.pi\b/.test(sndCode), false, 'focus-sound.js must use Math.PI, never lowercase Math.pi');
+  const createdBufs = [];
+  const makeParam = v => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} });
+  const makeNode = () => ({ connect() {}, disconnect() {}, gain: makeParam(1), frequency: makeParam(440), Q: makeParam(0.707), threshold: makeParam(-3), knee: makeParam(10), ratio: makeParam(3.5), attack: makeParam(0.004), release: makeParam(0.14), start() {}, stop() {}, buffer: null, loop: false, type: '' });
+  const audioMockCtx = {
+    sampleRate: 44100, currentTime: 0, state: 'running', destination: makeNode(),
+    createDynamicsCompressor: makeNode, createGain: makeNode, createBiquadFilter: makeNode, createBufferSource: makeNode,
+    createBuffer: (ch, len, sr) => { const d = new Float32Array(len); const b = { numberOfChannels: ch, length: len, sampleRate: sr, getChannelData: () => d }; createdBufs.push(b); return b; },
+    resume: () => Promise.resolve()
+  };
+  const ambCtx = {
+    window: { AudioContext: function() { return audioMockCtx; }, addEventListener() {}, removeEventListener() {} },
+    document: { addEventListener() {}, currentScript: null },
+    location: { pathname: '/' },
+    S: { cfg: { ambient: 'rain', ambientVol: 45, muted: false } },
+    P: { run: false, mode: 'f' },
+    fetch: () => new Promise(() => {}),
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    Math, Date, JSON, Set, Array, Number, String, Boolean, Object, Promise, URL
+  };
+  vm.runInNewContext(sndCode, ambCtx);
+  for (const m of ['rain', 'wind', 'brown', 'pink', 'green', 'white', 'alpha', 'beta', 'gamma', 'off', 'brown']) {
+    ambCtx.S.cfg.ambient = m;
+    ambCtx.window.FocusSound.syncAmbient();
+  }
+  assert.equal(ambCtx.window.FocusSound.isAmbientActive(), true);
+  assert.ok(createdBufs.length >= 2, 'Expected click noise + cached warm brown fallback buffers');
+  for (const b of createdBufs) {
+    const arr = b.getChannelData(0);
+    for (let i = 0; i < arr.length; i++) {
+      assert.ok(Number.isFinite(arr[i]) && arr[i] >= -1 && arr[i] <= 1, `Invalid sample ${arr[i]} at index ${i}`);
+    }
+  }
 });

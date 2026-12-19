@@ -216,6 +216,7 @@ const FocusSound = (() => {
   let masterBus = null;
   let sfxBus = null;
   let clickNoiseBuf = null;
+  let warmBrownBuf = null;
   let tkAlt = 0;
   let lastRingAt = 0;
   let activeRing = null;
@@ -1123,22 +1124,46 @@ const FocusSound = (() => {
     return playRingtone(mode, { force: true, ignoreMute: true, ringtone: ringId });
   }
 
-  // Soft warm Brownian noise fallback (used briefly while amb-brown/rain/wind buffer loads or offline-first)
+  // Smooth finite gain transition safe across rapid switches & Chromium/WebView
+  function smoothGain(o, param, target, dur = 0.08) {
+    if (!o || !param) return;
+    const now = o.currentTime;
+    const safeTarget = Number.isFinite(target) ? Math.max(0.0001, target) : 0.0001;
+    try {
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        const cur = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : 0.0001;
+        param.setValueAtTime(cur, now);
+      }
+      param.linearRampToValueAtTime(safeTarget, now + Math.max(0.015, dur));
+    } catch (_) {
+      try { param.setValueAtTime(safeTarget, now); } catch (__) {}
+    }
+  }
+
+  // Soft warm Brownian noise fallback (cached per context, finite & clamped so filters never NaN)
   function createWarmBrownFallback(o, secs = 10) {
-    const len = Math.max(1024, Math.floor((o.sampleRate || 44100) * secs));
-    const buf = o.createBuffer(1, len, o.sampleRate || 44100);
+    if (warmBrownBuf && warmBrownBuf.sampleRate === (o.sampleRate || 44100)) return warmBrownBuf;
+    const sr = o.sampleRate || 44100;
+    const len = Math.max(1024, Math.floor(sr * secs));
+    const buf = o.createBuffer(1, len, sr);
     const data = buf.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
       last = (last + 0.045 * w) * 0.992;
-      data[i] = last * 1.65;
+      const v = last * 1.65;
+      data[i] = Number.isFinite(v) ? Math.max(-0.98, Math.min(0.98, v)) : 0;
     }
-    const fade = Math.min(Math.floor((o.sampleRate || 44100) * 0.4), Math.floor(len / 6));
+    const fade = Math.min(Math.floor(sr * 0.4), Math.floor(len / 6));
     for (let i = 0; i < fade; i++) {
-      const t = i / fade;
-      data[i] = data[i] * Math.sin(0.5 * Math.pi * t) + data[len - fade + i] * Math.cos(0.5 * Math.pi * t);
+      const t = fade > 0 ? i / fade : 0;
+      const v = data[i] * Math.sin(0.5 * Math.PI * t) + data[len - fade + i] * Math.cos(0.5 * Math.PI * t);
+      data[i] = Number.isFinite(v) ? Math.max(-0.98, Math.min(0.98, v)) : 0;
     }
+    warmBrownBuf = buf;
     return buf;
   }
 
@@ -1159,42 +1184,45 @@ const FocusSound = (() => {
     if (!ambState) return;
     const st = ambState;
     ambState = null;
+    st.stopped = true;
     try {
       const o = ctx;
       if (o && st.master) {
-        const now = o.currentTime;
-        st.master.gain.cancelScheduledValues(now);
-        st.master.gain.setValueAtTime(st.master.gain.value, now);
-        st.master.gain.linearRampToValueAtTime(0.0001, now + (immediate ? 0.03 : 0.28));
+        smoothGain(o, st.master.gain, 0.0001, immediate ? 0.025 : 0.24);
       }
       setTimeout(() => {
         st.srcs?.forEach(s => { try { s.stop(); } catch (_) {} });
         st.nodes?.forEach(n => { try { n.disconnect(); } catch (_) {} });
-      }, immediate ? 60 : 340);
+      }, immediate ? 55 : 300);
     } catch (_) {}
   }
 
   function attachSampleLoop(o, st, mode) {
     const buf = sampleCache[mode];
-    if (!buf || !ambState || ambState.id !== st.id || typeof o.createBufferSource !== 'function') return;
-    const sampleSrc = o.createBufferSource();
-    sampleSrc.buffer = buf;
-    sampleSrc.loop = true;
-    const sampleGain = o.createGain();
-    sampleGain.gain.setValueAtTime(0.0001, o.currentTime);
-    sampleGain.gain.linearRampToValueAtTime(1.0, o.currentTime + 0.35);
-    sampleSrc.connect(sampleGain);
-    sampleGain.connect(st.master);
-    sampleSrc.start();
-    st.srcs.push(sampleSrc);
-    st.nodes.push(sampleSrc, sampleGain);
+    if (!buf || !ambState || ambState.id !== st.id || st.stopped || typeof o.createBufferSource !== 'function') return;
+    try {
+      if (o.state === 'suspended' && typeof o.resume === 'function') {
+        const p = o.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      const sampleSrc = o.createBufferSource();
+      sampleSrc.buffer = buf;
+      sampleSrc.loop = true;
+      const sampleGain = o.createGain();
+      const now = o.currentTime;
+      sampleGain.gain.setValueAtTime(0.0001, now);
+      sampleGain.gain.linearRampToValueAtTime(1.0, now + 0.3);
+      sampleSrc.connect(sampleGain);
+      sampleGain.connect(st.master);
+      sampleSrc.start();
+      st.srcs.push(sampleSrc);
+      st.nodes.push(sampleSrc, sampleGain);
 
-    // Smoothly fade down temporary warm brown bed if one was started
-    if (st.bedGain) {
-      st.bedGain.gain.cancelScheduledValues(o.currentTime);
-      st.bedGain.gain.setValueAtTime(st.bedGain.gain.value, o.currentTime);
-      st.bedGain.gain.linearRampToValueAtTime(0.0001, o.currentTime + 0.35);
-    }
+      // Smoothly fade down temporary warm brown bed if one was started
+      if (st.bedGain) {
+        smoothGain(o, st.bedGain.gain, 0.0001, 0.28);
+      }
+    } catch (_) {}
   }
 
   function startAmbient(mode, ambVol) {
@@ -1206,13 +1234,14 @@ const FocusSound = (() => {
     const master = o.createGain();
     const isTick = BREAK_TICK_IDS.has(mode);
     const targetGain = (clampPct(ambVol, 35) / 100) * ambGainMult(mode);
-    master.gain.setValueAtTime(0.0001, o.currentTime);
-    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), o.currentTime + (isTick ? 0.14 : 0.45));
+    const now = o.currentTime;
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), now + (isTick ? 0.14 : 0.32));
     master.connect(masterBus);
 
     const nodes = [master];
     const srcs = [];
-    const st = { id, mode, srcs, bedGain: null, master, nodes };
+    const st = { id, mode, srcs, bedGain: null, master, nodes, stopped: false };
     ambState = st;
 
     if (isTick) {
@@ -1238,11 +1267,11 @@ const FocusSound = (() => {
       return true;
     }
 
-    // Real field-recorded ambient loops ('rain', 'wind', 'brown')
+    // Real field-recorded / mastered ambient loops
     if (sampleCache[mode]) {
       attachSampleLoop(o, st, mode);
     } else {
-      // Ultra-soft warm deep bed only while decoding (~50ms); never loud static hiss!
+      // Ultra-soft warm deep bed only while decoding (~50ms); never loud static hiss and never NaN!
       if (typeof o.createBufferSource === 'function') {
         const bed = o.createBufferSource();
         bed.buffer = createWarmBrownFallback(o, 10);
@@ -1279,8 +1308,12 @@ const FocusSound = (() => {
     const activeVol = isTick ? cfg.ambientBreakVol : cfg.ambientVol;
     if (ambState && ambState.mode === nextMode) {
       if (ctx && ambState.master) {
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          const p = ctx.resume();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
         const target = (clampPct(activeVol, 35) / 100) * ambGainMult(nextMode);
-        ambState.master.gain.setTargetAtTime(Math.max(0.001, target), ctx.currentTime, 0.08);
+        smoothGain(ctx, ambState.master.gain, Math.max(0.001, target), 0.09);
       }
       return true;
     }
