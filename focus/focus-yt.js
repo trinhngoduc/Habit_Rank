@@ -163,7 +163,7 @@
     }
   }
 
-  function buildPlayerConfig(rawCfg, originStr = '') {
+  function buildPlayerConfig(rawCfg, originStr = '', videoIds = null) {
     const cfg = normYoutubeCfg(rawCfg);
     const playerVars = {
       rel: 0,
@@ -180,7 +180,14 @@
       height: '100%',
       playerVars
     };
-    if (cfg.ytListId) {
+    const validIds = Array.isArray(videoIds)
+      ? videoIds.filter(id => typeof id === 'string' && VIDEO_ID_RE.test(id))
+      : [];
+    if (validIds.length === 1) {
+      opts.videoId = validIds[0];
+    } else if (validIds.length > 1) {
+      playerVars.playlist = validIds.join(',');
+    } else if (cfg.ytListId) {
       playerVars.listType = 'playlist';
       playerVars.list = cfg.ytListId;
     } else if (cfg.ytVideoId) {
@@ -205,6 +212,13 @@
   let player = null;
   let playerReady = false;
   let loadedSig = '';
+  let resolvedSig = '';
+  let resolvedIds = [];
+  let resolvedTitle = '';
+  let resolvedSkipped = 0;
+  let resolveAttemptedSig = '';
+  let resolvingActive = false;
+  let autoSkipCount = 0;
   let mountToken = 0;
   let fallbackActive = false;
   let dockOpen = false;
@@ -381,16 +395,18 @@
       el.classList.toggle('is-err', !!ytError);
 
       const titleEl = el.querySelector('.yt-title');
-      if (titleEl) titleEl.textContent = ytTitle || (cfg.ytListId ? 'Playlist YouTube' : 'Video YouTube');
+      if (titleEl) titleEl.textContent = ytTitle || resolvedTitle || (cfg.ytListId ? 'Playlist YouTube' : 'Video YouTube');
 
       const subEl = el.querySelector('.yt-sub');
       if (subEl) {
-        if (ytError) subEl.textContent = 'Lỗi nhúng · xem bên dưới';
+        const skipNote = resolvedSkipped > 0 ? ` · bỏ ${resolvedSkipped} bài chặn` : '';
+        if (resolvingActive) subEl.textContent = 'Đang đồng bộ danh sách bài…';
+        else if (ytError) subEl.textContent = 'Lỗi nhúng · xem bên dưới';
         else if (fallbackActive) subEl.textContent = 'Nhúng trực tiếp · điều khiển trong video';
-        else if (ytPlaying) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Đang phát`;
+        else if (ytPlaying) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Đang phát${skipNote}`;
         else if (ytBuffering) subEl.textContent = 'Đang tải…';
-        else if (cfg.ytAutoFocus) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Tự bật khi tập trung`;
-        else subEl.textContent = `${ytCount > 0 ? `${ytCount} bài · ` : ''}Tự đồng bộ từ YouTube`;
+        else if (cfg.ytAutoFocus) subEl.textContent = `${ytCount > 0 ? `Bài ${ytIndex + 1}/${ytCount} · ` : ''}Tự bật khi tập trung${skipNote}`;
+        else subEl.textContent = `${ytCount > 0 ? `${ytCount} bài · ` : ''}Tự đồng bộ từ YouTube${skipNote}`;
       }
 
       const extA = el.querySelector('.yt-ext');
@@ -538,11 +554,58 @@
     return true;
   }
 
+  async function tryResolveAndMountPlaylist(cfg, sig, autoPlayAfterLoad) {
+    if (!cfg.ytListId || typeof fetch !== 'function') return false;
+    if (resolveAttemptedSig === sig) return false;
+    resolveAttemptedSig = sig;
+    resolvingActive = true;
+    ytError = '';
+    syncUi();
+    try {
+      const r = await fetch(`/api/yt-playlist?list=${encodeURIComponent(cfg.ytListId)}`);
+      if (!r.ok) {
+        resolvingActive = false;
+        return false;
+      }
+      const data = await r.json();
+      if (currentSig(currentCfg()) !== sig) {
+        resolvingActive = false;
+        return false;
+      }
+      const validIds = Array.isArray(data?.videoIds)
+        ? data.videoIds.filter(id => typeof id === 'string' && VIDEO_ID_RE.test(id))
+        : [];
+      if (!validIds.length) {
+        resolvingActive = false;
+        return false;
+      }
+      resolvedSig = sig;
+      resolvedIds = validIds;
+      resolvedTitle = typeof data.title === 'string' ? data.title.trim() : '';
+      resolvedSkipped = Number(data.skippedCount) || 0;
+      autoSkipCount = 0;
+      resolvingActive = false;
+      destroyPlayer();
+      return await mountOrLoad(autoPlayAfterLoad);
+    } catch (err) {
+      console.warn('[FocusYT] playlist resolver failed:', err);
+      resolvingActive = false;
+      return false;
+    }
+  }
+
   async function mountOrLoad(autoPlayAfterLoad = false) {
     const cfg = currentCfg();
     const sig = currentSig(cfg);
     if (!sig) {
       mountToken++;
+      resolvedSig = '';
+      resolvedIds = [];
+      resolvedTitle = '';
+      resolvedSkipped = 0;
+      resolveAttemptedSig = '';
+      resolvingActive = false;
+      autoSkipCount = 0;
       destroyPlayer();
       syncUi();
       return false;
@@ -571,6 +634,12 @@
     ytError = '';
     if (player && playerReady && loadedSig !== sig) {
       loadedSig = sig;
+      resolvedSig = '';
+      resolvedIds = [];
+      resolvedTitle = '';
+      resolvedSkipped = 0;
+      resolveAttemptedSig = '';
+      autoSkipCount = 0;
       ytTitle = '';
       ytIndex = 0;
       ytCount = 0;
@@ -603,8 +672,10 @@
       stage.prepend(div);
     }
 
+    const useResolved = resolvedSig === sig && resolvedIds.length > 0 ? resolvedIds : null;
     const originStr = typeof location !== 'undefined' ? location.origin : '';
-    const pConfig = buildPlayerConfig(cfg, originStr);
+    const pConfig = buildPlayerConfig(cfg, originStr, useResolved);
+    if (useResolved) ytCount = useResolved.length;
     pConfig.events = {
       onReady: () => {
         if (myToken !== mountToken) return;
@@ -615,9 +686,19 @@
         try { player.setShuffle(ytShuffle); } catch (_) {}
         applyPlayerVolume();
         refreshMeta();
+        if (useResolved && ytCount === 0) ytCount = useResolved.length;
         let vdata = null;
         try { vdata = typeof player.getVideoData === 'function' ? player.getVideoData() : null; } catch (_) {}
         if (vdata && vdata.isPlayable === false && (vdata.errorCode === 'auth' || (!vdata.title && ytCount === 0))) {
+          if (cfg.ytListId && !useResolved && resolveAttemptedSig !== sig) {
+            void tryResolveAndMountPlaylist(cfg, sig, autoPlayAfterLoad).then(resolved => {
+              if (!resolved && myToken === mountToken) {
+                ytError = mapYoutubeError(150);
+                syncUi();
+              }
+            });
+            return;
+          }
           ytError = mapYoutubeError(150);
           syncUi();
           return;
@@ -638,15 +719,33 @@
         // 1 = PLAYING, 2 = PAUSED, 3 = BUFFERING, 0 = ENDED
         ytPlaying = st === 1;
         ytBuffering = st === 3;
-        if (st === 1) ytError = '';
+        if (st === 1) {
+          ytError = '';
+          autoSkipCount = 0;
+        }
         refreshMeta();
         syncUi();
       },
       onError: ev => {
         if (myToken !== mountToken) return;
+        const code = Number(ev?.data);
         ytPlaying = false;
         ytBuffering = false;
-        ytError = mapYoutubeError(ev?.data);
+        if (cfg.ytListId && !useResolved && resolveAttemptedSig !== sig && (code === 100 || code === 101 || code === 150)) {
+          void tryResolveAndMountPlaylist(cfg, sig, autoPlayAfterLoad).then(resolved => {
+            if (!resolved && myToken === mountToken) {
+              ytError = mapYoutubeError(code);
+              syncUi();
+            }
+          });
+          return;
+        }
+        if (useResolved && useResolved.length > 1 && autoSkipCount < Math.min(useResolved.length - 1, 5) && (code === 100 || code === 101 || code === 150 || code === 5)) {
+          autoSkipCount++;
+          try { player.nextVideo(); } catch (_) {}
+          return;
+        }
+        ytError = mapYoutubeError(code);
         syncUi();
       }
     };
@@ -727,6 +826,13 @@
       if (typeof save === 'function') save(1);
     }
     ytError = '';
+    resolvedSig = '';
+    resolvedIds = [];
+    resolvedTitle = '';
+    resolvedSkipped = 0;
+    resolveAttemptedSig = '';
+    resolvingActive = false;
+    autoSkipCount = 0;
     dockOpen = true;
     dockMin = false;
     const autoNow = shouldYoutubePlay(
@@ -751,6 +857,13 @@
     dockMin = false;
     lastAutoWant = false;
     manualOverridePlay = false;
+    resolvedSig = '';
+    resolvedIds = [];
+    resolvedTitle = '';
+    resolvedSkipped = 0;
+    resolveAttemptedSig = '';
+    resolvingActive = false;
+    autoSkipCount = 0;
     destroyPlayer();
     syncUi();
   }

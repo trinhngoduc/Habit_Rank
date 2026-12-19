@@ -1929,8 +1929,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v39"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v82'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v40"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v83'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2649,6 +2649,13 @@ test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates
   const vidCfg = buildPlayerConfig({ ytVideoId: 'dQw4w9WgXcQ' }, 'https://example.com');
   assert.equal(vidCfg.videoId, 'dQw4w9WgXcQ');
   assert.equal(Object.prototype.hasOwnProperty.call(vidCfg.playerVars, 'list'), false);
+
+  // Resolved videoIds array mode (bypasses broken YouTube playlist-level embed)
+  const resCfg = buildPlayerConfig({ ytListId: 'PL1234567890abcdef' }, 'https://example.com', ['NNU6easVvRI', 'bad!', 'T19Wrw1Tn34']);
+  assert.equal(Object.prototype.hasOwnProperty.call(resCfg, 'videoId'), false);
+  assert.equal(resCfg.playerVars.playlist, 'NNU6easVvRI,T19Wrw1Tn34');
+  assert.equal(Object.prototype.hasOwnProperty.call(resCfg.playerVars, 'list'), false);
+  assert.ok(read('server.js').includes("app.get('/api/yt-playlist'"));
 
   // Allowlisted direct iframe fallback URLs
   assert.equal(
