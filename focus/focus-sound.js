@@ -20,8 +20,14 @@ var POMO_RINGTONES = [
 var AMBIENT_MODES = [
   { id: 'off', name: 'Tắt', desc: 'Không phát tiếng nền' },
   { id: 'rain', name: 'Mưa rơi', desc: 'Tiếng mưa mái hiên tự nhiên' },
+  { id: 'wind', name: 'Gió nhẹ', desc: 'Làn gió thiên nhiên êm dịu' },
   { id: 'brown', name: 'Brown Noise', desc: 'Ồn nâu trầm ấm che tạp âm' },
-  { id: 'wind', name: 'Gió nhẹ', desc: 'Làn gió thiên nhiên êm dịu' }
+  { id: 'pink', name: 'Pink Noise', desc: 'Ồn hồng cân bằng, hỗ trợ trí nhớ' },
+  { id: 'green', name: 'Green Noise', desc: 'Ồn xanh 500 Hz, học lâu đỡ mỏi' },
+  { id: 'white', name: 'White Noise', desc: 'Ồn trắng dịu, chắn tiếng nói' },
+  { id: 'alpha', name: 'Alpha 10 Hz', desc: 'Thư giãn tỉnh táo, đọc hiểu sâu' },
+  { id: 'beta', name: 'Beta 15 Hz', desc: 'Tỉnh táo logic, hợp toán & code' },
+  { id: 'gamma', name: 'Gamma 40 Hz', desc: 'Tập trung cao độ, ghi nhớ sâu' }
 ];
 
 var AMBIENT_BREAK_MODES = [
@@ -190,6 +196,12 @@ const FocusSound = (() => {
     rain: 'amb-rain.mp3',
     wind: 'amb-wind.mp3',
     brown: 'amb-brown.mp3',
+    pink: 'amb-pink.mp3',
+    green: 'amb-green.mp3',
+    white: 'amb-white.mp3',
+    alpha: 'amb-alpha.mp3',
+    beta: 'amb-beta.mp3',
+    gamma: 'amb-gamma.mp3',
     tickWoodA: 'tick-wood-a.mp3',
     tickWoodB: 'tick-wood-b.mp3',
     tickQuartzA: 'tick-quartz-a.mp3',
@@ -260,13 +272,10 @@ const FocusSound = (() => {
       'ringBell', 'ringCrystal'
     ];
     const cfg = currentCfg();
-    const ambOrder = ['rain', 'wind', 'brown'];
     if (AUDIO_FILES[cfg.ambient]) {
       void loadSample(cfg.ambient);
     }
-    Promise.all(core.map(k => loadSample(k))).then(() => {
-      ambOrder.forEach(k => { void loadSample(k); });
-    }).catch(() => {});
+    Promise.all(core.map(k => loadSample(k))).catch(() => {});
   }
 
   function ensureCtx() {
@@ -1136,6 +1145,9 @@ const FocusSound = (() => {
   function ambGainMult(mode) {
     if (BREAK_TICK_IDS.has(mode)) return 0.72;
     if (mode === 'brown') return 0.85;
+    if (mode === 'green' || mode === 'alpha' || mode === 'beta' || mode === 'gamma') return 0.72;
+    if (mode === 'pink') return 0.66;
+    if (mode === 'white') return 0.5;
     return 0.58;
   }
 
@@ -1237,10 +1249,10 @@ const FocusSound = (() => {
         bed.loop = true;
         const lp = o.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = mode === 'brown' ? 1450 : 380;
+        lp.frequency.value = mode === 'brown' ? 1450 : mode === 'white' ? 4200 : mode === 'pink' ? 3200 : (mode === 'gamma' || mode === 'alpha' || mode === 'beta' || mode === 'green') ? 1600 : 380;
         lp.Q.value = 0.707;
         const bedGain = o.createGain();
-        bedGain.gain.value = mode === 'brown' ? 0.65 : 0.16;
+        bedGain.gain.value = (mode === 'brown' || mode === 'green' || mode === 'alpha' || mode === 'beta' || mode === 'gamma') ? 0.65 : mode === 'pink' ? 0.45 : mode === 'white' ? 0.35 : 0.16;
         bed.connect(lp);
         lp.connect(bedGain);
         bedGain.connect(master);

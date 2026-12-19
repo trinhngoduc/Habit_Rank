@@ -1159,7 +1159,8 @@ test('FocusSound normalizes legacy & custom settings, gates events cleanly, and 
   const { S, norm, normSoundCfg, canPlaySoundEvent, shouldAmbientPlay, hasFocusData, SOUND_PACKS, POMO_RINGTONES, AMBIENT_MODES } = ctx.__out;
   assert.equal(SOUND_PACKS.length, 4);
   assert.equal(POMO_RINGTONES.length, 5);
-  assert.equal(AMBIENT_MODES.length, 4);
+  assert.equal(AMBIENT_MODES.length, 10);
+  assert.deepEqual(Array.from(AMBIENT_MODES, m => m.id), ['off', 'rain', 'wind', 'brown', 'pink', 'green', 'white', 'alpha', 'beta', 'gamma']);
 
   // Fresh normalized empty workspace must not trigger hasFocusData
   const emptyNorm = norm({});
@@ -1537,6 +1538,8 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   // 7. Studio audio assets & clean architecture checks (no TV-static blips/hiss, tickLoft preserved, pendulum/drop removed)
   const audioDirFiles = [
     'amb-rain.mp3', 'amb-wind.mp3', 'amb-brown.mp3',
+    'amb-pink.mp3', 'amb-green.mp3', 'amb-white.mp3',
+    'amb-alpha.mp3', 'amb-beta.mp3', 'amb-gamma.mp3',
     'tick-wood-a.mp3', 'tick-wood-b.mp3',
     'tick-quartz-a.mp3', 'tick-quartz-b.mp3',
     'ui-wood-tap.mp3', 'ui-pop.mp3', 'ring-bell.mp3', 'ring-crystal.mp3'
@@ -1918,8 +1921,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v29"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"'));
-  assert.ok(fsw.includes("'focus-v72'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v30"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v73'") && fsw.includes("'focus-sound.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
