@@ -34,7 +34,6 @@ test('index.html has no duplicate element IDs and includes Focus + Habit contain
   assert.deepEqual(scriptSrcs, [
     'focus/focus-core.js',
     'focus/focus-sound.js',
-    'focus/focus-yt.js',
     'focus/focus-ui.js',
     'focus/focus-pickers.js',
     'focus/focus-views.js',
@@ -1567,26 +1566,23 @@ test('Break sound & ambient settings work independently and end-of-timer rington
   assert.equal(FocusSound.previewPack('zen'), true);
   assert.equal(FocusSound.previewPack('wood'), true);
 
-  // 8. All 4 volume sliders (SFX, focus ambient, break tick, YouTube) stay strictly device-local and never sync across devices
+  // 8. All 3 volume sliders (SFX, focus ambient, break tick) stay strictly device-local and never sync across devices
   S.cfg.vol = 15;
   S.cfg.ambientVol = 80;
   S.cfg.ambientBreakVol = 25;
-  S.cfg.ytVol = 60;
   saveLocalAudioVols();
-  assert.deepEqual({ ...loadLocalAudioVols() }, { vol: 15, ambientVol: 80, ambientBreakVol: 25, ytVol: 60 });
-  assert.equal(hasFocusData(norm({ cfg: { vol: 10, ambientVol: 95, ambientBreakVol: 5, ytVol: 80 } })), false, 'Local-only volume tweaks must not mark workspace dirty for cloud sync');
+  assert.deepEqual({ ...loadLocalAudioVols() }, { vol: 15, ambientVol: 80, ambientBreakVol: 25 });
+  assert.equal(hasFocusData(norm({ cfg: { vol: 10, ambientVol: 95, ambientBreakVol: 5 } })), false, 'Local-only volume tweaks must not mark workspace dirty for cloud sync');
   const partitioned = partitionFocusState(S);
   assert.equal('vol' in partitioned.core.cfg, false);
   assert.equal('ambientVol' in partitioned.core.cfg, false);
   assert.equal('ambientBreakVol' in partitioned.core.cfg, false);
-  assert.equal('ytVol' in partitioned.core.cfg, false);
-  const diffVolA = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 5, ambientVol: 10, ambientBreakVol: 15, ytVol: 20 } });
-  const diffVolB = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 95, ambientVol: 90, ambientBreakVol: 85, ytVol: 80 } });
+  const diffVolA = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 5, ambientVol: 10, ambientBreakVol: 15 } });
+  const diffVolB = norm({ tasks: [{ id: 'v1', t: 'Focus', l: 'inbox', p: 1 }], cfg: { vol: 95, ambientVol: 90, ambientBreakVol: 85 } });
   assert.equal(syncComparable(diffVolA), syncComparable(diffVolB), 'Cloud comparison must ignore device-local volume sliders');
-  applyRemoteData({ tasks: [{ id: 'v1', t: 'Focus from phone', l: 'inbox', p: 1 }], cfg: { vol: 100, ambientVol: 100, ambientBreakVol: 100, ytVol: 100, ambient: 'rain' } }, 12);
+  applyRemoteData({ tasks: [{ id: 'v1', t: 'Focus from phone', l: 'inbox', p: 1 }], cfg: { vol: 100, ambientVol: 100, ambientBreakVol: 100, ambient: 'rain' } }, 12);
   assert.equal(getS().cfg.vol, 15, 'applyRemoteData must preserve local SFX volume');
   assert.equal(getS().cfg.ambientVol, 80, 'applyRemoteData must preserve local focus ambient volume');
-  assert.equal(getS().cfg.ytVol, 60, 'applyRemoteData must preserve local YouTube volume');
   assert.equal(getS().cfg.ambientBreakVol, 25, 'applyRemoteData must preserve local break volume');
   assert.equal(getS().cfg.ambient, 'rain', 'applyRemoteData still applies synced non-volume audio settings');
 });
@@ -1929,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v41"') && sw.includes('"focus/focus-sound.js"') && sw.includes('"focus/focus-yt.js"') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v84'") && fsw.includes("'focus-sound.js'") && fsw.includes("'focus-yt.js'") && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v43"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v86'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2566,127 +2562,3 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
     }
   }
 });
-
-test('FocusYT validates YouTube playlist/video links safely, blocks WL/LL, gates timer sync, and keeps ytVol local', () => {
-  const ytCode = read('focus/focus-yt.js');
-  const html = read('index.html');
-  const core = read('focus/focus-core.js');
-  const sound = read('focus/focus-sound.js');
-  const pomo = read('focus/focus-pomodoro.js');
-  const actions = read('focus/focus-actions.js');
-
-  const ctx = {
-    window: {},
-    URL, Math, Number, String, Boolean, Object, Set, Array, JSON, Promise,
-    setTimeout, clearTimeout
-  };
-  vm.runInNewContext(ytCode, ctx);
-  const { parseYoutubeInput, normYoutubeCfg, hasYoutubeSource, shouldYoutubePlay, mapYoutubeError, buildPlayerConfig, buildFallbackEmbedUrl, extractVideoIdsFromRssJson } = ctx.window.FocusYT;
-
-  // Playlist & video parsing
-  assert.equal(parseYoutubeInput('').kind, 'empty');
-  const pl = parseYoutubeInput('https://www.youtube.com/playlist?list=PL1234567890abcdef');
-  assert.equal(pl.kind, 'playlist');
-  assert.equal(pl.listId, 'PL1234567890abcdef');
-  assert.equal(pl.canonical, 'https://www.youtube.com/playlist?list=PL1234567890abcdef');
-
-  const wl = parseYoutubeInput('https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=OLAK5uy_abcd123456');
-  assert.equal(wl.kind, 'playlist');
-  assert.equal(wl.listId, 'OLAK5uy_abcd123456');
-
-  const short = parseYoutubeInput('https://youtu.be/dQw4w9WgXcQ');
-  assert.equal(short.kind, 'video');
-  assert.equal(short.videoId, 'dQw4w9WgXcQ');
-
-  const rawPl = parseYoutubeInput('PLabcdef123456789');
-  assert.equal(rawPl.kind, 'playlist');
-  assert.equal(rawPl.listId, 'PLabcdef123456789');
-
-  // Security & blocked playlists
-  assert.equal(parseYoutubeInput('javascript:alert(1)').kind, 'invalid');
-  assert.equal(parseYoutubeInput('https://evil.example/playlist?list=PL1234567890').kind, 'invalid');
-  assert.equal(parseYoutubeInput('https://www.youtube.com/playlist?list=WL').kind, 'invalid');
-  assert.equal(parseYoutubeInput('https://www.youtube.com/playlist?list=LL').kind, 'invalid');
-
-  // Config normalization & allowlist
-  assert.deepEqual({ ...normYoutubeCfg({ ytListId: 'bad!', ytVideoId: 'short', ytVol: 140 }) }, {
-    ytUrl: '',
-    ytListId: '',
-    ytVideoId: '',
-    ytAutoFocus: true,
-    ytVol: 100
-  });
-  assert.equal(hasYoutubeSource({}), false);
-  assert.equal(hasYoutubeSource({ ytListId: 'PL1234567890abcdef' }), true);
-
-  // Timer sync gating: plays only during running focus session when enabled & unmuted & vol > 0
-  const base = { ytListId: 'PL1234567890abcdef', ytAutoFocus: true, ytVol: 45, muted: false };
-  assert.equal(shouldYoutubePlay(base, false, 'f'), false);
-  assert.equal(shouldYoutubePlay(base, true, 'f'), true);
-  assert.equal(shouldYoutubePlay(base, true, 'b'), false);
-  assert.equal(shouldYoutubePlay({ ...base, muted: true }, true, 'f'), false);
-  assert.equal(shouldYoutubePlay({ ...base, ytVol: 0 }, true, 'f'), false);
-  assert.equal(shouldYoutubePlay({ ...base, ytAutoFocus: false }, true, 'f'), false);
-
-  // Helpful Vietnamese error guidance for private/restricted playlists
-  assert.ok(mapYoutubeError(100).includes('Không công khai'));
-  assert.ok(mapYoutubeError(101).includes('Không công khai'));
-  assert.ok(mapYoutubeError(150).includes('Không công khai'));
-
-  // YT.Player config regression: never pass videoId: undefined on playlists or origin: undefined
-  const plCfg = buildPlayerConfig({ ytListId: 'PL1234567890abcdef', ytVideoId: 'dQw4w9WgXcQ' }, 'https://example.com');
-  assert.equal(Object.prototype.hasOwnProperty.call(plCfg, 'videoId'), false);
-  assert.equal(plCfg.playerVars.listType, 'playlist');
-  assert.equal(plCfg.playerVars.list, 'PL1234567890abcdef');
-  assert.equal(plCfg.playerVars.origin, 'https://example.com');
-  assert.equal(plCfg.host, 'https://www.youtube.com');
-  assert.equal(Object.values(plCfg).includes(undefined), false);
-  assert.equal(Object.values(plCfg.playerVars).includes(undefined), false);
-
-  const plNoOrigin = buildPlayerConfig({ ytListId: 'PL1234567890abcdef' }, 'null');
-  assert.equal(Object.prototype.hasOwnProperty.call(plNoOrigin.playerVars, 'origin'), false);
-
-  const vidCfg = buildPlayerConfig({ ytVideoId: 'dQw4w9WgXcQ' }, 'https://example.com');
-  assert.equal(vidCfg.videoId, 'dQw4w9WgXcQ');
-  assert.equal(Object.prototype.hasOwnProperty.call(vidCfg.playerVars, 'list'), false);
-
-  // Resolved videoIds array mode (bypasses broken YouTube playlist-level embed)
-  const resCfg = buildPlayerConfig({ ytListId: 'PL1234567890abcdef' }, 'https://example.com', ['NNU6easVvRI', 'bad!', 'T19Wrw1Tn34']);
-  assert.equal(Object.prototype.hasOwnProperty.call(resCfg, 'videoId'), false);
-  assert.equal(resCfg.playerVars.playlist, 'NNU6easVvRI,T19Wrw1Tn34');
-  assert.equal(Object.prototype.hasOwnProperty.call(resCfg.playerVars, 'list'), false);
-  assert.ok(read('server.js').includes("app.get('/api/yt-playlist'"));
-
-  // Client-side RSS JSON parser fallback for static hosts (GitHub Pages / Desktop app)
-  const rssParsed = extractVideoIdsFromRssJson({
-    status: 'ok',
-    feed: { title: 'Study' },
-    items: [
-      { guid: 'yt:video:NNU6easVvRI', link: 'https://www.youtube.com/watch?v=NNU6easVvRI' },
-      { guid: 'yt:video:NNU6easVvRI', link: 'https://www.youtube.com/watch?v=NNU6easVvRI' },
-      { guid: 'invalid', link: 'https://www.youtube.com/watch?v=T19Wrw1Tn34' },
-      { guid: 'yt:video:bad', link: 'javascript:alert(1)' }
-    ]
-  });
-  assert.equal(rssParsed.title, 'Study');
-  assert.deepEqual([...rssParsed.ids], ['NNU6easVvRI', 'T19Wrw1Tn34']);
-
-  // Allowlisted direct iframe fallback URLs
-  assert.equal(
-    buildFallbackEmbedUrl({ ytListId: 'PL1234567890abcdef' }),
-    'https://www.youtube.com/embed/videoseries?list=PL1234567890abcdef&playsinline=1&rel=0'
-  );
-  assert.equal(
-    buildFallbackEmbedUrl({ ytVideoId: 'dQw4w9WgXcQ' }),
-    'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0'
-  );
-  assert.equal(buildFallbackEmbedUrl({ ytListId: 'bad!' }), '');
-
-  // Wiring checks: integrated inside Tiếng nền tập trung + ? guide bubble
-  assert.ok(html.includes('src="focus/focus-yt.js"'));
-  assert.ok(core.includes("'ytVol'"));
-  assert.ok(sound.includes('FocusYT.syncWithTimer'));
-  assert.ok(pomo.includes('Playlist YouTube') && pomo.includes('FocusYT.hasYoutubeSource'));
-  assert.ok(actions.includes('snd-pop-amb-yt') && actions.includes('snd-amb-yt') && actions.includes('snd-guide-yt') && actions.includes('data-a="ytmodal"') && actions.includes('data-vol="yt"'));
-});
-
