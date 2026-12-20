@@ -22,6 +22,9 @@ export function isScheduled(h, dateObj) {
 // ---- Thói quen theo số lần mỗi tuần (không cố định thứ) ----
 export const isWeekly = h => Number.isInteger(h.weekly) && h.weekly >= 1 && h.weekly <= 6;
 
+// ---- Thói quen tính lửa chuỗi theo tuần (gồm lịch linh hoạt hoặc lịch cố định chọn Lửa tuần) ----
+export const usesWeeklyFlame = h => isWeekly(h) || h?.streakMode === "week";
+
 export function isSkipped(h, k) {
   return !!(h.logs?.[k]?.skipped);
 }
@@ -342,6 +345,36 @@ export function getCardRestWarning(h) {
   return { count, freezeDays, prevFrozen, prevKey };
 }
 
+// Thống kê 1 tuần (T2–CN) cho thói quen cố định ngày nhưng tính lửa theo tuần
+export function fixedWeekFlameStats(h, d) {
+  const mon = mondayOf(d);
+  const startKey = habitStartKey(h);
+  let count = 0, due = 0, frozen = 0;
+  for (let i = 0; i < 7; i++) {
+    const day = add(mon, i);
+    const k = key(day);
+    if (k < startKey || !isScheduled(h, day)) continue;
+    if (isDone(h, k)) {
+      count++;
+      due++;
+    } else if (isSkipped(h, k)) {
+      continue;
+    } else if (isFrozen(h, k)) {
+      frozen++;
+      due++;
+    } else {
+      due++;
+    }
+  }
+  if (due === 0) {
+    return { count, target: 0, due: 0, frozen, met: false, preserved: true };
+  }
+  const target = frozen > 0 && due >= 2 ? due - 1 : due;
+  const met = count >= target;
+  const preserved = !met && frozen > 0 && due === 1;
+  return { count, target, due, frozen, met, preserved };
+}
+
 // Chuỗi của thói quen tại từng ngày đã tick (để tính thưởng lửa)
 export function streakByDay(h) {
   const map = {};
@@ -349,17 +382,18 @@ export function streakByDay(h) {
   const first = Object.keys(h.logs || {}).sort()[0];
   let startKey = habitStartKey(h);
   if (first && first < startKey) startKey = first;
-  if (isWeekly(h)) {
+  if (usesWeeklyFlame(h)) {
+    const flex = isWeekly(h);
     let weekChain = 0;
     let mon = mondayOf(new Date(startKey + "T00:00:00"));
     while (mon <= today) {
-      const ws = weekStats(h, mon);
+      const ws = flex ? weekStats(h, mon) : fixedWeekFlameStats(h, mon);
       let running = 0;
       for (let i = 0; i < 7; i++) {
         const day = add(mon, i);
         if (day > today) break;
         const k = key(day);
-        if (isDone(h, k)) {
+        if ((flex || isScheduled(h, day)) && isDone(h, k)) {
           running++;
           map[k] = ws.target > 0 && running >= ws.target ? weekChain + 1 : weekChain;
         }
@@ -403,8 +437,30 @@ export function calcWeekly(h) {
   return { cur: chain, best, missed: false, missedKey: null, weekly: true, unit: "week" };
 }
 
+// Thói quen cố định ngày nhưng chọn Lửa tuần: hoàn thành đủ lịch trong tuần để giữ và tăng chuỗi tuần.
+export function calcFixedWeeklyFlame(h) {
+  const first = Object.keys(h.logs || {}).sort()[0];
+  let startKey = habitStartKey(h);
+  if (first && first < startKey) startKey = first;
+  let chain = 0, best = 0;
+  let mon = mondayOf(new Date(startKey + "T00:00:00"));
+  while (mon <= today) {
+    const ws = fixedWeekFlameStats(h, mon);
+    const isCurrent = add(mon, 6) >= today;
+    if (ws.met) {
+      chain++;
+      if (chain > best) best = chain;
+    } else if (!isCurrent && !ws.preserved) {
+      chain = 0;
+    }
+    mon = add(mon, 7);
+  }
+  return { cur: chain, best, missed: false, missedKey: null, weekly: true, fixedWeekly: true, unit: "week" };
+}
+
 export function calc(h) {
   if (isWeekly(h)) return calcWeekly(h);
+  if (h?.streakMode === "week") return calcFixedWeeklyFlame(h);
   const startK = habitStartKey(h);
   const firstLog = Object.keys(h.logs || {}).sort()[0];
   let iterStart = startK;
@@ -511,8 +567,9 @@ export function calcCareer() {
         doneCount++;
         const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
         const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
-        const st = streakMaps.get(h.id)?.[k] || 1;
-        baseGain += one * (1 + (FLAME_BONUS[flameTier(st)] || 0));
+        const st = streakMaps.get(h.id)?.[k] || 0;
+        const ft = usesWeeklyFlame(h) ? weeklyFlameTier(st) : flameTier(st || 1);
+        baseGain += one * (1 + (FLAME_BONUS[ft] || 0));
       }
     });
 

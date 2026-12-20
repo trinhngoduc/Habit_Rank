@@ -6,7 +6,7 @@ import {
 } from "./core.js";
 import { sh } from "./svg.js";
 import {
-  habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
+  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, isSkipped, isDone, isSelfFrozen,
   isFrozen, weekStats, isDue, getAutoTickRank, shouldScheduledAutoTick, getFreezeCountThisWeek, canFreeze,
   canGlobalRest, calc, calcCareer, bestRank
 } from "./logic.js";
@@ -56,7 +56,7 @@ export function celebrate(h, k, rect, pb, pc, prevInfo) {
   if (!promoted) {
     window.FocusSound?.play?.(allDoneToday ? "habitAllDone" : "habitCheck");
   }
-  const weekly = isWeekly(h);
+  const weekly = usesWeeklyFlame(h);
   const nextTier = weekly ? weeklyFlameTier(eq) : flameTier(eq);
   const prevTier = weekly ? weeklyFlameTier(pe) : flameTier(pe);
   if (promoted) {
@@ -389,11 +389,38 @@ function renderDaySelector(containerId, selectedDays) {
   `).join("");
 }
 
-function renderSched(p, mode, n) {
-  $(p + "Sched").querySelectorAll("[data-sm]").forEach(b => b.classList.toggle("on", b.dataset.sm === mode));
+function renderFlameMode(p, mode, flameMode = "day") {
+  const wrap = $(p + "FlameWrap");
+  const fm = flameMode === "week" ? "week" : "day";
+  if (wrap) wrap.hidden = mode === "weekly";
+  const seg = $(p + "FlameMode");
+  if (seg) seg.querySelectorAll("[data-fm]").forEach(b => {
+    const on = b.dataset.fm === fm;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  const hint = $(p + "FlameHint");
+  if (hint) {
+    hint.textContent = fm === "week"
+      ? "Hợp thói quen cố định ít buổi/tuần (vd: chỉ CN). Hoàn thành đủ lịch tuần là +1 lửa tuần."
+      : "Mỗi buổi có lịch tính 1 lửa. Đạt mốc 7 / 14 / 30… ngày để thưởng Quân công.";
+  }
+}
+
+function renderSched(p, mode, n, flameMode = (p === "add" ? store.newStreakMode : store.editStreakMode)) {
+  $(p + "Sched").querySelectorAll("[data-sm]").forEach(b => {
+    const on = b.dataset.sm === mode;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
   $(p + "DaysWrap").hidden = mode === "weekly";
   $(p + "WeeklyWrap").hidden = mode !== "weekly";
-  $(p + "WeeklyN").querySelectorAll("[data-wn]").forEach(b => b.classList.toggle("on", Number(b.dataset.wn) === n));
+  $(p + "WeeklyN").querySelectorAll("[data-wn]").forEach(b => {
+    const on = Number(b.dataset.wn) === n;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  renderFlameMode(p, mode, flameMode);
 }
 
 function renderSlot(p, v) {
@@ -436,10 +463,10 @@ function renderModalAutoTick(p) {
 }
 
 function openAddModal() {
-  store.newMode = "days"; store.newWeekly = 3; store.newSlot = "";
+  store.newMode = "days"; store.newWeekly = 3; store.newStreakMode = "day"; store.newSlot = "";
   store.newAutoTick = false; store.newAutoTickRank = 1;
   $("addTime").value = "";
-  renderSched("add", store.newMode, store.newWeekly);
+  renderSched("add", store.newMode, store.newWeekly, store.newStreakMode);
   renderSlot("add", store.newSlot);
   $("nm").value = "";
   $("startDate").max = tk;
@@ -487,6 +514,7 @@ function addHabit() {
     icon: $("addIconInput").value.trim() || "✨",
     days: store.newMode === "weekly" || store.newDays.length === ALL_DAYS.length ? [] : [...store.newDays],
     weekly: store.newMode === "weekly" ? store.newWeekly : 0,
+    streakMode: store.newMode === "weekly" ? "week" : (store.newStreakMode === "week" ? "week" : "day"),
     slot: store.newSlot,
     time: timeVal,
     autoTick: !!store.newAutoTick,
@@ -519,7 +547,8 @@ function openEditModal(h) {
   renderDaySelector("editDaysSelector", store.editDays);
   store.editMode = isWeekly(h) ? "weekly" : "days";
   store.editWeekly = isWeekly(h) ? h.weekly : 3;
-  renderSched("edit", store.editMode, store.editWeekly);
+  store.editStreakMode = h.streakMode === "week" ? "week" : "day";
+  renderSched("edit", store.editMode, store.editWeekly, store.editStreakMode);
   store.editSlot = slotOf(h);
   renderSlot("edit", store.editSlot);
   $("editTime").value = h.time || "";
@@ -1359,10 +1388,14 @@ export function initActions() {
         renderSlot(p, b.dataset.sl);
       } else if (b.dataset.sm) {
         if (p === "add") store.newMode = b.dataset.sm; else store.editMode = b.dataset.sm;
-        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly);
+        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly, p === "add" ? store.newStreakMode : store.editStreakMode);
+      } else if (b.dataset.fm) {
+        if (p === "add") store.newStreakMode = b.dataset.fm === "week" ? "week" : "day";
+        else store.editStreakMode = b.dataset.fm === "week" ? "week" : "day";
+        renderFlameMode(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newStreakMode : store.editStreakMode);
       } else if (b.dataset.wn) {
         if (p === "add") store.newWeekly = Number(b.dataset.wn); else store.editWeekly = Number(b.dataset.wn);
-        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly);
+        renderSched(p, p === "add" ? store.newMode : store.editMode, p === "add" ? store.newWeekly : store.editWeekly, p === "add" ? store.newStreakMode : store.editStreakMode);
       }
     });
   });
@@ -1527,6 +1560,7 @@ export function initActions() {
     h.icon = $("editIconInput").value.trim() || "✨";
     h.days = store.editMode === "weekly" || store.editDays.length === ALL_DAYS.length ? [] : [...store.editDays];
     h.weekly = store.editMode === "weekly" ? store.editWeekly : 0;
+    h.streakMode = store.editMode === "weekly" ? "week" : (store.editStreakMode === "week" ? "week" : "day");
     h.slot = store.editSlot;
     h.time = timeVal;
     h.autoTick = !!store.editAutoTick;

@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v43"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v86'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v44"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v87'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2562,3 +2562,145 @@ test('Stats tab uses exact Habit flame badges and scheduled/countdown auto-tick 
     }
   }
 });
+
+test('fixed-day habits with streakMode "week" calculate weekly flame chains, freeze preservation, and UI wiring', async () => {
+  const html = read('index.html');
+  const hLogic = read('habit/js/logic.js');
+  const hViews = read('habit/js/views.js');
+  const hActions = read('habit/js/actions.js');
+  const hModals = read('habit/css/modals.css');
+
+  // UI & wiring checks
+  assert.ok(html.includes('id="editFlameWrap"') && html.includes('id="editFlameMode"') && html.includes('data-fm="week"'));
+  assert.ok(html.includes('id="addFlameWrap"') && html.includes('id="addFlameMode"') && html.includes('data-fm="day"'));
+  assert.ok(html.includes('class="modal hb-modal"') && html.includes('class="hb-m-body"') && html.includes('class="hb-m-foot"'));
+  assert.ok(hModals.includes('.hb-root .modal.hb-modal') && hModals.includes('.hb-root .hb-modal .opts.hb-seg') && hModals.includes('.hb-root .hb-modal .att-sw'));
+  assert.ok(hLogic.includes('export const usesWeeklyFlame') && hLogic.includes('export function calcFixedWeeklyFlame'));
+  assert.ok(hViews.includes('usesWeeklyFlame(h)') && hViews.includes('fixedWeekFlameStats(h, targetDate)'));
+  assert.ok(hActions.includes('renderFlameMode(') && hActions.includes('b.dataset.fm'));
+
+  // Functional behavior test with isolated Date shim via vm
+  const makeDate = (d) => new Date(d);
+  const mockStore = { habits: [], globalRest: {}, careerStartKey: '' };
+  const keyFn = d => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  };
+  const addFn = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const mondayOfFn = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0, 0, 0, 0); return x; };
+  const todayFixed = makeDate('2026-12-20T00:00:00'); // Sunday
+  const tkFixed = keyFn(todayFixed);
+  const ykFixed = keyFn(addFn(todayFixed, -1));
+
+  const stripped = hLogic
+    .replace(/import\s*\{[\s\S]*?\}\s*from\s*"\.\/core\.js";/, `
+      const DAYS = ["T2","T3","T4","T5","T6","T7","CN"];
+      const MAX_FREEZES_PER_WEEK = 1;
+      const FLAME_BONUS = [0,0,0.05,0.1,0.15,0.2,0.25,0.3];
+      const RANK_XP = [10,20,30,45,60,80];
+      const DIFF_XP = [20,30,45];
+      const key = __deps.key;
+      const add = __deps.add;
+      const isDateKey = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(s || ""));
+      const isValidTimeStr = s => /^\\d{2}:\\d{2}$/.test(String(s || ""));
+      const autoTickTargetTs = () => 0;
+      const today = __deps.today;
+      const tk = __deps.tk;
+      const yk = __deps.yk;
+      const mondayOf = __deps.mondayOf;
+      const formatShortDate = s => s;
+      const flameTier = n => n >= 30 ? 4 : n >= 14 ? 3 : n >= 7 ? 2 : n >= 1 ? 1 : 0;
+      const weeklyFlameTier = n => n >= 52 ? 7 : n >= 24 ? 6 : n >= 12 ? 5 : n >= 8 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
+      const getLevelAt = i => ({ lv: i + 1, title: "T", sub: "", tier: 0, minXp: 0, nextXp: 100, nextLabel: "" });
+      const maxLvIndexForXp = xp => Math.floor(xp / 100);
+      const store = __deps.store;
+    `)
+    .replace(/\bexport\s+(?=(const|function)\b)/g, '');
+
+  const logicCtx = {
+    __deps: { key: keyFn, add: addFn, today: todayFixed, tk: tkFixed, yk: ykFixed, mondayOf: mondayOfFn, store: mockStore },
+    Date, Math, Array, Object, Number, String, Boolean, Map, Set
+  };
+  vm.runInNewContext(`${stripped}\n;this.__out = { isWeekly, usesWeeklyFlame, calc, calcCareer, streakByDay, fixedWeekFlameStats };`, logicCtx);
+  const L = logicCtx.__out;
+
+  // Sunday-only habit completed 3 Sundays in a row (06/12, 13/12, 20/12)
+  const sundayHabit = {
+    id: 'h_sun',
+    name: 'Lên kế hoạch tuần',
+    startDate: '2026-12-01',
+    days: [6], // CN
+    weekly: 0,
+    streakMode: 'week',
+    type: 'simple',
+    difficulty: 1,
+    logs: {
+      '2026-12-06': { done: true },
+      '2026-12-13': { done: true },
+      '2026-12-20': { done: true }
+    }
+  };
+  mockStore.habits = [sundayHabit];
+  assert.equal(L.isWeekly(sundayHabit), false, 'Fixed-day habit with streakMode=week must keep fixed-day scheduling');
+  assert.equal(L.usesWeeklyFlame(sundayHabit), true);
+  const s1 = L.calc(sundayHabit);
+  assert.equal(s1.cur, 3);
+  assert.equal(s1.best, 3);
+  assert.equal(s1.unit, 'week');
+  assert.equal(s1.weekly, true);
+  assert.equal(s1.fixedWeekly, true);
+  const sMap = L.streakByDay(sundayHabit);
+  assert.equal(sMap['2026-12-06'], 1);
+  assert.equal(sMap['2026-12-13'], 2);
+  assert.equal(sMap['2026-12-20'], 3);
+  const cWeek = L.calcCareer();
+  assert.ok(cWeek.xp > 0);
+
+  // Freeze on middle Sunday preserves chain at 2 weeks
+  sundayHabit.logs = {
+    '2026-12-06': { done: true },
+    '2026-12-13': { frozen: true },
+    '2026-12-20': { done: true }
+  };
+  const sFrozen = L.calc(sundayHabit);
+  assert.equal(sFrozen.cur, 2);
+  assert.equal(sFrozen.best, 2);
+
+  // Missing middle Sunday resets chain to 1 week (current Sunday only)
+  sundayHabit.logs = {
+    '2026-12-06': { done: true },
+    '2026-12-20': { done: true }
+  };
+  const sReset = L.calc(sundayHabit);
+  assert.equal(sReset.cur, 1);
+  assert.equal(sReset.best, 1);
+
+  // Multi-day fixed habit (T2/T4/T6) with streakMode="week"
+  const mwfHabit = {
+    id: 'h_mwf',
+    name: 'Tập thể dục',
+    startDate: '2026-12-07',
+    days: [0, 2, 4], // T2, T4, T6
+    weekly: 0,
+    streakMode: 'week',
+    type: 'simple',
+    difficulty: 1,
+    logs: {
+      '2026-12-07': { done: true },
+      '2026-12-09': { done: true },
+      '2026-12-11': { done: true },
+      '2026-12-14': { done: true },
+      '2026-12-16': { done: true },
+      '2026-12-18': { frozen: true } // 2/2 after freeze reduces target by 1 -> met!
+    }
+  };
+  mockStore.habits = [mwfHabit];
+  const sMwf = L.calc(mwfHabit);
+  assert.equal(sMwf.cur, 2);
+  assert.equal(sMwf.best, 2);
+  assert.equal(L.fixedWeekFlameStats(mwfHabit, makeDate('2026-12-16T00:00:00')).met, true);
+});
+
+

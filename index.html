@@ -145,186 +145,252 @@
   <!-- Habit Modals, Sheet, FAB, Preview Bar & Toast -->
   <div id="hbModals" class="hb-root">
     <div class="modal-bg" id="editModal" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <div class="modal hb-modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
         <div class="modal-hdr">
           <h2 id="editTitle">Chỉnh sửa thói quen</h2>
-          <button class="tbtn sq" id="closeEdit" type="button" aria-label="Đóng">✕</button>
+          <button class="tbtn sq hb-close-btn" id="closeEdit" type="button" aria-label="Đóng">✕</button>
         </div>
-        <div class="hb-name-row">
-          <div class="hb-field hb-icon-f">
-            <label class="lbl" for="editIconInput">Biểu tượng</label>
-            <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
-          </div>
-          <div class="hb-field">
-            <label class="lbl" for="editNm">Tên thói quen</label>
-            <input class="inp" id="editNm" maxlength="45">
-          </div>
-        </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
-        <div class="opts" id="editSched">
-          <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
-          <button class="opt" type="button" data-sm="weekly">Số lần mỗi tuần</button>
-        </div>
-        <div id="editDaysWrap">
-          <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
-          <div class="days-selector" id="editDaysSelector"></div>
-        </div>
-        <div id="editWeeklyWrap" hidden>
-          <label class="lbl" style="display:block;margin-bottom:4px">Cần tích bao nhiêu lần mỗi tuần (ngày nào cũng được)</label>
-          <div class="opts weekly-n" id="editWeeklyN">
-            <button class="opt" type="button" data-wn="1">1</button>
-            <button class="opt" type="button" data-wn="2">2</button>
-            <button class="opt on" type="button" data-wn="3">3</button>
-            <button class="opt" type="button" data-wn="4">4</button>
-            <button class="opt" type="button" data-wn="5">5</button>
-            <button class="opt" type="button" data-wn="6">6</button>
-          </div>
-          <p class="weekly-hint">Chuỗi lửa tuần tính theo số tuần liên tiếp đạt chỉ tiêu (ngọn lửa tuần riêng). Có thể bấm ❄️ Nghỉ (tối đa 1 ngày/tuần: giảm 1 buổi tuần đó nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần) hay Bỏ qua hôm nay.</p>
-        </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
-        <div class="opts slot-opts" id="editSlot">
-          <button class="opt" type="button" data-sl="morning">🌅 Sáng</button>
-          <button class="opt on" type="button" data-sl="">⏳ Bất kỳ</button>
-          <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
-          <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
-        </div>
-        <div class="hb-dt-row">
-          <div class="hb-field">
-            <label class="lbl" for="editStartDate">Ngày bắt đầu</label>
-            <input class="inp" id="editStartDate" type="date">
-          </div>
-          <div class="hb-field">
-            <label class="lbl" for="editTime">Giờ cụ thể (tùy chọn)</label>
-            <div class="time-row">
-              <input class="inp" id="editTime" type="time">
-              <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+        <div class="hb-m-body">
+          <div class="hb-name-row">
+            <div class="hb-field hb-icon-f">
+              <label class="hb-sec-lbl" for="editIconInput">Biểu tượng</label>
+              <input class="inp icon-input" id="editIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+            </div>
+            <div class="hb-field">
+              <label class="hb-sec-lbl" for="editNm">Tên thói quen</label>
+              <input class="inp" id="editNm" maxlength="45" placeholder="vd: Lên kế hoạch tuần...">
             </div>
           </div>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Kiểu lịch</span>
+              <div class="opts hb-seg hb-seg-2" id="editSched">
+                <button class="opt on" type="button" data-sm="days" aria-pressed="true">Theo thứ cố định</button>
+                <button class="opt" type="button" data-sm="weekly" aria-pressed="false">Số lần mỗi tuần</button>
+              </div>
+            </div>
+
+            <div class="hb-field" id="editDaysWrap">
+              <span class="hb-sec-lbl">Lặp lại vào các ngày</span>
+              <div class="days-selector" id="editDaysSelector"></div>
+            </div>
+
+            <div class="hb-field" id="editFlameWrap">
+              <span class="hb-sec-lbl">Tính chuỗi lửa</span>
+              <div class="opts hb-seg hb-seg-2" id="editFlameMode">
+                <button class="opt on" type="button" data-fm="day" aria-pressed="true"><i class="fm-dot fm-day" aria-hidden="true"></i>Lửa ngày</button>
+                <button class="opt" type="button" data-fm="week" aria-pressed="false"><i class="fm-dot fm-wk" aria-hidden="true"></i>Lửa tuần</button>
+              </div>
+              <p class="hb-sec-note" id="editFlameHint">Mỗi buổi có lịch tính 1 lửa. Đạt mốc 7 / 14 / 30… ngày để thưởng Quân công.</p>
+            </div>
+
+            <div class="hb-field" id="editWeeklyWrap" hidden>
+              <span class="hb-sec-lbl">Số lần cần tích mỗi tuần (ngày nào cũng được)</span>
+              <div class="opts hb-seg hb-seg-6 weekly-n" id="editWeeklyN">
+                <button class="opt" type="button" data-wn="1" aria-pressed="false">1</button>
+                <button class="opt" type="button" data-wn="2" aria-pressed="false">2</button>
+                <button class="opt on" type="button" data-wn="3" aria-pressed="true">3</button>
+                <button class="opt" type="button" data-wn="4" aria-pressed="false">4</button>
+                <button class="opt" type="button" data-wn="5" aria-pressed="false">5</button>
+                <button class="opt" type="button" data-wn="6" aria-pressed="false">6</button>
+              </div>
+              <p class="hb-sec-note">Tự động tính <strong>Lửa tuần</strong> theo số tuần liên tiếp đạt chỉ tiêu. Tối đa 1 ngày Nghỉ/tuần (giảm 1 buổi nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần).</p>
+            </div>
+          </section>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Khung giờ trong ngày</span>
+              <div class="opts hb-seg hb-seg-4 slot-opts" id="editSlot">
+                <button class="opt" type="button" data-sl="morning">Sáng</button>
+                <button class="opt on" type="button" data-sl="">Bất kỳ</button>
+                <button class="opt" type="button" data-sl="afternoon">Chiều</button>
+                <button class="opt" type="button" data-sl="evening">Tối</button>
+              </div>
+            </div>
+            <div class="hb-dt-row">
+              <div class="hb-field">
+                <label class="hb-sec-lbl" for="editStartDate">Ngày bắt đầu</label>
+                <input class="inp" id="editStartDate" type="date">
+              </div>
+              <div class="hb-field">
+                <label class="hb-sec-lbl" for="editTime">Giờ cụ thể (tùy chọn)</label>
+                <div class="time-row hb-time-wrap">
+                  <input class="inp" id="editTime" type="time">
+                  <button class="hb-time-clear" type="button" data-timeclear="1" aria-label="Bỏ giờ" title="Bỏ giờ">×</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Chế độ theo dõi</span>
+              <div class="opts hb-seg hb-seg-2" id="editTypes">
+                <button class="opt" type="button" data-t="simple">Đơn giản · Tick</button>
+                <button class="opt" type="button" data-t="ranked">6 mức Quân công</button>
+              </div>
+            </div>
+            <div class="hb-field" id="editDiffWrap">
+              <span class="hb-sec-lbl">Độ khó / tầm quan trọng</span>
+              <div class="opts hb-seg hb-seg-3" id="editDiff">
+                <button class="opt on" type="button" data-d="1">Thường · +20</button>
+                <button class="opt" type="button" data-d="2">Khó · +30</button>
+                <button class="opt" type="button" data-d="3">Rất khó · +45</button>
+              </div>
+            </div>
+            <div class="hb-field" id="editCritWrap" hidden>
+              <span class="hb-sec-lbl">Tiêu chí từng mức Quân công</span>
+              <div class="crit-grid" id="editCritGrid"></div>
+            </div>
+            <div class="auto-tick-box hb-at-row" id="editAutoTickBox">
+              <button class="auto-tick-toggle" id="editAutoTickBtn" type="button" aria-pressed="false">
+                <span class="att-copy">
+                  <b>Tự động tick khi đến giờ</b>
+                  <small id="editAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
+                </span>
+                <span class="att-sw-wrap">
+                  <span class="att-state sr-only" id="editAutoTickState">Tắt</span>
+                  <span class="att-sw" aria-hidden="true"></span>
+                </span>
+              </button>
+              <div class="auto-tick-ranks" id="editAutoTickRankWrap" hidden>
+                <span class="hb-sec-lbl">Mức Quân công tự tick</span>
+                <div class="opts hb-seg hb-seg-3 at-rank-opts" id="editAutoTickRanks"></div>
+              </div>
+            </div>
+          </section>
         </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
-        <div class="opts" id="editTypes">
-          <button class="opt" type="button" data-t="simple">Đơn giản · Tick</button>
-          <button class="opt" type="button" data-t="ranked">Phân cấp · 6 mức Quân công</button>
+        <div class="hb-m-foot">
+          <button class="btn-primary" id="saveEdit" type="button">Cập nhật thay đổi</button>
         </div>
-        <div id="editDiffWrap">
-          <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
-          <div class="opts" id="editDiff">
-            <button class="opt on" type="button" data-d="1">Thường · +20</button>
-            <button class="opt" type="button" data-d="2">Khó · +30</button>
-            <button class="opt" type="button" data-d="3">Rất khó · +45</button>
-          </div>
-        </div>
-        <div class="auto-tick-box" id="editAutoTickBox">
-          <button class="auto-tick-toggle" id="editAutoTickBtn" type="button" aria-pressed="false">
-            <span class="att-copy">
-              <b>⏱ Tự động tick khi đến giờ</b>
-              <small id="editAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
-            </span>
-            <span class="att-state" id="editAutoTickState">Tắt</span>
-          </button>
-          <div class="auto-tick-ranks" id="editAutoTickRankWrap" hidden>
-            <span class="lbl">Mức Quân công tự tick</span>
-            <div class="opts at-rank-opts" id="editAutoTickRanks"></div>
-          </div>
-        </div>
-        <div id="editCritWrap" hidden>
-          <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng mức Quân công</label>
-          <div class="crit-grid" id="editCritGrid"></div>
-        </div>
-        <button class="btn-primary" id="saveEdit" type="button" style="margin-top:6px">Cập nhật thay đổi</button>
       </div>
     </div>
 
     <button class="fab" id="addbtn" type="button" aria-label="Thêm thói quen mới" aria-haspopup="dialog" aria-controls="addModal" title="Thêm thói quen mới">+</button>
 
     <div class="modal-bg" id="addModal" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+      <div class="modal hb-modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
         <div class="modal-hdr">
           <h2 id="addTitle">Thêm thói quen mới</h2>
-          <button class="tbtn sq" id="closeAdd" type="button" aria-label="Đóng">✕</button>
+          <button class="tbtn sq hb-close-btn" id="closeAdd" type="button" aria-label="Đóng">✕</button>
         </div>
-        <div class="hb-name-row">
-          <div class="hb-field hb-icon-f">
-            <label class="lbl" for="addIconInput">Biểu tượng</label>
-            <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
-          </div>
-          <div class="hb-field">
-            <label class="lbl" for="nm">Tên thói quen</label>
-            <input class="inp" id="nm" maxlength="45" placeholder="vd: Đọc sách, Thiền, Code...">
-          </div>
-        </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Kiểu lịch</label>
-        <div class="opts" id="addSched">
-          <button class="opt on" type="button" data-sm="days">Theo thứ trong tuần</button>
-          <button class="opt" type="button" data-sm="weekly">Số lần mỗi tuần</button>
-        </div>
-        <div id="addDaysWrap">
-          <label class="lbl" style="display:block;margin-bottom:4px">Lặp lại vào các ngày</label>
-          <div class="days-selector" id="addDaysSelector"></div>
-        </div>
-        <div id="addWeeklyWrap" hidden>
-          <label class="lbl" style="display:block;margin-bottom:4px">Cần tích bao nhiêu lần mỗi tuần (ngày nào cũng được)</label>
-          <div class="opts weekly-n" id="addWeeklyN">
-            <button class="opt" type="button" data-wn="1">1</button>
-            <button class="opt" type="button" data-wn="2">2</button>
-            <button class="opt on" type="button" data-wn="3">3</button>
-            <button class="opt" type="button" data-wn="4">4</button>
-            <button class="opt" type="button" data-wn="5">5</button>
-            <button class="opt" type="button" data-wn="6">6</button>
-          </div>
-          <p class="weekly-hint">Chuỗi lửa tuần tính theo số tuần liên tiếp đạt chỉ tiêu (ngọn lửa tuần riêng). Có thể bấm ❄️ Nghỉ (tối đa 1 ngày/tuần: giảm 1 buổi tuần đó nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần) hay Bỏ qua hôm nay.</p>
-        </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Khung giờ trong ngày</label>
-        <div class="opts slot-opts" id="addSlot">
-          <button class="opt" type="button" data-sl="morning">🌅 Sáng</button>
-          <button class="opt on" type="button" data-sl="">⏳ Bất kỳ</button>
-          <button class="opt" type="button" data-sl="afternoon">☀️ Chiều</button>
-          <button class="opt" type="button" data-sl="evening">🌙 Tối</button>
-        </div>
-        <div class="hb-dt-row">
-          <div class="hb-field">
-            <label class="lbl" for="startDate">Ngày bắt đầu</label>
-            <input class="inp" id="startDate" type="date">
-          </div>
-          <div class="hb-field">
-            <label class="lbl" for="addTime">Giờ cụ thể (tùy chọn)</label>
-            <div class="time-row">
-              <input class="inp" id="addTime" type="time">
-              <button class="opt" type="button" data-timeclear="1">Bỏ giờ</button>
+        <div class="hb-m-body">
+          <div class="hb-name-row">
+            <div class="hb-field hb-icon-f">
+              <label class="hb-sec-lbl" for="addIconInput">Biểu tượng</label>
+              <input class="inp icon-input" id="addIconInput" type="text" maxlength="16" placeholder="✨" autocomplete="off">
+            </div>
+            <div class="hb-field">
+              <label class="hb-sec-lbl" for="nm">Tên thói quen</label>
+              <input class="inp" id="nm" maxlength="45" placeholder="vd: Đọc sách, Thiền, Code...">
             </div>
           </div>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Kiểu lịch</span>
+              <div class="opts hb-seg hb-seg-2" id="addSched">
+                <button class="opt on" type="button" data-sm="days" aria-pressed="true">Theo thứ cố định</button>
+                <button class="opt" type="button" data-sm="weekly" aria-pressed="false">Số lần mỗi tuần</button>
+              </div>
+            </div>
+
+            <div class="hb-field" id="addDaysWrap">
+              <span class="hb-sec-lbl">Lặp lại vào các ngày</span>
+              <div class="days-selector" id="addDaysSelector"></div>
+            </div>
+
+            <div class="hb-field" id="addFlameWrap">
+              <span class="hb-sec-lbl">Tính chuỗi lửa</span>
+              <div class="opts hb-seg hb-seg-2" id="addFlameMode">
+                <button class="opt on" type="button" data-fm="day" aria-pressed="true"><i class="fm-dot fm-day" aria-hidden="true"></i>Lửa ngày</button>
+                <button class="opt" type="button" data-fm="week" aria-pressed="false"><i class="fm-dot fm-wk" aria-hidden="true"></i>Lửa tuần</button>
+              </div>
+              <p class="hb-sec-note" id="addFlameHint">Mỗi buổi có lịch tính 1 lửa. Đạt mốc 7 / 14 / 30… ngày để thưởng Quân công.</p>
+            </div>
+
+            <div class="hb-field" id="addWeeklyWrap" hidden>
+              <span class="hb-sec-lbl">Số lần cần tích mỗi tuần (ngày nào cũng được)</span>
+              <div class="opts hb-seg hb-seg-6 weekly-n" id="addWeeklyN">
+                <button class="opt" type="button" data-wn="1" aria-pressed="false">1</button>
+                <button class="opt" type="button" data-wn="2" aria-pressed="false">2</button>
+                <button class="opt on" type="button" data-wn="3" aria-pressed="true">3</button>
+                <button class="opt" type="button" data-wn="4" aria-pressed="false">4</button>
+                <button class="opt" type="button" data-wn="5" aria-pressed="false">5</button>
+                <button class="opt" type="button" data-wn="6" aria-pressed="false">6</button>
+              </div>
+              <p class="hb-sec-note">Tự động tính <strong>Lửa tuần</strong> theo số tuần liên tiếp đạt chỉ tiêu. Tối đa 1 ngày Nghỉ/tuần (giảm 1 buổi nếu mục tiêu ≥2, hoặc bảo lưu chuỗi nếu 1 lần/tuần).</p>
+            </div>
+          </section>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Khung giờ trong ngày</span>
+              <div class="opts hb-seg hb-seg-4 slot-opts" id="addSlot">
+                <button class="opt" type="button" data-sl="morning">Sáng</button>
+                <button class="opt on" type="button" data-sl="">Bất kỳ</button>
+                <button class="opt" type="button" data-sl="afternoon">Chiều</button>
+                <button class="opt" type="button" data-sl="evening">Tối</button>
+              </div>
+            </div>
+            <div class="hb-dt-row">
+              <div class="hb-field">
+                <label class="hb-sec-lbl" for="startDate">Ngày bắt đầu</label>
+                <input class="inp" id="startDate" type="date">
+              </div>
+              <div class="hb-field">
+                <label class="hb-sec-lbl" for="addTime">Giờ cụ thể (tùy chọn)</label>
+                <div class="time-row hb-time-wrap">
+                  <input class="inp" id="addTime" type="time">
+                  <button class="hb-time-clear" type="button" data-timeclear="1" aria-label="Bỏ giờ" title="Bỏ giờ">×</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="hb-sec">
+            <div class="hb-field">
+              <span class="hb-sec-lbl">Chế độ theo dõi</span>
+              <div class="opts hb-seg hb-seg-2" id="types">
+                <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
+                <button class="opt" type="button" data-t="ranked">6 mức Quân công</button>
+              </div>
+            </div>
+            <div class="hb-field" id="addDiffWrap">
+              <span class="hb-sec-lbl">Độ khó / tầm quan trọng</span>
+              <div class="opts hb-seg hb-seg-3" id="addDiff">
+                <button class="opt on" type="button" data-d="1">Thường · +20</button>
+                <button class="opt" type="button" data-d="2">Khó · +30</button>
+                <button class="opt" type="button" data-d="3">Rất khó · +45</button>
+              </div>
+            </div>
+            <div class="hb-field" id="addCritWrap" hidden>
+              <span class="hb-sec-lbl">Tiêu chí từng bậc rank (tùy chọn)</span>
+              <div class="crit-grid" id="addCritGrid"></div>
+            </div>
+            <div class="auto-tick-box hb-at-row" id="addAutoTickBox">
+              <button class="auto-tick-toggle" id="addAutoTickBtn" type="button" aria-pressed="false">
+                <span class="att-copy">
+                  <b>Tự động tick khi đến giờ</b>
+                  <small id="addAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
+                </span>
+                <span class="att-sw-wrap">
+                  <span class="att-state sr-only" id="addAutoTickState">Tắt</span>
+                  <span class="att-sw" aria-hidden="true"></span>
+                </span>
+              </button>
+              <div class="auto-tick-ranks" id="addAutoTickRankWrap" hidden>
+                <span class="hb-sec-lbl">Mức Quân công tự tick</span>
+                <div class="opts hb-seg hb-seg-3 at-rank-opts" id="addAutoTickRanks"></div>
+              </div>
+            </div>
+          </section>
         </div>
-        <label class="lbl" style="display:block;margin-bottom:4px">Chế độ theo dõi</label>
-        <div class="opts" id="types">
-          <button class="opt on" type="button" data-t="simple">Đơn giản · Tick</button>
-          <button class="opt" type="button" data-t="ranked">Phân cấp · 6 mức Quân công</button>
+        <div class="hb-m-foot">
+          <button class="btn-primary" id="save" type="button">Lưu thói quen</button>
         </div>
-        <div id="addDiffWrap">
-          <label class="lbl" style="display:block;margin-bottom:4px">Độ khó / tầm quan trọng</label>
-          <div class="opts" id="addDiff">
-            <button class="opt on" type="button" data-d="1">Thường · +20</button>
-            <button class="opt" type="button" data-d="2">Khó · +30</button>
-            <button class="opt" type="button" data-d="3">Rất khó · +45</button>
-          </div>
-        </div>
-        <div class="auto-tick-box" id="addAutoTickBox">
-          <button class="auto-tick-toggle" id="addAutoTickBtn" type="button" aria-pressed="false">
-            <span class="att-copy">
-              <b>⏱ Tự động tick khi đến giờ</b>
-              <small id="addAutoTickHint">Tự đánh dấu hoàn thành mỗi ngày khi đúng giờ đã đặt</small>
-            </span>
-            <span class="att-state" id="addAutoTickState">Tắt</span>
-          </button>
-          <div class="auto-tick-ranks" id="addAutoTickRankWrap" hidden>
-            <span class="lbl">Mức Quân công tự tick</span>
-            <div class="opts at-rank-opts" id="addAutoTickRanks"></div>
-          </div>
-        </div>
-        <div id="addCritWrap" hidden>
-          <label class="lbl" style="display:block;margin-top:4px">Tiêu chí từng bậc rank (tùy chọn)</label>
-          <div class="crit-grid" id="addCritGrid"></div>
-        </div>
-        <button class="btn-primary" id="save" type="button" style="margin-top:6px">Lưu thói quen</button>
       </div>
     </div>
 

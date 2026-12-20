@@ -9,7 +9,7 @@ import {
   WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
-  habitStartKey, isScheduled, isWeekly, isSkipped, isDone, isSelfFrozen,
+  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, fixedWeekFlameStats, isSkipped, isDone, isSelfFrozen,
   isFrozen, weekStats, isDue, getAutoTickRank, canFreeze, canGlobalRest, getCardRestWarning,
   calc, calcCareer, bestRank, monthInfo, monthAgg, habitMonth, habitScheduleLabel
 } from "./logic.js";
@@ -17,8 +17,9 @@ import { applyTitleTheme } from "./ui.js";
 
 export function buildFlameBadge(h, s, { targetDate = today, wk = null, interactive = true } = {}) {
   const targetKey = key(targetDate);
-  const weekly = isWeekly(h);
-  const weekInfo = wk ?? (weekly ? weekStats(h, targetDate) : null);
+  const flexWeekly = isWeekly(h);
+  const weekly = usesWeeklyFlame(h);
+  const weekInfo = wk ?? (flexWeekly ? weekStats(h, targetDate) : (weekly ? fixedWeekFlameStats(h, targetDate) : null));
   const tdDone = isDone(h, targetKey);
   const tdFrz = isFrozen(h, targetKey);
   const ft = weekly ? weeklyFlameTier(s.cur) : flameTier(s.cur);
@@ -34,7 +35,9 @@ export function buildFlameBadge(h, s, { targetDate = today, wk = null, interacti
     ? `Chuỗi hiện tại ${s.cur} tuần${flNames[ft] ? " · " + flNames[ft] : (flWarm ? " · Đang nhóm lửa tuần đầu" : "")}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best} tuần`
     : `Chuỗi hiện tại ${s.cur} ngày${flNames[ft] ? " · " + flNames[ft] : ""}${FLAME_BONUS[ft] ? " · Thưởng " + bonusTxt(ft) + " Quân công" : ""} · Kỷ lục ${s.best}`;
   const flTip = weekly
-    ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
+    ? (flexWeekly
+      ? `${flTitle}. Đủ chỉ tiêu mỗi tuần để giữ và nâng cấp lửa tuần.`
+      : `${flTitle}. Hoàn thành đủ lịch mỗi tuần để giữ và nâng cấp lửa tuần.`)
     : `${flTitle}. Tích thói quen mỗi ngày để giữ chuỗi.`;
   const tipAttr = interactive ? ` data-tip="${escapeHtml(flTip)}"` : "";
   return {
@@ -504,7 +507,7 @@ export function renderStats() {
             <div><b>${pct(rate)}</b><span>Tỉ lệ tháng</span></div>
             <div><b>${mCur.done}</b><span>Ngày xong</span></div>
             ${rk ? `<div>${mCur.best ? sh(mCur.best) : "<b>–</b>"}<span>Cao nhất</span></div>` : ""}
-            <div class="all"><b>${s.best}${weekly ? " tuần" : ""}</b><span>🏆 Kỷ lục</span></div>
+            <div class="all"><b>${s.best}${usesWeeklyFlame(h) ? " tuần" : ""}</b><span>🏆 Kỷ lục</span></div>
           </div>
         </div>
         ${editor}
@@ -801,8 +804,8 @@ export function render() {
   const isVictory = scheduledToday.length > 0 && activeTotal > 0 && d >= activeTotal && !gFrz;
   const medals = [];
   if (merit >= 85) medals.push({ icon: "🛡️", label: "Kỷ Luật Thép", tone: "ok", desc: "Điểm kỷ luật từ 85 trở lên (đang \"Vào guồng\", nhận ×1.25 Quân công)." });
-  const bestDayStreak = habits.reduce((max, h) => isWeekly(h) ? max : Math.max(max, calc(h).best), 0);
-  const bestWeekStreak = habits.reduce((max, h) => isWeekly(h) ? Math.max(max, calc(h).best) : max, 0);
+  const bestDayStreak = habits.reduce((max, h) => usesWeeklyFlame(h) ? max : Math.max(max, calc(h).best), 0);
+  const bestWeekStreak = habits.reduce((max, h) => usesWeeklyFlame(h) ? Math.max(max, calc(h).best) : max, 0);
   const eqStreak = Math.max(bestDayStreak, bestWeekStreak >= 4 ? 30 : bestWeekStreak >= 2 ? 14 : bestWeekStreak >= 1 ? 7 : 0);
   if (eqStreak >= 7) {
     const isWkBest = bestWeekStreak > 0 && (bestWeekStreak >= 4 ? 30 : bestWeekStreak >= 2 ? 14 : 7) >= bestDayStreak;
