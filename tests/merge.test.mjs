@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v45"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v88'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v46"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v89'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2791,4 +2791,16 @@ test('difficulty + importance scoring maps all 9 combinations to exact XP, rank 
   assert.equal(calcCareer().xp, 75);
 });
 
+test('simple habits support optional minimum condition note wired through modals and card footer', () => {
+  const html = read('index.html');
+  const actions = read('habit/js/actions.js');
+  const views = read('habit/js/views.js');
+  const cardsCss = read('habit/css/cards.css');
 
+  assert.ok(html.includes('id="editNote"') && html.includes('id="addNote"'));
+  assert.ok(actions.includes('note: ($("addNote")?.value || "").trim()'));
+  assert.ok(actions.includes('h.note = ($("editNote")?.value || "").trim()'));
+  assert.ok(actions.includes('$("editNote").value = typeof h.note === "string" ? h.note : ""'));
+  assert.ok(views.includes('today-criterion is-min') && views.includes('Tối thiểu'));
+  assert.ok(cardsCss.includes('.today-criterion.is-min'));
+});

@@ -790,6 +790,16 @@
       overflow-wrap: anywhere;
     }
 
+    .hb-root .today-criterion.is-min span {
+      color: color-mix(in srgb, var(--tc, var(--ink)) 78%, var(--mut));
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .hb-root .habit-card.done .today-criterion.is-min {
+      opacity: 0.88;
+    }
+
     .hb-root .rank-list {
       display: flex;
       gap: 4px;

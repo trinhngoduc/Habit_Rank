@@ -1635,7 +1635,8 @@
     }
 
     .hb-root .hb-modal .hb-name-row .inp,
-    .hb-root .hb-modal .hb-dt-row .inp {
+    .hb-root .hb-modal .hb-dt-row .inp,
+    .hb-root .hb-modal .hb-min-note-inp {
       height: 38px;
       min-height: 38px;
       margin: 0;
@@ -1649,8 +1650,13 @@
       transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
     }
 
+    .hb-root .hb-modal .hb-min-note-inp {
+      width: 100%;
+    }
+
     .hb-root .hb-modal .hb-name-row .inp:focus,
     .hb-root .hb-modal .hb-dt-row .inp:focus,
+    .hb-root .hb-modal .hb-min-note-inp:focus,
     .hb-root .hb-modal .hb-time-wrap:focus-within {
       outline: none;
       border-color: var(--tc, var(--ink));

@@ -508,6 +508,7 @@ function openAddModal() {
   renderDiff("addDiff", store.newDiff);
   renderImp("addImp", store.newImp);
   renderScorePreview("add");
+  if ($("addNote")) $("addNote").value = "";
   $("addDiffWrap").hidden = false;
   renderModalAutoTick("add");
   buildCritInputs($("addCritGrid"));
@@ -555,6 +556,7 @@ function addHabit() {
     criteria,
     difficulty: store.nt === "simple" ? store.newDiff : 1,
     importance: store.nt === "simple" ? store.newImp : 2,
+    note: ($("addNote")?.value || "").trim(),
     logs: {}
   };
   store.habits.push(h);
@@ -595,6 +597,7 @@ function openEditModal(h) {
   renderDiff("editDiff", store.editDiff);
   renderImp("editImp", store.editImp);
   renderScorePreview("edit");
+  if ($("editNote")) $("editNote").value = typeof h.note === "string" ? h.note : "";
   $("editDiffWrap").hidden = store.editType === "ranked";
   renderModalAutoTick("edit");
   buildCritInputs($("editCritGrid"), h.criteria || []);
@@ -1623,6 +1626,7 @@ export function initActions() {
     h.type = store.editType;
     h.difficulty = store.editType === "simple" ? store.editDiff : 1;
     h.importance = store.editType === "simple" ? store.editImp : 2;
+    h.note = ($("editNote")?.value || "").trim();
     h.startDate = startDate;
     h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
     if (store.editType === "ranked") {

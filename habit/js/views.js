@@ -163,6 +163,10 @@ export function card(h, targetDate = today) {
   const targetLog = h.logs?.[targetKey];
   const activeRank = (targetLog && !targetLog.frozen && !targetLog.skipped) ? targetLog.rank : 0;
   const activeCrit = activeRank && crit[activeRank - 1] ? crit[activeRank - 1] : "";
+  const minNote = !rk && typeof h.note === "string" ? h.note.trim() : "";
+  const footerNoteHtml = rk
+    ? (activeCrit ? `<div class="today-criterion"><span>${isTodayCard ? "Hôm nay" : "Hôm qua"}</span><b>${escapeHtml(activeCrit)}</b></div>` : "")
+    : (minNote ? `<div class="today-criterion is-min"><span>Tối thiểu</span><b>${escapeHtml(minNote)}</b></div>` : "");
   const dayWord = isTodayCard ? "hôm nay" : "hôm qua";
 
   const act = rk
@@ -298,7 +302,7 @@ export function card(h, targetDate = today) {
     ${skipBarHtml}
     ${wkMeterHtml}
     <div class="week">${cells}</div>
-    ${activeCrit ? `<div class="today-criterion"><span>${isTodayCard ? "Hôm nay" : "Hôm qua"}</span><b>${escapeHtml(activeCrit)}</b></div>` : ""}
+    ${footerNoteHtml}
     ${weekEditor}
   </section>`;
 }
