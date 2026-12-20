@@ -9,11 +9,19 @@ import {
   WARN_TRIANGLE, WARN_TRIANGLE_BG, sh, EMPTY, flameSvg, weeklyFlameSvg, tierCrestSvg, crestDeco, heroDivider, heroOrnaments
 } from "./svg.js";
 import {
-  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, fixedWeekFlameStats, isSkipped, isDone, isSelfFrozen,
+  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, fixedWeekFlameStats, getSimpleHabitScore, isSkipped, isDone, isSelfFrozen,
   isFrozen, weekStats, isDue, getAutoTickRank, canFreeze, canGlobalRest, getCardRestWarning,
   calc, calcCareer, bestRank, monthInfo, monthAgg, habitMonth, habitScheduleLabel
 } from "./logic.js";
 import { applyTitleTheme } from "./ui.js";
+
+export function buildRankStamp(h, { mini = false } = {}) {
+  if (!h || h.type === "ranked") return "";
+  const sc = getSimpleHabitScore(h);
+  if (!sc.stamp) return "";
+  const tip = `${sc.diffName} (+${sc.diffXp}) + ${sc.impName} (+${sc.impXp}) = ${sc.xp} Quân công · Con dấu ${sc.rankName}`;
+  return `<span class="diff-stamp rs-${sc.rank}${mini ? " mini" : ""}" title="${escapeHtml(tip)}"><span class="stamp-ico" aria-hidden="true">${sh(sc.rank)}</span><span class="stamp-txt">${escapeHtml(sc.rankName.toUpperCase())}</span></span>`;
+}
 
 export function buildFlameBadge(h, s, { targetDate = today, wk = null, interactive = true } = {}) {
   const targetKey = key(targetDate);
@@ -84,7 +92,7 @@ export function card(h, targetDate = today) {
   const frzTitle = isFrzTarget ? "Bỏ tạm nghỉ" : (canToggleFreeze ? frzLabel : frzCheck.msg);
   const crit = Array.isArray(h.criteria) ? h.criteria : ["", "", "", "", "", ""];
   const safeIcon = escapeHtml(h.icon || "✨");
-  const stamp = h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp" title="Rất khó · tương ứng Cao Thủ">CAO THỦ</span>' : "";
+  const stamp = buildRankStamp(h);
 
   const wk = weekly ? weekStats(h, targetDate) : null;
   const targetMon = mondayOf(targetDate);
@@ -528,7 +536,7 @@ export function renderStats() {
             <span class="srow-nm">${escapeHtml(h.name)}</span>
             <span class="srow-kind ${rk ? "rk" : "tk"}">${rk ? "RANK" : "TICK"}</span>
             ${weekly ? '<span class="srow-kind is-wk">TUẦN</span>' : ""}
-            ${h.type !== "ranked" && h.difficulty === 3 ? '<span class="diff-stamp mini" title="Rất khó · Cao Thủ">CAO THỦ</span>' : ""}
+            ${buildRankStamp(h, { mini: true })}
           </span>
           <span class="srow-sub">
             <span class="srow-sched">${habitScheduleLabel(h)}</span>

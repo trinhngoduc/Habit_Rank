@@ -1536,7 +1536,7 @@
       display: flex;
       flex-direction: column;
       max-width: 472px;
-      max-height: min(94dvh, 860px);
+      max-height: min(94dvh, 910px);
       padding: 0;
       overflow: hidden;
       border-radius: 20px;
@@ -1849,6 +1849,76 @@
     .hb-root .hb-modal .hb-time-clear:focus-visible {
       outline: 2px solid var(--tc, var(--ink));
       outline-offset: -2px;
+    }
+
+    /* Difficulty + Importance combined score preview strip */
+    .hb-root .hb-modal .hb-score-wrap {
+      gap: 9px;
+    }
+
+    .hb-root .hb-modal .hb-score-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px dashed color-mix(in srgb, var(--tc, var(--line)) 45%, var(--line));
+      background: color-mix(in srgb, var(--bg) 75%, var(--card));
+    }
+
+    .hb-root .hb-modal .hb-sp-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .hb-root .hb-modal .hb-sp-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 26px;
+      flex: none;
+    }
+
+    .hb-root .hb-modal .hb-sp-ico .sh {
+      width: 24px;
+      height: 26px;
+      display: block;
+    }
+
+    .hb-root .hb-modal .hb-sp-val {
+      display: grid;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .hb-root .hb-modal .hb-sp-val b {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .hb-root .hb-modal .hb-sp-val small {
+      font-size: 11px;
+      color: var(--mut);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hb-root .hb-modal .hb-sp-none {
+      flex: none;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--mut);
+      white-space: nowrap;
     }
 
     /* Criteria grid */

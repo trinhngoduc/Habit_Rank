@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v44"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v87'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v45"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v88'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -1940,7 +1940,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const hThemes = read('habit/css/themes.css');
   const hStats = read('habit/css/stats.css');
   assert.ok(hViews.includes('<div class="meta-sub">') && hViews.includes('has-stamp'));
-  assert.ok(hStats.includes('.hb-root .habit-card > .diff-stamp') && hStats.includes('transform: rotate(-5deg);') && hStats.includes('top: -8px;') && hThemes.includes('padding: 2px 7px 2px 5px;'));
+  assert.ok(hStats.includes('.hb-root .habit-card > .diff-stamp') && hStats.includes('transform: rotate(-4deg);') && hStats.includes('top: -10px;') && hStats.includes('.hb-root .diff-stamp.rs-6') && hThemes.includes('padding: 2px 7px 2px 5px;'));
   assert.ok(html.includes('class="hb-name-row"') && html.includes('class="hb-dt-row"'));
   assert.ok(hModals.includes('.hb-root .hb-name-row') && hModals.includes('max-width: min(298px, calc(100vw - 24px))') && hModals.includes('-webkit-line-clamp: 2'));
   assert.ok(hThemes.includes('.hb-root .dlg') && hThemes.includes('width: min(100%, 324px)'));
@@ -2599,8 +2599,13 @@ test('fixed-day habits with streakMode "week" calculate weekly flame chains, fre
       const DAYS = ["T2","T3","T4","T5","T6","T7","CN"];
       const MAX_FREEZES_PER_WEEK = 1;
       const FLAME_BONUS = [0,0,0.05,0.1,0.15,0.2,0.25,0.3];
-      const RANK_XP = [10,20,30,45,60,80];
-      const DIFF_XP = [20,30,45];
+      const RANKS = ["Đồng","Bạc","Vàng","Kim Cương","Cao Thủ","Thách Đấu"];
+      const RANK_XP = [10,15,20,30,45,60];
+      const DIFF_NAMES = ["Thường","Khó","Rất khó"];
+      const DIFF_XP = [5,15,30];
+      const IMP_NAMES = ["Bình thường","Quan trọng","Cốt lõi"];
+      const IMP_XP = [5,15,30];
+      const STAMP_MIN_RANK = 3;
       const key = __deps.key;
       const add = __deps.add;
       const isDateKey = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(s || ""));
@@ -2701,6 +2706,89 @@ test('fixed-day habits with streakMode "week" calculate weekly flame chains, fre
   assert.equal(sMwf.cur, 2);
   assert.equal(sMwf.best, 2);
   assert.equal(L.fixedWeekFlameStats(mwfHabit, makeDate('2026-12-16T00:00:00')).met, true);
+});
+
+test('difficulty + importance scoring maps all 9 combinations to exact XP, rank tiers, and emblem stamps', () => {
+  const html = read('index.html');
+  const hLogic = read('habit/js/logic.js');
+  const hViews = read('habit/js/views.js');
+  const hStats = read('habit/css/stats.css');
+  assert.ok(html.includes('id="editImp"') && html.includes('id="addImp"') && html.includes('id="editScorePreview"') && html.includes('id="addScorePreview"'));
+  assert.ok(hViews.includes('export function buildRankStamp') && hViews.includes('stamp-ico') && hViews.includes('${sh(sc.rank)}'));
+  assert.ok(hStats.includes('.hb-root .diff-stamp.rs-3') && hStats.includes('.hb-root .diff-stamp.rs-4') && hStats.includes('.hb-root .diff-stamp.rs-5') && hStats.includes('.hb-root .diff-stamp.rs-6'));
+
+  const stripped = hLogic
+    .replace(/import\s*\{[\s\S]*?\}\s*from\s*"\.\/core\.js";/, `
+      const DAYS = ["T2","T3","T4","T5","T6","T7","CN"];
+      const MAX_FREEZES_PER_WEEK = 1;
+      const FLAME_BONUS = [0,0,0.1,0.2,0.3,0.4,0.5,0.6];
+      const RANKS = ["Đồng","Bạc","Vàng","Kim Cương","Cao Thủ","Thách Đấu"];
+      const RANK_XP = [10,15,20,30,45,60];
+      const DIFF_NAMES = ["Thường","Khó","Rất khó"];
+      const DIFF_XP = [5,15,30];
+      const IMP_NAMES = ["Bình thường","Quan trọng","Cốt lõi"];
+      const IMP_XP = [5,15,30];
+      const STAMP_MIN_RANK = 3;
+      const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+      const isDateKey = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(s || ""));
+      const isValidTimeStr = s => /^\\d{2}:\\d{2}$/.test(String(s || ""));
+      const autoTickTargetTs = () => 0;
+      const today = new Date('2026-12-20T00:00:00');
+      const tk = '2026-12-20';
+      const yk = '2026-12-19';
+      const mondayOf = d => d;
+      const formatShortDate = s => s;
+      const flameTier = () => 1;
+      const weeklyFlameTier = () => 1;
+      const getLevelAt = i => ({ lv: i + 1 });
+      const maxLvIndexForXp = xp => Math.floor(xp / 100);
+      const store = __store;
+    `)
+    .replace(/\bexport\s+(?=(const|function)\b)/g, '');
+
+  const storeObj = { habits: [], globalRest: {}, careerStartKey: '' };
+  const ctx = { __store: storeObj, Date, Math, Array, Object, Number, String, Boolean, Map, Set };
+  vm.runInNewContext(`${stripped}\n;this.__out = { getSimpleHabitScore, rankFromXp, calcCareer };`, ctx);
+  const { getSimpleHabitScore, calcCareer } = ctx.__out;
+
+  const matrix = [
+    [1, 1, 10, 1, 'Đồng', false],
+    [1, 2, 20, 3, 'Vàng', true],
+    [2, 1, 20, 3, 'Vàng', true],
+    [2, 2, 30, 4, 'Kim Cương', true],
+    [1, 3, 35, 4, 'Kim Cương', true],
+    [3, 1, 35, 4, 'Kim Cương', true],
+    [2, 3, 45, 5, 'Cao Thủ', true],
+    [3, 2, 45, 5, 'Cao Thủ', true],
+    [3, 3, 60, 6, 'Thách Đấu', true]
+  ];
+  for (const [d, imp, xp, rank, name, stamp] of matrix) {
+    const res = getSimpleHabitScore({ difficulty: d, importance: imp });
+    assert.equal(res.xp, xp, `d=${d}, imp=${imp}`);
+    assert.equal(res.rank, rank, `rank d=${d}, imp=${imp}`);
+    assert.equal(res.rankName, name);
+    assert.equal(res.stamp, stamp);
+  }
+
+  // Legacy habits without importance preserve exact old XP (20 / 30 / 45)
+  assert.equal(getSimpleHabitScore({ difficulty: 1 }).xp, 20);
+  assert.equal(getSimpleHabitScore({ difficulty: 2 }).xp, 30);
+  assert.equal(getSimpleHabitScore({ difficulty: 3 }).xp, 45);
+
+  // calcCareer applies combined XP (60 + 15 perfect day bonus = 75 at ×1.0 merit=80)
+  storeObj.habits = [{
+    id: 'h_top',
+    name: 'Lên kế hoạch quý',
+    startDate: '2026-12-20',
+    days: [],
+    weekly: 0,
+    type: 'simple',
+    difficulty: 3,
+    importance: 3,
+    logs: { '2026-12-20': { done: true } }
+  }];
+  assert.equal(calcCareer().xp, 75);
 });
 
 

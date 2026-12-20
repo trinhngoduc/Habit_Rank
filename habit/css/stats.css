@@ -453,69 +453,132 @@
 .hb-root .ov-legend .ov-lg-rest { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
 .hb-root .ov-legend .ov-lg-rest .ov-cell { width: 14px; height: 14px; font-size: 8px; }
 
-/* Con dấu chữ "CAO THỦ" xoay chéo đặt gọn ở góc trên bên phải thẻ */
+/* Con dấu Rank kèm huy hiệu xoay chéo đặt gọn ở góc trên bên phải thẻ */
 .hb-root .diff-stamp {
+  --st-c: #DC2626;
+  --st-cd: #F87171;
+  --st-bg: #EF4444;
   position: static; flex: none; margin-left: auto; margin-right: 2px; pointer-events: none;
-  padding: 2px 8px; border: 1.5px solid #E23B3B; border-radius: 6px;
-  background: var(--card); color: #E23B3B;
-  font-size: 10.5px; font-weight: 900; letter-spacing: .08em; line-height: 1.35; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border: 1.5px solid color-mix(in srgb, var(--st-c) 85%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--st-bg) 7%, var(--card));
+  color: var(--st-c);
+  font-size: 9.5px; font-weight: 900; letter-spacing: .06em; line-height: 1.25; white-space: nowrap;
   transform: rotate(-4deg);
 }
+.hb-root .diff-stamp .stamp-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 15px;
+  flex: none;
+  transform: rotate(3deg);
+}
+.hb-root .diff-stamp .stamp-ico .sh {
+  width: 14px;
+  height: 15px;
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .14));
+}
+.hb-root .diff-stamp .stamp-txt {
+  line-height: 1;
+}
+.hb-root .diff-stamp.rs-1 { --st-c: #9A5520; --st-cd: #E5A970; --st-bg: #C87A32; }
+.hb-root .diff-stamp.rs-2 { --st-c: #475569; --st-cd: #CBD5E1; --st-bg: #94A3B8; }
+.hb-root .diff-stamp.rs-3 { --st-c: #B45309; --st-cd: #FCD34D; --st-bg: #F59E0B; }
+.hb-root .diff-stamp.rs-4 { --st-c: #0369A1; --st-cd: #38BDF8; --st-bg: #0EA5E9; }
+.hb-root .diff-stamp.rs-5 { --st-c: #DC2626; --st-cd: #F87171; --st-bg: #EF4444; }
+.hb-root .diff-stamp.rs-6 { --st-c: #C2410C; --st-cd: #FDBA74; --st-bg: #FF7B00; }
+
 .hb-root .habit-card.has-stamp {
-  padding-top: 12px;
-  margin-top: 10px;
+  padding-top: 13px;
+  margin-top: 11px;
 }
 .hb-root .habit-card > .diff-stamp {
   position: absolute;
-  top: -8px;
-  right: 16px;
+  top: -10px;
+  right: 14px;
   z-index: 4;
   margin: 0;
-  padding: 1.5px 7px;
-  border: 1.5px solid color-mix(in srgb, #E23B3B 85%, transparent);
-  border-radius: 5px;
-  background: color-mix(in srgb, #EF4444 6%, var(--card));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .06), inset 0 0 0 1px color-mix(in srgb, #EF4444 12%, transparent);
-  color: #DC2626;
+  padding: 2px 7.5px 2px 5px;
+  border: 1.5px solid color-mix(in srgb, var(--st-c) 82%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--st-bg) 8%, var(--card));
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .08), inset 0 0 0 1px color-mix(in srgb, var(--st-bg) 14%, transparent);
+  color: var(--st-c);
   font-size: 8.5px;
   font-weight: 900;
-  letter-spacing: .07em;
-  line-height: 1.25;
-  transform: rotate(-5deg);
+  letter-spacing: .065em;
+  line-height: 1.2;
+  transform: rotate(-4deg);
+}
+.hb-root .habit-card > .diff-stamp.rs-6 {
+  background: linear-gradient(135deg, color-mix(in srgb, #FFF3B0 32%, var(--card)), color-mix(in srgb, #FF7B00 12%, var(--card)));
+  box-shadow: 0 2px 8px rgba(234, 88, 12, .22), inset 0 0 0 1px rgba(255, 123, 0, .2);
+}
+.hb-root[data-hb-theme="dark"] .diff-stamp {
+  color: var(--st-cd);
+  border-color: color-mix(in srgb, var(--st-cd) 75%, transparent);
+  background: color-mix(in srgb, var(--st-bg) 15%, var(--card));
 }
 .hb-root[data-hb-theme="dark"] .habit-card > .diff-stamp {
-  color: #F87171;
-  border-color: rgba(248, 113, 113, .78);
-  background: color-mix(in srgb, #EF4444 12%, var(--card));
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(248, 113, 113, .12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .32), inset 0 0 0 1px color-mix(in srgb, var(--st-cd) 14%, transparent);
+}
+.hb-root[data-hb-theme="dark"] .habit-card > .diff-stamp.rs-6 {
+  background: linear-gradient(135deg, color-mix(in srgb, #C9182B 22%, var(--card)), color-mix(in srgb, #FF7B00 20%, var(--card)));
+  box-shadow: 0 2px 10px rgba(255, 123, 0, .28), inset 0 0 0 1px rgba(253, 186, 116, .22);
 }
 @media (prefers-color-scheme: dark) {
+  .hb-root:not([data-hb-theme="light"]) .diff-stamp {
+    color: var(--st-cd);
+    border-color: color-mix(in srgb, var(--st-cd) 75%, transparent);
+    background: color-mix(in srgb, var(--st-bg) 15%, var(--card));
+  }
   .hb-root:not([data-hb-theme="light"]) .habit-card > .diff-stamp {
-    color: #F87171;
-    border-color: rgba(248, 113, 113, .78);
-    background: color-mix(in srgb, #EF4444 12%, var(--card));
-    box-shadow: 0 1px 4px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(248, 113, 113, .12);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .32), inset 0 0 0 1px color-mix(in srgb, var(--st-cd) 14%, transparent);
+  }
+  .hb-root:not([data-hb-theme="light"]) .habit-card > .diff-stamp.rs-6 {
+    background: linear-gradient(135deg, color-mix(in srgb, #C9182B 22%, var(--card)), color-mix(in srgb, #FF7B00 20%, var(--card)));
+    box-shadow: 0 2px 10px rgba(255, 123, 0, .28), inset 0 0 0 1px rgba(253, 186, 116, .22);
   }
 }
 .hb-root .habit-card.done > .diff-stamp {
-  color: color-mix(in srgb, #DC2626 58%, var(--mut));
-  border-color: color-mix(in srgb, #E23B3B 45%, var(--line));
+  color: color-mix(in srgb, var(--st-c) 62%, var(--mut));
+  border-color: color-mix(in srgb, var(--st-c) 46%, var(--line));
   background: var(--card);
   box-shadow: none;
 }
+.hb-root .habit-card.done > .diff-stamp .stamp-ico { opacity: 0.72; }
 .hb-root[data-hb-theme="dark"] .habit-card.done > .diff-stamp {
-  color: color-mix(in srgb, #F87171 58%, var(--mut));
-  border-color: color-mix(in srgb, #F87171 42%, var(--line));
+  color: color-mix(in srgb, var(--st-cd) 60%, var(--mut));
+  border-color: color-mix(in srgb, var(--st-cd) 42%, var(--line));
   background: var(--card);
 }
 @media (prefers-color-scheme: dark) {
   .hb-root:not([data-hb-theme="light"]) .habit-card.done > .diff-stamp {
-    color: color-mix(in srgb, #F87171 58%, var(--mut));
-    border-color: color-mix(in srgb, #F87171 42%, var(--line));
+    color: color-mix(in srgb, var(--st-cd) 60%, var(--mut));
+    border-color: color-mix(in srgb, var(--st-cd) 42%, var(--line));
     background: var(--card);
   }
 }
-.hb-root .diff-stamp.mini { position: static; flex: none; margin: 0; padding: 0 5px; font-size: 9px; border-width: 1.2px; transform: rotate(-3deg); }
+.hb-root .diff-stamp.mini {
+  position: static;
+  flex: none;
+  margin: 0;
+  gap: 3px;
+  padding: 1px 5px 1px 3px;
+  font-size: 8.5px;
+  border-width: 1.2px;
+  transform: rotate(-2.5deg);
+}
+.hb-root .diff-stamp.mini .stamp-ico,
+.hb-root .diff-stamp.mini .stamp-ico .sh {
+  width: 11px;
+  height: 12px;
+}
 
 /* Giờ cụ thể (gọn nhẹ không đóng khung thô) */
 .hb-root .time-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }

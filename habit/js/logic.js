@@ -1,5 +1,5 @@
 import {
-  DAYS, MAX_FREEZES_PER_WEEK, FLAME_BONUS, RANK_XP, DIFF_XP,
+  DAYS, MAX_FREEZES_PER_WEEK, FLAME_BONUS, RANKS, RANK_XP, DIFF_NAMES, DIFF_XP, IMP_NAMES, IMP_XP, STAMP_MIN_RANK,
   key, add, isDateKey, isValidTimeStr, autoTickTargetTs, today, tk, yk, mondayOf, formatShortDate,
   flameTier, weeklyFlameTier, getLevelAt, maxLvIndexForXp, store
 } from "./core.js";
@@ -24,6 +24,44 @@ export const isWeekly = h => Number.isInteger(h.weekly) && h.weekly >= 1 && h.we
 
 // ---- Thói quen tính lửa chuỗi theo tuần (gồm lịch linh hoạt hoặc lịch cố định chọn Lửa tuần) ----
 export const usesWeeklyFlame = h => isWeekly(h) || h?.streakMode === "week";
+
+// ---- Thuật toán tính điểm & đóng con dấu Rank từ Độ khó + Mức độ quan trọng ----
+export function normalizeLevel3(v, fallback = 1) {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 3 ? n : fallback;
+}
+
+export function rankFromXp(xp) {
+  let rank = 1;
+  for (let i = 0; i < RANK_XP.length; i++) {
+    if (xp >= RANK_XP[i]) rank = i + 1;
+  }
+  return rank;
+}
+
+export function getSimpleHabitScore(hOrDiff, impArg) {
+  const isObj = hOrDiff && typeof hOrDiff === "object";
+  const diff = normalizeLevel3(isObj ? hOrDiff.difficulty : hOrDiff, 1);
+  // Thói quen cũ chưa có trường importance sẽ mặc định mức 2 (Quan trọng) để giữ nguyên điểm XP cũ (20/30/45).
+  const imp = normalizeLevel3(isObj ? hOrDiff.importance : impArg, 2);
+  const diffXp = DIFF_XP[diff - 1] ?? DIFF_XP[0];
+  const impXp = IMP_XP[imp - 1] ?? IMP_XP[1];
+  const xp = diffXp + impXp;
+  const rank = rankFromXp(xp);
+  const stamp = rank >= STAMP_MIN_RANK;
+  return {
+    diff,
+    imp,
+    diffName: DIFF_NAMES[diff - 1],
+    impName: IMP_NAMES[imp - 1],
+    diffXp,
+    impXp,
+    xp,
+    rank,
+    rankName: RANKS[rank - 1],
+    stamp
+  };
+}
 
 export function isSkipped(h, k) {
   return !!(h.logs?.[k]?.skipped);
@@ -549,7 +587,7 @@ export function calcCareer() {
           active++;
           doneCount++;
           const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
-          const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
+          const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : getSimpleHabitScore(h).xp;
           const ft = weeklyFlameTier(streakMaps.get(h.id)?.[k] || 0);
           baseGain += one * (1 + (FLAME_BONUS[ft] || 0));
         } else if (isPast && d.getDay() === 0) {
@@ -566,7 +604,7 @@ export function calcCareer() {
       if (done) {
         doneCount++;
         const r = h.type === "ranked" ? (h.logs[k].rank || 1) : 1;
-        const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : (DIFF_XP[(h.difficulty || 1) - 1] || 10);
+        const one = h.type === "ranked" ? (RANK_XP[r - 1] || 10) : getSimpleHabitScore(h).xp;
         const st = streakMaps.get(h.id)?.[k] || 0;
         const ft = usesWeeklyFlame(h) ? weeklyFlameTier(st) : flameTier(st || 1);
         baseGain += one * (1 + (FLAME_BONUS[ft] || 0));

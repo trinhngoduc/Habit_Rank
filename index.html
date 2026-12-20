@@ -232,13 +232,24 @@
                 <button class="opt" type="button" data-t="ranked">6 mức Quân công</button>
               </div>
             </div>
-            <div class="hb-field" id="editDiffWrap">
-              <span class="hb-sec-lbl">Độ khó / tầm quan trọng</span>
-              <div class="opts hb-seg hb-seg-3" id="editDiff">
-                <button class="opt on" type="button" data-d="1">Thường · +20</button>
-                <button class="opt" type="button" data-d="2">Khó · +30</button>
-                <button class="opt" type="button" data-d="3">Rất khó · +45</button>
+            <div class="hb-field hb-score-wrap" id="editDiffWrap">
+              <div class="hb-field">
+                <span class="hb-sec-lbl">Độ khó</span>
+                <div class="opts hb-seg hb-seg-3" id="editDiff">
+                  <button class="opt on" type="button" data-d="1">Thường · +5</button>
+                  <button class="opt" type="button" data-d="2">Khó · +15</button>
+                  <button class="opt" type="button" data-d="3">Rất khó · +30</button>
+                </div>
               </div>
+              <div class="hb-field">
+                <span class="hb-sec-lbl">Mức độ quan trọng</span>
+                <div class="opts hb-seg hb-seg-3" id="editImp">
+                  <button class="opt" type="button" data-imp="1">Thường · +5</button>
+                  <button class="opt on" type="button" data-imp="2">Quan trọng · +15</button>
+                  <button class="opt" type="button" data-imp="3">Cốt lõi · +30</button>
+                </div>
+              </div>
+              <div class="hb-score-preview" id="editScorePreview" aria-live="polite"></div>
             </div>
             <div class="hb-field" id="editCritWrap" hidden>
               <span class="hb-sec-lbl">Tiêu chí từng mức Quân công</span>
@@ -358,13 +369,24 @@
                 <button class="opt" type="button" data-t="ranked">6 mức Quân công</button>
               </div>
             </div>
-            <div class="hb-field" id="addDiffWrap">
-              <span class="hb-sec-lbl">Độ khó / tầm quan trọng</span>
-              <div class="opts hb-seg hb-seg-3" id="addDiff">
-                <button class="opt on" type="button" data-d="1">Thường · +20</button>
-                <button class="opt" type="button" data-d="2">Khó · +30</button>
-                <button class="opt" type="button" data-d="3">Rất khó · +45</button>
+            <div class="hb-field hb-score-wrap" id="addDiffWrap">
+              <div class="hb-field">
+                <span class="hb-sec-lbl">Độ khó</span>
+                <div class="opts hb-seg hb-seg-3" id="addDiff">
+                  <button class="opt on" type="button" data-d="1">Thường · +5</button>
+                  <button class="opt" type="button" data-d="2">Khó · +15</button>
+                  <button class="opt" type="button" data-d="3">Rất khó · +30</button>
+                </div>
               </div>
+              <div class="hb-field">
+                <span class="hb-sec-lbl">Mức độ quan trọng</span>
+                <div class="opts hb-seg hb-seg-3" id="addImp">
+                  <button class="opt" type="button" data-imp="1">Thường · +5</button>
+                  <button class="opt on" type="button" data-imp="2">Quan trọng · +15</button>
+                  <button class="opt" type="button" data-imp="3">Cốt lõi · +30</button>
+                </div>
+              </div>
+              <div class="hb-score-preview" id="addScorePreview" aria-live="polite"></div>
             </div>
             <div class="hb-field" id="addCritWrap" hidden>
               <span class="hb-sec-lbl">Tiêu chí từng bậc rank (tùy chọn)</span>

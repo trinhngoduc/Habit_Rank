@@ -1,6 +1,6 @@
 import {
   RANKS, MAX_FREEZES_PER_WEEK, FLAME_AT, FLAME_NAMES, WEEK_FLAME_AT, WEEK_FLAME_NAMES, FLAME_BONUS,
-  DIFF_NAMES, DIFF_XP, RANK_XP, MILITARY_TITLES, LEVELS, TIER_STYLES,
+  DIFF_NAMES, DIFF_XP, IMP_NAMES, IMP_XP, RANK_XP, MILITARY_TITLES, LEVELS, TIER_STYLES,
   EMBLEM_NAMES, TK, $, bonusTxt, titleIndexOf, getLevelAt, reduceMotion,
   store, requestRender
 } from "./core.js";
@@ -152,7 +152,8 @@ export function renderRankGallery() {
 export function renderHelpPoints() {
   const chip = (n, v, icon = "") => `<span class="pt">${icon}<em>${n}</em><b>+${v}</b></span>`;
   const rk = RANKS.map((r, i) => chip(r, RANK_XP[i], sh(i + 1))).join("");
-  const df = DIFF_NAMES.map((n, i) => chip(`${n} (= ${RANKS[[2, 3, 4][i]]})`, DIFF_XP[i], `<span class="pt-dots">${"●".repeat(i + 1)}</span>`)).join("");
+  const df = DIFF_NAMES.map((n, i) => chip(`Độ khó: ${n}`, DIFF_XP[i], `<span class="pt-dots">${"●".repeat(i + 1)}</span>`)).join("");
+  const im = IMP_NAMES.map((n, i) => chip(`Quan trọng: ${n}`, IMP_XP[i], `<span class="pt-dots">${"◆".repeat(i + 1)}</span>`)).join("");
   const fl = FLAME_AT.map((n, i) => `
     <div class="help-flame ft${i + 1}">
       <span class="fl lit hot ft${i + 1}"><span>${flameSvg(i + 1)}</span></span>
@@ -169,8 +170,8 @@ export function renderHelpPoints() {
     <div class="help-box" style="margin-bottom:10px">
       <b>🎯 Điểm Quân công mỗi lần tích</b>
       <div class="pt-group"><h4>Thói quen phân cấp</h4><div class="pts">${rk}</div></div>
-      <div class="pt-group"><h4>Thói quen thường (chọn độ khó khi tạo)</h4><div class="pts">${df}</div></div>
-      <p>Độ khó của thói quen thường tương ứng mức Quân công: <b>Thường = Vàng</b>, <b>Khó = Kim Cương</b>, <b>Rất khó = Cao Thủ</b>. Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
+      <div class="pt-group"><h4>Thói quen thường = Độ khó + Mức độ quan trọng</h4><div class="pts">${df}</div><div class="pts" style="margin-top:4px">${im}</div></div>
+      <p>Tổng 2 mức tự quy ra điểm và đóng <b>con dấu kèm huy hiệu</b> theo mốc rank: <b>Vàng ≥20</b>, <b>Kim Cương ≥30</b>, <b>Cao Thủ ≥45</b>, <b>Thách Đấu ≥60</b> (dưới 20 điểm không đóng dấu). Xong 100% thói quen trong ngày: <b>+15</b>. Điểm còn nhân hệ số theo Điểm kỷ luật.</p>
     </div>
     <div class="help-box" style="margin-bottom:10px">
       <b>🔥 Lửa ngày &amp; 💠 Lửa tuần (thưởng Quân công)</b>

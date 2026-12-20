@@ -167,7 +167,10 @@ export const LEVELS = MILITARY_TITLES.flatMap((t, titleIdx) => {
 
 export const RANK_XP = [10, 15, 20, 30, 45, 60];
 export const DIFF_NAMES = ["Thường", "Khó", "Rất khó"];
-export const DIFF_XP = [20, 30, 45];
+export const DIFF_XP = [5, 15, 30];
+export const IMP_NAMES = ["Bình thường", "Quan trọng", "Cốt lõi"];
+export const IMP_XP = [5, 15, 30];
+export const STAMP_MIN_RANK = 3; // Đóng con dấu từ mức Vàng (≥20 Quân công) trở lên
 
 export function formOfTitle(i) {
   return i < 3 ? 0 : i < 5 ? 1 : i < 8 ? 2 : i < 12 ? 3 : i < 14 ? 4 : i < 16 ? 5 : 6;
@@ -421,7 +424,9 @@ export const store = {
   wkPos: Object.create(null),
   nt: "simple",
   newDiff: 1,
+  newImp: 2,
   editDiff: 1,
+  editImp: 2,
   newDays: [...ALL_DAYS],
   newMode: "days",
   newWeekly: 3,

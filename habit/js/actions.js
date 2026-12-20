@@ -6,9 +6,9 @@ import {
 } from "./core.js";
 import { sh } from "./svg.js";
 import {
-  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, isSkipped, isDone, isSelfFrozen,
-  isFrozen, weekStats, isDue, getAutoTickRank, shouldScheduledAutoTick, getFreezeCountThisWeek, canFreeze,
-  canGlobalRest, calc, calcCareer, bestRank
+  habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, normalizeLevel3, getSimpleHabitScore,
+  isSkipped, isDone, isSelfFrozen, isFrozen, weekStats, isDue, getAutoTickRank,
+  shouldScheduledAutoTick, getFreezeCountThisWeek, canFreeze, canGlobalRest, calc, calcCareer, bestRank
 } from "./logic.js";
 import {
   toast, burst, uiConfirm, updateModalScrollLock, renderRankGallery,
@@ -225,7 +225,33 @@ function finishDrag() {
 
 // ---- Modals (Reset / Help / Gallery / Add / Edit) ----
 function renderDiff(id, val) {
-  $(id).querySelectorAll(".opt").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === val));
+  $(id).querySelectorAll(".opt").forEach(b => {
+    const on = Number(b.dataset.d) === val;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+}
+
+function renderImp(id, val) {
+  const el = $(id);
+  if (!el) return;
+  el.querySelectorAll(".opt").forEach(b => {
+    const on = Number(b.dataset.imp) === val;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+}
+
+function renderScorePreview(p) {
+  const el = $(p + "ScorePreview");
+  if (!el) return;
+  const diff = p === "add" ? store.newDiff : store.editDiff;
+  const imp = p === "add" ? store.newImp : store.editImp;
+  const sc = getSimpleHabitScore(diff, imp);
+  const stampHtml = sc.stamp
+    ? `<span class="diff-stamp mini rs-${sc.rank}" title="Con dấu ${escapeHtml(sc.rankName)}"><span class="stamp-ico" aria-hidden="true">${sh(sc.rank)}</span><span class="stamp-txt">${escapeHtml(sc.rankName.toUpperCase())}</span></span>`
+    : `<span class="hb-sp-none">Chưa đóng dấu (&lt;20)</span>`;
+  el.innerHTML = `<span class="hb-sp-left"><span class="hb-sp-ico" aria-hidden="true">${sh(sc.rank)}</span><span class="hb-sp-val"><b>${sc.xp} Quân công</b><small>${sc.diffXp} + ${sc.impXp} · ${escapeHtml(sc.rankName)}</small></span></span>${stampHtml}`;
 }
 
 function buildCritInputs(container, values = []) {
@@ -478,7 +504,10 @@ function openAddModal() {
   $("types").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === store.nt));
   $("addCritWrap").hidden = true;
   store.newDiff = 1;
+  store.newImp = 2;
   renderDiff("addDiff", store.newDiff);
+  renderImp("addImp", store.newImp);
+  renderScorePreview("add");
   $("addDiffWrap").hidden = false;
   renderModalAutoTick("add");
   buildCritInputs($("addCritGrid"));
@@ -525,6 +554,7 @@ function addHabit() {
     type: store.nt,
     criteria,
     difficulty: store.nt === "simple" ? store.newDiff : 1,
+    importance: store.nt === "simple" ? store.newImp : 2,
     logs: {}
   };
   store.habits.push(h);
@@ -560,8 +590,11 @@ function openEditModal(h) {
   $("editStartDate").value = habitStartKey(h);
   $("editTypes").querySelectorAll(".opt").forEach(b => b.classList.toggle("on", b.dataset.t === store.editType));
   $("editCritWrap").hidden = store.editType !== "ranked";
-  store.editDiff = h.difficulty || 1;
+  store.editDiff = normalizeLevel3(h.difficulty, 1);
+  store.editImp = normalizeLevel3(h.importance, 2);
   renderDiff("editDiff", store.editDiff);
+  renderImp("editImp", store.editImp);
+  renderScorePreview("edit");
   $("editDiffWrap").hidden = store.editType === "ranked";
   renderModalAutoTick("edit");
   buildCritInputs($("editCritGrid"), h.criteria || []);
@@ -1261,18 +1294,34 @@ export function initActions() {
     if (t) toast(t.dataset.tip, undefined, undefined, 4200);
   });
 
-  // Difficulty buttons
+  // Difficulty & Importance buttons
   $("addDiff").addEventListener("click", e => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
     store.newDiff = Number(b.dataset.d);
     renderDiff("addDiff", store.newDiff);
+    renderScorePreview("add");
   });
   $("editDiff").addEventListener("click", e => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
     store.editDiff = Number(b.dataset.d);
     renderDiff("editDiff", store.editDiff);
+    renderScorePreview("edit");
+  });
+  $("addImp")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-imp]");
+    if (!b) return;
+    store.newImp = Number(b.dataset.imp);
+    renderImp("addImp", store.newImp);
+    renderScorePreview("add");
+  });
+  $("editImp")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-imp]");
+    if (!b) return;
+    store.editImp = Number(b.dataset.imp);
+    renderImp("editImp", store.editImp);
+    renderScorePreview("edit");
   });
 
   // Reset / Help / Rank gallery / Hero / Settings
@@ -1573,6 +1622,7 @@ export function initActions() {
     }
     h.type = store.editType;
     h.difficulty = store.editType === "simple" ? store.editDiff : 1;
+    h.importance = store.editType === "simple" ? store.editImp : 2;
     h.startDate = startDate;
     h.criteria = Array.from($("editCritGrid").querySelectorAll("input")).map(inp => inp.value.trim());
     if (store.editType === "ranked") {
