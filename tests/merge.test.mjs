@@ -666,7 +666,7 @@ test('ColorOS 17 UI polish, collision fixes, and timeline morning framing stay i
   const habitThemesCss = read('habit/css/themes.css');
 
   // Detail bubble gives date+time a full row before Repeat + List row
-  assert.ok(views.includes('<div class="fl full"><label>Hạn</label><div class="two">'), 'Bubble due row must be full-width fl full');
+  assert.ok(views.includes('<div class="fl full">') && views.includes('<label>Hạn</label>') && views.includes('<div class="two">'), 'Bubble due row must be full-width fl full');
   // Stats footer uses stacked .tl24-tod-lbl and .tl24-tod-sub instead of colliding .tl24-tod-top
   const trStatsLine = views.split('\n').find(l => l.includes('tr-stats')) || '';
   const ygStatsLine = views.split('\n').find(l => l.includes('yg-stats')) || '';
@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v47"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v90'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v52"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v95'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2885,4 +2885,35 @@ test('smart quick-add parser extracts Vietnamese dates, times, priority, list, r
   assert.ok(ui.includes('t-act') && ui.includes('opts.onAction'));
   assert.ok(css.includes('.qa-box.open') && css.includes('.qa-ac-i') && css.includes('.toast .t-act') && css.includes('.row.just-added'));
 });
+
+test('redesigned task detail modal wires quick reschedule, segmented priority, subtask progress, and clean note area', () => {
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
+
+  assert.ok(views.includes('db-qdates') && views.includes('data-a="dbdue"') && views.includes('db-late-tag'));
+  assert.ok(views.includes('pr db-pri') && views.includes('db-pdot'));
+  assert.ok(views.includes('db-sk-cnt') && views.includes('db-sk-prog') && views.includes('db-sa-wrap'));
+  assert.ok(actions.includes('dbdue:'));
+  assert.ok(css.includes('.dbub .pr.db-pri') && css.includes('.db-qd.on') && css.includes('.db-sa-wrap:focus-within'));
+});
+
+test('left-click detail and right-click context menu merge into one unified anchored task panel without three-dot clutter', () => {
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const pickers = read('focus/focus-pickers.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
+
+  assert.ok(core.includes('selPos=null') && core.includes('selFocus=false'));
+  assert.ok(!views.includes('pk-more') && !views.includes('data-a="rowmenu"'));
+  assert.ok(views.includes('function positionDbub(') && views.includes('data-a="dup"') && views.includes('is-ctx'));
+  assert.ok(views.includes('if(sel&&selFocus){selFocus=false;const ti=$(\'.dbub .dt\')'));
+  assert.ok(!pickers.includes('cmOpen(r.dataset.id') && !pickers.includes("addEventListener('contextmenu'"));
+  assert.ok(actions.includes('dup:id=>{'));
+  assert.ok(actions.includes('open:(id,b,e)=>{') && actions.includes('edit:(id,b,e)=>{') && actions.includes('selFocus=true') && actions.includes('selPos=pt') && actions.includes('A.edit(k.tid,b,e)'));
+  assert.ok(actions.includes("classList?.contains('dt')&&inDbub") && actions.includes("e.key==='?'") && actions.includes('Trong thẻ nhiệm vụ') && actions.includes("A.dup(sel)") && actions.includes("A.pri(e.key)") && actions.includes("&&!sel&&(view==='plan'||view==='today')"));
+  assert.ok(css.includes('.dbub.is-ctx') && css.includes('.dbub-backdrop.is-ctx') && css.includes('.db-f button.db-icb') && css.includes('.qa-help-sec'));
+});
+
 

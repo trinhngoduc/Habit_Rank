@@ -10,7 +10,7 @@ function popPlace(o){const el=POP.el,W=innerWidth,H=innerHeight,r=el.getBounding
  el.style.left=Math.max(8,Math.min(l,W-r.width-8))+'px';el.style.top=Math.max(8,Math.min(t,H-r.height-8))+'px'}
 document.addEventListener('pointerdown',e=>{if(!POP||POP.el.contains(e.target))return;if(POP.anchor&&POP.anchor.contains(e.target))popBlock=Date.now();popClose()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
-addEventListener('resize',()=>popClose());
+addEventListener('resize',()=>{popClose();if(typeof positionDbub==='function')positionDbub()});
 document.addEventListener('scroll',e=>{if(POP&&!(e.target.nodeType===1&&POP.el.contains(e.target)))popClose()},true);
 
 /* ---------- Chọn ngày ---------- */
@@ -74,4 +74,3 @@ function cmOpen(tid,x,y,anchor,align){const t=task(tid);if(!t)return;cmT=tid;con
   else if(k==='done')A.ck(t.id,null);
   else if(k==='dup'){const n=JSON.parse(JSON.stringify(t));n.id=uid();n.t=t.t+' (bản sao)';n.done=false;(n.sub||[]).forEach(x=>x.d=false);S.tasks.push(n);save();render();toast('Đã nhân bản việc','ok')}
   else if(k==='del')delTask(t.id)}}
-document.addEventListener('contextmenu',e=>{if(typeof D!=='undefined'&&D)return;const r=e.target.closest('.row[data-id],.mq-row[data-id]');if(!r)return;e.preventDefault();cmOpen(r.dataset.id,e.clientX,e.clientY)});

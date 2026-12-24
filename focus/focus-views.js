@@ -47,7 +47,7 @@ function quickAddHtml(ph){
      <button type="button" class="qa-btn ${lb.priOn?'on is-p'+r.p:''}" data-a="qapri" data-k="pri" title="Ưu tiên (!1 Thấp, !2 Vừa, !3 Cao)">${ic('flag')}<span>${esc(lb.priLbl)}</span></button>
      <button type="button" class="qa-btn ${lb.listOn?'on is-l':''}" data-a="qalist" data-k="list" title="Gắn danh sách (#tên)"${lb.listCol?` style="--lc:${lb.listCol}"`:''}>${lb.listCol?`<i class="qa-ldot" style="background:${lb.listCol}"></i>`:ic('hash')}<span>${esc(lb.listLbl)}</span></button>
      <button type="button" class="qa-btn ${lb.repOn?'on':''}" data-a="qarep" data-k="rep" title="Lặp lại (mỗi ngày, mỗi tuần, ~d, ~w, ~m)">${ic('repeat')}<span>${esc(lb.repLbl)}</span></button>
-     <button type="button" class="qa-btn qa-help" data-a="qahelp" aria-label="Xem phím tắt nhập nhanh" title="Xem phím tắt">${ic('help')}</button>
+     <button type="button" class="qa-btn qa-help" data-a="qahelp" aria-label="Xem phím tắt nhập nhanh" title="Xem phím tắt (?)">${ic('help')}</button>
     </div>
     <button type="button" class="qa-sub" data-a="qasubmit" ${r.t?'':'disabled'} title="Thêm nhiệm vụ (Enter)"><span>Thêm</span><kbd>↵</kbd></button>
    </div>
@@ -94,21 +94,44 @@ function qaSyncUi(){
 const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane,just=QA.justAddedId===t.id;
  return `<div class="row ${t.done?'done':''} ${on?'sel':''} ${sp&&pick===t.id?'picking':''} ${just?'just-added':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${priOf(t)} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
  <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
- ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}<button class="pk pk-more" data-a="rowmenu" data-id="${t.id}" aria-label="Tùy chọn">${ic('more')}</button></div>${on?bubble(t):''}`};
+ ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}</div>${on?bubble(t):''}`};
 
-/* Chi tiết việc: thẻ nổi đồng nhất kích thước trên mọi màn hình */
-function bubble(t,solo){const sb=t.sub||[],ps=playState(t.id),curL=listOf(t).id,curP=priOf(t),ls=visibleLists();
- return `<div class="dbub-backdrop" data-a="dbback"></div><div class="dbub ${solo?'solo':''}" data-bub="${t.id}" role="dialog" aria-label="Chi tiết nhiệm vụ">
- <div class="db-h"><button type="button" class="ck p${curP} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button><input autocomplete="off" class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button type="button" class="x" data-a="back" aria-label="Đóng">${ic('x')}</button></div>
+/* Chi tiết việc hợp nhất: dùng chung cho chuột trái, chuột phải và chạm trên điện thoại */
+function positionDbub(){
+ const el=$('.dbub.is-ctx');if(!el||!selPos)return;
+ const W=innerWidth,H=innerHeight;
+ if(W<900){el.classList.remove('is-ctx');el.style.left='';el.style.top='';return}
+ const r=el.getBoundingClientRect(),w=r.width||480,h=r.height||520,pad=12,gap=10;
+ let l=selPos.x+gap,t=selPos.y+gap;
+ if(l+w>W-pad)l=selPos.x-w-gap;
+ if(t+h>H-pad)t=selPos.y-h-gap;
+ el.style.left=Math.max(pad,Math.min(l,W-w-pad))+'px';
+ el.style.top=Math.max(pad,Math.min(t,H-h-pad))+'px';
+}
+function bubble(t,solo){const sb=t.sub||[],sbDone=sb.filter(x=>x.d).length,ps=playState(t.id),curL=listOf(t).id,curP=priOf(t),ls=visibleLists(),td=dstr(),late=!!(t.due&&t.due<td&&!t.done),qd=quickDates(),isCtx=!!(selPos&&innerWidth>=900);
+ return `<div class="dbub-backdrop ${isCtx?'is-ctx':''}" data-a="dbback"></div><div class="dbub ${solo?'solo':''} ${isCtx?'is-ctx':''}" data-bub="${t.id}" role="dialog" aria-label="Chi tiết nhiệm vụ">
+ <div class="db-h"><button type="button" class="ck p${curP} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button><input autocomplete="off" class="dt" data-f="t" value="${esc(t.t)}" placeholder="Tên việc"><button type="button" class="x" data-a="back" aria-label="Đóng" title="Đóng (Enter / Esc)">${ic('x')}</button></div>
  <div class="db-body"><div class="db-g">
-  <div class="fl full"><label>Hạn</label><div class="two"><button type="button" class="pickb ${t.due?'':'empty'}" data-a="pdate">${ic('calendar')}<span>${t.due?fmtDate(t.due):'Chọn ngày'}</span></button><button type="button" class="pickb ${t.tm?'':'empty'}" data-a="ptime">${ic('clock')}<span>${t.tm||'Chọn giờ'}</span></button></div></div>
+  <div class="fl full">
+   <div class="db-lrow"><label>Hạn</label>${late?'<span class="db-late-tag">Quá hạn</span>':''}</div>
+   <div class="two">
+    <button type="button" class="pickb ${t.due?'':'empty'} ${late?'is-late':''}" data-a="pdate">${ic('calendar')}<span>${t.due?fmtDate(t.due):'Chọn ngày'}</span></button>
+    <button type="button" class="pickb ${t.tm?'':'empty'}" data-a="ptime">${ic('clock')}<span>${t.tm||'Chọn giờ'}</span></button>
+   </div>
+   <div class="db-qdates">${qd.slice(0,3).map(q=>`<button type="button" class="db-qd ${t.due===q.k?'on':''}" data-a="dbdue" data-id="${q.k}">${q.n}</button>`).join('')}${t.due?`<button type="button" class="db-qd is-clr" data-a="dbdue" data-id="">Bỏ hạn</button>`:''}</div>
+  </div>
   <div class="fl"><label>Lặp lại</label>${dd({key:'rep',val:t.rep||'',opts:[['','Không lặp'],['d','Hằng ngày'],['w','Hằng tuần'],['m','Hằng tháng']]})}</div>
   <div class="fl"><label>Danh sách</label>${dd({key:'l',val:curL==='inbox'?'':curL,ph:'Không có danh sách',opts:[['','Không có danh sách'],...ls.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])]})}</div>
-  <div class="fl full"><label>Ưu tiên</label><div class="pr">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${n}</button>`).join('')}</div></div>
-  <div class="fl full"><label>Việc con</label><div class="db-sks">${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button type="button" class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><textarea autocomplete="off" class="sk-inp" rows="1" data-sk="${i}" data-orig="${esc(x.t)}">${esc(x.t)}</textarea><button type="button" class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}</div><input autocomplete="off" id="sa" placeholder="Thêm việc con, nhấn Enter"></div>
-  <div class="fl full"><label>Ghi chú</label><textarea data-f="note" rows="3" placeholder="Mô tả…">${esc(t.note||'')}</textarea></div>
+  <div class="fl full"><label>Ưu tiên</label><div class="pr db-pri">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${i?`<i class="db-pdot"></i>`:''}<span>${n}</span></button>`).join('')}</div></div>
+  <div class="fl full db-sec">
+   <div class="db-lrow"><label>Việc con</label>${sb.length?`<span class="db-sk-cnt">${sbDone}/${sb.length}</span>`:''}</div>
+   ${sb.length?`<div class="db-sk-prog" aria-hidden="true"><i style="width:${Math.round(sbDone/sb.length*100)}%"></i></div>`:''}
+   <div class="db-sks">${sb.map((x,i)=>`<div class="sk ${x.d?'dn':''}"><button type="button" class="ck mini ${x.d?'dn':''}" data-a="sk" data-id="${i}"></button><textarea autocomplete="off" class="sk-inp" rows="1" data-sk="${i}" data-orig="${esc(x.t)}">${esc(x.t)}</textarea><button type="button" class="x" data-a="sd" data-id="${i}" aria-label="Xóa">${ic('x')}</button></div>`).join('')}</div>
+   <div class="db-sa-wrap">${ic('plus','db-sa-ic')}<input autocomplete="off" id="sa" placeholder="Thêm việc con…"><kbd class="db-sa-kbd">↵</kbd></div>
+  </div>
+  <div class="fl full"><label>Ghi chú</label><textarea data-f="note" rows="3" placeholder="Thêm ghi chú hoặc tiêu chí hoàn thành…">${esc(t.note||'')}</textarea></div>
  </div></div>
- <div class="db-f"><button type="button" class="dg" data-a="rmv" data-id="${t.id}">${ic('trash')}<span>Xóa</span></button><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
+ <div class="db-f"><div class="db-f-l"><button type="button" class="dg" data-a="rmv" data-id="${t.id}" title="Xóa việc (Delete)">${ic('trash')}<span>Xóa</span></button><button type="button" class="db-icb" data-a="dup" data-id="${t.id}" aria-label="Nhân bản việc" title="Nhân bản (Ctrl+D)">${ic('copy')}</button></div><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.label} (F)">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?bubble(t,true):''};
 const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
 
@@ -598,7 +621,8 @@ function render(skip){
  if(ygs2){if(ygsl!==null)ygs2.scrollLeft=ygsl;else ygs2.scrollLeft=ygs2.scrollWidth}
  renderPomo();
  /* Việc đang mở mà không có trong màn hình hiện tại → chuyển sang "Nhiệm vụ" để bong bóng hiện ra */
- if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}
+ if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null;selPos=null;selFocus=false}
+ if(sel&&selPos)positionDbub();
  if(qDraft&&$('#q')){$('#q').value=qDraft;qaSyncUi()}
  if(saDraft&&$('#sa'))$('#sa').value=saDraft;
  if(pmSaDraft&&$('#pm-sa'))$('#pm-sa').value=pmSaDraft;
@@ -606,5 +630,6 @@ function render(skip){
  mqDrafts.forEach(d=>{const w=$(`.mq-add[data-qa="${d.q}"]`),inp=w?.querySelector('.mq-inp');if(w){w.classList.add('open');if(inp&&d.v)inp.value=d.v}});
  $$('.sk-inp').forEach(el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'});
  if(fk){const el=$(fk);if(el){if(fVal&&el.value!==fVal)el.value=fVal;el.focus({preventScroll:true});try{el.setSelectionRange(ss,se)}catch(e){}}}
+ if(sel&&selFocus){selFocus=false;const ti=$('.dbub .dt');if(ti){ti.focus({preventScroll:true});try{const n=ti.value.length;ti.setSelectionRange(n,n)}catch(e){}}}
  if($('#qa-box'))qaSyncUi();
 }

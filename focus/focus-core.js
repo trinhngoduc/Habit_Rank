@@ -156,7 +156,7 @@ let timerSyncMeta=loadTimerSyncMeta();
 const saveTimerSyncMeta=()=>{safeStorageSet(TIMER_SYNC_KEY,JSON.stringify(timerSyncMeta))};
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tot:0,tid:null,taskTitle:'',sid:'',remoteOwner:'',st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};P.lng=false;
 const _initV=new URLSearchParams(location.search).get('view');
-let view=['plan','today','quarter','pomo','stats','habit'].includes(_initV)?_initV:(_initV==='matrix'?'today':'plan'),flt='all',tmode=_initV==='matrix'?'matrix':'list',ptab='tl',mquad=0,sel=null,selPane='l',cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
+let view=['plan','today','quarter','pomo','stats','habit'].includes(_initV)?_initV:(_initV==='matrix'?'today':'plan'),flt='all',tmode=_initV==='matrix'?'matrix':'list',ptab='tl',mquad=0,sel=null,selPane='l',selPos=null,selFocus=false,cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
 let rmT=0;const saveLocalAudioVols=(cfg=S?.cfg)=>{const v={};for(const k of LOCAL_VOL_KEYS){const n=Number(cfg?.[k]);if(Number.isFinite(n))v[k]=Math.max(0,Math.min(100,Math.round(n)))}safeStorageSet(LOCAL_VOL_KEY,JSON.stringify(v));if(S&&typeof S==='object')safeStorageSet(KEY,JSON.stringify(S))};
 const save=q=>{S.upd=Date.now();safeStorageSet(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=(opts)=>{const o=typeof opts==='string'?{reason:opts}:(opts||{});safeStorageSet(KEY+'-p',JSON.stringify(P));if(!o.localOnly&&typeof cloudTimerSave==='function')cloudTimerSave(o.reason||'sync',o)};
