@@ -234,3 +234,146 @@ const taskDayMetaHtml=(t,blocks,today)=>{
  return `<span class="dd-meta dd-meta-${info.tone}">${esc(info.text)}</span>`;
 };
 const taskDdLabelHtml=t=>{const L=listOf(t);return (L.id!=='inbox'?`<b class="ldot" style="background:${L.c}"></b>`:'')+esc(t.t)};
+
+/* ---------- Quick-Add Parser: tiếng Việt tự nhiên + phím tắt ---------- */
+const foldVi=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').trim();
+const foldCompact=s=>foldVi(s).replace(/\s+/g,'');
+
+function validYmd(y,m,d){
+ if(m<1||m>12||d<1||d>31)return '';
+ const dt=new Date(y,m-1,d);
+ if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return '';
+ return ds(dt);
+}
+
+/* Phát hiện token autocomplete đang gõ tại vị trí con trỏ (#danhsách, !ưu tiên, @giờ, ~lặp) */
+function detectQuickToken(text,cursor){
+ const s=String(text??'');
+ const pos=typeof cursor==='number'&&cursor>=0?Math.min(cursor,s.length):s.length;
+ const before=s.slice(0,pos);
+ const m=/(^|\s)([#!@~])([^\s#!@~]*)$/.exec(before);
+ if(!m)return null;
+ return {trigger:m[2],query:m[3]||'',start:m.index+m[1].length,end:pos};
+}
+
+/* Tách tiêu đề & thuộc tính từ chuỗi nhập nhanh: !1..3 / #danh sách / ngày / giờ / lặp */
+function parseQuickTask(raw,opts={}){
+ const lists=(Array.isArray(opts.lists)?opts.lists:[]).filter(x=>x&&x.id&&x.id!=='inbox'&&x.n);
+ const baseToday=/^\d{4}-\d{2}-\d{2}$/.test(opts.today||'')?opts.today:dstr();
+ const baseD=toD(baseToday);
+ const addDay=n=>{const d=new Date(baseD);d.setDate(d.getDate()+n);return ds(d)};
+ const dow=baseD.getDay(); // 0=CN..6=T7
+ const out={t:'',p:null,due:null,dueSet:false,tm:null,l:null,rep:null,tokens:[]};
+ let s=String(raw??'');
+
+ const stripMatch=(re,fn)=>{s=s.replace(re,(...args)=>{const rep=fn(...args);return rep===false?args[0]:rep})};
+
+ // 1. Danh sách (#TênDanhSách hoặc #tu-khoa): ưu tiên tên dài trước để bắt multi-word chính xác
+ if(lists.length){
+  const byLen=[...lists].sort((a,b)=>b.n.length-a.n.length);
+  for(const L of byLen){
+   const nEsc=L.n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const rxExact=new RegExp('(^|\\s)#'+nEsc+'(?=\\s|$)','i');
+   if(rxExact.test(s)){
+    s=s.replace(rxExact,(m,a)=>{out.l=L.id;out.tokens.push({k:'l',raw:m.trim(),val:L.id});return a});
+    break;
+   }
+  }
+  if(!out.l){
+   stripMatch(/(^|\s)#([^\s#]+)(?=\s|$)/g,(m,a,tok)=>{
+    const ft=foldCompact(tok);
+    if(!ft)return false;
+    const exact=lists.find(L=>foldCompact(L.n)===ft);
+    const hit=exact||(ft.length>=2?lists.find(L=>foldCompact(L.n).startsWith(ft)||foldVi(L.n).split(/\s+/).some(w=>w.startsWith(ft))):null);
+    if(!hit)return false;
+    out.l=hit.id;
+    out.tokens.push({k:'l',raw:'#'+tok,val:hit.id});
+    return a;
+   });
+  }
+ }
+
+ // 2. Ưu tiên (!0..3, !cao, !vua/!vừa, !thap/!thấp, !khong/!không)
+ stripMatch(/(^|\s)!([0-3]|cao|high|v[uưừ]a|med|tb|th[aâấ]p|low|kh[oô]ng|none)(?=\s|$)/gi,(m,a,v)=>{
+  const f=foldVi(v);
+  let p=0;
+  if(v==='3'||f==='cao'||f==='high')p=3;
+  else if(v==='2'||f==='vua'||f==='med'||f==='tb')p=2;
+  else if(v==='1'||f==='thap'||f==='low')p=1;
+  else p=0;
+  out.p=p;
+  out.tokens.push({k:'p',raw:'!'+v,val:p});
+  return a;
+ });
+
+ // 3. Lặp lại (~d / ~w / ~m hoặc mỗi ngày / hằng ngày / mỗi tuần / mỗi tháng)
+ stripMatch(/(^|\s)(~[dwm]|(?:mỗi|hằng|hàng|moi|hang)\s+(ngày|ngay|tuần|tuan|tháng|thang))(?=\s|$)/gi,(m,a,tok)=>{
+  const f=foldVi(tok);
+  let r='';
+  if(f==='~d'||f.includes('ngay'))r='d';
+  else if(f==='~w'||f.includes('tuan'))r='w';
+  else if(f==='~m'||f.includes('thang'))r='m';
+  if(!r)return false;
+  out.rep=r;
+  out.tokens.push({k:'rep',raw:tok,val:r});
+  return a;
+ });
+
+ // 4. Bỏ hạn (ko hạn / không hạn / chưa xếp)
+ stripMatch(/(^|\s)(ko\s+hạn|ko\s+han|không\s+hạn|khong\s+han|chưa\s+xếp|chua\s+xep|!nodue)(?=\s|$)/gi,(m,a,tok)=>{
+  out.due='';out.dueSet=true;
+  out.tokens.push({k:'due',raw:tok,val:''});
+  return a;
+ });
+
+ // 5. Ngày cụ thể & từ khóa ngày tiếng Việt
+ if(!out.dueSet){
+  stripMatch(/(^|\s)(hôm\s+nay|hom\s+nay|ngày\s+mai|ngay\s+mai|ngày\s+mốt|ngay\s+mot|cuối\s+tuần|cuoi\s+tuan|tuần\s+sau|tuan\s+sau|chủ\s+nhật|chu\s+nhat|thứ\s+[2-7]|thu\s+[2-7]|tomorrow|today|hn|mai|mốt|mot|kia|ct|ts|cn|t[2-7])(?=\s|$)/gi,(m,a,tok)=>{
+   const f=foldVi(tok).replace(/\s+/g,' ');
+   let d='';
+   if(f==='hom nay'||f==='hn'||f==='today')d=addDay(0);
+   else if(f==='ngay mai'||f==='mai'||f==='tomorrow')d=addDay(1);
+   else if(f==='ngay mot'||f==='mot'||f==='kia')d=addDay(2);
+   else if(f==='cuoi tuan'||f==='ct')d=addDay((6-dow+7)%7||7);
+   else if(f==='tuan sau'||f==='ts')d=addDay((8-dow)%7||7);
+   else if(f==='chu nhat'||f==='cn')d=addDay((7-dow)%7||7);
+   else{
+    const wm=/^(?:thu\s+|t)([2-7])$/.exec(f);
+    if(!wm)return false;
+    const targetDow=+wm[1]-1; // T2=1..T7=6
+    d=addDay((targetDow-dow+7)%7||7);
+   }
+   out.due=d;out.dueSet=true;
+   out.tokens.push({k:'due',raw:tok,val:d});
+   return a;
+  });
+ }
+ if(!out.dueSet){
+  stripMatch(/(^|\s)(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?(?=\s|$)/g,(m,a,dd,mm,yy)=>{
+   const dayN=+dd,monN=+mm;
+   let yr=yy?(yy.length===2?2000+(+yy):+yy):baseD.getFullYear();
+   let ymd=validYmd(yr,monN,dayN);
+   if(!ymd)return false;
+   if(!yy&&ymd<baseToday)ymd=validYmd(yr+1,monN,dayN);
+   if(!ymd)return false;
+   out.due=ymd;out.dueSet=true;
+   out.tokens.push({k:'due',raw:m.trim(),val:ymd});
+   return a;
+  });
+ }
+
+ // 6. Giờ (HH:MM, HHhMM, HHh, @HH, lúc HHh) — không ăn "5tr", "B4", "Bài 3", "10 trang"
+ stripMatch(/(^|\s)(?:(lúc|luc)\s+)?(@)?([01]?\d|2[0-3])(?:([:hg])([0-5]\d)|([hg]))?(?=\s|$)/gi,(m,a,luc,at,hh,sep,mm,hOnly)=>{
+  if(!at&&!luc&&!sep&&!hOnly)return false;
+  const H=+hh,M=mm?+mm:0;
+  if(H<0||H>23||M<0||M>59)return false;
+  const tm=pad(H)+':'+pad(M);
+  out.tm=tm;
+  out.tokens.push({k:'tm',raw:m.trim(),val:tm});
+  return a;
+ });
+
+ out.t=s.replace(/\s+/g,' ').trim();
+ return out;
+}
+

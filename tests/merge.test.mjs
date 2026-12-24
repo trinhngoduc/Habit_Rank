@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v46"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v89'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v47"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v90'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2804,3 +2804,85 @@ test('simple habits support optional minimum condition note wired through modals
   assert.ok(views.includes('today-criterion is-min') && views.includes('Tối thiểu'));
   assert.ok(cardsCss.includes('.today-criterion.is-min'));
 });
+
+test('smart quick-add parser extracts Vietnamese dates, times, priority, list, repeat and guards titles', () => {
+  const coreSrc = read('focus/focus-core.js');
+  const start = coreSrc.indexOf('const foldVi=');
+  assert.ok(start > 0, 'Quick-Add parser helpers must exist in focus-core.js');
+  const helpersSrc = coreSrc.slice(start);
+  const pad = n => String(n).padStart(2, '0');
+  const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const toD = s => new Date(`${s}T00:00:00`);
+  const dstr = () => '2026-12-23';
+  const api = new Function('pad', 'ds', 'toD', 'dstr', `${helpersSrc}\nreturn { foldVi, foldCompact, validYmd, detectQuickToken, parseQuickTask };`)(pad, ds, toD, dstr);
+
+  const lists = [
+    { id: 'l_hoa', n: 'Hóa', c: '#ef4444' },
+    { id: 'l_jp', n: 'Tiếng Nhật', c: '#ec4899' },
+    { id: 'l_bk', n: 'Books', c: '#10b981' },
+  ];
+
+  // Full combination with accented multi-word list, date, time, priority, repeat
+  const r1 = api.parseQuickTask('Ôn chương 4 #Tiếng Nhật mai 19h30 !3 ~w', { lists, today: '2026-12-23' });
+  assert.equal(r1.t, 'Ôn chương 4');
+  assert.equal(r1.l, 'l_jp');
+  assert.equal(r1.due, '2026-12-24');
+  assert.equal(r1.dueSet, true);
+  assert.equal(r1.tm, '19:30');
+  assert.equal(r1.p, 3);
+  assert.equal(r1.rep, 'w');
+
+  // Accent-insensitive compact list & Vietnamese natural keywords
+  const r2 = api.parseQuickTask('Anki #tiengnhat mốt lúc 8h !vừa mỗi ngày', { lists, today: '2026-12-23' });
+  assert.equal(r2.t, 'Anki');
+  assert.equal(r2.l, 'l_jp');
+  assert.equal(r2.due, '2026-12-25');
+  assert.equal(r2.tm, '08:00');
+  assert.equal(r2.p, 2);
+  assert.equal(r2.rep, 'd');
+
+  // Specific date DD/MM rollover to next year if past
+  const r3 = api.parseQuickTask('Nộp báo cáo #hoa 15/01 @14:00 !cao', { lists, today: '2026-12-23' });
+  assert.equal(r3.t, 'Nộp báo cáo');
+  assert.equal(r3.l, 'l_hoa');
+  assert.equal(r3.due, '2027-01-15');
+  assert.equal(r3.tm, '14:00');
+  assert.equal(r3.p, 3);
+
+  // Explicit "ko hạn" clears due
+  const r4 = api.parseQuickTask('Đọc sách ko hạn #bo', { lists, today: '2026-12-23' });
+  assert.equal(r4.t, 'Đọc sách');
+  assert.equal(r4.due, '');
+  assert.equal(r4.dueSet, true);
+  assert.equal(r4.l, 'l_bk');
+
+  // Weekday parsing (2026-12-23 is Wednesday → T2 is 2026-12-28, CN is 2026-12-27)
+  assert.equal(api.parseQuickTask('Học từ t2', { lists, today: '2026-12-23' }).due, '2026-12-28');
+  assert.equal(api.parseQuickTask('Lên kế hoạch cn', { lists, today: '2026-12-23' }).due, '2026-12-27');
+
+  // Title safety guards: numbers/codes/unknown hashtags stay untouched
+  const r5 = api.parseQuickTask('A Mind for Number: 5tr B4 Lý thuyết Bài 3 Issue #42', { lists, today: '2026-12-23' });
+  assert.equal(r5.t, 'A Mind for Number: 5tr B4 Lý thuyết Bài 3 Issue #42');
+  assert.equal(r5.l, null);
+  assert.equal(r5.tm, null);
+  assert.equal(r5.dueSet, false);
+  assert.equal(r5.p, null);
+
+  // Autocomplete token detection at cursor
+  assert.deepEqual(api.detectQuickToken('Đọc #bo', 7), { trigger: '#', query: 'bo', start: 4, end: 7 });
+  assert.deepEqual(api.detectQuickToken('Việc !', 6), { trigger: '!', query: '', start: 5, end: 6 });
+  assert.deepEqual(api.detectQuickToken('Họp @14', 7), { trigger: '@', query: '14', start: 4, end: 7 });
+  assert.deepEqual(api.detectQuickToken('Tập ~', 5), { trigger: '~', query: '', start: 4, end: 5 });
+  assert.equal(api.detectQuickToken('Email a@b.com', 13), null);
+
+  // Composer, Undo toast, shortcut & style wiring checks
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const ui = read('focus/focus-ui.js');
+  const css = read('focus/focus.css');
+  assert.ok(views.includes('quickAddHtml(') && views.includes('id="qa-box"') && views.includes('id="qa-ac"') && views.includes('id="qa-preview"'));
+  assert.ok(actions.includes('qaOpen()') && actions.includes('qaApplyAc(') && actions.includes("actionLabel:'Hoàn tác'") && actions.includes('qahelp:'));
+  assert.ok(ui.includes('t-act') && ui.includes('opts.onAction'));
+  assert.ok(css.includes('.qa-box.open') && css.includes('.qa-ac-i') && css.includes('.toast .t-act') && css.includes('.row.just-added'));
+});
+

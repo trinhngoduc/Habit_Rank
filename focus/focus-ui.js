@@ -32,7 +32,10 @@ function uiDialog(o){return new Promise(res=>{
  const i=f.querySelector('input:not([type=radio])');if(i){i.focus();if(i.select&&i.type!=='password')i.select()}else f.querySelector('.pri').focus();
 })}
 const uiConfirm=(title,msg,ok='Đồng ý',kind='')=>uiDialog({icon:kind==='dg'?'trash':'help',kind,title,msg,ok}).then(v=>!!v&&!v.__x);
-function toast(m,kind='info',ms=3400){const w=$('#toasts');if(!w)return;const e=document.createElement('div');e.className='toast '+kind;e.setAttribute('role',kind==='err'?'alert':'status');
- e.innerHTML=`<span class="t-ic">${ic(kind==='ok'?'checkCircle':kind==='err'||kind==='warn'?'alert':'info')}</span><span class="t-m">${esc(m)}</span>`;
+function toast(m,kind='info',ms=3400,opts=null){const w=$('#toasts');if(!w)return;const e=document.createElement('div');e.className='toast '+kind;e.setAttribute('role',kind==='err'?'alert':'status');
+ const actHtml=opts&&opts.actionLabel&&typeof opts.onAction==='function'?`<button type="button" class="t-act">${esc(opts.actionLabel)}</button>`:'';
+ e.innerHTML=`<span class="t-ic">${ic(kind==='ok'?'checkCircle':kind==='err'||kind==='warn'?'alert':'info')}</span><span class="t-m">${esc(m)}</span>${actHtml}`;
  w.appendChild(e);while(w.children.length>3)w.firstChild.remove();
- const kill=()=>{e.classList.add('out');setTimeout(()=>e.remove(),220)};e.onclick=kill;setTimeout(kill,ms)}
+ let dead=false;const kill=()=>{if(dead)return;dead=true;e.classList.add('out');setTimeout(()=>e.remove(),220)};
+ const ab=e.querySelector('.t-act');if(ab)ab.onclick=ev=>{ev.stopPropagation();opts.onAction();kill()};
+ e.onclick=kill;setTimeout(kill,ms)}

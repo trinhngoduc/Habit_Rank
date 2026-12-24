@@ -1,9 +1,98 @@
 'use strict';
 /* focus-views.js — Giao diện: lịch gộp nhiệm vụ + bấm giờ tập trung phía dưới, danh sách tất cả, ma trận, thống kê, thanh bên, khung chi tiết, render().
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
-const qph=d=>innerWidth<720?'Thêm việc…':d;
-const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane;
- return `<div class="row ${t.done?'done':''} ${on?'sel':''} ${sp&&pick===t.id?'picking':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${priOf(t)} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
+const qph=d=>innerWidth<720?'Thêm việc mới…':d;
+const QA={open:false,due:null,dueSet:false,tm:null,tmSet:false,p:null,pSet:false,l:null,lSet:false,rep:null,repSet:false,acItems:[],acIdx:0,acTok:null,justAddedId:'',justAddedT:0};
+const QA_PRI_NAMES=['Không','Thấp','Vừa','Cao'];
+const QA_REP_NAMES={d:'Hằng ngày',w:'Hằng tuần',m:'Hằng tháng'};
+const qaDefaultCtx=()=>({due:view==='plan'?day:'',l:view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox'});
+function qaResetOverrides(){QA.due=null;QA.dueSet=false;QA.tm=null;QA.tmSet=false;QA.p=null;QA.pSet=false;QA.l=null;QA.lSet=false;QA.rep=null;QA.repSet=false;QA.acItems=[];QA.acIdx=0;QA.acTok=null}
+function qaResolve(raw){
+ const def=qaDefaultCtx();
+ const parsed=parseQuickTask(raw,{lists:visibleLists(),today:dstr()});
+ const due=QA.dueSet?QA.due:(parsed.dueSet?parsed.due:def.due);
+ const tm=QA.tmSet?QA.tm:(parsed.tm||'');
+ const p=QA.pSet?QA.p:(parsed.p!==null?parsed.p:0);
+ const l=QA.lSet?QA.l:(parsed.l||def.l||'inbox');
+ const rep=QA.repSet?QA.rep:(parsed.rep||'');
+ return {t:parsed.t,due:due||'',tm:tm||'',p:+p||0,l:l||'inbox',rep:rep||'',parsed,def};
+}
+function qaToolLabel(r){
+ const td=dstr();
+ const dueLbl=r.due?(r.due===td?'Hôm nay':r.due===shiftYmd(td,1)?'Ngày mai':r.due===shiftYmd(td,-1)?'Hôm qua':`${DOW[toD(r.due).getDay()]}, ${r.due.slice(8)}/${r.due.slice(5,7)}`):'Ngày';
+ const L=visibleLists().find(x=>x.id===r.l);
+ const listLbl=L?L.n:'Danh sách';
+ const priLbl=r.p>0?QA_PRI_NAMES[r.p]:'Ưu tiên';
+ const repLbl=r.rep?QA_REP_NAMES[r.rep]:'Lặp';
+ return {dueLbl,dueOn:!!r.due,tmLbl:r.tm||'Giờ',tmOn:!!r.tm,priLbl,priOn:r.p>0,listLbl,listCol:L?L.c:'',listOn:!!L,repLbl,repOn:!!r.rep};
+}
+function quickAddHtml(ph){
+ const r=qaResolve($('#q')?.value||''),lb=qaToolLabel(r);
+ return `<div class="qa-box ${QA.open?'open':''}" id="qa-box">
+  <div class="qa-main">
+   ${ic('plus','qa-ic')}
+   <input autocomplete="off" id="q" placeholder="${esc(ph)}" enterkeyhint="done" aria-label="Thêm nhiệm vụ mới" aria-controls="qa-ac" aria-expanded="false">
+   <span class="qa-right-hint">
+    <button type="button" class="qa-clr" data-a="qaclear" aria-label="Xóa nội dung" title="Xóa nội dung" hidden>${ic('x')}</button>
+    <kbd class="qa-kbd" title="Nhấn N hoặc / để thêm nhanh">N</kbd>
+   </span>
+  </div>
+  <div class="qa-ac" id="qa-ac" role="listbox" hidden></div>
+  <div class="qa-tray" id="qa-tray">
+   <div class="qa-preview" id="qa-preview" hidden></div>
+   <div class="qa-tools-row">
+    <div class="qa-tools">
+     <button type="button" class="qa-btn ${lb.dueOn?'on':''}" data-a="qadue" data-k="due" title="Chọn ngày hạn (vd: hn, mai, mốt, t2–cn, 25/12)">${ic('calendar')}<span>${esc(lb.dueLbl)}</span></button>
+     <button type="button" class="qa-btn ${lb.tmOn?'on is-tm':''}" data-a="qatm" data-k="tm" title="Chọn giờ (vd: 9h30, 14:30, @19h)">${ic('clock')}<span>${esc(lb.tmLbl)}</span></button>
+     <button type="button" class="qa-btn ${lb.priOn?'on is-p'+r.p:''}" data-a="qapri" data-k="pri" title="Ưu tiên (!1 Thấp, !2 Vừa, !3 Cao)">${ic('flag')}<span>${esc(lb.priLbl)}</span></button>
+     <button type="button" class="qa-btn ${lb.listOn?'on is-l':''}" data-a="qalist" data-k="list" title="Gắn danh sách (#tên)"${lb.listCol?` style="--lc:${lb.listCol}"`:''}>${lb.listCol?`<i class="qa-ldot" style="background:${lb.listCol}"></i>`:ic('hash')}<span>${esc(lb.listLbl)}</span></button>
+     <button type="button" class="qa-btn ${lb.repOn?'on':''}" data-a="qarep" data-k="rep" title="Lặp lại (mỗi ngày, mỗi tuần, ~d, ~w, ~m)">${ic('repeat')}<span>${esc(lb.repLbl)}</span></button>
+     <button type="button" class="qa-btn qa-help" data-a="qahelp" aria-label="Xem phím tắt nhập nhanh" title="Xem phím tắt">${ic('help')}</button>
+    </div>
+    <button type="button" class="qa-sub" data-a="qasubmit" ${r.t?'':'disabled'} title="Thêm nhiệm vụ (Enter)"><span>Thêm</span><kbd>↵</kbd></button>
+   </div>
+  </div>
+ </div>`;
+}
+function qaSyncUi(){
+ const box=$('#qa-box'),inp=$('#q');
+ if(!box||!inp)return;
+ const raw=inp.value||'',r=qaResolve(raw),lb=qaToolLabel(r);
+ box.classList.toggle('open',!!QA.open);
+ box.classList.toggle('has-txt',raw.length>0);
+ const clr=box.querySelector('.qa-clr');if(clr)clr.hidden=!raw.length;
+ const setBtn=(sel,on,cls,txt,dotCol)=>{
+  const b=box.querySelector(sel);if(!b)return;
+  b.className='qa-btn'+(on?' on':'')+(cls?' '+cls:'');
+  const sp=b.querySelector('span');if(sp)sp.textContent=txt;
+  if(dotCol!==undefined){
+   b.style.setProperty('--lc',dotCol||'');
+   const oldIc=b.querySelector('.ic,.qa-ldot');
+   if(oldIc){
+    if(dotCol){if(!oldIc.classList.contains('qa-ldot')){const d=document.createElement('i');d.className='qa-ldot';d.style.background=dotCol;oldIc.replaceWith(d)}else oldIc.style.background=dotCol}
+    else if(oldIc.classList.contains('qa-ldot')){oldIc.outerHTML=ic('hash')}
+   }
+  }
+ };
+ setBtn('[data-k="due"]',lb.dueOn,'',lb.dueLbl);
+ setBtn('[data-k="tm"]',lb.tmOn,lb.tmOn?'is-tm':'',lb.tmLbl);
+ setBtn('[data-k="pri"]',lb.priOn,lb.priOn?'is-p'+r.p:'',lb.priLbl);
+ setBtn('[data-k="list"]',lb.listOn,lb.listOn?'is-l':'',lb.listLbl,lb.listCol);
+ setBtn('[data-k="rep"]',lb.repOn,'',lb.repLbl);
+ const sub=box.querySelector('.qa-sub');if(sub)sub.disabled=!r.t;
+ const pv=$('#qa-preview');
+ if(pv){
+  if(r.parsed.tokens.length&&r.t){
+   pv.hidden=false;
+   pv.innerHTML=`<span>Sẽ lưu:</span> <b>${esc(r.t)}</b>`;
+  }else{
+   pv.hidden=true;
+   pv.textContent='';
+  }
+ }
+}
+const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane,just=QA.justAddedId===t.id;
+ return `<div class="row ${t.done?'done':''} ${on?'sel':''} ${sp&&pick===t.id?'picking':''} ${just?'just-added':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${priOf(t)} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
  <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
  ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}<button class="pk pk-more" data-a="rowmenu" data-id="${t.id}" aria-label="Tùy chọn">${ic('more')}</button></div>${on?bubble(t):''}`};
 
@@ -35,7 +124,7 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  const scopeIcon=cl?`<span class="ldot lg" style="background:${cl.c}"></span>`:`<span class="nv-scope-ic">${ic('layers')}</span>`;
  const scopeTitle=cl?esc(cl.n):'Nhiệm vụ';
  const scopeMeta=`<span>${l.length} việc</span>`+(over?`<span aria-hidden="true">·</span><span class="late">${over} quá hạn</span>`:'')+(dn.length?`<span aria-hidden="true">·</span><span>${dn.length} đã xong</span>`:'');
- const qphTxt=qph('Thêm việc'+(cl?' vào “'+cl.n+'”':'')+' (vd: nộp bài mai !3)');
+ const qphTxt=qph('Thêm việc'+(cl?' vào “'+cl.n+'”':'')+'… (vd: #Hóa mai 19h !3)');
  const g={};l.forEach(t=>{const k=!t.due?'Chưa lên lịch':t.due<td?'Quá hạn':dueTxt(t.due);(g[k]=g[k]||[]).push(t)});
  const listHtml=Object.entries(g).map(([k,a])=>{const sa=sortGroup(a),cls=k==='Quá hạn'?'late':k==='Hôm nay'?'today':'';return `<div class="grp ${cls}"><span>${k}</span><em class="grp-cnt">${sa.length}</em></div><div class="lst" data-grp="${esc(k)}">${sa.map(t=>row(t,false,hideL,'l')).join('')}</div>`}).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
  const doneHtml=dn.length?`<details class="done-wrap" ${dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp"><span>Đã hoàn thành</span><em class="grp-cnt">${dn.length}</em></summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
@@ -55,7 +144,7 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
      <div class="nv-scope">${scopeIcon}<h2>${scopeTitle}</h2><div class="nv-meta">${scopeMeta}</div></div>
      <div class="nv-acts">${l.length?`<button type="button" class="lm ${hasCustomOrd(l)?'on':''}" data-a="resort" title="Sắp xếp lại theo thứ tự Cao → Thấp">${ic('sort')}<span>Sắp xếp lại</span></button>`:''}${cl?`<button type="button" class="lm" data-a="lmore">${ic('edit')}<span>Sửa</span></button><button type="button" class="lm" data-a="tflt" data-id="all">${ic('x')}<span>Tất cả</span></button>`:''}</div>
     </div>
-    <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="${esc(qphTxt)}" enterkeyhint="done"></div>
+    ${quickAddHtml(qphTxt)}
     <div class="nv-lscroll">${listHtml}${doneHtml}</div>
    </section>
    <section class="nv-right ${tmode==='matrix'?'m-on':''}">
@@ -177,7 +266,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
     <h4>Nhiệm vụ · ${day===td?'Hôm nay':dayLbl}</h4>
     <div class="plan-lacts">${(over.length||todo.length)?`<button type="button" class="lm ${(hasCustomOrd(over)||hasCustomOrd(todo))?'on':''}" data-a="resort" title="Sắp xếp lại theo thứ tự Cao → Thấp">${ic('sort')}<span>Sắp xếp lại</span></button>`:''}${cntHtml}</div>
    </div>
-   <div class="add">${ic('plus','add-ic')}<input autocomplete="off" id="q" placeholder="${qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+' (vd: nộp bài !3)')}" enterkeyhint="done"></div>
+   ${quickAddHtml(qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+'… (vd: #Hóa 19h !3)'))}
    <div class="plan-left-scroll">
      ${soloB(new Set([...over,...todo,...done].map(t=>t.id)))}
     ${over.length?`<section class="task-sec is-over" aria-label="Quá hạn"><div class="grp late"><span>Quá hạn</span><em class="grp-cnt">${over.length}</em></div><div class="lst" data-grp="plan-over">${over.map(t=>row(t,true)).join('')}</div></section>`:''}
@@ -510,11 +599,12 @@ function render(skip){
  renderPomo();
  /* Việc đang mở mà không có trong màn hình hiện tại → chuyển sang "Nhiệm vụ" để bong bóng hiện ra */
  if(sel&&!$('.dbub')){if(task(sel)&&!_fb&&!(view==='today'&&flt==='all')){_fb=1;view='today';flt='all';tmode='list';selPane='l';render();_fb=0;return}sel=null}
- if(qDraft&&$('#q'))$('#q').value=qDraft;
+ if(qDraft&&$('#q')){$('#q').value=qDraft;qaSyncUi()}
  if(saDraft&&$('#sa'))$('#sa').value=saDraft;
  if(pmSaDraft&&$('#pm-sa'))$('#pm-sa').value=pmSaDraft;
  if(q12Draft&&$('#q12-add-inp'))$('#q12-add-inp').value=q12Draft;
  mqDrafts.forEach(d=>{const w=$(`.mq-add[data-qa="${d.q}"]`),inp=w?.querySelector('.mq-inp');if(w){w.classList.add('open');if(inp&&d.v)inp.value=d.v}});
  $$('.sk-inp').forEach(el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'});
  if(fk){const el=$(fk);if(el){if(fVal&&el.value!==fVal)el.value=fVal;el.focus({preventScroll:true});try{el.setSelectionRange(ss,se)}catch(e){}}}
+ if($('#qa-box'))qaSyncUi();
 }
