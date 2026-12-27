@@ -316,6 +316,7 @@ function applyRemoteTimer(rd,opts={}){
   if(typeof pSave==='function')pSave({localOnly:true});
   if(typeof renderPomo==='function')renderPomo();
   if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
+  if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true});
   if(typeof unlock==='function')unlock();
   if(typeof pUnsched==='function')void pUnsched();
   return true;
@@ -325,6 +326,7 @@ function applyRemoteTimer(rd,opts={}){
  if(typeof pSave==='function')pSave({localOnly:true});
  if(typeof renderPomo==='function')renderPomo();
  if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
+ if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:!P.run&&!P.st});
  if(P.run){
   if(typeof lock==='function')lock();
   if(typeof pSched==='function')void pSched();

@@ -161,9 +161,34 @@ async function pipOpen(){
  }
  return false;
 }
+async function pipClose(){
+ if(isDesktop()){
+  if(!DW)return false;
+  DW=false;
+  try{await window.FocusDesktop.closeWidget?.()}catch(_){}
+  renderPomo();return true;
+ }
+ return false;
+}
+function syncAutoFloat(opts={}){
+ if(!isDesktop()||!pc('afloat'))return;
+ const mode=pc('afloatMode')||'both';
+ const cur=P.mode==='b'?'b':'f';
+ const running=!!P.run;
+ const stopped=!!opts.stopped;
+ if(mode==='break'){
+  if(cur==='b'&&running)void pipOpen();
+  else if(cur==='f'||stopped)void pipClose();
+ }else if(mode==='focus'){
+  if(cur==='f'&&running)void pipOpen();
+  else if(cur==='b'||stopped)void pipClose();
+ }else if(running){
+  void pipOpen();
+ }
+}
 async function pipToggle(){
  if(isDesktop()){
-  if(DW){await window.FocusDesktop.closeWidget?.();DW=false;renderPomo()}
+  if(DW)await pipClose();
   else await pipOpen();
   return;
  }

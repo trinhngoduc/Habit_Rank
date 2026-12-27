@@ -44,6 +44,7 @@ var SOUND_CFG_DEF = {
   ab: false,
   af: false,
   afloat: false,
+  afloatMode: 'both',
   snd: true,
   sndFocus: true,
   sndBreak: true,
@@ -115,6 +116,7 @@ function normSoundCfg(raw) {
   src.syncTimer = src.syncTimer !== undefined ? !!src.syncTimer : SOUND_CFG_DEF.syncTimer;
   src.liveAlert = src.liveAlert !== undefined ? !!src.liveAlert : SOUND_CFG_DEF.liveAlert;
   src.liveAlertSec = src.liveAlertSec !== undefined ? !!src.liveAlertSec : SOUND_CFG_DEF.liveAlertSec;
+  src.afloatMode = (src.afloatMode === 'focus' || src.afloatMode === 'break') ? src.afloatMode : 'both';
   return src;
 }
 

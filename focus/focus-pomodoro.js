@@ -2,7 +2,7 @@
 /* focus-pomodoro.js — Pomodoro tích hợp phía dưới Lịch + toàn màn hình tối giản kiểu TickTick.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 /* Mặc định cài đặt Pomodoro (người dùng đổi trong hộp thoại bấm vào đồng hồ) */
-const PD={minrec:5,recp:true,ab:false,af:false,afloat:false,liveAlert:true,liveAlertSec:true,syncTimer:true,snd:true,sndFocus:true,sndBreak:true,vib:true,tkf:false,tkb:false,vol:60},pc=k=>S.cfg[k]??(typeof SOUND_CFG_DEF!=='undefined'?SOUND_CFG_DEF[k]:undefined)??PD[k];
+const PD={minrec:5,recp:true,ab:false,af:false,afloat:false,afloatMode:'both',liveAlert:true,liveAlertSec:true,syncTimer:true,snd:true,sndFocus:true,sndBreak:true,vib:true,tkf:false,tkb:false,vol:60},pc=k=>S.cfg[k]??(typeof SOUND_CFG_DEF!=='undefined'?SOUND_CFG_DEF[k]:undefined)??PD[k];
 if(S.cfg.tk!==undefined&&S.cfg.tkf===undefined){S.cfg.tkf=S.cfg.tk>=1;S.cfg.tkb=S.cfg.tk===2}   /* chuyển cài đặt tích tắc cũ (0/1/2) sang 2 công tắc */
 const defBrk=f=>f>=45?10:Math.max(1,Math.min(60,Math.round(f/5)));
 function getPresets(){
@@ -29,7 +29,7 @@ const isDirty=()=>P.run||left()<pTotal()||!!P.st;
 let wl=null,_deferLogT=0,_deferLogSid='';
 const cancelDeferredFocusLog=()=>{if(_deferLogT){clearTimeout(_deferLogT);_deferLogT=0}_deferLogSid=''};
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
-function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
+function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat();else if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
 function pPause(){const wasRun=P.run;P.left=left();P.run=false;P.remoteOwner='';unlock();pUnsched();pSave('pause');renderPomo();if(wasRun){FocusSound?.play?.('pomoPause');FocusSound?.syncAmbient?.()}}
 /* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
 function logS(m,force,sid='',ov=null){if(m<1)return false;const mr=pc('minrec');
@@ -57,7 +57,7 @@ async function pPickPreset(f,b){
  }
  if(isDirty()&&!await uiConfirm('Đổi khung giờ?','Đồng hồ đang chạy dở sẽ được đặt lại theo khung giờ mới.','Đổi'))return false;
  P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;S.cfg.f=f;S.cfg.b=b;P.tot=f*60;P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';
- save(1);pSave('preset');renderPomo();FocusSound?.syncAmbient?.();return true;
+ save(1);pSave('preset');renderPomo();FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true});return true;
 }
 /* Tăng / giảm nhanh thời gian (±5 phút mặc định), kể cả khi đang trong phiên */
 async function pAdj(deltaMin){
@@ -89,7 +89,7 @@ async function pAdj(deltaMin){
  pSave('adj');renderPomo();
  toast((dm>0?'+':'')+dm+' phút','info',1400);
 }
-function pReset(){const wasDirty=isDirty();cancelDeferredFocusLog();P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('reset');renderPomo();FocusSound?.stopRingtone?.(true);if(wasDirty)FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.()}
+function pReset(){const wasDirty=isDirty();cancelDeferredFocusLog();P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('reset');renderPomo();FocusSound?.stopRingtone?.(true);if(wasDirty)FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
 /* Bấm Kết thúc (hoặc bấm − khi còn ≤ 5 phút): luôn hỏi trước, cho chọn lưu hay bỏ phiên */
 async function pStopAsk(opts={}){
  if(P.mode==='b'){pStop();return}
@@ -100,7 +100,7 @@ async function pStopAsk(opts={}){
  if(r?.__x){pReset();toast('Đã bỏ phiên, không lưu','info')}
  else if(r){ok?pStop():pReset()}
  else if(was)pStart()}
-function pStop(){const curSid=P.sid||'';cancelDeferredFocusLog();if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60),curSid);P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('stop');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.()}
+function pStop(){const curSid=P.sid||'';cancelDeferredFocusLog();if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60),curSid);P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('stop');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
 function pEnd(auto=true,opts={}){const wasF=P.mode==='f',curSid=P.sid||'';
  const durMin=Math.max(1,Math.round(pTotal()/60)),earlyMin=Math.round((pTotal()-left())/60);
  const logTid=P.tid,tObj=task(logTid),logNm=tObj?tObj.t:(P.taskTitle||''),logTs=P.st||(Date.now()-durMin*6e4);
@@ -118,11 +118,11 @@ function pEnd(auto=true,opts={}){const wasF=P.mode==='f',curSid=P.sid||'';
  if(auto)ding(wasF?'f':'b');
  P.lng=false;P.mode=wasF?'b':'f';P.tot=pBaseTotal();P.left=P.tot;P.run=false;P.st=0;P.sid='';P.remoteOwner='';unlock();
  const syncExtra={reason:'end',doneSid:curSid,doneMode:wasF?'f':'b'};
- if(auto&&((wasF&&pc('ab'))||(!wasF&&pc('af'))))pStart({quiet:true,syncExtra});else{pSave(syncExtra);renderPomo();FocusSound?.syncAmbient?.()}
+ if(auto&&((wasF&&pc('ab'))||(!wasF&&pc('af'))))pStart({quiet:true,syncExtra});else{pSave(syncExtra);renderPomo();FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
  if(auto)pNotify(wasF);
  if(view==='stats'||view==='today')render()}
 /* Bỏ qua giờ nghỉ: quay lại tập trung, không tự chạy */
-function pSkip(){cancelDeferredFocusLog();P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('skip');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.()}
+function pSkip(){cancelDeferredFocusLog();P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('skip');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
 /* Âm báo chuyển chế độ & tích tắc: ủy quyền cho FocusSound */
 const CH_BRK='f',CH_FOC='b';
 function chime(mode){FocusSound?.playRingtone?.(mode==='b'||mode===CH_FOC?'b':'f',{force:true,ignoreMute:true})}
