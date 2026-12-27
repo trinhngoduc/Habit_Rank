@@ -757,10 +757,65 @@ export function checkAutoTicks(nowMs = Date.now()) {
   return changed;
 }
 
-// ---- Nhắc giờ (Notifications & Reminders) ----
-const notifSupported = () => "Notification" in window && "serviceWorker" in navigator;
-const notifOn = () => notifSupported() && localStorage.getItem(NOTIF_KEY) === "1" && Notification.permission === "granted";
-const canTrigger = () => notifSupported() && "showTrigger" in Notification.prototype && typeof TimestampTrigger !== "undefined";
+// ---- Nhắc giờ (Notifications & Reminders: Web/PWA, Desktop Electron, Android AlarmManager) ----
+const isAndroidApp = () => !!window.FocusAndroid?.isAndroid;
+const isDesktopApp = () => !!window.FocusDesktop?.isDesktop;
+const notifSupported = () => isAndroidApp() || isDesktopApp() || ("Notification" in window);
+const notifOn = () => {
+  if (localStorage.getItem(NOTIF_KEY) !== "1") return false;
+  if (isAndroidApp()) return !!window.FocusAndroid.hasNotificationPermission?.();
+  if (isDesktopApp()) return true;
+  return "Notification" in window && Notification.permission === "granted";
+};
+const canTrigger = () => !isAndroidApp() && !isDesktopApp() && "serviceWorker" in navigator && "showTrigger" in Notification.prototype && typeof TimestampTrigger !== "undefined";
+
+function buildNotifOpts(p) {
+  return {
+    tag: p.tag || "hr:reminder",
+    body: p.body || "",
+    icon: "focus/focus-icon-192.png",
+    badge: "focus/focus-icon-192.png",
+    renotify: true,
+    requireInteraction: !!p.urgent,
+    vibrate: p.urgent ? [240, 110, 240, 110, 320] : [180, 100, 180],
+    data: { url: "./?view=habit", view: "habit" }
+  };
+}
+
+async function showHabitNotificationNow(p) {
+  const title = p?.title || "Focus · Nhắc thói quen";
+  const body = p?.body || "";
+  const tag = p?.tag || "hr:now";
+  const urgent = !!p?.urgent;
+  if (isAndroidApp()) {
+    return !!window.FocusAndroid.showHabitNotification?.(title, body, tag, urgent);
+  }
+  if (isDesktopApp()) {
+    try {
+      const ok = await window.FocusDesktop.showNotification?.({ title, body, tag, urgent, cmd: "openHabit" });
+      if (ok) return true;
+    } catch { /* fallback browser notification */ }
+  }
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const opts = buildNotifOpts({ title, body, tag, urgent });
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) {
+      await reg.showNotification(title, opts);
+      return true;
+    }
+  } catch { /* fallback to window Notification */ }
+  try {
+    const n = new Notification(title, { body, tag, icon: "focus/focus-icon-192.png" });
+    n.onclick = () => {
+      try { window.focus(); } catch { /* ignore */ }
+      if (typeof window.A?.go === "function") window.A.go("habit");
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function reminderPlan() {
   const out = [], now = Date.now();
@@ -779,23 +834,23 @@ function reminderPlan() {
       const ts = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0).getTime();
       if (ts <= now + 3000) return;
       out.push({
-        tag: `hr:${h.id}:${k}`, ts,
+        tag: `hr:${h.id}:${k}`, ts, urgent: false,
         title: `${h.icon || "✨"} ${h.name}`,
         body: h.type === "ranked" ? "Đến giờ rồi, chọn mức Quân công hôm nay nhé." : "Đến giờ rồi, tick thôi!"
       });
     });
   }
-  // Thông báo cứu chuỗi buổi tối (20:30) và chốt ngày (22:30) — chỉ đặt khi còn chuỗi chưa hoàn thành
+  // Thông báo cứu chuỗi buổi tối (20:30) và chốt ngày (22:30) — áp dụng cả thói quen không có giờ riêng
   const rescue = getStreakRescueState(now, { forceAll: true });
   if (rescue.items.length > 0) {
     const top = rescue.top;
     const slots = [
-      { hh: 20, mm: 30, tag: "hr:rescue:2030", title: rescue.items.length === 1 ? `🔥 Đừng để mất chuỗi ${top.streak} ${top.unit}!` : `🔥 Còn ${rescue.items.length} chuỗi chưa giữ lửa hôm nay`, body: top.minCue ? `${top.name} — chỉ cần tối thiểu: ${top.minCue}.` : `${top.name} đang chờ bạn tích trước 00:00.` },
-      { hh: 22, mm: 30, tag: "hr:rescue:2230", title: `⏰ Còn 90 phút để cứu chuỗi ${top.streak} ${top.unit}!`, body: `Mở để tích nhanh ${top.name} hoặc bật ❄️ Đóng băng trước 00:00.` }
+      { hh: 20, mm: 30, urgent: false, tag: "hr:rescue:2030", title: rescue.items.length === 1 ? `🔥 Đừng để mất chuỗi ${top.streak} ${top.unit}!` : `🔥 Còn ${rescue.items.length} chuỗi chưa giữ lửa hôm nay`, body: top.minCue ? `${top.name} — chỉ cần tối thiểu: ${top.minCue}.` : `${top.name} đang chờ bạn tích trước 00:00.` },
+      { hh: 22, mm: 30, urgent: true, tag: "hr:rescue:2230", title: `⏰ Còn 90 phút để cứu chuỗi ${top.streak} ${top.unit}!`, body: `Mở để tích nhanh ${top.name} hoặc bật ❄️ Đóng băng trước 00:00.` }
     ];
     slots.forEach(sl => {
       const ts = new Date(today.getFullYear(), today.getMonth(), today.getDate(), sl.hh, sl.mm, 0).getTime();
-      if (ts > now + 3000) out.push({ tag: `${sl.tag}:${tk}`, ts, title: sl.title, body: sl.body });
+      if (ts > now + 3000) out.push({ tag: `${sl.tag}:${tk}`, ts, urgent: sl.urgent, title: sl.title, body: sl.body });
     });
   }
   return out;
@@ -804,28 +859,39 @@ function reminderPlan() {
 async function clearReminders(reg) {
   store.inAppTimers.forEach(clearTimeout);
   store.inAppTimers = [];
+  if (isAndroidApp()) {
+    window.FocusAndroid.clearHabitReminders?.();
+  }
   try {
-    const list = await reg.getNotifications({ includeTriggered: true });
+    const targetReg = reg || ("serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null);
+    if (!targetReg) return;
+    const list = await targetReg.getNotifications({ includeTriggered: true });
     list.filter(n => (n.tag || "").startsWith("hr:")).forEach(n => n.close());
   } catch { /* trình duyệt không hỗ trợ includeTriggered */ }
 }
 
 async function syncReminders() {
-  if (!notifOn()) return;
-  const reg = await navigator.serviceWorker.getRegistration();
-  if (!reg) return;
-  await clearReminders(reg);
-  const plan = reminderPlan();
-  const opts = p => ({ tag: p.tag, body: p.body, icon: "focus/focus-icon-192.png", badge: "focus/focus-icon-192.png", data: { url: "./?view=habit" } });
-  if (canTrigger()) {
-    for (const p of plan) {
-      try { await reg.showNotification(p.title, { ...opts(p), showTrigger: new TimestampTrigger(p.ts) }); } catch { /* bỏ qua */ }
-    }
-  } else {
-    plan.filter(p => p.ts - Date.now() < 12 * 3600e3).forEach(p => {
-      store.inAppTimers.push(setTimeout(() => reg.showNotification(p.title, opts(p)).catch(() => {}), p.ts - Date.now()));
-    });
+  if (!notifOn()) {
+    await clearReminders();
+    return;
   }
+  const plan = reminderPlan();
+  if (isAndroidApp()) {
+    window.FocusAndroid.scheduleHabitReminders?.(JSON.stringify(plan));
+    return;
+  }
+  const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+  await clearReminders(reg);
+  if (reg && canTrigger()) {
+    for (const p of plan) {
+      try { await reg.showNotification(p.title, { ...buildNotifOpts(p), showTrigger: new TimestampTrigger(p.ts) }); } catch { /* bỏ qua */ }
+    }
+    return;
+  }
+  const now = Date.now();
+  plan.filter(p => p.ts - now < 24 * 3600e3).forEach(p => {
+    store.inAppTimers.push(setTimeout(() => { showHabitNotificationNow(p).catch(() => {}); }, Math.max(1000, p.ts - now)));
+  });
 }
 
 export function scheduleReminders() {
@@ -836,9 +902,67 @@ export function scheduleReminders() {
 function updateNotifBtn() {
   const on = notifOn();
   const b = $("notifBtn");
+  if (!b) return;
   b.classList.toggle("on", on);
-  b.title = on ? "Nhắc giờ: đang bật (bấm để tắt)" : "Bật nhắc giờ cho thói quen";
+  b.title = on ? "Thông báo nhắc giữ chuỗi: đang bật (bấm để tắt)" : "Bật thông báo nhắc trên điện thoại / máy tính";
   b.setAttribute("aria-pressed", on);
+}
+
+async function sendTestHabitNotification() {
+  const rescue = getStreakRescueState(Date.now(), { forceAll: true });
+  const top = rescue.top;
+  const sample = top
+    ? {
+        title: `🔔 Đã bật nhắc giữ chuỗi (${top.streak} ${top.unit})`,
+        body: top.minCue
+          ? `Ví dụ nhắc tối: ${top.name} — chỉ cần tối thiểu “${top.minCue}”.`
+          : `Ví dụ nhắc tối: ${top.name} đang chờ bạn tích trước 00:00.`,
+        tag: "hr:test",
+        urgent: false
+      }
+    : {
+        title: "🔔 Thông báo Focus đã sẵn sàng!",
+        body: "App sẽ tự nhắc theo giờ bạn đặt và nhắc giữ chuỗi lúc 20:30 & 22:30.",
+        tag: "hr:test",
+        urgent: false
+      };
+  const ok = await showHabitNotificationNow(sample);
+  if (ok) toast("Đã gửi thông báo thử lên máy ✅");
+  else toast("Không gửi được thông báo — hãy kiểm tra quyền thông báo của trình duyệt/thiết bị.", undefined, undefined, 5000);
+}
+
+async function enableHabitNotifications() {
+  if (!notifSupported()) {
+    toast("Thiết bị này chưa hỗ trợ thông báo.");
+    return false;
+  }
+  if (isAndroidApp()) {
+    localStorage.setItem(NOTIF_KEY, "1");
+    if (window.FocusAndroid.hasNotificationPermission?.()) {
+      updateNotifBtn();
+      render();
+      await syncReminders();
+      await sendTestHabitNotification();
+      return true;
+    }
+    window.FocusAndroid.requestNotificationPermission?.();
+    toast("Hãy bấm “Cho phép” trên hộp thoại quyền thông báo của điện thoại.", undefined, undefined, 5000);
+    return false;
+  }
+  if (!isDesktopApp()) {
+    let perm = Notification.permission;
+    if (perm === "default") perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      toast("Chưa được cho phép thông báo. Hãy bật quyền trong cài đặt trình duyệt / điện thoại.", undefined, undefined, 6000);
+      return false;
+    }
+  }
+  localStorage.setItem(NOTIF_KEY, "1");
+  updateNotifBtn();
+  render();
+  await syncReminders();
+  await sendTestHabitNotification();
+  return true;
 }
 
 // ---- Gắn toàn bộ Event Listeners ----
@@ -966,6 +1090,8 @@ export function initActions() {
       if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
       if (t.dataset.yestofftoggle) { store.showOffYest = !store.showOffYest; render(); return; }
       if (t.dataset.rescueToggle) { store.rescueExpanded = !store.rescueExpanded; render(); return; }
+      if (t.dataset.rescueNotif) { enableHabitNotifications().catch(() => {}); return; }
+      if (t.dataset.rescueNotifTest) { sendTestHabitNotification().catch(() => {}); return; }
       if (t.dataset.yestglobal) {
         if (store.globalRest[yk]) {
           delete store.globalRest[yk];
@@ -1697,28 +1823,33 @@ export function initActions() {
     toast("Đã lưu thay đổi");
   };
 
-  // Notifications
+  // Notifications (Web/PWA, Desktop Electron, Android AlarmManager)
+  window.__focusAndroidNotifPerm = granted => {
+    if (granted && localStorage.getItem(NOTIF_KEY) === "1") {
+      updateNotifBtn();
+      render();
+      syncReminders().catch(() => {});
+      sendTestHabitNotification().catch(() => {});
+    } else if (!granted) {
+      updateNotifBtn();
+      render();
+      toast("Chưa được cấp quyền thông báo trên điện thoại.", undefined, undefined, 5000);
+    }
+  };
   $("notifBtn").onclick = async () => {
     $("settingsMenu").open = false;
-    if (!notifSupported()) return toast("Trình duyệt này chưa hỗ trợ thông báo");
+    if (!notifSupported()) return toast("Thiết bị này chưa hỗ trợ thông báo.");
     if (notifOn()) {
       localStorage.setItem(NOTIF_KEY, "0");
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) await clearReminders(reg);
+      await clearReminders();
       updateNotifBtn();
-      return toast("Đã tắt nhắc giờ");
+      render();
+      return toast("Đã tắt thông báo nhắc thói quen");
     }
-    let perm = Notification.permission;
-    if (perm === "default") perm = await Notification.requestPermission();
-    if (perm !== "granted") return toast("Chưa được cho phép thông báo. Hãy bật trong cài đặt trang web.", undefined, undefined, 6000);
-    localStorage.setItem(NOTIF_KEY, "1");
-    updateNotifBtn();
-    scheduleReminders();
-    toast(canTrigger()
-      ? "Đã bật nhắc giờ (hẹn giờ ngay trên máy) ⏰"
-      : "Đã bật nhắc giờ. Trình duyệt chưa hỗ trợ hẹn giờ trên máy nên chỉ nhắc khi app đang mở.", undefined, undefined, 7000);
+    await enableHabitNotifications();
   };
   updateNotifBtn();
+  if (notifOn()) scheduleReminders();
 
   // PWA Install
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); store.deferredInstall = e; });

@@ -56,6 +56,13 @@ class MainActivity : AppCompatActivity() {
         if (granted && liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))) {
             syncLiveTimerService()
         }
+        val q = if (granted) "true" else "false"
+        webView.post {
+            webView.evaluateJavascript(
+                "window.__focusAndroidNotifPerm && window.__focusAndroidNotifPerm($q);",
+                null
+            )
+        }
     }
 
     private val timerCommandReceiver = object : BroadcastReceiver() {
@@ -117,6 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         configureWebView()
         TimerAlertReceiver.ensureAlertChannel(this)
+        HabitReminderReceiver.ensureChannel(this)
 
         ContextCompat.registerReceiver(
             this,
@@ -293,6 +301,11 @@ class MainActivity : AppCompatActivity() {
                 setLiveAlertShowSeconds: function(v){ return !!n.setLiveAlertShowSeconds(!!v); },
                 getLiveAlertsCapability: function(){ return String(n.getLiveAlertsCapability()||'notif_only'); },
                 openLiveAlertsSettings: function(){ return !!n.openLiveAlertsSettings(); },
+                hasNotificationPermission: function(){ return !!n.hasNotificationPermission(); },
+                requestNotificationPermission: function(){ return !!n.requestNotificationPermission(); },
+                scheduleHabitReminders: function(json){ return !!n.scheduleHabitReminders(String(json||'[]')); },
+                clearHabitReminders: function(){ return !!n.clearHabitReminders(); },
+                showHabitNotification: function(title, body, tag, urgent){ return !!n.showHabitNotification(String(title||''), String(body||''), String(tag||'habit-test'), !!urgent); },
                 signInWithGoogle: function(nonce){ return !!n.signInWithGoogle(String(nonce||'')); },
                 getAppVersion: function(){ return String(n.getAppVersion()||''); }
               };
@@ -308,10 +321,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val cmd = intent?.getStringExtra(EXTRA_COMMAND)
-        if (cmd == "openPomo") {
+        if (cmd == "openPomo" || cmd == "openHabit") {
+            val quoted = JSONObject.quote(cmd)
             webView.post {
                 webView.evaluateJavascript(
-                    "window.__focusAndroidCommand && window.__focusAndroidCommand('openPomo');",
+                    "window.__focusAndroidCommand && window.__focusAndroidCommand($quoted);",
                     null
                 )
             }
@@ -525,6 +539,61 @@ class MainActivity : AppCompatActivity() {
         fun openLiveAlertsSettings(): Boolean {
             return try {
                 runOnUiThread { openAppLiveAlertsSettings() }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun hasNotificationPermission(): Boolean {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        }
+
+        @JavascriptInterface
+        fun requestNotificationPermission(): Boolean {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = hasNotificationPermission()
+                if (!granted) {
+                    runOnUiThread { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                }
+                granted
+            } else {
+                true
+            }
+        }
+
+        @JavascriptInterface
+        fun scheduleHabitReminders(remindersJson: String): Boolean {
+            return try {
+                HabitReminderReceiver.scheduleAll(this@MainActivity, remindersJson)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun clearHabitReminders(): Boolean {
+            return try {
+                HabitReminderReceiver.cancelAll(this@MainActivity)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun showHabitNotification(title: String, body: String, tag: String, urgent: Boolean): Boolean {
+            return try {
+                HabitReminderReceiver.showNow(this@MainActivity, tag, title, body, urgent)
                 true
             } catch (_: Exception) {
                 false

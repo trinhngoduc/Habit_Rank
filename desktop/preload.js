@@ -28,4 +28,5 @@ contextBridge.exposeInMainWorld('FocusDesktop', {
   checkForUpdates: () => ipcRenderer.invoke('focus:check-updates'),
   getAppVersion: () => ipcRenderer.invoke('focus:get-version'),
   signInWithGoogle: () => ipcRenderer.invoke('focus:google-signin'),
+  showNotification: (opts) => ipcRenderer.invoke('focus:show-notification', opts),
 });

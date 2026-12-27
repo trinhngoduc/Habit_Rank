@@ -27,7 +27,7 @@ async function pSched(){try{if(!P.run||typeof TRIG!=='function'||!TRIG()||typeof
  const wasF=P.mode==='f',nx=wasF?{t:'Hết giờ tập trung!',b:'Nghỉ một chút nhé.',a:[{action:'next',title:'Bắt đầu nghỉ'},{action:'skip',title:'Bỏ qua nghỉ'}]}:{t:'Hết giờ nghỉ!',b:'Quay lại tập trung nhé.',a:[{action:'next',title:'Bắt đầu tập trung'}]};
  await r.showNotification(nx.t,{body:nx.b,tag:'pomo-end',requireInteraction:true,vibrate:[250,120,250,120,350],icon:'/focus/focus-icon-192.png',badge:'/focus/focus-icon-192.png',actions:nx.a,data:{next:wasF?'b':'f',url:'./?view=pomo'},showTrigger:new TimestampTrigger(P.end)})}catch(e){}}
 /* Bấm nút trên thông báo hệ thống */
-navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='pomo')return;pomoCmd(d.act)});
+navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};if(d.type==='pomo')pomoCmd(d.act);else if(d.type==='openView'&&d.view&&typeof A?.go==='function')A.go(d.view)});
 function pomoCmd(act){if(P.run&&left()<=0)pEnd(true);pendClose();if(act==='next'&&!P.run)pStart();else if(act==='skip'&&P.mode==='b')pSkip();render()}
 
 /* ---------- Focus Desktop widget & Android Live Alerts sync ---------- */
@@ -141,12 +141,13 @@ function handleWidgetCommand(cmd){
  }
 }
 if(isDesktop()){
- window.FocusDesktop.onCommand?.(handleWidgetCommand);
+ window.FocusDesktop.onCommand?.(cmd=>{if(cmd==='openHabit'&&typeof A?.go==='function')A.go('habit');else handleWidgetCommand(cmd)});
  setTimeout(()=>desktopSync(true),0);
 }
 if(isAndroid()){
  window.__focusAndroidCommand=cmd=>{
   if(cmd==='openPomo'&&typeof A?.go==='function')A.go('pomo');
+  else if(cmd==='openHabit'&&typeof A?.go==='function')A.go('habit');
   else if(cmd==='togglePomo'){if(P.run)pPause();else pStart()}
   else if(cmd==='skipBreak'&&P.mode==='b')pSkip();
  };

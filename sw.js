@@ -1,5 +1,5 @@
 /* Focus & Habit — service worker: chạy offline, tự cập nhật và xử lý thông báo */
-const VERSION = "atomic-focus-v53";
+const VERSION = "atomic-focus-v55";
 const CORE = [
   "./",
   "index.html",
@@ -94,12 +94,14 @@ self.addEventListener("fetch", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const act = event.action;
+  const view = event.notification.data?.view || "";
   const targetUrl = event.notification.data?.url || (act ? `./?pomo=${act}` : "./");
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
       const c = list.find(x => "focus" in x) || list[0];
       if (c) {
         if (act) c.postMessage({ type: "pomo", act });
+        else if (view) c.postMessage({ type: "openView", view });
         return c.focus();
       }
       return self.clients.openWindow(targetUrl);

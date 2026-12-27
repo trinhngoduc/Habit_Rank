@@ -1077,33 +1077,31 @@
     }
     .hb-root .rescue-hd {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: nowrap;
     }
     .hb-root .rescue-ht {
       display: flex;
-      align-items: flex-start;
-      gap: 9px;
+      align-items: center;
+      gap: 7px;
       min-width: 0;
     }
     .hb-root .rescue-fire {
-      font-size: 18px;
-      line-height: 1.25;
+      font-size: 16px;
+      line-height: 1;
       flex: none;
     }
     .hb-root .rescue-ht strong {
       display: block;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 800;
-      line-height: 1.3;
+      line-height: 1.25;
       color: var(--ink);
-    }
-    .hb-root .rescue-ht p {
-      margin: 2px 0 0;
-      font-size: 12.5px;
-      line-height: 1.4;
-      color: var(--ink-2, var(--mut));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .hb-root .rescue-clock {
       flex: none;
@@ -1112,11 +1110,10 @@
       font-variant-numeric: tabular-nums;
       color: var(--rc);
       white-space: nowrap;
-      padding-top: 2px;
     }
     .hb-root .rescue-list {
       display: grid;
-      gap: 7px;
+      gap: 8px;
       padding-top: 8px;
       border-top: 1px solid var(--rbd);
     }
@@ -1142,25 +1139,39 @@
       display: grid;
       gap: 1px;
     }
-    .hb-root .rescue-copy b {
+    .hb-root .rescue-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .hb-root .rescue-name b {
+      min-width: 0;
       font-size: 13.5px;
       font-weight: 700;
+      line-height: 1.28;
       color: var(--ink);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .hb-root .rescue-copy span {
-      font-size: 12px;
-      color: var(--rc);
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .hb-root .rescue-cue {
+    .hb-root .rescue-st {
+      flex: none;
+      font-style: normal;
       font-size: 11.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--rc);
+      background: color-mix(in srgb, var(--rc) 13%, transparent);
+      border-radius: 6px;
+      padding: 1px 5px;
+      line-height: 1.3;
+    }
+    .hb-root .rescue-sub {
+      font-size: 12px;
+      line-height: 1.3;
       color: var(--mut);
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1169,13 +1180,13 @@
       flex: none;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .hb-root .rescue-act {
       border: 0;
-      border-radius: 9px;
-      min-height: 34px;
-      padding: 6px 12px;
+      border-radius: 8px;
+      height: 32px;
+      padding: 0 11px;
       font-size: 12.5px;
       font-weight: 700;
       white-space: nowrap;
@@ -1183,12 +1194,13 @@
       transition: background .15s ease, transform .1s ease;
     }
     .hb-root .rescue-act.is-primary {
+      min-width: 52px;
       background: var(--rbtn);
       color: #fff;
     }
     .hb-root .rescue-act.is-primary:hover { background: var(--rbtnh); }
     .hb-root .rescue-act.is-frz {
-      width: 34px;
+      width: 32px;
       padding: 0;
       display: grid;
       place-items: center;
@@ -1196,26 +1208,57 @@
       color: var(--freeze);
       border: 1px solid color-mix(in srgb, var(--freeze) 38%, var(--line));
     }
-    .hb-root .rescue-act.is-frz svg { width: 16px; height: 16px; }
+    .hb-root .rescue-act.is-frz svg { width: 15px; height: 15px; }
     .hb-root .rescue-act:active { transform: scale(.96); }
     .hb-root .rescue-more {
-      justify-self: center;
       border: 0;
       background: transparent;
       color: var(--rc);
       font-size: 12px;
       font-weight: 700;
-      padding: 3px 8px;
+      padding: 2px 4px;
       cursor: pointer;
     }
+    .hb-root .rescue-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed var(--rbd);
+    }
+    .hb-root .rescue-notif {
+      margin-left: auto;
+      border: 1px solid var(--rbd);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .hb-root .rescue-notif:hover {
+      border-color: var(--rc);
+    }
+    .hb-root .rescue-notif.is-on {
+      background: transparent;
+      border-color: transparent;
+      color: var(--mut);
+      padding: 2px 4px;
+    }
+    .hb-root .rescue-notif.is-on:hover {
+      color: var(--ink);
+    }
     @media (max-width: 560px) {
-      .hb-root .rescue-hd { flex-wrap: wrap; gap: 6px; }
-      .hb-root .rescue-clock { padding-left: 27px; }
-      .hb-root .rescue-row { align-items: flex-start; }
-      .hb-root .rescue-copy span,
-      .hb-root .rescue-cue { white-space: normal; line-height: 1.35; }
-      .hb-root .rescue-btns { padding-top: 2px; }
-      .hb-root .rescue-act.is-primary { padding: 6px 10px; font-size: 12px; }
+      .hb-root .streak-rescue {
+        padding: 10px 11px;
+        gap: 8px;
+        border-radius: 14px;
+      }
+      .hb-root .rescue-act.is-primary { min-width: 48px; padding: 0 9px; font-size: 12px; }
     }
 
 

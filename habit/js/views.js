@@ -1,5 +1,5 @@
 import {
-  RANKS, DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES,
+  RANKS, DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES, FLAME_BONUS, EMBLEM_NAMES, NOTIF_KEY,
   SLOTS, WD_FULL, $, key, add, escapeHtml, formatTimerMs, isValidTimeStr, today, tk, yesterday, yk, week, mondayOf,
   formatShortDate, bonusTxt, flameTier, weeklyFlameTier, slotOf, titleIndexOf, getLevelAt,
   reduceMotion, store, saveLocalState, requestReminders
@@ -934,58 +934,65 @@ export function render() {
       const shown = expanded ? rescue.items : rescue.items.slice(0, 3);
       const moreCount = rescue.items.length - shown.length;
       const titleTxt = rescue.urgency === "critical"
-        ? (rescue.items.length === 1
-          ? `Cứu chuỗi ${top.streak} ${top.unit} ngay`
-          : `Cứu ${rescue.items.length} chuỗi sắp tắt lửa`)
-        : rescue.urgency === "high"
-          ? (rescue.items.length === 1
-            ? `Đừng để chuỗi ${top.streak} ${top.unit} đứt gãy`
-            : `${rescue.items.length} chuỗi đang chờ bạn giữ lửa`)
-          : (rescue.items.length === 1
-            ? `Nhắc giữ chuỗi ${top.streak} ${top.unit} hôm nay`
-            : `${rescue.items.length} chuỗi dài cần tích hôm nay`);
-      const subTxt = rescue.urgency === "critical"
-        ? "Hoàn thành ngay hoặc dùng đóng băng trước giờ chốt."
-        : top.minCue
-          ? `Bắt đầu siêu nhẹ: “${escapeHtml(top.minCue)}”`
-          : (top.milestoneHint || "Chỉ cần làm bước tối thiểu để giữ nguyên đà.");
+        ? (rescue.items.length === 1 ? `Sắp mất chuỗi ${top.streak} ${top.unit}` : `${rescue.items.length} chuỗi sắp tắt lửa`)
+        : (rescue.items.length === 1 ? `Giữ chuỗi ${top.streak} ${top.unit}` : `${rescue.items.length} chuỗi cần giữ`);
       const rows = shown.map(it => {
-        const metaParts = [`🔥 ${it.streak} ${it.unit}`];
+        const shortUnit = it.weekly ? "t" : "n";
+        const metaParts = [];
         if (it.subMeta) metaParts.push(it.subMeta);
         if (it.milestoneHint) metaParts.push(it.milestoneHint);
-        const cueLine = it.minCue ? `<small class="rescue-cue">Tối thiểu: ${escapeHtml(it.minCue)}</small>` : "";
+        const subLine = metaParts.length
+          ? metaParts.map(escapeHtml).join(" · ")
+          : (it.minCue ? escapeHtml(it.minCue) : `Đang chuỗi ${it.streak} ${it.unit}`);
         const actBtn = it.ranked
-          ? `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-rank="1">Chọn mức</button>`
-          : `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-done="1">Tích ngay</button>`;
+          ? `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-rank="1">Mức</button>`
+          : `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-done="1">Tích</button>`;
         const frzBtn = it.canFreeze
           ? `<button type="button" class="rescue-act is-frz" data-h="${it.id}" data-rescue-frz="1" title="Đóng băng để bảo vệ chuỗi" aria-label="Đóng băng ${escapeHtml(it.name)}">${FROST}</button>`
           : "";
         return `<div class="rescue-row">
           <span class="rescue-ico" aria-hidden="true">${escapeHtml(it.icon)}</span>
           <div class="rescue-copy">
-            <b>${escapeHtml(it.name)}</b>
-            <span>${metaParts.map(escapeHtml).join(" · ")}</span>
-            ${cueLine}
+            <div class="rescue-name">
+              <b>${escapeHtml(it.name)}</b>
+              <em class="rescue-st">🔥${it.streak}${shortUnit}</em>
+            </div>
+            <span class="rescue-sub">${subLine}</span>
           </div>
           <div class="rescue-btns">${frzBtn}${actBtn}</div>
         </div>`;
       }).join("");
       const moreBtn = moreCount > 0
-        ? `<button type="button" class="rescue-more" data-rescue-toggle="1">Xem thêm ${moreCount} chuỗi khác</button>`
+        ? `<button type="button" class="rescue-more" data-rescue-toggle="1">+${moreCount} chuỗi khác</button>`
         : (expanded && rescue.items.length > 3 ? `<button type="button" class="rescue-more" data-rescue-toggle="1">Thu gọn</button>` : "");
+      const isAndroid = !!window.FocusAndroid?.isAndroid;
+      const isDesktop = !!window.FocusDesktop?.isDesktop;
+      const notifSupported = isAndroid || isDesktop || ("Notification" in window);
+      const notifEnabled = localStorage.getItem(NOTIF_KEY) === "1" && (
+        isAndroid
+          ? !!window.FocusAndroid?.hasNotificationPermission?.()
+          : isDesktop
+            ? true
+            : ("Notification" in window && Notification.permission === "granted")
+      );
+      const notifBtn = notifSupported
+        ? (notifEnabled
+            ? `<button type="button" class="rescue-notif is-on" data-rescue-notif-test="1">🔔 Thử nhắc</button>`
+            : `<button type="button" class="rescue-notif" data-rescue-notif="1">🔔 Bật nhắc 20:30</button>`)
+        : "";
+      const footHtml = (moreBtn || notifBtn)
+        ? `<div class="rescue-foot">${moreBtn}${notifBtn}</div>`
+        : "";
       rescueHtml = `<section class="streak-rescue urg-${rescue.urgency}" role="region" aria-label="Cảnh báo giữ chuỗi" data-rescue-card="1">
         <div class="rescue-hd">
           <div class="rescue-ht">
             <span class="rescue-fire" aria-hidden="true">${rescue.urgency === "critical" ? "⏰" : "🔥"}</span>
-            <div>
-              <strong>${escapeHtml(titleTxt)}</strong>
-              <p>${subTxt}</p>
-            </div>
+            <strong>${escapeHtml(titleTxt)}</strong>
           </div>
           <span class="rescue-clock" data-rescue-clock="1" data-target-ms="${Date.now() + rescue.leftMs}">Còn ${escapeHtml(rescue.countdown)}</span>
         </div>
         <div class="rescue-list">${rows}</div>
-        ${moreBtn}
+        ${footHtml}
       </section>`;
     }
   }

@@ -3,6 +3,7 @@
     <string name="app_name">Focus</string>
     <string name="notif_close_action">Đóng</string>
     <string name="notif_alert_channel_name">Thông báo hết giờ Focus</string>
+    <string name="notif_habit_channel_name">Nhắc giữ chuỗi thói quen</string>
     <string name="notif_focus_done_title">Hết giờ tập trung!</string>
     <string name="notif_focus_done_body">Đã xong phiên tập trung, nghỉ một chút nhé.</string>
     <string name="notif_break_done_title">Hết giờ nghỉ!</string>

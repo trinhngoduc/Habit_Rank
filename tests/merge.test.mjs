@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v53"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v55"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -2946,4 +2946,21 @@ test('habit streak rescue system warns on at-risk daily/weekly streaks with dopa
   // Upgraded high-contrast dark-ink toast styling in both Habit & Focus
   assert.ok(modalsCss.includes('#141926') && modalsCss.includes('.hb-root .toast-action'));
   assert.ok(focusCss.includes('#141926') && focusCss.includes('toastbar'));
+
+  // Cross-platform OS notifications: Web/PWA, Desktop Electron, Android AlarmManager
+  const sw = read('sw.js');
+  const mainDesktop = read('desktop/main.js');
+  const preloadDesktop = read('desktop/preload.js');
+  const androidReceiver = read('android/app/src/main/java/com/focus/app/HabitReminderReceiver.kt');
+  const androidMain = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
+  const androidManifest = read('android/app/src/main/AndroidManifest.xml');
+  const focusFloat = read('focus/focus-float.js');
+
+  assert.ok(sw.includes('type: "openView"'));
+  assert.ok(focusFloat.includes("d.type==='openView'") && focusFloat.includes("cmd==='openHabit'"));
+  assert.ok(mainDesktop.includes("focus:show-notification") && preloadDesktop.includes('showNotification'));
+  assert.ok(androidManifest.includes('HabitReminderReceiver') && androidReceiver.includes('scheduleAll') && androidReceiver.includes('showNow'));
+  assert.ok(androidMain.includes('scheduleHabitReminders') && androidMain.includes('showHabitNotification') && androidMain.includes('cmd == "openHabit"'));
+  assert.ok(views.includes('data-rescue-notif="1"') && views.includes('data-rescue-notif-test="1"'));
+  assert.ok(actions.includes('showHabitNotificationNow') && actions.includes('enableHabitNotifications') && actions.includes('sendTestHabitNotification'));
 });

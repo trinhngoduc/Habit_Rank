@@ -780,7 +780,7 @@ export function getStreakRescueState(nowMs = Date.now(), options = {}) {
       } else {
         urgency = "warn";
       }
-      subMeta = `Còn ${remainingSessions} buổi tuần này`;
+      subMeta = `Còn ${remainingSessions} buổi`;
     } else {
       if (!isScheduled(h, today)) continue;
       const show = forceAll || s.cur >= 14 || (s.cur >= 3 && hr >= 15) || (s.cur >= 1 && hr >= 19);
@@ -798,11 +798,11 @@ export function getStreakRescueState(nowMs = Date.now(), options = {}) {
     const nextName = nextIdx >= 0 ? names[nextIdx] : "";
     let milestoneHint = "";
     if (s.cur >= 3 && s.cur === s.best) {
-      milestoneHint = `Làm để lập kỷ lục ${s.best + 1} ${unit}`;
+      milestoneHint = `Kỷ lục ${s.best + 1} ${unit}`;
     } else if (nextTarget && nextTarget - s.cur <= (weekly ? 2 : 7)) {
-      milestoneHint = `Cách ${nextName} ${nextTarget - s.cur} ${unit}`;
+      milestoneHint = `Mốc ${nextName} (-${nextTarget - s.cur})`;
     } else if (s.best > s.cur && s.best - s.cur <= (weekly ? 1 : 3)) {
-      milestoneHint = `Cách kỷ lục ${s.best - s.cur} ${unit}`;
+      milestoneHint = `Kỷ lục còn ${s.best - s.cur}`;
     }
 
     const minCue = h.type === "ranked"

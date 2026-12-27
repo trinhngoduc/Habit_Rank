@@ -16,6 +16,7 @@ const {
   nativeImage,
   dialog,
   net,
+  Notification,
 } = require('electron');
 
 let autoUpdater = null;
@@ -1554,6 +1555,27 @@ app.whenReady().then(() => {
   ipcMain.handle('focus:check-updates', () => checkForUpdates(true));
   ipcMain.handle('focus:get-version', () => app.getVersion());
   ipcMain.handle('focus:google-signin', () => signInWithGoogleExternal());
+  ipcMain.handle('focus:show-notification', (_event, opts) => {
+    try {
+      if (!Notification || !Notification.isSupported()) return false;
+      const title = String(opts?.title || 'Focus · Nhắc thói quen').slice(0, 140);
+      const body = String(opts?.body || '').slice(0, 320);
+      const n = new Notification({
+        title,
+        body,
+        silent: false,
+        urgency: opts?.urgent ? 'critical' : 'normal',
+      });
+      n.on('click', () => {
+        showMainWindow();
+        sendToMain(opts?.cmd || 'openHabit');
+      });
+      n.show();
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
   screen.on('display-metrics-changed', () => repositionDockedWidget());
   screen.on('display-added', () => repositionDockedWidget());
