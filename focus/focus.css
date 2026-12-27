@@ -279,7 +279,7 @@ main {
   white-space: nowrap;
 }
 #sync, #inst, #deskUpd { width: 100%; }
-#inst[hidden], #deskUpd[hidden] { display: none; }
+#inst[hidden], #deskUpd[hidden], #rmb[hidden] { display: none; }
 #inst { color: var(--pri); border-color: color-mix(in srgb, var(--pri) 30%, transparent); background: var(--hl); }
 #inst .ic { color: var(--pri); }
 .sb-tools button { flex: 1 1 0; min-width: 0; overflow: hidden; padding: 7px 6px; }

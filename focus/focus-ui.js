@@ -32,15 +32,18 @@ function uiDialog(o){return new Promise(res=>{
  const i=f.querySelector('input:not([type=radio])');if(i){i.focus();if(i.select&&i.type!=='password')i.select()}else f.querySelector('.pri').focus();
 })}
 const uiConfirm=(title,msg,ok='Đồng ý',kind='')=>uiDialog({icon:kind==='dg'?'trash':'help',kind,title,msg,ok}).then(v=>!!v&&!v.__x);
-function toast(m,kind='info',ms=3400,opts=null){const w=$('#toasts');if(!w)return;const e=document.createElement('div');e.className='toast '+kind;e.setAttribute('role',kind==='err'?'alert':'status');
- const dur=Math.max(1200,Number(ms)||3400);
+function toast(m,kind='info',ms=3400,opts=null){const w=$('#toasts');if(!w)return;const dur=Math.max(1200,Number(ms)||3400),msg=String(m??'');
+ const dup=[...w.children].find(el=>el.dataset?.msg===msg&&el.dataset?.kind===kind&&!el.classList.contains('out'));
+ if(dup&&!opts?.onAction){if(typeof dup._resetToast==='function'){dup._resetToast(dur);return}}
+ const e=document.createElement('div');e.className='toast '+kind;e.dataset.msg=msg;e.dataset.kind=kind;e.setAttribute('role',kind==='err'?'alert':'status');
  const actHtml=opts&&opts.actionLabel&&typeof opts.onAction==='function'?`<button type="button" class="t-act">${esc(opts.actionLabel)}</button>`:'';
- e.innerHTML=`<span class="t-ic">${ic(kind==='ok'?'checkCircle':kind==='err'||kind==='warn'?'alert':'info')}</span><span class="t-m">${esc(m)}</span>${actHtml}<button type="button" class="t-x" aria-label="Đóng thông báo">${ic('x')}</button><span class="t-bar" aria-hidden="true" style="--dur:${dur}ms"></span>`;
+ e.innerHTML=`<span class="t-ic">${ic(kind==='ok'?'checkCircle':kind==='err'||kind==='warn'?'alert':'info')}</span><span class="t-m">${esc(msg)}</span>${actHtml}<button type="button" class="t-x" aria-label="Đóng thông báo">${ic('x')}</button><span class="t-bar" aria-hidden="true" style="--dur:${dur}ms"></span>`;
  w.appendChild(e);while(w.children.length>2)w.firstChild.remove();
  let dead=false,tm=0,rem=dur,started=Date.now();
  const kill=()=>{if(dead)return;dead=true;clearTimeout(tm);e.classList.add('out');setTimeout(()=>e.remove(),220)};
  const start=()=>{clearTimeout(tm);started=Date.now();e.classList.remove('paused');tm=setTimeout(kill,rem)};
  const pause=()=>{if(dead)return;clearTimeout(tm);rem=Math.max(400,rem-(Date.now()-started));e.classList.add('paused')};
+ e._resetToast=nextDur=>{if(dead)return;rem=nextDur;const bar=e.querySelector('.t-bar');if(bar){bar.style.animation='none';bar.style.setProperty('--dur',nextDur+'ms');void bar.offsetWidth;bar.style.animation=''}start()};
  e.addEventListener('mouseenter',pause);
  e.addEventListener('mouseleave',()=>{if(!dead)start()});
  const ab=e.querySelector('.t-act');if(ab)ab.onclick=ev=>{ev.stopPropagation();opts.onAction();kill()};

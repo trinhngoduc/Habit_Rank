@@ -8,24 +8,20 @@ const pnText=wasF=>wasF
  :{t:'Hết giờ nghỉ!',b:'Quay lại tập trung '+S.cfg.f+' phút nhé.',go:'Bắt đầu tập trung'};
 const pnActs=()=>[{action:'next',title:P.mode==='b'?'Bắt đầu nghỉ':'Bắt đầu tập trung'},...(P.mode==='b'?[{action:'skip',title:'Bỏ qua nghỉ'}]:[])];
 
-function pendClose(){const e=$('#pend');if(e){try{e.hidePopover?.()}catch(_){}e.remove()}
- navigator.serviceWorker?.getRegistration().then(r=>r&&r.getNotifications({tag:'pomo-end'}).then(a=>a.forEach(n=>n.close()))).catch(()=>{})}
-/* Hết giờ tập trung / hết nghỉ: chỉ báo qua chuông + toast nhỏ ở góc dưới + thông báo hệ thống */
+function pendClose(){const e=$('#pend');if(e){try{e.hidePopover?.()}catch(_){}e.remove()}}
+/* Hết giờ tập trung / hết nghỉ: báo qua chuông + toast trong app; Android dùng TimerAlertReceiver gốc */
 async function pNotify(wasF){const x=pnText(wasF),started=P.run;pendClose();
  toast(`${x.t} ${x.b}${started?' Đã tự động chuyển phiên.':''}`,wasF?'ok':'info',5500);
- if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&(document.hidden||isMobileWeb())){
-  const o={body:x.b,tag:'pomo-end',renotify:true,requireInteraction:true,vibrate:[250,120,250,120,350],icon:'/focus/focus-icon-192.png',badge:'/focus/focus-icon-192.png',data:{next:P.mode,url:'./?view=pomo'}};
-  if(!started)o.actions=pnActs();
-  try{const r=await navigator.serviceWorker?.getRegistration();r?await r.showNotification(x.t,o):new Notification(x.t,{body:x.b,tag:'pomo-end'})}catch(e){}}}
+ if(isDesktop()&&document.hidden){
+  try{await window.FocusDesktop.showNotification?.({title:x.t,body:x.b,tag:'pomo-end',urgent:true,cmd:'openMain'})}catch(_){}
+ }}
 A.pendx=()=>pendClose();
 A.pendgo=()=>{pendClose();if(!P.run)pStart();render()};
 A.pendskip=()=>{pendClose();pSkip();render()};
 
-/* Hẹn thông báo đúng giờ kết thúc (Chrome có Notification Triggers); nơi khác dùng bảng + thông báo lúc trang còn chạy */
-async function pUnsched(){try{const r=await navigator.serviceWorker?.getRegistration();if(!r)return;(await r.getNotifications({tag:'pomo-end',includeTriggered:true})).forEach(n=>n.close())}catch(e){}}
-async function pSched(){try{if(!P.run||typeof TRIG!=='function'||!TRIG()||typeof Notification==='undefined'||Notification.permission!=='granted')return;const r=await navigator.serviceWorker?.getRegistration();if(!r)return;await pUnsched();
- const wasF=P.mode==='f',nx=wasF?{t:'Hết giờ tập trung!',b:'Nghỉ một chút nhé.',a:[{action:'next',title:'Bắt đầu nghỉ'},{action:'skip',title:'Bỏ qua nghỉ'}]}:{t:'Hết giờ nghỉ!',b:'Quay lại tập trung nhé.',a:[{action:'next',title:'Bắt đầu tập trung'}]};
- await r.showNotification(nx.t,{body:nx.b,tag:'pomo-end',requireInteraction:true,vibrate:[250,120,250,120,350],icon:'/focus/focus-icon-192.png',badge:'/focus/focus-icon-192.png',actions:nx.a,data:{next:wasF?'b':'f',url:'./?view=pomo'},showTrigger:new TimestampTrigger(P.end)})}catch(e){}}
+/* Android dùng TimerAlertReceiver đồng bộ qua androidSync; không dùng Web Notification API trên trình duyệt */
+async function pUnsched(){}
+async function pSched(){}
 /* Bấm nút trên thông báo hệ thống */
 navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};if(d.type==='pomo')pomoCmd(d.act);else if(d.type==='openView'&&d.view&&typeof A?.go==='function')A.go(d.view)});
 function pomoCmd(act){if(P.run&&left()<=0)pEnd(true);pendClose();if(act==='next'&&!P.run)pStart();else if(act==='skip'&&P.mode==='b')pSkip();render()}

@@ -8,13 +8,54 @@ const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(typeof dsup!=='undefi
 document.addEventListener('pointerup',()=>rzEnd(false));
 document.addEventListener('pointercancel',()=>rzEnd(true));
 
-let tms=[];const TRIG=()=>'Notification' in window&&'showTrigger' in Notification.prototype&&typeof TimestampTrigger!=='undefined';
-async function remind(){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return;
- try{(await reg.getNotifications({includeTriggered:true})).filter(n=>(n.tag||'').startsWith('bk:')).forEach(n=>n.close())}catch(e){}
- tms.forEach(clearTimeout);tms=[];if(!S.cfg.rm)return;const now=Date.now();
- S.blocks.forEach(b=>{if(typeof isActiveBlock==='function'?!isActiveBlock(b):!(task(b.tid)&&!task(b.tid).done))return;const t=task(b.tid);const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();if(ts<=now)return;
-  const ti='Sắp đến giờ: '+t.t,o={body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60),tag:'bk:'+b.id,icon:'/focus/focus-icon-192.png',badge:'/focus/focus-icon-192.png'};
-  if(TRIG())reg.showNotification(ti,{...o,showTrigger:new TimestampTrigger(ts)}).catch(()=>{});else if(ts-now<864e5)tms.push(setTimeout(()=>reg.showNotification(ti,o),ts-now))})}
+let tms=[];
+const TRIG=()=>false;
+const isFocusAndroidApp=()=>!!window.FocusAndroid?.isAndroid;
+const isFocusDesktopApp=()=>!!window.FocusDesktop?.isDesktop;
+function focusBlockReminderPlan(){
+ if(!S?.cfg?.rm)return [];
+ const out=[],now=Date.now();
+ (S.blocks||[]).forEach(b=>{
+  if(typeof isActiveBlock==='function'?!isActiveBlock(b):!(task(b.tid)&&!task(b.tid).done))return;
+  const t=task(b.tid);if(!t)return;
+  const [y,m,d]=b.day.split('-').map(Number),ts=new Date(y,m-1,d,0,b.s-5).getTime();
+  if(ts<=now+3000)return;
+  out.push({tag:'bk:'+b.id,ts,urgent:false,title:'Sắp đến giờ: '+t.t,body:'Bắt đầu lúc '+pad(b.s/60|0)+':'+pad(b.s%60)});
+ });
+ return out;
+}
+function syncAllAndroidReminders(){
+ if(!isFocusAndroidApp())return false;
+ if(!window.FocusAndroid.hasNotificationPermission?.()){
+  window.FocusAndroid.clearHabitReminders?.();
+  return false;
+ }
+ const habitPlan=typeof window.__habitReminderPlan==='function'?(window.__habitReminderPlan()||[]):[];
+ const blockPlan=focusBlockReminderPlan();
+ const merged=[...habitPlan,...blockPlan].filter(x=>x&&Number.isFinite(x.ts));
+ if(!merged.length){
+  window.FocusAndroid.clearHabitReminders?.();
+  return true;
+ }
+ window.FocusAndroid.scheduleHabitReminders?.(JSON.stringify(merged));
+ return true;
+}
+if(typeof window!=='undefined'){
+ window.__focusBlockReminderPlan=focusBlockReminderPlan;
+ window.__syncAndroidReminders=syncAllAndroidReminders;
+ window.__enableFocusBlockReminders=()=>{S.cfg.rm=true;save();render();toast('Đã bật nhắc trước 5 phút trên app','ok',4200)};
+}
+async function remind(){
+ tms.forEach(clearTimeout);tms=[];
+ if(isFocusAndroidApp()){syncAllAndroidReminders();return}
+ if(!isFocusDesktopApp()||!S?.cfg?.rm)return;
+ const now=Date.now();
+ focusBlockReminderPlan().forEach(p=>{
+  if(p.ts-now<864e5)tms.push(setTimeout(()=>{
+   window.FocusDesktop?.showNotification?.({title:p.title,body:p.body,tag:p.tag,urgent:false,cmd:'openMain'});
+  },Math.max(1000,p.ts-now)));
+ });
+}
 
 let EXT=[],lastExtSig='[]',gBusy=false,gT=0;
 /* Màu Google Calendar theo mức ưu tiên: Không Graphite(8) · Thấp Blueberry(9) · Vừa Tangerine(6) · Cao Tomato(11) */

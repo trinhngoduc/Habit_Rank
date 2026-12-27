@@ -579,7 +579,7 @@ function render(skip){
  const hb=document.getElementById('hbApp'),pool=document.getElementById('hb-pool');
  if(hb&&pool&&hb.parentElement!==pool)pool.appendChild(hb);
  $('#v').innerHTML=(V[view]||V.plan)();
- const rb=$('#rmb');rb.innerHTML=S.cfg.rm?ic('bell'):ic('bellOff');rb.classList.toggle('on',!!S.cfg.rm);
+ const rb=$('#rmb');if(rb){const showRm=!!(window.FocusAndroid?.isAndroid||window.FocusDesktop?.isDesktop);rb.hidden=!showRm;const rmOn=showRm&&!!S.cfg.rm&&(!window.FocusAndroid?.isAndroid||!!window.FocusAndroid?.hasNotificationPermission?.());rb.innerHTML=rmOn?ic('bell'):ic('bellOff');rb.classList.toggle('on',rmOn)}
  if(typeof syncSoundButtons==='function')syncSoundButtons();
  document.body.classList.toggle('vp',view==='plan');
  document.body.classList.toggle('vpd',view==='plan'&&cmode==='d');

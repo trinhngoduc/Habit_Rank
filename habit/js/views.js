@@ -967,13 +967,11 @@ export function render() {
         : (expanded && rescue.items.length > 3 ? `<button type="button" class="rescue-more" data-rescue-toggle="1">Thu gọn</button>` : "");
       const isAndroid = !!window.FocusAndroid?.isAndroid;
       const isDesktop = !!window.FocusDesktop?.isDesktop;
-      const notifSupported = isAndroid || isDesktop || ("Notification" in window);
-      const notifEnabled = localStorage.getItem(NOTIF_KEY) === "1" && (
+      const notifSupported = isAndroid || isDesktop;
+      const notifEnabled = notifSupported && localStorage.getItem(NOTIF_KEY) === "1" && (
         isAndroid
           ? !!window.FocusAndroid?.hasNotificationPermission?.()
-          : isDesktop
-            ? true
-            : ("Notification" in window && Notification.permission === "granted")
+          : true
       );
       const notifBtn = notifSupported
         ? (notifEnabled

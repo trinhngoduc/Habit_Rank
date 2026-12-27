@@ -29,7 +29,7 @@ const isDirty=()=>P.run||left()<pTotal()||!!P.st;
 let wl=null,_deferLogT=0,_deferLogSid='';
 const cancelDeferredFocusLog=()=>{if(_deferLogT){clearTimeout(_deferLogT);_deferLogT=0}_deferLogSid=''};
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
-function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.();if(typeof Notification!=='undefined'&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
+function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
 function pPause(){const wasRun=P.run;P.left=left();P.run=false;P.remoteOwner='';unlock();pUnsched();pSave('pause');renderPomo();if(wasRun){FocusSound?.play?.('pomoPause');FocusSound?.syncAmbient?.()}}
 /* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
 function logS(m,force,sid='',ov=null){if(m<1)return false;const mr=pc('minrec');
@@ -169,7 +169,7 @@ const qchips=(compact=false)=>{
  return `<div class="pm-q ${compact?'compact':''}" role="group" aria-label="Chọn nhanh thời gian">${ps.map(p=>`<button type="button" data-a="qpreset" data-id="${p.f}:${p.b}" class="${p.f===curF&&p.b===curB&&P.mode==='f'?'on':''}" title="Tập trung ${p.f} phút · Nghỉ ${p.b} phút"><b>${p.f}p</b><span>${compact?`${p.b}p`:`· nghỉ ${p.b}p`}</span></button>`).join('')}</div>`;
 };
 const pmAuxBtns=()=>{
- const needNotif=typeof Notification!=='undefined'&&Notification.permission==='default';
+ const needNotif=!!window.FocusAndroid?.isAndroid&&!window.FocusAndroid?.hasNotificationPermission?.();
  const needAuth=typeof user!=='undefined'&&!user;
  if(!needNotif&&!needAuth)return '';
  return `<div class="pm-aux">${needNotif?`<button type="button" class="pm-aux-b" data-a="pnotif">${ic('bell')}<span>Bật thông báo hết giờ</span></button>`:''}${needAuth?`<button type="button" class="pm-aux-b" data-a="sync">${ic('cloud')}<span>Đăng nhập để đồng bộ đồng hồ</span></button>`:''}</div>`;

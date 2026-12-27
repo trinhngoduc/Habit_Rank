@@ -475,7 +475,7 @@ logedit:id=>openLogEdit(id),
 logdel:async id=>{const l=S.log.find(x=>String(x.id||x.ts)===String(id));if(!l)return;if(!await uiConfirm('Xóa phiên tập trung này?',fmt(l.m)+(l.n?' · '+l.n:'')+' sẽ bị xóa khỏi thống kê.','Xóa','dg'))return;FocusSound?.play?.('uiDelete');S.log=S.log.filter(x=>x!==l);$('#dl').open&&$('#dl').close();save();render();toast('Đã xóa phiên','ok')},
 tog:(id,b)=>{S.cfg[id]=!pc(id);if(id==='sndFocus'||id==='sndBreak')S.cfg.snd=!!(pc('sndFocus')||pc('sndBreak'));save(1);b.classList.toggle('on',!!S.cfg[id]);b.setAttribute('aria-checked',String(!!S.cfg[id]));if(id==='syncTimer'){if(S.cfg[id]){if(typeof listenTimer==='function')listenTimer();if(typeof pullTimer==='function')void pullTimer()}else if(typeof unlistenTimer==='function')unlistenTimer()}if(id==='liveAlert'){window.FocusAndroid?.setLiveAlertsEnabled?.(!!S.cfg[id]);if(typeof pipRender==='function')pipRender()}if(id==='liveAlertSec'){window.FocusAndroid?.setLiveAlertShowSeconds?.(!!S.cfg[id]);if(typeof pipRender==='function')pipRender()}if(id==='tkf'&&S.cfg[id])tick(false,true);if(id==='tkb'&&S.cfg[id])tick(true,true);if(id==='sndFocus'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringFocus||'classic','f');if(id==='sndBreak'&&S.cfg[id])FocusSound?.previewRingtone?.(S.cfg.ringBreak||'crystal','b');if(id==='sfxTask'&&S.cfg[id])FocusSound?.play?.('taskCheck',{force:true,ignoreMute:true});if(id==='sfxHabit'&&S.cfg[id])FocusSound?.play?.('habitCheck',{force:true,ignoreMute:true});if(id==='sfxPomoAct'&&S.cfg[id])FocusSound?.play?.('pomoStart',{force:true,ignoreMute:true});if(id==='sfxUi'&&S.cfg[id])FocusSound?.play?.('uiAdd',{force:true,ignoreMute:true});if(id==='ambientAuto')FocusSound?.syncAmbient?.();syncSoundButtons();if(id==='afloat'&&S.cfg[id]&&P.run&&typeof pipOpen==='function')pipOpen()},
 androidlivecfg:()=>{window.FocusAndroid?.openLiveAlertsSettings?.()},
-pnotif:async()=>{if(typeof Notification==='undefined'){toast('Trình duyệt này chưa hỗ trợ thông báo hệ thống','info');return}try{const res=await Notification.requestPermission();renderPomo();if(res==='granted'){if(typeof pSched==='function')void pSched();toast('Đã bật thông báo hết giờ','ok')}else if(res==='denied')toast('Bạn đã chặn thông báo trong cài đặt trình duyệt','warn',3600)}catch(_){}},
+pnotif:()=>{if(!window.FocusAndroid?.isAndroid)return;if(window.FocusAndroid.hasNotificationPermission?.()){renderPomo();toast('Thông báo trên app đã được bật','ok');return}window.FocusAndroid.requestNotificationPermission?.();toast('Hãy bấm “Cho phép” trên hộp thoại quyền thông báo của điện thoại.','info',5000)},
 pskip:()=>pSkip(),
 resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
@@ -596,10 +596,17 @@ sync:()=>cloudBtn(),gp:()=>{$('#dl').close();gSync()},gday:()=>gSync(),gsync:()=
 gset:async()=>{const r=await uiDialog({icon:'link',title:'Google Calendar',msg:'Dán đường dẫn Web app của Apps Script (kết thúc bằng /exec) và mật khẩu bạn đặt trong script (biến KEY). Để trống đường dẫn để tắt đồng bộ.',
   fields:[{name:'u',label:'Đường dẫn Web app',value:S.gs||'',ph:'https://script.google.com/macros/s/…/exec',type:'url'},{name:'k',label:'Mật khẩu (KEY)',value:S.gk||'',ph:'Mật khẩu trong script',type:'password'}],ok:'Lưu & đồng bộ'});
  if(!r)return;S.gs=r.u.trim();S.gk=r.k.trim();save(1);if(S.gs)gSync();else toast('Đã tắt đồng bộ Google Calendar','info')},
-rm:async()=>{if(!('Notification' in window))return toast('Trình duyệt chưa hỗ trợ thông báo','warn');
- if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return toast('Bạn chưa cho phép thông báo trong trình duyệt','warn');
+rm:()=>{
+ const onAndroid=!!window.FocusAndroid?.isAndroid,onDesktop=!!window.FocusDesktop?.isDesktop;
+ if(!onAndroid&&!onDesktop)return;
+ if(onAndroid&&!S.cfg.rm&&!window.FocusAndroid.hasNotificationPermission?.()){
+  window.__pendingAndroidBlockRm=true;
+  window.FocusAndroid.requestNotificationPermission?.();
+  toast('Hãy bấm “Cho phép” trên hộp thoại quyền thông báo của điện thoại.','info',5000);
+  return;
+ }
  S.cfg.rm=!S.cfg.rm;save();render();
- toast(S.cfg.rm?(TRIG()?'Đã bật nhắc trước 5 phút (hẹn giờ ngay trên máy)':'Đã bật nhắc trước 5 phút, nhưng chỉ nhắc khi app đang mở'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
+ toast(S.cfg.rm?(onAndroid?'Đã bật nhắc trước 5 phút trên app':'Đã bật nhắc trước 5 phút (khi app đang mở)'):'Đã tắt nhắc giờ',S.cfg.rm?'ok':'info',4200)},
 prev:id=>{const isB=id==='b';FocusSound?.previewRingtone?.(isB?(S.cfg.ringBreak||'crystal'):(S.cfg.ringFocus||'classic'),isB?'b':'f')},
 prevtick:()=>FocusSound?.previewPack?.(S.cfg.soundPack||'crisp'),
 prevambb:()=>FocusSound?.previewBreakTick?.(S.cfg.ambientBreak==='off'?'tick':S.cfg.ambientBreak),
