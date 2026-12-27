@@ -1925,8 +1925,8 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v52"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
-  assert.ok(fsw.includes("'focus-v95'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
+  assert.ok(sw.includes('"atomic-focus-v53"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
   assert.ok(actions.includes("swH('liveAlert'") && actions.includes("swH('liveAlertSec'") && actions.includes('androidlivecfg'));
@@ -2882,8 +2882,8 @@ test('smart quick-add parser extracts Vietnamese dates, times, priority, list, r
   const css = read('focus/focus.css');
   assert.ok(views.includes('quickAddHtml(') && views.includes('id="qa-box"') && views.includes('id="qa-ac"') && views.includes('id="qa-preview"'));
   assert.ok(actions.includes('qaOpen()') && actions.includes('qaApplyAc(') && actions.includes("actionLabel:'Hoàn tác'") && actions.includes('qahelp:'));
-  assert.ok(ui.includes('t-act') && ui.includes('opts.onAction'));
-  assert.ok(css.includes('.qa-box.open') && css.includes('.qa-ac-i') && css.includes('.toast .t-act') && css.includes('.row.just-added'));
+  assert.ok(ui.includes('t-act') && ui.includes('t-x') && ui.includes('t-bar') && ui.includes('opts.onAction'));
+  assert.ok(css.includes('.qa-box.open') && css.includes('.qa-ac-i') && css.includes('.toast .t-act') && css.includes('.toast .t-bar') && css.includes('.row.just-added'));
 });
 
 test('redesigned task detail modal wires quick reschedule, segmented priority, subtask progress, and clean note area', () => {
@@ -2916,4 +2916,34 @@ test('left-click detail and right-click context menu merge into one unified anch
   assert.ok(css.includes('.dbub.is-ctx') && css.includes('.dbub-backdrop.is-ctx') && css.includes('.db-f button.db-icb') && css.includes('.qa-help-sec'));
 });
 
+test('habit streak rescue system warns on at-risk daily/weekly streaks with dopamine cues and dark-ink toasts', () => {
+  const logic = read('habit/js/logic.js');
+  const views = read('habit/js/views.js');
+  const actions = read('habit/js/actions.js');
+  const cardsCss = read('habit/css/cards.css');
+  const modalsCss = read('habit/css/modals.css');
+  const focusCss = read('focus/focus.css');
 
+  // Logic exports & core behavior hooks
+  assert.ok(logic.includes('export function formatCountdownVi('));
+  assert.ok(logic.includes('export function getStreakRescueState('));
+  assert.ok(logic.includes('minCue') && logic.includes('milestoneHint') && logic.includes('canFreeze'));
+
+  // Banner markup & controls
+  assert.ok(views.includes('streak-rescue urg-') && views.includes('data-rescue-clock'));
+  assert.ok(views.includes('data-rescue-toggle="1"') && views.includes('data-rescue-done="1"') && views.includes('data-rescue-rank="1"') && views.includes('data-rescue-frz="1"'));
+
+  // Ensure rescueToggle runs before the data-h lookup guard in bindHabitListActions
+  const toggleIdx = actions.indexOf('if (t.dataset.rescueToggle)');
+  const guardIdx = actions.indexOf('const idx = habits.findIndex(x => x.id === t.dataset.h);');
+  assert.ok(toggleIdx > -1 && guardIdx > -1 && toggleIdx < guardIdx, 'rescueToggle handler must execute before habit ID lookup');
+
+  // Evening/last-call reminders & dopamine celebration copy
+  assert.ok(actions.includes('hr:rescue:2030') && actions.includes('hr:rescue:2230'));
+  assert.ok(actions.includes('Cứu thành công chuỗi') && actions.includes('Kỷ lục mới'));
+  assert.ok(cardsCss.includes('.hb-root .streak-rescue') && cardsCss.includes('.rescue-clock'));
+
+  // Upgraded high-contrast dark-ink toast styling in both Habit & Focus
+  assert.ok(modalsCss.includes('#141926') && modalsCss.includes('.hb-root .toast-action'));
+  assert.ok(focusCss.includes('#141926') && focusCss.includes('toastbar'));
+});

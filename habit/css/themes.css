@@ -989,17 +989,25 @@
     .hb-root .dlg-btn.primary.danger { border-color: #c4283a; background: linear-gradient(135deg, #8f1420, #c4283a); }
     .hb-root .dlg-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-    /* ---- Thông báo (toast) đẹp hơn ---- */
+    /* ---- Thông báo (toast) độ tương phản cao, đồng bộ với Focus ---- */
     .hb-root #toast {
-      padding: 11px 18px;
-      border: 1px solid var(--tc-line);
-      border-radius: 16px;
-      background: color-mix(in srgb, var(--tc) 10%, var(--card));
-      color: var(--ink);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-      font-weight: 700;
-      line-height: 1.4;
-      max-width: min(92vw, 420px);
+      padding: 12px 18px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 14px;
+      background: #141926;
+      color: #f8fafc;
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, .45), 0 4px 14px rgba(15, 23, 42, .22);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.44;
+      min-width: min(296px, calc(100vw - 28px));
+      max-width: min(92vw, 560px);
+    }
+    @media (prefers-color-scheme: dark) {
+      .hb-root #toast {
+        background: #232d42;
+        border-color: rgba(255, 255, 255, .14);
+      }
     }
 
     @media (max-width: 560px) {
@@ -1036,14 +1044,14 @@
       }
       .hb-root #toast {
         bottom: calc(68px + var(--sab, env(safe-area-inset-bottom, 0px)));
-        padding: 8px 13px;
-        border-radius: 12px;
-        font-size: 12.5px;
-        max-width: min(90vw, 328px);
+        padding: 11px 14px;
+        border-radius: 13px;
+        font-size: 13.5px;
+        max-width: min(94vw, 440px);
       }
       .hb-root #toast.has-action {
-        gap: 8px;
-        border-radius: 12px;
+        gap: 10px;
+        border-radius: 13px;
       }
     }
 

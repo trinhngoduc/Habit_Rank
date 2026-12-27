@@ -1023,3 +1023,199 @@
       transform: scale(0.9);
     }
 
+    /* ===== Streak Rescue Banner ===== */
+    .hb-root .streak-rescue {
+      --rc: #d97706;
+      --rbg: #fffbeb;
+      --rbd: rgba(217, 119, 6, .28);
+      --rbtn: #d97706;
+      --rbtnh: #b45309;
+      background: var(--rbg);
+      border: 1px solid var(--rbd);
+      border-radius: 16px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      display: grid;
+      gap: 10px;
+    }
+    .hb-root .streak-rescue.urg-high {
+      --rc: #ea580c;
+      --rbg: #fff7ed;
+      --rbd: rgba(234, 88, 12, .32);
+      --rbtn: #ea580c;
+      --rbtnh: #c2410c;
+    }
+    .hb-root .streak-rescue.urg-critical {
+      --rc: #dc2626;
+      --rbg: #fef2f2;
+      --rbd: rgba(220, 38, 38, .36);
+      --rbtn: #dc2626;
+      --rbtnh: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      .hb-root .streak-rescue {
+        --rc: #fbbf24;
+        --rbg: rgba(217, 119, 6, .12);
+        --rbd: rgba(251, 191, 36, .28);
+        --rbtn: #d97706;
+        --rbtnh: #f59e0b;
+      }
+      .hb-root .streak-rescue.urg-high {
+        --rc: #fb923c;
+        --rbg: rgba(234, 88, 12, .14);
+        --rbd: rgba(251, 146, 60, .32);
+        --rbtn: #ea580c;
+        --rbtnh: #f97316;
+      }
+      .hb-root .streak-rescue.urg-critical {
+        --rc: #f87171;
+        --rbg: rgba(220, 38, 38, .15);
+        --rbd: rgba(248, 113, 113, .34);
+        --rbtn: #dc2626;
+        --rbtnh: #ef4444;
+      }
+    }
+    .hb-root .rescue-hd {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hb-root .rescue-ht {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-width: 0;
+    }
+    .hb-root .rescue-fire {
+      font-size: 18px;
+      line-height: 1.25;
+      flex: none;
+    }
+    .hb-root .rescue-ht strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+    .hb-root .rescue-ht p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--ink-2, var(--mut));
+    }
+    .hb-root .rescue-clock {
+      flex: none;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--rc);
+      white-space: nowrap;
+      padding-top: 2px;
+    }
+    .hb-root .rescue-list {
+      display: grid;
+      gap: 7px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rbd);
+    }
+    .hb-root .rescue-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .hb-root .rescue-ico {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      background: var(--card);
+      font-size: 15px;
+    }
+    .hb-root .rescue-copy {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      gap: 1px;
+    }
+    .hb-root .rescue-copy b {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hb-root .rescue-copy span {
+      font-size: 12px;
+      color: var(--rc);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hb-root .rescue-cue {
+      font-size: 11.5px;
+      color: var(--mut);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hb-root .rescue-btns {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hb-root .rescue-act {
+      border: 0;
+      border-radius: 9px;
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .15s ease, transform .1s ease;
+    }
+    .hb-root .rescue-act.is-primary {
+      background: var(--rbtn);
+      color: #fff;
+    }
+    .hb-root .rescue-act.is-primary:hover { background: var(--rbtnh); }
+    .hb-root .rescue-act.is-frz {
+      width: 34px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      background: var(--card);
+      color: var(--freeze);
+      border: 1px solid color-mix(in srgb, var(--freeze) 38%, var(--line));
+    }
+    .hb-root .rescue-act.is-frz svg { width: 16px; height: 16px; }
+    .hb-root .rescue-act:active { transform: scale(.96); }
+    .hb-root .rescue-more {
+      justify-self: center;
+      border: 0;
+      background: transparent;
+      color: var(--rc);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    @media (max-width: 560px) {
+      .hb-root .rescue-hd { flex-wrap: wrap; gap: 6px; }
+      .hb-root .rescue-clock { padding-left: 27px; }
+      .hb-root .rescue-row { align-items: flex-start; }
+      .hb-root .rescue-copy span,
+      .hb-root .rescue-cue { white-space: normal; line-height: 1.35; }
+      .hb-root .rescue-btns { padding-top: 2px; }
+      .hb-root .rescue-act.is-primary { padding: 6px 10px; font-size: 12px; }
+    }
+
+

@@ -1,5 +1,5 @@
 import {
-  DAYS, MAX_FREEZES_PER_WEEK, FLAME_BONUS, RANKS, RANK_XP, DIFF_NAMES, DIFF_XP, IMP_NAMES, IMP_XP, STAMP_MIN_RANK,
+  DAYS, MAX_FREEZES_PER_WEEK, FLAME_AT, FLAME_NAMES, WEEK_FLAME_AT, WEEK_FLAME_NAMES, FLAME_BONUS, RANKS, RANK_XP, DIFF_NAMES, DIFF_XP, IMP_NAMES, IMP_XP, STAMP_MIN_RANK,
   key, add, isDateKey, isValidTimeStr, autoTickTargetTs, today, tk, yk, mondayOf, formatShortDate,
   flameTier, weeklyFlameTier, getLevelAt, maxLvIndexForXp, store
 } from "./core.js";
@@ -723,4 +723,126 @@ export function habitScheduleLabel(h) {
   if (isWeekly(h)) return `${h.weekly}×/tuần · linh hoạt`;
   if (!Array.isArray(h.days) || h.days.length === 0 || h.days.length === 7) return "Hằng ngày";
   return h.days.map(i => DAYS[i]).join(", ");
+}
+
+export function formatCountdownVi(ms) {
+  const totalMin = Math.max(0, Math.ceil(ms / 60000));
+  const d = Math.floor(totalMin / 1440);
+  const h = Math.floor((totalMin % 1440) / 60);
+  const m = totalMin % 60;
+  if (d >= 1) return h > 0 ? `${d}n ${h}g` : `${d} ngày`;
+  if (h >= 1) return m > 0 ? `${h}g ${String(m).padStart(2, "0")}p` : `${h}g`;
+  return `${Math.max(1, m)}p`;
+}
+
+// Tính danh sách thói quen đang có nguy cơ đứt chuỗi (tối ưu Loss Aversion + Zeigarnik + Next Milestone)
+export function getStreakRescueState(nowMs = Date.now(), options = {}) {
+  const forceAll = !!options.forceAll;
+  const now = new Date(nowMs);
+  const hr = now.getHours();
+  const dayIdx = (now.getDay() + 6) % 7; // 0=T2..6=CN
+  const midnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).getTime();
+  const sundayEndMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - dayIdx), 0, 0, 0, 0).getTime();
+  const leftDayMs = Math.max(0, midnightMs - nowMs);
+  const leftWeekMs = Math.max(0, sundayEndMs - nowMs);
+  const rankOrder = { critical: 0, high: 1, warn: 2 };
+  const items = [];
+
+  if (store.globalRest[tk]) {
+    return { items: [], urgency: "none", leftMs: leftDayMs, countdown: formatCountdownVi(leftDayMs), maxStreak: 0 };
+  }
+
+  for (const h of store.habits || []) {
+    if (tk < habitStartKey(h)) continue;
+    if (isDone(h, tk) || isFrozen(h, tk) || isSkipped(h, tk)) continue;
+    const s = calc(h);
+    if (!s || s.cur < 1) continue;
+
+    const weekly = usesWeeklyFlame(h);
+    let urgency = "";
+    let leftMs = leftDayMs;
+    let remainingSessions = 1;
+    let subMeta = "";
+
+    if (weekly) {
+      const ws = isWeekly(h) ? weekStats(h, today) : fixedWeekFlameStats(h, today);
+      if (ws.met || ws.preserved || ws.target <= 0) continue;
+      remainingSessions = Math.max(0, ws.target - ws.count);
+      const daysLeftIncl = 7 - dayIdx;
+      const mustActNow = daysLeftIncl <= remainingSessions;
+      const weekendHeadsUp = dayIdx >= 5 && remainingSessions > 0;
+      if (!forceAll && !mustActNow && !weekendHeadsUp) continue;
+      leftMs = leftWeekMs;
+      if ((dayIdx === 6 && leftWeekMs <= 4 * 3600e3) || (mustActNow && leftDayMs <= 3 * 3600e3)) {
+        urgency = "critical";
+      } else if (mustActNow || dayIdx === 6) {
+        urgency = "high";
+      } else {
+        urgency = "warn";
+      }
+      subMeta = `Còn ${remainingSessions} buổi tuần này`;
+    } else {
+      if (!isScheduled(h, today)) continue;
+      const show = forceAll || s.cur >= 14 || (s.cur >= 3 && hr >= 15) || (s.cur >= 1 && hr >= 19);
+      if (!show) continue;
+      if (leftDayMs <= 2 * 3600e3 && s.cur >= 2) urgency = "critical";
+      else if (leftDayMs <= 5 * 3600e3 || (s.cur >= 7 && hr >= 17)) urgency = "high";
+      else urgency = "warn";
+    }
+
+    const thresholds = weekly ? WEEK_FLAME_AT : FLAME_AT;
+    const names = weekly ? WEEK_FLAME_NAMES : FLAME_NAMES;
+    const unit = weekly ? "tuần" : "ngày";
+    const nextIdx = thresholds.findIndex(v => v > s.cur);
+    const nextTarget = nextIdx >= 0 ? thresholds[nextIdx] : 0;
+    const nextName = nextIdx >= 0 ? names[nextIdx] : "";
+    let milestoneHint = "";
+    if (s.cur >= 3 && s.cur === s.best) {
+      milestoneHint = `Làm để lập kỷ lục ${s.best + 1} ${unit}`;
+    } else if (nextTarget && nextTarget - s.cur <= (weekly ? 2 : 7)) {
+      milestoneHint = `Cách ${nextName} ${nextTarget - s.cur} ${unit}`;
+    } else if (s.best > s.cur && s.best - s.cur <= (weekly ? 1 : 3)) {
+      milestoneHint = `Cách kỷ lục ${s.best - s.cur} ${unit}`;
+    }
+
+    const minCue = h.type === "ranked"
+      ? (Array.isArray(h.criteria) && h.criteria[0] ? String(h.criteria[0]).trim() : "")
+      : (typeof h.note === "string" ? h.note.trim() : "");
+
+    const freezeChk = canFreeze(h, tk);
+    items.push({
+      h,
+      id: h.id,
+      name: h.name,
+      icon: h.icon || "✨",
+      streak: s.cur,
+      best: s.best,
+      unit,
+      weekly,
+      ranked: h.type === "ranked",
+      urgency,
+      leftMs,
+      countdown: formatCountdownVi(leftMs),
+      remainingSessions,
+      subMeta,
+      milestoneHint,
+      minCue,
+      canFreeze: !!freezeChk.ok
+    });
+  }
+
+  items.sort((a, b) => rankOrder[a.urgency] - rankOrder[b.urgency] || b.streak - a.streak || a.leftMs - b.leftMs);
+  if (!items.length) {
+    return { items: [], urgency: "none", leftMs: leftDayMs, countdown: formatCountdownVi(leftDayMs), maxStreak: 0 };
+  }
+  const top = items[0];
+  const minLeftMs = Math.min(...items.map(x => x.leftMs));
+  return {
+    items,
+    urgency: top.urgency,
+    leftMs: minLeftMs,
+    countdown: formatCountdownVi(minLeftMs),
+    maxStreak: Math.max(...items.map(x => x.streak)),
+    top
+  };
 }

@@ -10,7 +10,7 @@ import {
 } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, fixedWeekFlameStats, getSimpleHabitScore, isSkipped, isDone, isSelfFrozen,
-  isFrozen, weekStats, isDue, getAutoTickRank, canFreeze, canGlobalRest, getCardRestWarning,
+  isFrozen, weekStats, isDue, getAutoTickRank, canFreeze, canGlobalRest, getCardRestWarning, getStreakRescueState,
   calc, calcCareer, bestRank, monthInfo, monthAgg, habitMonth, habitScheduleLabel
 } from "./logic.js";
 import { applyTitleTheme } from "./ui.js";
@@ -925,8 +925,73 @@ export function render() {
       </div>`
     : "";
 
+  let rescueHtml = "";
+  if (!store.onlyDone && n > 0) {
+    const rescue = getStreakRescueState(Date.now());
+    if (rescue.items.length > 0) {
+      const top = rescue.top;
+      const expanded = !!store.rescueExpanded;
+      const shown = expanded ? rescue.items : rescue.items.slice(0, 3);
+      const moreCount = rescue.items.length - shown.length;
+      const titleTxt = rescue.urgency === "critical"
+        ? (rescue.items.length === 1
+          ? `Cứu chuỗi ${top.streak} ${top.unit} ngay`
+          : `Cứu ${rescue.items.length} chuỗi sắp tắt lửa`)
+        : rescue.urgency === "high"
+          ? (rescue.items.length === 1
+            ? `Đừng để chuỗi ${top.streak} ${top.unit} đứt gãy`
+            : `${rescue.items.length} chuỗi đang chờ bạn giữ lửa`)
+          : (rescue.items.length === 1
+            ? `Nhắc giữ chuỗi ${top.streak} ${top.unit} hôm nay`
+            : `${rescue.items.length} chuỗi dài cần tích hôm nay`);
+      const subTxt = rescue.urgency === "critical"
+        ? "Hoàn thành ngay hoặc dùng đóng băng trước giờ chốt."
+        : top.minCue
+          ? `Bắt đầu siêu nhẹ: “${escapeHtml(top.minCue)}”`
+          : (top.milestoneHint || "Chỉ cần làm bước tối thiểu để giữ nguyên đà.");
+      const rows = shown.map(it => {
+        const metaParts = [`🔥 ${it.streak} ${it.unit}`];
+        if (it.subMeta) metaParts.push(it.subMeta);
+        if (it.milestoneHint) metaParts.push(it.milestoneHint);
+        const cueLine = it.minCue ? `<small class="rescue-cue">Tối thiểu: ${escapeHtml(it.minCue)}</small>` : "";
+        const actBtn = it.ranked
+          ? `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-rank="1">Chọn mức</button>`
+          : `<button type="button" class="rescue-act is-primary" data-h="${it.id}" data-rescue-done="1">Tích ngay</button>`;
+        const frzBtn = it.canFreeze
+          ? `<button type="button" class="rescue-act is-frz" data-h="${it.id}" data-rescue-frz="1" title="Đóng băng để bảo vệ chuỗi" aria-label="Đóng băng ${escapeHtml(it.name)}">${FROST}</button>`
+          : "";
+        return `<div class="rescue-row">
+          <span class="rescue-ico" aria-hidden="true">${escapeHtml(it.icon)}</span>
+          <div class="rescue-copy">
+            <b>${escapeHtml(it.name)}</b>
+            <span>${metaParts.map(escapeHtml).join(" · ")}</span>
+            ${cueLine}
+          </div>
+          <div class="rescue-btns">${frzBtn}${actBtn}</div>
+        </div>`;
+      }).join("");
+      const moreBtn = moreCount > 0
+        ? `<button type="button" class="rescue-more" data-rescue-toggle="1">Xem thêm ${moreCount} chuỗi khác</button>`
+        : (expanded && rescue.items.length > 3 ? `<button type="button" class="rescue-more" data-rescue-toggle="1">Thu gọn</button>` : "");
+      rescueHtml = `<section class="streak-rescue urg-${rescue.urgency}" role="region" aria-label="Cảnh báo giữ chuỗi" data-rescue-card="1">
+        <div class="rescue-hd">
+          <div class="rescue-ht">
+            <span class="rescue-fire" aria-hidden="true">${rescue.urgency === "critical" ? "⏰" : "🔥"}</span>
+            <div>
+              <strong>${escapeHtml(titleTxt)}</strong>
+              <p>${subTxt}</p>
+            </div>
+          </div>
+          <span class="rescue-clock" data-rescue-clock="1" data-target-ms="${Date.now() + rescue.leftMs}">Còn ${escapeHtml(rescue.countdown)}</span>
+        </div>
+        <div class="rescue-list">${rows}</div>
+        ${moreBtn}
+      </section>`;
+    }
+  }
+
   $("list").innerHTML = n
-    ? ((visibleHabits.length
+    ? (rescueHtml + (visibleHabits.length
       ? cardsHtml
       : scheduledToday.length === 0
         ? (offToday.length ? "" : '<p class="hint">Hôm nay không có thói quen theo lịch.</p>')

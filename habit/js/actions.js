@@ -1,5 +1,5 @@
 import {
-  RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_NAMES, WEEK_FLAME_NAMES,
+  RANKS, DAYS, MAX_FREEZES_PER_WEEK, ALL_DAYS, RANK_XP, FLAME_AT, FLAME_NAMES, WEEK_FLAME_AT, WEEK_FLAME_NAMES,
   FLAME_BONUS, NOTIF_KEY, $, key, add, escapeHtml, isValidTimeStr, formatTimerMs, saveTimers,
   today, tk, yesterday, yk, mondayOf,
   bonusTxt, flameTier, weeklyFlameTier, slotOfTime, slotOf, normalizeCareerResetHistory, store
@@ -7,7 +7,7 @@ import {
 import { sh } from "./svg.js";
 import {
   habitStartKey, isScheduled, isWeekly, usesWeeklyFlame, normalizeLevel3, getSimpleHabitScore,
-  isSkipped, isDone, isSelfFrozen, isFrozen, weekStats, isDue, getAutoTickRank,
+  isSkipped, isDone, isSelfFrozen, isFrozen, weekStats, isDue, getAutoTickRank, formatCountdownVi, getStreakRescueState,
   shouldScheduledAutoTick, getFreezeCountThisWeek, canFreeze, canGlobalRest, calc, calcCareer, bestRank
 } from "./logic.js";
 import {
@@ -57,19 +57,34 @@ export function celebrate(h, k, rect, pb, pc, prevInfo) {
     window.FocusSound?.play?.(allDoneToday ? "habitAllDone" : "habitCheck");
   }
   const weekly = usesWeeklyFlame(h);
+  const unit = weekly ? "tuần" : "ngày";
   const nextTier = weekly ? weeklyFlameTier(eq) : flameTier(eq);
   const prevTier = weekly ? weeklyFlameTier(pe) : flameTier(pe);
+  const thresholds = weekly ? WEEK_FLAME_AT : FLAME_AT;
+  const tierNames = weekly ? WEEK_FLAME_NAMES : FLAME_NAMES;
+  const nextIdx = thresholds.findIndex(v => v > eq);
+  const nextRem = nextIdx >= 0 ? thresholds[nextIdx] - eq : 99;
+  const hrNow = new Date().getHours();
+  const dayIdxNow = (today.getDay() + 6) % 7;
+  const rescuedStreak = k === tk && eq > pe && eq >= 3 && (hrNow >= 18 || (weekly && dayIdxNow >= 5));
+  const brokeRecord = eq > pe && eq >= 5 && s.best === eq;
+
   if (promoted) {
     const isNewTitle = curInfo.title !== prevInfo.title;
     showPromotion(curInfo, isNewTitle, career.xp);
+  } else if (nextTier > prevTier && nextTier >= 2) {
+    const fname = tierNames[nextTier];
+    toast(`${eq} ${unit} liên tiếp! ${fname} · thưởng ${bonusTxt(nextTier)} Quân công 🔥`, undefined, undefined, 4500);
+  } else if (allDoneToday) {
+    toast(eq >= 3 ? `🎉 Hoàn thành hết hôm nay & giữ trọn chuỗi ${eq} ${unit}!` : "Hoàn thành tất cả quân vụ hôm nay 🎉", undefined, undefined, 4200);
+  } else if (rescuedStreak) {
+    toast(`🛡️ Cứu thành công chuỗi ${eq} ${unit} “${h.name}”${brokeRecord ? " · Kỷ lục mới!" : "!"}`, undefined, undefined, 4200);
+  } else if (brokeRecord) {
+    toast(`🏆 Kỷ lục mới: ${eq} ${unit} liên tiếp “${h.name}”!`, undefined, undefined, 4000);
+  } else if (eq > pe && eq >= 3 && nextIdx >= 0 && nextRem <= (weekly ? 1 : 2)) {
+    toast(`🔥 ${eq} ${unit} “${h.name}” — chỉ còn ${nextRem} ${unit} nữa lên ${tierNames[nextIdx]}!`, undefined, undefined, 3800);
   } else if (rk && l.rank > pb && pb > 0) {
     toast(`Quân công hôm nay: ${RANKS[l.rank - 1]}!`);
-  } else if (nextTier > prevTier && nextTier >= 2) {
-    const fname = weekly ? WEEK_FLAME_NAMES[nextTier] : FLAME_NAMES[nextTier];
-    const unit = weekly ? "tuần" : "ngày";
-    toast(`${s.cur} ${unit} liên tiếp! ${fname} · thưởng ${bonusTxt(nextTier)} Quân công 🔥`);
-  } else if (allDoneToday) {
-    toast("Hoàn thành tất cả quân vụ hôm nay 🎉");
   }
 }
 
@@ -770,6 +785,19 @@ function reminderPlan() {
       });
     });
   }
+  // Thông báo cứu chuỗi buổi tối (20:30) và chốt ngày (22:30) — chỉ đặt khi còn chuỗi chưa hoàn thành
+  const rescue = getStreakRescueState(now, { forceAll: true });
+  if (rescue.items.length > 0) {
+    const top = rescue.top;
+    const slots = [
+      { hh: 20, mm: 30, tag: "hr:rescue:2030", title: rescue.items.length === 1 ? `🔥 Đừng để mất chuỗi ${top.streak} ${top.unit}!` : `🔥 Còn ${rescue.items.length} chuỗi chưa giữ lửa hôm nay`, body: top.minCue ? `${top.name} — chỉ cần tối thiểu: ${top.minCue}.` : `${top.name} đang chờ bạn tích trước 00:00.` },
+      { hh: 22, mm: 30, tag: "hr:rescue:2230", title: `⏰ Còn 90 phút để cứu chuỗi ${top.streak} ${top.unit}!`, body: `Mở để tích nhanh ${top.name} hoặc bật ❄️ Đóng băng trước 00:00.` }
+    ];
+    slots.forEach(sl => {
+      const ts = new Date(today.getFullYear(), today.getMonth(), today.getDate(), sl.hh, sl.mm, 0).getTime();
+      if (ts > now + 3000) out.push({ tag: `${sl.tag}:${tk}`, ts, title: sl.title, body: sl.body });
+    });
+  }
   return out;
 }
 
@@ -937,6 +965,7 @@ export function initActions() {
       if (!t || t.disabled) return;
       if (t.dataset.offtoggle) { store.showOff = !store.showOff; render(); return; }
       if (t.dataset.yestofftoggle) { store.showOffYest = !store.showOffYest; render(); return; }
+      if (t.dataset.rescueToggle) { store.rescueExpanded = !store.rescueExpanded; render(); return; }
       if (t.dataset.yestglobal) {
         if (store.globalRest[yk]) {
           delete store.globalRest[yk];
@@ -1063,6 +1092,33 @@ export function initActions() {
             toast(`Đã bỏ qua ${dayWord} (tuần này ${ws.count}/${ws.target} lần)`);
           }
         }
+        scheduleCloudSave();
+        render();
+        return;
+      }
+
+      if (t.dataset.rescueDone) {
+        const pb = bestRank(h), pc = calc(h).cur, prevInfo = calcCareer().info;
+        const ok = setLog(h, tk, 1);
+        if (ok) {
+          store.last = h.id + tk;
+          celebrate(h, tk, rect, pb, pc, prevInfo);
+        }
+        render();
+        return;
+      }
+      if (t.dataset.rescueRank) {
+        openRankSheet(h, tk, rect);
+        return;
+      }
+      if (t.dataset.rescueFrz) {
+        const check = canFreeze(h, tk);
+        if (!check.ok) {
+          toast(check.msg, undefined, undefined, 4000);
+          return;
+        }
+        h.logs[tk] = { rank: null, frozen: true, skipped: false };
+        toast(`❄️ Đã bảo vệ chuỗi “${h.name}” hôm nay!`, undefined, undefined, 4000);
         scheduleCloudSave();
         render();
         return;
@@ -1688,6 +1744,12 @@ export function initActions() {
       if (hasRunning || modalOpen) {
         refreshTimerBars(nowMs);
         refreshAutoTickModalLive(nowMs);
+      }
+      if (nowMs % 15000 < 1000) {
+        document.querySelectorAll("[data-rescue-clock]").forEach(el => {
+          const tgt = Number(el.dataset.targetMs || 0);
+          if (tgt > 0) el.textContent = `Còn ${formatCountdownVi(Math.max(0, tgt - nowMs))}`;
+        });
       }
       checkAutoTicks(nowMs);
     }, 1000);
