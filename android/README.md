@@ -31,7 +31,7 @@ gradle assembleDebug
 ### Cách C: Build APK tự động trên GitHub Actions (không cần cài Android Studio)
 1. Push thư mục `android/` lên GitHub repo của bạn.
 2. Vào tab **Actions → Build Focus Android APK → Run workflow**.
-3. Sau khi chạy xong (~2 phút), tải artifact **Focus-APK** về máy và cài file `.apk` (`Focus-1.0.<số_lượt_build>-release.apk`) lên điện thoại.
+3. Sau khi chạy xong (~2 phút), tải artifact **Focus-APK-1.0.<số_lượt_build>** về máy và cài file `.apk` (`Focus-1.0.<số_lượt_build>-release.apk`) lên điện thoại.
 
 Mỗi lượt build trên GitHub Actions sẽ tự động tăng `versionCode` (theo `github.run_number`) và `versionName` (`1.0.<run_number>`).
 
