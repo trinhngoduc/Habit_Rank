@@ -24,6 +24,16 @@ val keystoreProps = Properties().apply {
     }
 }
 
+val appVersionCode = (System.getenv("VERSION_CODE") ?: project.findProperty("VERSION_CODE")?.toString())
+    ?.trim()?.toIntOrNull() ?: 1
+val appVersionName = (System.getenv("VERSION_NAME") ?: project.findProperty("VERSION_NAME")?.toString())
+    ?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
+
+val envKeystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.trim().orEmpty()
+val envKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+val envKeyAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim().orEmpty()
+val envKeyPassword = System.getenv("ANDROID_KEY_PASSWORD").orEmpty()
+
 android {
     namespace = "com.focus.app"
     compileSdk = 35
@@ -32,8 +42,8 @@ android {
         applicationId = "com.focus.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         val escapedUrl = readFocusAppUrl().replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "FOCUS_URL", "\"$escapedUrl\"")
@@ -46,6 +56,19 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        } else if (
+            envKeystoreFile.isNotEmpty() &&
+            rootProject.file(envKeystoreFile).exists() &&
+            envKeystorePassword.isNotEmpty() &&
+            envKeyAlias.isNotEmpty() &&
+            envKeyPassword.isNotEmpty()
+        ) {
+            create("release") {
+                storeFile = rootProject.file(envKeystoreFile)
+                storePassword = envKeystorePassword
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPassword
             }
         }
     }

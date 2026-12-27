@@ -31,7 +31,38 @@ gradle assembleDebug
 ### Cách C: Build APK tự động trên GitHub Actions (không cần cài Android Studio)
 1. Push thư mục `android/` lên GitHub repo của bạn.
 2. Vào tab **Actions → Build Focus Android APK → Run workflow**.
-3. Sau khi chạy xong (~2 phút), tải artifact **Focus-APK** về máy và cài file `.apk` lên điện thoại.
+3. Sau khi chạy xong (~2 phút), tải artifact **Focus-APK** về máy và cài file `.apk` (`Focus-1.0.<số_lượt_build>-release.apk`) lên điện thoại.
+
+Mỗi lượt build trên GitHub Actions sẽ tự động tăng `versionCode` (theo `github.run_number`) và `versionName` (`1.0.<run_number>`).
+
+### Thiết lập chữ ký cố định cho bản Release (làm 1 lần duy nhất)
+
+Để mọi file APK build sau này có cùng chữ ký số (cài đè trực tiếp không mất dữ liệu local), hãy tạo keystore và thêm 4 secret vào GitHub repo:
+
+1. **Tạo file keystore** (chỉ cần JDK/Java có sẵn `keytool`):
+   ```bash
+   keytool -genkey -v -keystore focus-release.keystore -alias focus -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   *(Lưu ý: `*.keystore` đã được thêm vào `.gitignore` — giữ file này an toàn ở máy cá nhân, không commit lên Git).*
+
+2. **Chuyển keystore sang chuỗi Base64**:
+   - **Windows (PowerShell):**
+     ```powershell
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("focus-release.keystore")) | Set-Clipboard
+     ```
+     *(Lệnh trên tự copy chuỗi Base64 vào clipboard).*
+   - **macOS / Linux:**
+     ```bash
+     base64 -w 0 focus-release.keystore   # Linux (macOS dùng: base64 -i focus-release.keystore)
+     ```
+
+3. **Thêm 4 Repository Secrets** trên GitHub (**Settings → Secrets and variables → Actions → New repository secret**):
+   - `ANDROID_KEYSTORE_BASE64`: Chuỗi Base64 vừa copy ở bước 2.
+   - `ANDROID_KEYSTORE_PASSWORD`: Mật khẩu keystore bạn vừa nhập (`storePassword`).
+   - `ANDROID_KEY_ALIAS`: `focus` (hoặc alias bạn đã đặt).
+   - `ANDROID_KEY_PASSWORD`: Mật khẩu key (`keyPassword`, thường giống mật khẩu keystore).
+
+> **Lưu ý khi chuyển từ bản Debug cũ sang bản Release ký cố định đầu tiên:** Chỉ riêng lần đầu tiên này bạn cần gỡ bản Debug cũ trên điện thoại trước khi cài bản Release mới (dữ liệu đã đồng bộ cloud vẫn giữ nguyên). Từ các bản cập nhật sau trở đi, chỉ cần tải APK mới và bấm **Cài đè (Update)** là giữ nguyên toàn bộ dữ liệu.
 
 ## 3. Lưu ý trên điện thoại OPPO (ColorOS)
 
