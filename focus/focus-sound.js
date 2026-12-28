@@ -652,9 +652,51 @@ const FocusSound = (() => {
     src.stop(t0 + dur + 0.015);
   }
 
+  function isPhoneDevice() {
+    if (typeof window === 'undefined') return false;
+    if (window.FocusDesktop?.isDesktop) return false;
+    if (window.FocusAndroid?.isAndroid) return true;
+    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+    if (/Android|iPhone|iPod|iPad|Mobile/i.test(ua)) return true;
+    try {
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function breakTickVolScale(volPct) {
+    const x = clampPct(volPct, SOUND_CFG_DEF.ambientBreakVol) / 100;
+    if (x <= 0) return 0;
+    // Perceptual boost on phone speakers so break ticks cut through without maxing system volume
+    return isPhoneDevice() ? Math.pow(x, 0.5) : x;
+  }
+
+  function breakTickTargetGain(volPct, mode) {
+    return breakTickVolScale(volPct) * ambGainMult(mode);
+  }
+
+  function connectTickPresence(o, srcNode, destNode, nodes) {
+    if (!isPhoneDevice() || typeof o.createBiquadFilter !== 'function') {
+      srcNode.connect(destNode);
+      return;
+    }
+    try {
+      const presence = o.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 2100;
+      presence.Q.value = 0.85;
+      presence.gain.value = 5.5;
+      srcNode.connect(presence);
+      presence.connect(destNode);
+      if (nodes) nodes.push(presence);
+    } catch (_) {
+      srcNode.connect(destNode);
+    }
+  }
+
   // Real sample-first clock tick-tock engine; preserves exact user-approved "Gõ trúc dịu" (tickLoft)
   function playClockStyleTick(o, dest, style, alt, volScale, delay = 0) {
-    const v = Math.max(0.08, Math.min(2.2, volScale));
+    const v = Math.max(0.08, Math.min(3.6, volScale));
     if (style === 'tickLoft') {
       // Preserved intact: Warm hollow bamboo / marimba woodblock tick ("Gõ trúc dịu")
       const f = alt ? 523.25 : 659.25;
@@ -704,7 +746,9 @@ const FocusSound = (() => {
       tkAlt ^= 1;
       const cfg = currentCfg();
       const style = BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick';
-      playClockStyleTick(o, dest, style, tkAlt, v * 1.4);
+      const phone = isPhoneDevice();
+      const scale = phone ? breakTickVolScale(cfg.ambientBreakVol) * 2.6 : v * 1.4;
+      playClockStyleTick(o, dest, style, tkAlt, scale);
       return;
     }
 
@@ -1171,7 +1215,7 @@ const FocusSound = (() => {
   }
 
   function ambGainMult(mode) {
-    if (BREAK_TICK_IDS.has(mode)) return 0.72;
+    if (BREAK_TICK_IDS.has(mode)) return isPhoneDevice() ? 1.95 : 0.72;
     if (mode === 'brown') return 0.85;
     if (mode === 'green' || mode === 'alpha' || mode === 'beta' || mode === 'gamma') return 0.72;
     if (mode === 'pink') return 0.66;
@@ -1291,7 +1335,9 @@ const FocusSound = (() => {
     const id = ++ambSeq;
     const master = o.createGain();
     const isTick = BREAK_TICK_IDS.has(mode);
-    const targetGain = (clampPct(ambVol, 35) / 100) * ambGainMult(mode);
+    const targetGain = isTick
+      ? breakTickTargetGain(ambVol, mode)
+      : (clampPct(ambVol, 35) / 100) * ambGainMult(mode);
     const now = o.currentTime;
     master.gain.setValueAtTime(0.0001, now);
     master.gain.linearRampToValueAtTime(Math.max(0.001, targetGain), now + (isTick ? 0.14 : 0.32));
@@ -1306,20 +1352,21 @@ const FocusSound = (() => {
       // Pure dry rhythmic ticks — ZERO artificial room noise air hiss and ZERO compressor overdrive
       const tickBus = o.createGain();
       tickBus.gain.value = 1.25;
-      tickBus.connect(master);
+      connectTickPresence(o, tickBus, master, nodes);
       nodes.push(tickBus);
+      const tickScale = isPhoneDevice() ? 1.35 : 1.0;
 
       // Warm up decoded buffers for selected tick style immediately
       if (mode === 'tick') { void loadSample('tickWoodA'); void loadSample('tickWoodB'); }
       else if (mode === 'tickQuartz') { void loadSample('tickQuartzA'); void loadSample('tickQuartzB'); }
 
       ambTickAlt = 0;
-      playClockStyleTick(o, tickBus, mode, ambTickAlt, 1.0, 0.08);
+      playClockStyleTick(o, tickBus, mode, ambTickAlt, tickScale, 0.08);
       ambTickTimer = setInterval(() => {
         if (!ambState || ambState.mode !== mode || !ctx || ctx.state !== 'running') return;
         ambTickAlt ^= 1;
         try {
-          playClockStyleTick(ctx, tickBus, mode, ambTickAlt, 1.0, 0);
+          playClockStyleTick(ctx, tickBus, mode, ambTickAlt, tickScale, 0);
         } catch (_) {}
       }, 1000);
       return true;
@@ -1371,7 +1418,9 @@ const FocusSound = (() => {
           const p = ctx.resume();
           if (p && typeof p.catch === 'function') p.catch(() => {});
         }
-        const target = (clampPct(activeVol, 35) / 100) * ambGainMult(nextMode);
+        const target = isTick
+          ? breakTickTargetGain(activeVol, nextMode)
+          : (clampPct(activeVol, 35) / 100) * ambGainMult(nextMode);
         smoothGain(ctx, ambState.master.gain, Math.max(0.001, target), 0.09);
       }
       return true;
@@ -1404,9 +1453,24 @@ const FocusSound = (() => {
       ? styleId
       : (BREAK_TICK_IDS.has(cfg.ambientBreak) ? cfg.ambientBreak : 'tick');
     const pct = clampPct(cfg.ambientBreakVol, SOUND_CFG_DEF.ambientBreakVol);
-    const v = Math.max(0.32, (pct / 100) * 1.35);
-    playClockStyleTick(o, sfxBus || masterBus, style, 0, v, 0);
-    playClockStyleTick(o, sfxBus || masterBus, style, 1, v, 0.5);
+    const phone = isPhoneDevice();
+    const v = phone ? Math.max(1.2, breakTickVolScale(pct) * 2.5) : Math.max(0.32, (pct / 100) * 1.35);
+    let dest = sfxBus || masterBus;
+    const tempNodes = [];
+    if (phone && typeof o.createGain === 'function') {
+      const pBus = o.createGain();
+      pBus.gain.value = 1.15;
+      tempNodes.push(pBus);
+      connectTickPresence(o, pBus, masterBus, tempNodes);
+      dest = pBus;
+    }
+    playClockStyleTick(o, dest, style, 0, v, 0);
+    playClockStyleTick(o, dest, style, 1, v, 0.5);
+    if (tempNodes.length) {
+      setTimeout(() => {
+        tempNodes.forEach(n => { try { n.disconnect(); } catch (_) {} });
+      }, 1400);
+    }
     return true;
   }
 
