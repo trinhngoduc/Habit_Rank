@@ -45,6 +45,7 @@ function playState(id){const same=P.tid===id&&P.mode==='f',run=same&&P.run,part=
 /* Đổi số phút: hỏi trước nếu đồng hồ đang chạy dở */
 async function pSetMin(v,bVal){const cur=P.mode==='f'?S.cfg.f:bshort(),sameModeVal=v===cur&&(bVal===undefined||bVal===bshort());if(sameModeVal)return true;
  if(isDirty()&&!await uiConfirm('Đổi thời gian?','Đồng hồ đang chạy dở sẽ được đặt lại theo thời gian mới.','Đổi'))return false;
+ cancelDeferredFocusLog();FocusSound?.stopRingtone?.(true);
  if(P.mode==='f'){S.cfg.f=v;if(bVal!==undefined)S.cfg.b=bVal;else{const mp=getPresets().find(x=>x.f===v);if(mp)S.cfg.b=mp.b}}
  else S.cfg.b=v;
  P.tot=pBaseTotal();P.left=P.tot;P.remoteOwner='';if(P.run){P.end=Date.now()+P.left*1000;P.st=Date.now();P.sid=uid()+'-'+Date.now().toString(36);pSched()}else{P.st=0;P.sid=''}save();pSave('preset');renderPomo();return true}
@@ -110,7 +111,7 @@ function pEnd(auto=true,opts={}){const wasF=P.mode==='f',curSid=P.sid||'';
   if(!opts?.fromRemoteExpired&&wasRemoteOwned&&typeof user!=='undefined'&&user&&typeof syncReady!=='undefined'&&syncReady&&pc('syncTimer')!==false){
    cancelDeferredFocusLog();
    _deferLogSid=curSid;
-   _deferLogT=setTimeout(()=>{_deferLogT=0;_deferLogSid='';if(curSid&&S.log.some(l=>l.sid===curSid))return;logS(durMin,true,curSid,{ts:logTs,tid:logTid,n:logNm});if(view==='stats'||view==='today')render()},2200);
+   _deferLogT=setTimeout(()=>{_deferLogT=0;_deferLogSid='';if(curSid&&S.log.some(l=>l.sid===curSid))return;logS(durMin,true,curSid,{ts:logTs,tid:logTid,n:logNm});if(view==='stats'||view==='today'||view==='plan')render()},2200);
   }else{
    logS(durMin,true,curSid,{ts:logTs,tid:logTid,n:logNm});
   }
@@ -120,7 +121,7 @@ function pEnd(auto=true,opts={}){const wasF=P.mode==='f',curSid=P.sid||'';
  const syncExtra={reason:'end',doneSid:curSid,doneMode:wasF?'f':'b'};
  if(auto&&((wasF&&pc('ab'))||(!wasF&&pc('af'))))pStart({quiet:true,syncExtra});else{pSave(syncExtra);renderPomo();FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
  if(auto)pNotify(wasF);
- if(view==='stats'||view==='today')render()}
+ if(view==='stats'||view==='today'||view==='plan')render()}
 /* Bỏ qua giờ nghỉ: quay lại tập trung, không tự chạy */
 function pSkip(){cancelDeferredFocusLog();P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('skip');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
 /* Âm báo chuyển chế độ & tích tắc: ủy quyền cho FocusSound */
@@ -179,18 +180,22 @@ const pmContextHtml=()=>{
  const L=t?listOf(t):null,subs=t&&Array.isArray(t.sub)?t.sub:[];
  const subDone=subs.filter(x=>x.d).length;
  const sp=t?spent(t.id):0;
+ const estMin=t?Math.max(0,Math.round(+t.est||0)):0;
  const metaParts=[];
  if(t){
   if(L&&L.id!=='inbox')metaParts.push(`<span class="pm-meta-list"><i style="background:${L.c}"></i>${esc(L.n)}</span>`);
   if(t.due)metaParts.push(`<span class="${t.due<dstr()?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`);
-  if(sp>=1)metaParts.push(`<span>Đã tập trung ${fmt(sp)}</span>`);
+  if(estMin>0)metaParts.push(`<span>${sp>=1?`Đã tập trung ${fmt(sp)} / ${wkFmtDur(estMin)}`:`Ước lượng ${wkFmtDur(estMin)}`}</span>`);
+  else if(sp>=1)metaParts.push(`<span>Đã tập trung ${fmt(sp)}</span>`);
  }
+ const estPct=estMin>0?Math.min(100,Math.round(sp/estMin*100)):0;
  const picks=(!t&&!dirty)?S.tasks.filter(x=>!x.done).sort(cmp).slice(0,4):[];
  return `<div class="pm-right">
   <div class="pm-task-box">
    <div class="pm-sec-hd"><span>Việc đang tập trung</span></div>
    ${ptDd('pm-dd',false)}
    ${metaParts.length?`<div class="pm-task-meta">${metaParts.join('<span aria-hidden="true">·</span>')}</div>`:''}
+   ${estMin>0?`<div class="pm-est-bar ${sp>=estMin?'is-done':''}" role="progressbar" aria-valuenow="${estPct}" aria-valuemin="0" aria-valuemax="100" title="${estPct}% ước lượng"><i style="width:${estPct}%"></i></div>`:''}
   </div>
   <div class="pm-sub-box">
    ${t?`<div class="pm-subs-wrap">

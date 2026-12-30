@@ -453,8 +453,16 @@ export function initSyncListeners() {
       if (firebaseUser) {
         if (cloudSyncReady && !await flushCloudSave(firebaseUser.uid)) return;
         await firebaseAuthSdk.signOut(firebaseAuth);
-      } else if (window.FocusDesktop?.signInWithGoogle) {
-        const r = await window.FocusDesktop.signInWithGoogle();
+      } else if (window.FocusDesktop?.signInWithGoogle || window.FocusAndroid?.signInWithGoogle) {
+        const r = window.FocusDesktop?.signInWithGoogle
+          ? await window.FocusDesktop.signInWithGoogle()
+          : await new Promise(res => {
+            const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            const done = val => { delete window.__focusAndroidAuthResult; res(val); };
+            window.__focusAndroidAuthResult = done;
+            const ok = window.FocusAndroid.signInWithGoogle(nonce);
+            if (ok === false) done({ ok: false, error: "open_browser_failed" });
+          });
         if (!r || !r.ok) {
           if (!r?.cancelled) toast(r?.error === "auth/timeout" ? "Hết thời gian chờ đăng nhập từ trình duyệt." : "Không đăng nhập được.");
           return;

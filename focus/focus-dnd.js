@@ -71,8 +71,10 @@ function dupd(){
   }
  }else if(D.k==='task'||D.k==='wkq12'){
   D.ins=null;
-  if(T.tg)tgPreview(T.tg,D.y,D.k==='task'?D.id:null);
-  else tgPreviewClear();
+  if(T.tg){
+   const q12a=D.k==='wkq12'&&typeof q12Cur==='function'?q12Cur()?.actions?.find(x=>x.id===D.id):null;
+   tgPreview(T.tg,D.y,D.k==='task'?D.id:(q12a?.tid||null),q12a);
+  }else tgPreviewClear();
   if(D.k==='task'&&!T.tg&&!over&&T.rw&&D.lst&&T.rw.closest('.lst[data-grp]')===D.lst&&T.rw.dataset.drag!==D.id){
    const rc=T.rw.getBoundingClientRect(),after=D.y>rc.top+rc.height/2;
    T.rw.classList.add(after?'dnd-after':'dnd-before');D.ins={dst:T.rw.dataset.drag,after};

@@ -1503,6 +1503,8 @@ export function initActions() {
       $("settingsMenu").open = false;
       $("settingsBtn").focus();
     }
+    if (!$("addModal").hidden) closeAddModal();
+    if (!$("editModal").hidden) { $("editModal").hidden = true; updateModalScrollLock(); }
     if (!$("helpModal").hidden) closeHelpModal();
     if (!$("rankGalleryModal").hidden) closeRankGalleryModal();
     if (!$("promoModal").hidden) closePromotion();

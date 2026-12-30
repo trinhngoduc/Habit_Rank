@@ -3,7 +3,6 @@
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 if(typeof window!=='undefined'&&(window.__FocusAndroidNative||window.FocusAndroid?.isAndroid)&&typeof document!=='undefined')document.documentElement.classList.add('apk');
-if(typeof window!=='undefined'&&(window.__FocusAndroidNative||window.FocusAndroid?.isAndroid)&&typeof document!=='undefined')document.documentElement.classList.add('apk');
 const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dstr=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return ds(d)},toD=s=>new Date(s+'T00:00:00');
 const uid=()=>Math.random().toString(36).slice(2,9),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -263,7 +262,7 @@ function parseQuickTask(raw,opts={}){
  const baseD=toD(baseToday);
  const addDay=n=>{const d=new Date(baseD);d.setDate(d.getDate()+n);return ds(d)};
  const dow=baseD.getDay(); // 0=CN..6=T7
- const out={t:'',p:null,due:null,dueSet:false,tm:null,l:null,rep:null,tokens:[]};
+ const out={t:'',p:null,due:null,dueSet:false,tm:null,est:null,l:null,rep:null,tokens:[]};
  let s=String(raw??'');
 
  const stripMatch=(re,fn)=>{s=s.replace(re,(...args)=>{const rep=fn(...args);return rep===false?args[0]:rep})};
@@ -358,6 +357,34 @@ function parseQuickTask(raw,opts={}){
    if(!ymd)return false;
    out.due=ymd;out.dueSet=true;
    out.tokens.push({k:'due',raw:m.trim(),val:ymd});
+   return a;
+  });
+ }
+
+ // 5b. Thời lượng ước lượng (~45p, 45p, 90ph, 60 phút, 30min, 1.5h, 1h30p, ~1g30, 2 tiếng, 1 giờ 30) — chạy trước bước Giờ để không nhầm ~1g30 / 1h30p
+ stripMatch(/(^|\s)(~)?(\d{1,2}(?:[.,]\d{1,2})?)\s*(tiếng|tieng|giờ|gio|hrs?|h|g)\s*(\d{1,2})?\s*(phút|phut|ph|mins?|p)?(?=\s|$)/gi,(m,a,tilde,hStr,hUnit,mStr,mUnit)=>{
+  const hu=foldVi(hUnit);
+  const explicitUnit=hu==='tieng'||hu==='gio'||hu==='hr'||hu==='hrs';
+  const hasDec=/[.,]/.test(hStr);
+  const hasMin=!!mStr;
+  if(!tilde&&!explicitUnit&&!hasDec&&!hasMin)return false;
+  if(!tilde&&!explicitUnit&&!hasDec&&hasMin&&!mUnit)return false; // "9h30", "14g30" là giờ trong ngày
+  if(hasDec&&hasMin)return false;
+  const hrs=parseFloat(String(hStr).replace(',','.'));
+  const mins=hasMin?parseInt(mStr,10):0;
+  if(!Number.isFinite(hrs)||mins<0||mins>59)return false;
+  const total=Math.round(hrs*60+mins);
+  if(total<15||total>480)return false;
+  out.est=total;
+  out.tokens.push({k:'est',raw:m.trim(),val:total});
+  return a;
+ });
+ if(out.est===null){
+  stripMatch(/(^|\s)(~)?(\d{2,3})\s*(phút|phut|ph|mins?|p)(?=\s|$)/gi,(m,a,tilde,mStr)=>{
+   const total=parseInt(mStr,10);
+   if(!Number.isFinite(total)||total<15||total>480)return false;
+   out.est=total;
+   out.tokens.push({k:'est',raw:m.trim(),val:total});
    return a;
   });
  }

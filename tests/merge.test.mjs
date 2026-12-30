@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v59"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v61"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3072,3 +3072,191 @@ test('Week Calendar capacity math, free-slot finder, waking-hour shading, and 12
   assert.equal(pushedDue, '', 'q12pushwk must leave due empty so items do not clutter Today view');
 });
 
+test('Scientific audit upgrades: duration parsing, day capacity, task detail est, stats PvA, Pomodoro progress, and q12send est', () => {
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const quarter = read('focus/focus-quarter.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const actions = read('focus/focus-actions.js');
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    window: {},
+    innerWidth: 1280,
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    EXT: [{ t: 'Lớp học', s: new Date('2026-12-08T08:00:00').getTime(), e: new Date('2026-12-08T09:30:00').getTime(), ad: false }],
+    A: {},
+    dstr: () => '2026-12-08',
+    playState: () => ({ on: false, run: false, title: '', label: 'Tập trung' }),
+    pmFull: () => '',
+    pmSoundSummary: () => ({ muted: false, on: false, txt: 'Tắt' }),
+    ptDd: () => '',
+    q12Render: () => '',
+    extDay: () => '',
+    title: () => 'Lịch',
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    save: () => {},
+    isDirty: () => false,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-08T10:00:00'])); } static now() { return new Date('2026-12-08T10:00:00').getTime(); } },
+    Math, JSON, Set, Map, Array, URLSearchParams, Number, String, Object, RegExp, isFinite, parseFloat, parseInt,
+    P: { tid: 't1', run: false, mode: 'f', tot: 1500, left: 1500 }
+  };
+  vm.runInNewContext(`
+    ${core}
+    ${views}
+    ${quarter}
+    ${pomo}
+    render = () => {};
+    S.cfg.wkStartHr = 6;
+    S.cfg.wkEndHr = 23;
+    S.cfg.wkFreeMin = 60;
+    S.cfg.wkShowFree = true;
+    const p1 = parseQuickTask('Ôn giải tích 90p mai 19h30 !3', { today: '2026-12-08', lists: [] });
+    const p2 = parseQuickTask('Viết báo cáo ~1g30 20/12', { today: '2026-12-08', lists: [] });
+    const p3 = parseQuickTask('Học từ vựng 1.5h', { today: '2026-12-08', lists: [] });
+    const p4 = parseQuickTask('Đọc sách 2 tiếng 15p', { today: '2026-12-08', lists: [] });
+    const pGuard = parseQuickTask('A Mind for Number: 5tr B4 Lý thuyết Bài 3 Issue #42 8h', { today: '2026-12-08', lists: [] });
+
+    S.tasks = [
+      { id: 't1', t: 'Học sâu', done: false, l: 'inbox', p: 2, due: '2026-12-08', est: 90 },
+      { id: 't2', t: 'Bài tập', done: false, l: 'inbox', p: 1, due: '2026-12-08', est: 60 }
+    ];
+    S.blocks = [{ id: 'b1', tid: 't1', day: '2026-12-08', s: 600, d: 90 }];
+    S.log = [{ id: 'l1', tid: 't1', m: 45, ts: new Date('2026-12-08T10:15:00').getTime(), e: new Date('2026-12-08T11:00:00').getTime() }];
+    day = '2026-12-08';
+    cmode = 'd';
+    sel = 't1';
+    selPane = 'l';
+    ST.rng = 'd';
+    ST.off = 0;
+    const dayHtml = V.planDay();
+    const bubHtml = bubble(S.tasks[0]);
+    const rowHtml = row(S.tasks[0]);
+    const statsHtml = V.stats();
+    P.tid = 't1';
+    const pmCtx = pmContextHtml();
+    S.q12 = normQ12({
+      cur: 'c1',
+      cycles: [{
+        id: 'c1', name: 'Q4', start: '2026-12-07', end: '2026-12-27', status: 'active',
+        goals: [],
+        actions: [{ id: 'a9', t: 'Làm đề mẫu', l: 'inbox', gid: '', wk: 1, done: false, est: 75, tid: '' }]
+      }]
+    });
+    A.q12send('a9');
+    const sentTask = S.tasks.find(x => x.q12Aid === 'a9');
+    this.__res = { p1, p2, p3, p4, pGuard, dayHtml, bubHtml, rowHtml, statsHtml, pmCtx, sentEst: sentTask?.est };
+  `, ctx);
+
+  const { p1, p2, p3, p4, pGuard, dayHtml, bubHtml, rowHtml, statsHtml, pmCtx, sentEst } = ctx.__res;
+  assert.equal(p1.est, 90);
+  assert.equal(p1.tm, '19:30');
+  assert.equal(p1.t, 'Ôn giải tích');
+  assert.equal(p2.est, 90);
+  assert.equal(p2.tm, null, '~1g30 must be parsed as duration, not clock time');
+  assert.equal(p3.est, 90);
+  assert.equal(p4.est, 135);
+  assert.equal(pGuard.est, null, 'Title numbers and bare 8h must not parse as duration');
+  assert.equal(pGuard.tm, '08:00');
+  assert.equal(pGuard.t, 'A Mind for Number: 5tr B4 Lý thuyết Bài 3 Issue #42');
+  assert.ok(dayHtml.includes('day-cap') && dayHtml.includes('wkc-off') && dayHtml.includes('wkc-free'), 'V.planDay must render daily capacity ribbon, off-hours shading, and free slots');
+  assert.ok(bubHtml.includes('data-a="dbest"') && bubHtml.includes('db-est'), 'Task detail bubble must include duration selector');
+  assert.ok(rowHtml.includes('row-est') && rowHtml.includes('45p/1g30'), 'Task row must display spent/est ratio');
+  assert.ok(statsHtml.includes('st-pva') && statsHtml.includes('Kế hoạch vs Thực tế') && statsHtml.includes('50%'), 'Stats must display Planned vs Actual ratio');
+  assert.ok(pmCtx.includes('pm-est-bar') && pmCtx.includes('45p / 1g30'), 'Pomodoro context must display spent/est progress bar');
+  assert.equal(sentEst, 75, 'q12send must preserve action est on the created task');
+  assert.ok(actions.includes('syncQ12TaskEst') && actions.includes('dbest:'), 'focus-actions must wire dbest and syncQ12TaskEst');
+  assert.ok(!core.includes('documentElement.classList.add(\'apk\');\nif(typeof window!==\'undefined\''), 'Duplicate apk class line must be removed');
+});
+
+test('Round-2 deep audit: q12 hasFocusData, overnight extDay clipping, dup cleanup, wkq12 preview, ringtone fade, block clamp, Habit Escape & Android login', () => {
+  const core = read('focus/focus-core.js');
+  const sync = read('focus/focus-sync.js');
+  const cal = read('focus/focus-calendar.js');
+  const pickers = read('focus/focus-pickers.js');
+  const actions = read('focus/focus-actions.js');
+  const dnd = read('focus/focus-dnd.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const sound = read('focus/focus-sound.js');
+  const quarter = read('focus/focus-quarter.js');
+  const hSync = read('habit/js/sync.js');
+  const hActions = read('habit/js/actions.js');
+
+  const store = new Map();
+  const mkEl = () => ({ textContent: '', innerHTML: '', value: '', hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
+  const ctx = {
+    location: { search: '' },
+    window: {},
+    innerWidth: 1280,
+    document: { querySelector: () => mkEl(), querySelectorAll: () => [], addEventListener: () => {}, hidden: false, activeElement: null },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    navigator: {},
+    matchMedia: () => ({ matches: false }),
+    addEventListener: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    A: {},
+    Date,
+    Math, JSON, Set, Map, Array, URLSearchParams, Number, String, Object, RegExp, isFinite,
+    Promise,
+    parseFloat, parseInt, encodeURIComponent, decodeURIComponent,
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    gSync: () => {},
+    save: () => {}
+  };
+  vm.runInNewContext(`
+    ${core}
+    ${cal}
+    ${sync}
+    const emptyRes = hasFocusData(norm({}));
+    const withGoal = hasFocusData(norm({ q12: { cur: 'c1', cycles: [{ id: 'c1', name: 'Q4', start: '2026-10-01', end: '2026-12-31', goals: [{ id: 'g1', title: 'Đọc sách', status: 'doing' }], actions: [] }] } }));
+    const withTwoCycles = hasFocusData(norm({ q12: { cur: 'c2', cycles: [{ id: 'c1', name: 'Q3', start: '2026-07-01' }, { id: 'c2', name: 'Q4', start: '2026-10-01' }] } }));
+    const withReview = hasFocusData(norm({ q12: { cur: 'c1', cycles: [{ id: 'c1', name: 'Q4', start: '2026-10-01', review: { win: 'Tốt' } }] } }));
+    EXT = [
+      { t: 'Sự kiện qua đêm', s: new Date('2026-12-07T22:00:00').getTime(), e: new Date('2026-12-08T02:00:00').getTime(), ad: false },
+      { t: 'Sự kiện sang hôm sau', s: new Date('2026-12-08T23:00:00').getTime(), e: new Date('2026-12-09T01:30:00').getTime(), ad: false },
+      { t: 'Cả ngày', s: new Date('2026-12-08T00:00:00').getTime(), e: new Date('2026-12-09T00:00:00').getTime(), ad: true }
+    ];
+    const extHtml = extDay('2026-12-08');
+    this.__res = { emptyRes, withGoal, withTwoCycles, withReview, extHtml };
+  `, ctx);
+
+  const { emptyRes, withGoal, withTwoCycles, withReview, extHtml } = ctx.__res;
+  assert.equal(emptyRes, false, 'Empty default workspace must remain false for hasFocusData');
+  assert.equal(withGoal, true, 'hasFocusData must detect 12-Week goals');
+  assert.equal(withTwoCycles, true, 'hasFocusData must detect multiple 12-Week cycles');
+  assert.equal(withReview, true, 'hasFocusData must detect 12-Week review notes');
+  assert.ok(extHtml.includes('Sự kiện qua đêm') && extHtml.includes('00:00–02:00'), 'extDay must include overnight event extending into target day');
+  assert.ok(extHtml.includes('Sự kiện sang hôm sau') && extHtml.includes('23:00–24:00'), 'extDay must clip event ending past midnight');
+  assert.ok(!extHtml.includes('Cả ngày'), 'extDay must still exclude all-day events');
+
+  // Verify targeted source invariants across patched modules
+  assert.ok(pickers.includes('setTaskDue(t,d)') && pickers.includes('setTaskDue(t,v)') && pickers.includes("setTaskDue(t,'')"), 'cmOpen must use setTaskDue instead of mutating t.due directly');
+  assert.ok(pickers.includes('delete n.q12Aid;delete n.doneAt;delete n.ord;'), 'cmOpen dup must strip q12Aid/doneAt/ord');
+  assert.ok(actions.includes('delete n.q12Aid;delete n.doneAt;delete n.ord;'), 'A.dup must strip q12Aid/doneAt/ord');
+  assert.ok(actions.includes('Math.min(1440-k.s,k.d+ +b.dataset.v)'), 'A.bm must clamp block resize to midnight');
+  assert.ok(actions.includes('function tgPreview(tg,clientY,tid,q12Act)') && dnd.includes('tgPreview(T.tg,D.y,D.k===\'task\'?D.id:(q12a?.tid||null),q12a)'), 'tgPreview must receive wkq12 action metadata for drag preview');
+  assert.ok(actions.includes("['30p · 1h30 · 45m','Ước lượng thời lượng việc']"), 'Shortcut help must document quick-add duration syntax');
+  assert.ok(pomo.includes("view==='stats'||view==='today'||view==='plan'"), 'pEnd must re-render plan view as well as stats/today');
+  assert.ok(pomo.includes('cancelDeferredFocusLog();FocusSound?.stopRingtone?.(true);'), 'pSetMin must cancel deferred log and ringtone');
+  assert.ok(sound.includes('setTimeout(cleanup, fadeMs)'), 'stopRingtone must defer node stop/disconnect until fade-out finishes');
+  assert.ok(quarter.includes('if (tk && tk.q12Aid === a.id) delete tk.q12Aid;'), 'q12adel must clear dangling task q12Aid');
+  assert.ok(quarter.includes("if (t.done) { toast('Việc này đã hoàn thành', 'info'); return; }"), 'q12send must notify when action is already completed');
+  assert.ok(quarter.includes('...(a.est >= 15 ? { est: Math.min(480, Math.round(+a.est)) } : {})'), 'Carry-over to next quarter must preserve action est');
+  assert.ok(quarter.includes('tk.est = nextEst;'), 'q12-aform must clear linked task est when cleared');
+  assert.ok(hSync.includes('window.FocusAndroid?.signInWithGoogle'), 'Habit sync must support native Android Google Sign-In bridge');
+  assert.ok(hActions.includes('if (!$("addModal").hidden) closeAddModal();') && hActions.includes('if (!$("editModal").hidden)'), 'Habit Escape handler must close Add and Edit modals');
+});

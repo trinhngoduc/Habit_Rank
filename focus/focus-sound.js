@@ -995,14 +995,22 @@ const FocusSound = (() => {
         }
       });
     } catch (_) {}
-    st.oscs.forEach(s => {
-      try { s.stop(); } catch (_) {}
-      try { s.disconnect(); } catch (_) {}
-    });
-    try { st.dl?.disconnect(); } catch (_) {}
-    try { st.fb?.disconnect(); } catch (_) {}
-    try { st.wet?.disconnect(); } catch (_) {}
-    try { st.out?.disconnect(); } catch (_) {}
+    const cleanup = () => {
+      st.oscs.forEach(s => {
+        try { s.stop(); } catch (_) {}
+        try { s.disconnect(); } catch (_) {}
+      });
+      try { st.dl?.disconnect(); } catch (_) {}
+      try { st.fb?.disconnect(); } catch (_) {}
+      try { st.wet?.disconnect(); } catch (_) {}
+      try { st.out?.disconnect(); } catch (_) {}
+    };
+    const fadeMs = immediate ? 25 : 95;
+    if (ctx && typeof setTimeout === 'function') {
+      setTimeout(cleanup, fadeMs);
+    } else {
+      cleanup();
+    }
   }
 
   function playRingtoneSeq(o, ringId, isBreakDone, volPct) {

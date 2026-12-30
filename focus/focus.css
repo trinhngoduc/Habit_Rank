@@ -7454,3 +7454,121 @@ body.vh main:has(#hbApp[data-hb-theme="dark"]) { background: #0D131A; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== Scientific Workflow Audit Additions ===== */
+.qa-est-tag {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--pri);
+  background: var(--hl);
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.row small .row-est {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.row small .row-est .ic {
+  width: 11.5px;
+  height: 11.5px;
+  opacity: .72;
+}
+.db-est {
+  flex-wrap: wrap;
+}
+.plan-rh-acts .wkc-tog {
+  margin-bottom: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.plan-rh-acts .wkc-tog.on {
+  color: var(--pri);
+  background: var(--hl);
+  border-color: color-mix(in srgb, var(--pri) 34%, transparent);
+}
+.wkc-cap.day-cap {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+}
+.wkc-cap.day-cap .wkc-cap-bar {
+  flex-basis: 96px;
+}
+.tl .tg > .wkc-off {
+  z-index: 0;
+}
+.tl .tg > .wkc-free {
+  z-index: 1;
+}
+.pm-est-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  overflow: hidden;
+}
+.pm-est-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pri);
+  transition: width .25s ease;
+}
+.pm-est-bar.is-done > i {
+  background: var(--ok);
+}
+.st-pva {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-pva-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.st-pva-h b {
+  font-size: 12.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.st-pva-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow: hidden;
+}
+.st-pva-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pri);
+  transition: width .25s ease;
+}
+.st-pva.tone-ok .st-pva-bar > i { background: var(--ok); }
+.st-pva.tone-mid .st-pva-bar > i { background: var(--q3); }
+.st-pva.tone-low .st-pva-bar > i { background: var(--q1); }
+.st-pva small {
+  font-size: 11.5px;
+  color: var(--mut);
+}
+.q12-dd-adde {
+  min-width: 96px;
+  max-width: 112px;
+}
+@media (max-width: 719px) {
+  .q12-dd-adde { min-width: 86px; max-width: none; }
+  .wkc-cap.day-cap { gap: 8px; }
+  .wkc-cap.day-cap .wkc-cap-bar { flex: 1 1 80px; }
+}
+

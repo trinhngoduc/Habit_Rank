@@ -64,13 +64,13 @@ function cmOpen(tid,x,y,anchor,align){const t=task(tid);if(!t)return;cmT=tid;con
   <div class="cm-foot">${it('done',t.done?'repeat':'checkCircle',t.done?'Mở lại việc':'Đánh dấu hoàn thành')}<div class="cm-foot2">${it('dup','copy','Nhân bản')}${it('del','trash','Xóa việc','dg')}</div></div>`;
  const el=popOpen(html,{anchor,align,x,y,cls:'cmk'});
  el.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k,v=b.dataset.v,t=task(cmT);if(!t)return;
-  if(k==='pick'){const r=el.getBoundingClientRect();popClose();dpOpen(null,{x:r.left,y:r.top,value:t.due,onPick:d=>{t.due=d;save();render();if(d)toast('Đã đặt hạn: '+dueTxt(d),'ok')}});return}
+  if(k==='pick'){const r=el.getBoundingClientRect();popClose();dpOpen(null,{x:r.left,y:r.top,value:t.due,onPick:d=>{setTaskDue(t,d);save();render();if(d)toast('Đã đặt hạn: '+dueTxt(d),'ok')}});return}
   popClose();
   if(k==='open')A.open(t.id);else if(k==='play')A.play(t.id);else if(k==='sched')A.sched(t.id);
-  else if(k==='due'){t.due=v;save();render();toast('Đã đặt hạn: '+dueTxt(v),'ok')}
-  else if(k==='nodue'){t.due='';save();render()}
+  else if(k==='due'){setTaskDue(t,v);save();render();toast('Đã đặt hạn: '+dueTxt(v),'ok')}
+  else if(k==='nodue'){setTaskDue(t,'');save();render()}
   else if(k==='pri'){applyPri(t,+v);save();render()}
   else if(k==='list')assignList(t.id,v);
   else if(k==='done')A.ck(t.id,null);
-  else if(k==='dup'){const n=JSON.parse(JSON.stringify(t));n.id=uid();n.t=t.t+' (bản sao)';n.done=false;(n.sub||[]).forEach(x=>x.d=false);S.tasks.push(n);save();render();toast('Đã nhân bản việc','ok')}
+  else if(k==='dup'){const n=JSON.parse(JSON.stringify(t));n.id=uid();n.t=t.t+' (bản sao)';n.done=false;delete n.q12Aid;delete n.doneAt;delete n.ord;(n.sub||[]).forEach(x=>x.d=false);S.tasks.push(n);save();render();toast('Đã nhân bản việc','ok')}
   else if(k==='del')delTask(t.id)}}

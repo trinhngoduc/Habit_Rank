@@ -15,7 +15,8 @@ function qaResolve(raw){
  const p=QA.pSet?QA.p:(parsed.p!==null?parsed.p:0);
  const l=QA.lSet?QA.l:(parsed.l||def.l||'inbox');
  const rep=QA.repSet?QA.rep:(parsed.rep||'');
- return {t:parsed.t,due:due||'',tm:tm||'',p:+p||0,l:l||'inbox',rep:rep||'',parsed,def};
+ const est=Number.isFinite(parsed.est)&&parsed.est>=15?parsed.est:0;
+ return {t:parsed.t,due:due||'',tm:tm||'',p:+p||0,l:l||'inbox',rep:rep||'',est,parsed,def};
 }
 function qaToolLabel(r){
  const td=dstr();
@@ -84,16 +85,16 @@ function qaSyncUi(){
  if(pv){
   if(r.parsed.tokens.length&&r.t){
    pv.hidden=false;
-   pv.innerHTML=`<span>Sẽ lưu:</span> <b>${esc(r.t)}</b>`;
+   pv.innerHTML=`<span>Sẽ lưu:</span> <b>${esc(r.t)}</b>${r.est?` <em class="qa-est-tag">~${wkFmtDur(r.est)}</em>`:''}`;
   }else{
    pv.hidden=true;
    pv.textContent='';
   }
  }
 }
-const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane,just=QA.justAddedId===t.id;
+const row=(t,sp=false,hideL=false,pane='l')=>{const sb=t.sub||[],L=listOf(t),late=t.due&&t.due<dstr()&&!t.done,dg=!t.done?` draggable="true" data-drag="${t.id}"`:'',ps=playState(t.id),on=sel===t.id&&selPane===pane,just=QA.justAddedId===t.id,estMin=Math.max(0,Math.round(+t.est||0)),spMin=estMin>0&&typeof spent==='function'?spent(t.id):0;
  return `<div class="row ${t.done?'done':''} ${on?'sel':''} ${sp&&pick===t.id?'picking':''} ${just?'just-added':''}"${dg} data-a="open" data-id="${t.id}"><button class="ck p${priOf(t)} ${t.done?'dn':''}" data-a="ck" data-id="${t.id}" aria-label="Xong"></button>
- <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
+ <div class="tt"><b>${hideL?'':chip(L)}${esc(t.t)}</b><small>${t.due?`<span class="${late?'late':''}">${dueTxt(t.due)}${t.tm?' '+t.tm:''}</span>`:t.tm?`<span>${t.tm}</span>`:''}${estMin>0?`<span class="mi row-est">${ic('clock')}${spMin>=1?`${wkFmtDur(spMin)}/${wkFmtDur(estMin)}`:wkFmtDur(estMin)}</span>`:''}${t.rep?`<span class="mi">${ic('repeat')}</span>`:''}${sb.length?`<span class="mi">${ic('subtasks')}${sb.filter(x=>x.d).length}/${sb.length}</span>`:''}</small></div>
  ${t.done?'':`<button class="pk pk-play ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.title}">${ic(ps.run?'pause':'play')}</button>`}${sp&&!t.done?`<button class="pk pk-sch ${pick===t.id?'on':''}" data-a="pick" data-id="${t.id}" title="Chọn để xếp vào lịch hôm nay">${ic('clock')}</button>`:''}</div>${on?bubble(t):''}`};
 
 /* Chi tiết việc hợp nhất: dùng chung cho chuột trái, chuột phải và chạm trên điện thoại */
@@ -123,6 +124,10 @@ function bubble(t,solo){const sb=t.sub||[],sbDone=sb.filter(x=>x.d).length,ps=pl
   <div class="fl"><label>Lặp lại</label>${dd({key:'rep',val:t.rep||'',opts:[['','Không lặp'],['d','Hằng ngày'],['w','Hằng tuần'],['m','Hằng tháng']]})}</div>
   <div class="fl"><label>Danh sách</label>${dd({key:'l',val:curL==='inbox'?'':curL,ph:'Không có danh sách',opts:[['','Không có danh sách'],...ls.map(l=>[l.id,`<b class="ldot" style="background:${l.c}"></b>${esc(l.n)}`])]})}</div>
   <div class="fl full"><label>Ưu tiên</label><div class="pr db-pri">${['Không','Thấp','Vừa','Cao'].map((n,i)=>`<button type="button" data-a="pri" data-id="${i}" class="p${i} ${curP===i?'on':''}">${i?`<i class="db-pdot"></i>`:''}<span>${n}</span></button>`).join('')}</div></div>
+  <div class="fl full">
+   <div class="db-lrow"><label>Ước lượng thời lượng</label>${t.est>0?`<span class="db-sk-cnt">${wkFmtDur(t.est)}</span>`:''}</div>
+   <div class="db-qdates db-est">${[15,30,45,60,90,120].map(m=>`<button type="button" class="db-qd ${Math.round(+t.est||0)===m?'on':''}" data-a="dbest" data-id="${m}">${wkFmtDur(m)}</button>`).join('')}${t.est>0?`<button type="button" class="db-qd is-clr" data-a="dbest" data-id="0">Bỏ</button>`:''}</div>
+  </div>
   <div class="fl full db-sec">
    <div class="db-lrow"><label>Việc con</label>${sb.length?`<span class="db-sk-cnt">${sbDone}/${sb.length}</span>`:''}</div>
    ${sb.length?`<div class="db-sk-prog" aria-hidden="true"><i style="width:${Math.round(sbDone/sb.length*100)}%"></i></div>`:''}
@@ -371,6 +376,16 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  const fullLbl=d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
  const taskCnt=todo.length+over.length;
+ const cfg=wkCfg(),dst=wkDayStats(day,{cfg});
+ const dayBlkTids=new Set(bs.map(b=>b.tid));
+ const unschedNeed=[...over,...todo].filter(t=>!dayBlkTids.has(t.id)&&(+t.est||0)>0).reduce((s,t)=>s+Math.round(+t.est||0),0);
+ const dAvail=Math.max(1,dst.availMin),dFixPct=Math.min(100,dst.fixedMin/dAvail*100),dPlanPct=Math.min(100-dFixPct,dst.plannedMin/dAvail*100);
+ const dSafeFree=Math.max(0,dst.freeMin-Math.round(dst.availMin*0.2));
+ const dOver=unschedNeed>0&&unschedNeed>dSafeFree;
+ const dNeedTone=unschedNeed>dst.freeMin?'high':dOver?'mid':'ok';
+ const dOffTop=cfg.startMin>0?`<div class="wkc-off top" style="top:0;height:${cfg.startMin}px"></div>`:'';
+ const dOffBot=cfg.endMin<1440?`<div class="wkc-off bot" style="top:${cfg.endMin}px;height:${1440-cfg.endMin}px"></div>`:'';
+ const dFreeHtml=cfg.showFree?dst.freeSlots.map(sl=>{const dur=sl.e-sl.s;return `<button type="button" class="wkc-free ${pick?'is-pick':''}" data-a="wkfree" data-day="${day}" data-s="${sl.s}" data-d="${dur}" style="top:${sl.s+2}px;height:${Math.max(20,dur-4)}px" title="${pick?`Chạm để xếp “${esc(pt?pt.t:'')}” lúc ${pad(sl.s/60|0)}:${pad(sl.s%60)}`:`Khung rảnh ${pad(sl.s/60|0)}:${pad(sl.s%60)}–${pad(sl.e/60|0)}:${pad(sl.e%60)} (${wkFmtDur(dur)}) · Chạm để xếp việc`}"><span>${dur>=48?`Trống ${wkFmtDur(dur)}`:wkFmtDur(dur)}</span></button>`}).join(''):'';
  const cntHtml=over.length
   ?`<span class="plan-cnts"><span class="cnt-late">${over.length} quá hạn</span><span aria-hidden="true">·</span><span class="cnt-today">${todo.length} ${day===td?'hôm nay':dayLbl}</span></span>`
   :`<span class="cnt-b">${todo.length}</span>`;
@@ -391,7 +406,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
     <h4>Nhiệm vụ · ${day===td?'Hôm nay':dayLbl}</h4>
     <div class="plan-lacts">${(over.length||todo.length)?`<button type="button" class="lm ${(hasCustomOrd(over)||hasCustomOrd(todo))?'on':''}" data-a="resort" title="Sắp xếp lại theo thứ tự Cao → Thấp">${ic('sort')}<span>Sắp xếp lại</span></button>`:''}${cntHtml}</div>
    </div>
-   ${quickAddHtml(qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+'… (vd: #Hóa 19h !3)'))}
+   ${quickAddHtml(qph('Thêm việc cho '+(day===td?'hôm nay':dayLbl)+'… (vd: #Hóa 19h 45p !3)'))}
    <div class="plan-left-scroll">
      ${soloB(new Set([...over,...todo,...done].map(t=>t.id)))}
     ${over.length?`<section class="task-sec is-over" aria-label="Quá hạn"><div class="grp late"><span>Quá hạn</span><em class="grp-cnt">${over.length}</em></div><div class="lst" data-grp="plan-over">${over.map(t=>row(t,true)).join('')}</div></section>`:''}
@@ -406,14 +421,31 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
    <div class="plan-rh">
     <h4>Lịch · ${day===td?'Hôm nay':dayLbl}</h4>
     <div class="plan-rh-acts">
+     <button type="button" class="lm wkc-tog ${cfg.showFree?'on':''}" data-a="wkfreetog" title="Hiện/ẩn khung giờ rảnh (≥ ${cfg.minFree}p)">${ic('clock')}<span>Khung rảnh</span></button>
      <button type="button" class="lm qs-add" data-a="qsched" data-id="${day}" title="Thêm lịch trình nhanh">${ic('plus')}<span>Thêm lịch</span></button>
      ${bs.length?`<button type="button" class="lm" data-a="gday">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
     </div>
    </div>
+   <div class="wkc-cap day-cap">
+    <div class="wkc-cap-main">
+     <div class="wkc-cap-bar" title="Cố định ${wkFmtDur(dst.fixedMin)} · Đã xếp ${wkFmtDur(dst.plannedMin)} · Đệm 20% (${wkFmtDur(Math.round(dst.availMin*0.2))})">
+      <span class="seg-fix" style="width:${dFixPct.toFixed(1)}%"></span>
+      <span class="seg-plan" style="width:${dPlanPct.toFixed(1)}%"></span>
+      <i class="cap-buf" aria-hidden="true"></i>
+     </div>
+     <div class="wkc-cap-stats">
+      ${dst.fixedMin?`<span><i class="dot fix"></i>Cố định <b>${wkFmtDur(dst.fixedMin)}</b></span>`:''}
+      <span><i class="dot plan"></i>Đã xếp <b>${wkFmtDur(dst.plannedMin)}</b></span>
+      <span class="cap-free tone-${dst.tone}">Trống <b>${wkFmtDur(dst.freeMin)}</b></span>
+      ${unschedNeed>0?`<span class="cap-need tone-${dNeedTone}">Chờ xếp ~<b>${wkFmtDur(unschedNeed)}</b>${dOver?' · Vượt đệm 20%':''}</span>`:''}
+     </div>
+    </div>
+    <button type="button" class="wkc-hrs-btn" data-a="wkcfg" title="Cấu hình khung giờ sinh hoạt & ngưỡng khung rảnh">${pad(cfg.startHr)}:00–${pad(cfg.endHr)}:00</button>
+   </div>
    ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm giờ bên dưới</span><button data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
    <div class="tl-wrap">
     <div class="tl">${[...Array(24)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i)}:00</span>`).join('')}
-     <div class="tg" data-a="slot">${extDay(day)}${bs.map(b=>{const t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
+     <div class="tg" data-a="slot">${dOffTop}${dOffBot}${dFreeHtml}${extDay(day)}${bs.map(b=>{const t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
      ${day===td&&nm>=0&&nm<1440?`<div class="now" style="top:${nm}px"></div>`:''}
     </div>
    </div>
@@ -432,6 +464,13 @@ stats(){
  else if(ST.rng==='m'){const d=new Date(n0.getFullYear(),n0.getMonth()+ST.off,1);a=+d;b=+new Date(d.getFullYear(),d.getMonth()+1,1);lb=ST.off===0?'Tháng này':'Tháng '+(d.getMonth()+1)+', '+d.getFullYear()}
  else{const s=ST.cs||dstr(-6),e=ST.ce||dstr();a=+toD(s);b=+toD(e<s?s:e)+DAY;lb=fmtDate(s)+' → '+fmtDate(e<s?s:e)}
  const ent=S.log.filter(l=>l.ts>=a&&l.ts<b),tot=ent.reduce((x,l)=>x+l.m,0);
+ const pvaStart=ds(new Date(a)),pvaEnd=ds(new Date(Math.max(a,b-1)));
+ const plannedMin=S.blocks.filter(bl=>{if(!bl||bl.day<pvaStart||bl.day>pvaEnd)return false;const tk=task(bl.tid);if(!tk)return false;if(tk.rep&&tk.due&&bl.day<tk.due)return false;return true}).reduce((s,bl)=>s+Math.max(0,+bl.d||0),0);
+ const pvaPct=plannedMin>0?Math.round(tot/plannedMin*100):0;
+ const pvaBarW=plannedMin>0?Math.min(100,tot/plannedMin*100):100;
+ const pvaTone=plannedMin>0?(pvaPct>=80?'ok':pvaPct>=50?'mid':'low'):'ok';
+ const pvaHint=plannedMin>0?(pvaPct>=100?'Đạt & vượt kế hoạch':pvaPct>=80?'Bám sát kế hoạch':pvaPct>=50?'Nên thu gọn khối giờ cho vừa sức':'Khối giờ lên kế hoạch còn cao hơn thực tế'):'';
+ const pvaHtml=(plannedMin>0||tot>0)?`<div class="st-pva tone-${pvaTone}"><div class="st-pva-h"><span>Kế hoạch vs Thực tế</span><b>${plannedMin>0?`${fmt(tot)} / ${fmt(plannedMin)} (${pvaPct}%)`:`Thực tế ${fmt(tot)}`}</b></div>${plannedMin>0?`<div class="st-pva-bar"><i style="width:${pvaBarW.toFixed(1)}%"></i></div><small>${pvaHint}</small>`:`<small>Xếp khối giờ trên Lịch để đo độ bám sát kế hoạch.</small>`}</div>`:'';
  /* --- Nhóm theo việc / danh sách --- */
  const PAL=['#4466f2','#10b981','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6'],gm=new Map(),tmMap=new Map();
  ent.forEach(l=>{const t=l.tid&&task(l.tid),L=t?listOf(t):null;
@@ -588,7 +627,7 @@ stats(){
   ${tab('srng',ST.rng,[['d','Ngày'],['w','Tuần'],['m','Tháng'],['c','Tùy chọn']])}
   <div class="st-body"><div class="dn-col"><div class="dn-w"><svg viewBox="0 0 120 120" class="dn"><circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="14"/>${donut}</svg><div class="dn-c">${tot?`<b>${fmt(tot)}</b><small>${ent.length} phiên</small>`:'<small>Chưa có dữ liệu</small>'}</div></div></div><div class="rk-col">
   <div class="st-hd sub"><h5>Xếp hạng tập trung</h5>${tab('sgrp',ST.grp,[['t','Theo việc'],['l','Theo danh sách']])}</div>
-  ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div></div></div>
+  ${gs.map(g=>`<div class="rk2"><i class="dot" style="background:${g.col}"></i><span class="nm">${ST.grp==='t'&&g.L?chip(g.L):''}${esc(g.nm)}</span><div class="bar"><i style="width:${g.m/gs[0].m*100}%;background:${g.col}"></i></div><b>${fmt(g.m)}</b><small>${Math.round(g.m/tot*100)}%</small></div>`).join('')||'<p class="hint">Chưa có phiên tập trung nào trong khoảng này.</p>'}</div></div>${pvaHtml}</div>
  <div class="card st-c tl24-card"><div class="st-hd"><h4>Khung giờ tập trung · ${lb.toLowerCase()}</h4>${peakHtml}</div>${tl24Html}</div>
  <div class="card st-c tr-card"><div class="st-hd"><h4>Xu hướng</h4>${nav('stoff',tl)}</div>
   ${tab('str',ST.tr,[['w','Tuần'],['m','Tháng'],['y','Năm']])}
@@ -711,8 +750,10 @@ function render(skip){
      EXT.forEach(x=>{if(!x.ad){const st=new Date(x.s);if(ds(st)===day){const mm=st.getHours()*60+st.getMinutes();if(mm<minS)minS=mm}}});
     }
    }
-   let target=Math.max(0,m-180);
+   const wakeStart=typeof wkCfg==='function'?wkCfg().startMin:360;
+   let target=Math.max(Math.max(0,wakeStart-20),m-180);
    if(minS<Infinity)target=Math.min(target,Math.max(0,minS-36));
+   else if(view==='plan')target=Math.max(0,wakeStart-20);
    tw2.scrollTop=target;
   }
   if(tw2.classList.contains('wkc-scroll')&&twl!==null)tw2.scrollLeft=twl;
