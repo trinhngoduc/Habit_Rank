@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v58"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v59"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -2964,3 +2964,111 @@ test('habit streak rescue system warns on at-risk daily/weekly streaks with dopa
   assert.ok(views.includes('data-rescue-notif="1"') && views.includes('data-rescue-notif-test="1"'));
   assert.ok(actions.includes('showHabitNotificationNow') && actions.includes('enableHabitNotifications') && actions.includes('sendTestHabitNotification'));
 });
+
+test('Week Calendar capacity math, free-slot finder, waking-hour shading, and 12-Week bridge work together', () => {
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const quarter = read('focus/focus-quarter.js');
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    EXT: [
+      { t: 'Họp sáng', s: new Date('2026-12-08T08:00:00').getTime(), e: new Date('2026-12-08T09:30:00').getTime(), ad: false },
+      { t: 'Quá khuya', s: new Date('2026-12-08T23:30:00').getTime(), e: new Date('2026-12-09T00:00:00').getTime(), ad: false }
+    ],
+    ST: {},
+    A: {},
+    dstr: () => '2026-12-08',
+    playState: () => ({ on: false, run: false, title: '', label: 'Tập trung' }),
+    pmFull: () => '',
+    q12Render: () => '',
+    extDay: () => '',
+    title: () => 'Lịch',
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    setTimeout,
+    clearTimeout,
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-08T10:00:00'])); } static now() { return new Date('2026-12-08T10:00:00').getTime(); } },
+    Math, JSON, Set, Map, Array, URLSearchParams, Number, String, Object, RegExp, isFinite,
+    ensureQ12Task: null
+  };
+  vm.runInNewContext(`
+    ${core}
+    ${views}
+    ${quarter}
+    render = () => {};
+    S.cfg.wkStartHr = 6;
+    S.cfg.wkEndHr = 23;
+    S.cfg.wkFreeMin = 60;
+    S.cfg.wkShowFree = true;
+    S.q12 = normQ12({
+      cur: 'c1',
+      cycles: [{
+        id: 'c1', name: 'Quý 4 / 2026', start: '2026-12-07', end: '2026-12-27', status: 'active',
+        goals: [{ id: 'g1', title: 'Đọc sách', c: '#4466f2', status: 'doing' }],
+        actions: [
+          { id: 'a1', t: 'Đọc chương 1', l: 'inbox', gid: 'g1', wk: 1, done: false, est: 90, tid: '' },
+          { id: 'a2', t: 'Tóm tắt ý chính', l: 'inbox', gid: 'g1', wk: 1, done: false, tid: '' }
+        ]
+      }]
+    });
+    ensureQ12Task = (aid, opts = {}) => {
+      const cyc = q12Cur();
+      const a = cyc.actions.find(x => x.id === aid);
+      if (!a) return null;
+      const t = { id: 'tk_' + aid, t: a.t, done: false, l: 'inbox', p: 2, imp: true, u: false, tags: [], due: opts.due ?? '', est: a.est || 0, q12Aid: aid };
+      S.tasks.push(t);
+      a.tid = t.id;
+      return t;
+    };
+    S.blocks = [
+      { id: 'b1', tid: 't1', day: '2026-12-08', s: 540, d: 90 }, // 09:00-10:30 overlaps ext 08:00-09:30
+      { id: 'b2', tid: 't1', day: '2026-12-08', s: 660, d: 30 }  // 11:00-11:30 leaves 30m gap (< 60m minFree)
+    ];
+    S.tasks = [{ id: 't1', t: 'Học sâu', done: false, l: 'inbox', p: 2, due: '2026-12-08', est: 90 }];
+    const cfg = wkCfg();
+    const st = wkDayStats('2026-12-08', { cfg });
+    const wb = wkBounds('2026-12-08');
+    const wsum = wkSummary(wb.days, { cfg });
+    const wq = wkQ12ForRange(wb.mon, wb.sun);
+    day = '2026-12-08';
+    cmode = 'w';
+    const html = V.weekCal();
+    const qHtml = q12ActionsPanelHtml(q12Cur(), q12CycleSummary(q12Cur()));
+    A.q12pushwk(1);
+    this.__res = {
+      st, wsum, wq, html, qHtml,
+      afterView: view,
+      afterCmode: cmode,
+      afterRailOpen: wkRailOpen,
+      afterRailTab: wkRailTab,
+      pushedDue: S.tasks.find(t => t.q12Aid === 'a1')?.due
+    };
+  `, ctx);
+
+  const { st, wsum, wq, html, qHtml, afterView, afterCmode, afterRailOpen, afterRailTab, pushedDue } = ctx.__res;
+  assert.equal(st.availMin, 1020, '06:00-23:00 waking window should be 1020 min');
+  assert.equal(st.fixedMin, 90, 'Fixed EXT event after 23:00 must be clipped out of waking window');
+  assert.equal(st.plannedMin, 120, 'Planned blocks total 120 min');
+  assert.equal(st.busyMin, 180, 'Overlapping 08:00-09:30 + 09:00-10:30 + 11:00-11:30 must merge to 180 busy min');
+  assert.equal(st.freeMin, 840, 'Remaining free minutes must be 1020 - 180 = 840');
+  assert.equal(JSON.stringify(st.freeSlots.map(x => [x.s, x.e])), JSON.stringify([[360, 480], [690, 1380]]), '30m gap between 10:30-11:00 must be excluded when minFree=60');
+  assert.equal(wsum.bufferMin, Math.round(7 * 1020 * 0.2), 'Weekly buffer must be 20% of waking capacity');
+  assert.equal(wq.wk, 1);
+  assert.equal(wq.unschedCount, 2);
+  assert.equal(wq.unschedEstMin, 150, '90m explicit + 60m default should sum to 150m');
+  assert.ok(html.includes('wkc-cap') && html.includes('wkc-off') && html.includes('wkc-free') && html.includes('wkc-rail'), 'V.weekCal must render capacity bar, off-hours shading, free slots, and backlog rail');
+  assert.ok(qHtml.includes('q12-wkcap') && qHtml.includes('q12pushwk'), '12-Week panel must render capacity strip and Lên lịch tuần button');
+  assert.equal(afterView, 'plan');
+  assert.equal(afterCmode, 'w');
+  assert.equal(afterRailOpen, true);
+  assert.equal(afterRailTab, 'q12');
+  assert.equal(pushedDue, '', 'q12pushwk must leave due empty so items do not clutter Today view');
+});
+

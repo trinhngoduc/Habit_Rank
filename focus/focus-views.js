@@ -181,14 +181,35 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  </div>`},
 
 weekCal(){
- const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
- const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return{d,k:ds(d),i}});
+ const wb=wkBounds(day),days=wb.days,mon=wb.mon,sun=wb.sun,td=dstr();
  const first=days[0].d,last=days[6].d;
  const wkLbl=first.getFullYear()!==last.getFullYear()?`Th${first.getMonth()+1} ${first.getFullYear()} – Th${last.getMonth()+1} ${last.getFullYear()}`:first.getMonth()!==last.getMonth()?`Tháng ${first.getMonth()+1} – ${last.getMonth()+1}, ${first.getFullYear()}`:`Tháng ${first.getMonth()+1}, ${first.getFullYear()}`;
  const tzOff=-new Date().getTimezoneOffset()/60,tzTxt='GMT'+(tzOff>=0?'+':'')+tzOff;
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const pt=pick&&task(pick);
  const wkBlkCol=t=>(t&&listOf(t).id!=='inbox')?listOf(t).c:(t&&priOf(t)?pcolVar(t):'var(--pri)');
+ const cfg=wkCfg();
+ const wsum=wkSummary(days,{cfg});
+ const wq=wkQ12ForRange(mon,sun);
+ const q12Tids=new Set((wq?.items||[]).map(x=>x.a.tid).filter(Boolean));
+ const weekBlkTids=new Set(S.blocks.filter(b=>b.day>=mon&&b.day<=sun&&isActiveBlock(b)).map(b=>b.tid));
+ const unschedPool=S.tasks.filter(t=>!t.done&&!weekBlkTids.has(t.id)&&!q12Tids.has(t.id));
+ const overdueTasks=sortGroup(unschedPool.filter(t=>t.due&&t.due<td));
+ const dueWeekTasks=sortGroup(unschedPool.filter(t=>t.due&&t.due>=mon&&t.due<=sun&&t.due>=td));
+ const undatedTasks=sortGroup(unschedPool.filter(t=>!t.due)).slice(0,24);
+ const unschedTaskCnt=overdueTasks.length+dueWeekTasks.length+undatedTasks.length;
+ const q12UnschedCnt=wq?wq.unschedCount:0;
+ const totalUnsched=unschedTaskCnt+q12UnschedCnt;
+ const railOpen=wkRailOpen===null?(innerWidth>=1080):!!wkRailOpen;
+ const railTab=wkRailTab||((wq&&q12UnschedCnt>0)?'q12':(unschedTaskCnt>0?'tasks':(wq?'q12':'tasks')));
+ const taskEstNeed=[...overdueTasks,...dueWeekTasks].reduce((a,t)=>a+(t.est>0?t.est:0),0);
+ const needMin=(wq?wq.unschedEstMin:0)+taskEstNeed;
+ const hasNeed=needMin>0;
+ const overload=hasNeed&&needMin>wsum.safeFreeMin;
+ const warnNeed=hasNeed&&!overload&&needMin>wsum.safeFreeMin*0.8;
+ const needTone=overload?'high':warnNeed?'mid':'ok';
+ const fixPct=wsum.availMin?Math.min(100,wsum.fixedMin/wsum.availMin*100):0;
+ const planPct=wsum.availMin?Math.min(100-fixPct,wsum.plannedMin/wsum.availMin*100):0;
  const hasAnyBlk=days.some(({k})=>S.blocks.some(b=>b.day===k&&isActiveBlock(b)));
  const allDayCols=days.map(({k})=>{
   const bt=new Set(S.blocks.filter(b=>b.day===k&&isActiveBlock(b)).map(b=>b.tid));
@@ -205,6 +226,7 @@ weekCal(){
   return `<div class="wkc-ad-col ${k===td?'td':''}">${chips.slice(0,3).join('')}${chips.length>3?`<span class="wkc-ad-more">+${chips.length-3}</span>`:''}</div>`;
  }).join('')}</div></div>`:'';
  const colsHtml=days.map(({k})=>{
+  const dst=wsum.byDay[k];
   const bs=S.blocks.filter(b=>b.day===k&&isActiveBlock(b)).map(b=>({kind:'blk',id:b.id,s:b.s,d:Math.max(b.d,24),rawD:b.d,b})),
    exts=EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map((x,idx)=>{const st=new Date(x.s),m=Math.max(0,st.getHours()*60+st.getMinutes()),dur=Math.max(24,Math.round((x.e-x.s)/6e4));return{kind:'ext',id:'ext'+idx,s:m,d:dur,rawD:Math.round((x.e-x.s)/6e4),x}}),
    items=[...bs,...exts].sort((a,b)=>a.s-b.s||b.d-a.d),pos=new Map();
@@ -218,6 +240,9 @@ weekCal(){
    cl.its.forEach(it=>{let i=lanes.findIndex(e=>e<=it.s);if(i<0)i=lanes.length;lanes[i]=it.s+it.d;pos.set(it.id,{lane:i,lanes})});
    cl.its.forEach(it=>{pos.get(it.id).n=lanes.length||1});
   });
+  const offTop=cfg.startMin>0?`<div class="wkc-off top" style="top:0;height:${cfg.startMin}px"></div>`:'';
+  const offBot=cfg.endMin<1440?`<div class="wkc-off bot" style="top:${cfg.endMin}px;height:${1440-cfg.endMin}px"></div>`:'';
+  const freeHtml=cfg.showFree?dst.freeSlots.map(fv=>`<button type="button" class="wkc-free ${pick?'pick-on':''}" data-a="wkfree" data-day="${k}" data-s="${fv.s}" data-d="${fv.d}" style="top:${fv.s}px;height:${fv.d}px" title="Khung rảnh ${tfm(fv.s)}–${tfm(fv.e)} (${wkFmtDur(fv.d)})${pick?' · Chạm để xếp việc đang chọn':' · Chạm để thêm lịch'}"><span>${fv.d>=60?'Trống '+wkFmtDur(fv.d):wkFmtDur(fv.d)}</span></button>`).join(''):'';
   const evHtml=items.map(it=>{
    const p=pos.get(it.id)||{lane:0,n:1},left=(p.lane*100/p.n).toFixed(2),width=(100/p.n-1.2).toFixed(2),compact=it.d<42?' compact':it.d>=90?' tall':'';
    if(it.kind==='ext'){
@@ -227,28 +252,105 @@ weekCal(){
    const b=it.b,t=task(b.tid),col=wkBlkCol(t),Linfo=t?listOf(t):NO_LIST,tm=tfm(b.s)+' – '+tfm(Math.min(1440,b.s+b.d));
    return `<button type="button" class="blk wk-blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${col};top:${b.s}px;height:${it.d}px;left:${left}%;width:${width}%"><span class="wk-bt">${t&&Linfo.id!=='inbox'?`<span class="bl" style="--lc:${Linfo.c}">${esc(Linfo.n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`;
   }).join('');
-  return `<div class="tg wkc-col ${k===td?'td':''} ${k===day?'on':''}" data-day="${k}" data-a="slot" data-id="${k}">${evHtml}${k===td&&nm>=0&&nm<1440?`<div class="wkc-now" style="top:${nm}px"></div>`:''}</div>`;
+  return `<div class="tg wkc-col ${k===td?'td':''} ${k===day?'on':''}" data-day="${k}" data-a="slot" data-id="${k}">${offTop}${offBot}${freeHtml}${evHtml}${k===td&&nm>=0&&nm<1440?`<div class="wkc-now" style="top:${nm}px"></div>`:''}</div>`;
  }).join('');
- const headHtml=days.map(({d,k,i})=>`<button type="button" class="wkc-dh ${k===td?'td':''} ${k===day?'on':''}" data-a="day" data-id="${k}" title="Chọn ${fmtDate(k)}"><span class="wkc-dow">${i===6?'CN':'THỨ '+(i+2)}</span><span class="wkc-num">${d.getDate()}</span></button>`).join('');
+ const headHtml=days.map(({d,k,i})=>{
+  const dst=wsum.byDay[k];
+  const freeTxt=dst.freeMin<30?'Đầy':`Trống ${wkFmtDur(dst.freeMin)}`;
+  return `<button type="button" class="wkc-dh ${k===td?'td':''} ${k===day?'on':''} tone-${dst.tone}" data-a="day" data-id="${k}" title="${fmtDate(k)} · Đã bận ${wkFmtDur(dst.busyMin)} / ${wkFmtDur(dst.availMin)} · Còn trống ${wkFmtDur(dst.freeMin)}"><span class="wkc-dow">${i===6?'CN':'THỨ '+(i+2)}</span><span class="wkc-num">${d.getDate()}</span><span class="wkc-dload"><i style="width:${dst.loadPct}%"></i></span><span class="wkc-dfree">${freeTxt}</span></button>`;
+ }).join('');
  const hoursHtml=[...Array(24)].map((_,i)=>i===0?'':`<span class="wkc-hr" style="top:${i*60}px">${pad(i)}:00</span>`).join('');
+ const renderTaskItem=(t,tagTxt,tagCls)=>{
+  const L=listOf(t),col=wkBlkCol(t),dur=t.est>0?wkFmtDur(t.est):'';
+  return `<button type="button" class="wkc-item ${pick===t.id?'on':''}" style="--c:${col}" draggable="true" data-drag="${t.id}" data-a="pick" data-id="${t.id}" title="Kéo vào lịch hoặc chạm để chọn rồi bấm khung giờ rảnh"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${L.id!=='inbox'?`<em class="wkc-il" style="--lc:${L.c}">${esc(L.n)}</em>`:''}${esc(t.t)}</span>${(tagTxt||dur)?`<span class="wkc-it-meta">${tagTxt?`<span class="wkc-it-tag ${tagCls||''}">${esc(tagTxt)}</span>`:''}${dur?`<span>${dur}</span>`:''}</span>`:''}</span></button>`;
+ };
+ let railBody='';
+ if(railTab==='q12'){
+  if(!wq){
+   railBody=`<div class="wkc-rempty"><p>Tuần này nằm ngoài chu kỳ 12 Tuần hiện tại.</p><button type="button" class="lm" data-a="go" data-id="quarter">${ic('target')}<span>Mở 12 Tuần</span></button></div>`;
+  }else{
+   const goalMap=new Map((wq.cycle.goals||[]).map(g=>[g.id,g]));
+   const todoUnsch=wq.items.filter(x=>!x.a.done&&!x.blks.length);
+   const todoSched=wq.items.filter(x=>!x.a.done&&x.blks.length);
+   const doneItems=wq.items.filter(x=>x.a.done);
+   const q12Row=(x)=>{
+    const a=x.a,g=a.gid?goalMap.get(a.gid):null,L=listOf(a),col=L.id!=='inbox'?L.c:(g?.c||'var(--pri)');
+    const estLbl=(x.estIsDefault?'~':'')+wkFmtDur(x.est);
+    const isPicked=!!(pick&&a.tid&&pick===a.tid);
+    if(x.blks.length){
+     const b0=x.blks[0];
+     return `<button type="button" class="wkc-item is-sched" style="--c:${col}" data-a="blk" data-id="${b0.id}" title="Đã xếp ${wkBlockLabel(b0)} · Chạm để xem/sửa khối giờ"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${esc(a.t)}</span><span class="wkc-it-meta"><span class="wkc-it-tag ok">${wkBlockLabel(b0)}${x.blks.length>1?` +${x.blks.length-1}`:''}</span><span>${estLbl}</span></span></span></button>`;
+    }
+    const dragAttr=a.tid?`data-drag="${a.tid}"`:`data-wkq12drag="${a.id}"`;
+    return `<button type="button" class="wkc-item ${isPicked?'on':''}" style="--c:${col}" draggable="true" ${dragAttr} data-a="wkpickq12" data-id="${a.id}" title="Kéo vào lịch hoặc chạm để chọn rồi bấm khung giờ rảnh"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${esc(a.t)}</span><span class="wkc-it-meta">${g?`<span class="wkc-it-tag">${g.icon?esc(g.icon)+' ':''}${esc(g.title)}</span>`:''}<span>${estLbl}</span></span></span></button>`;
+   };
+   const capDiff=wq.unschedEstMin-wsum.safeFreeMin;
+   railBody=`<div class="wkc-qhead"><div><b>Tuần ${wq.wk}</b><span>${wq.s.slice(8)}/${wq.s.slice(5,7)}–${wq.e.slice(8)}/${wq.e.slice(5,7)}</span></div><span class="wkc-qcap ${capDiff>0?'high':'ok'}">${wq.unschedCount?`Cần ~${wkFmtDur(wq.unschedEstMin)}`:'Đã xếp hết'}</span></div>
+    ${todoUnsch.length?`<div class="wkc-rgrp"><span>Chưa xếp lịch</span><em>${todoUnsch.length}</em></div><div class="wkc-rlist">${todoUnsch.map(q12Row).join('')}</div>`:(!todoSched.length&&!doneItems.length?`<div class="wkc-rempty"><p>Chưa có hành động nào trong Tuần ${wq.wk}.</p><button type="button" class="lm" data-a="wkgoq12" data-id="${wq.wk}">${ic('plus')}<span>Thêm ở 12 Tuần</span></button></div>`:'')}
+    ${todoSched.length?`<div class="wkc-rgrp"><span>Đã lên lịch</span><em>${todoSched.length}</em></div><div class="wkc-rlist">${todoSched.map(q12Row).join('')}</div>`:''}
+    ${doneItems.length?`<details class="wkc-rdone"><summary class="wkc-rgrp"><span>Đã xong</span><em>${doneItems.length}</em></summary><div class="wkc-rlist">${doneItems.map(x=>`<div class="wkc-item is-done"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${esc(x.a.t)}</span></span></div>`).join('')}</div></details>`:''}
+    <div class="wkc-rfoot"><button type="button" class="lm" data-a="wkgoq12" data-id="${wq.wk}">${ic('target')}<span>Mở Tuần ${wq.wk} (12 Tuần)</span></button></div>`;
+  }
+ }else{
+  if(!unschedTaskCnt){
+   railBody=`<div class="wkc-rempty"><p>Tất cả việc cần làm đã được xếp lịch tuần này.</p><button type="button" class="lm" data-a="qsched" data-id="${day}">${ic('plus')}<span>Thêm lịch trình</span></button></div>`;
+  }else{
+   railBody=`${overdueTasks.length?`<div class="wkc-rgrp late"><span>Quá hạn</span><em>${overdueTasks.length}</em></div><div class="wkc-rlist">${overdueTasks.map(t=>renderTaskItem(t,dueTxt(t.due),'late')).join('')}</div>`:''}
+    ${dueWeekTasks.length?`<div class="wkc-rgrp"><span>Hạn tuần này</span><em>${dueWeekTasks.length}</em></div><div class="wkc-rlist">${dueWeekTasks.map(t=>renderTaskItem(t,t.due===td?'Hôm nay':DOW[toD(t.due).getDay()],'')).join('')}</div>`:''}
+    ${undatedTasks.length?`<div class="wkc-rgrp"><span>Chưa đặt ngày</span><em>${undatedTasks.length}</em></div><div class="wkc-rlist">${undatedTasks.map(t=>renderTaskItem(t,'','')).join('')}</div>`:''}`;
+  }
+ }
+ const railHtml=railOpen?`<div class="wkc-rail-bg" data-a="wkrailtog"></div><aside class="wkc-rail" aria-label="Việc chờ xếp lịch tuần">
+  <div class="wkc-rh">
+   <div class="seg wkc-rtabs">
+    <button type="button" class="${railTab==='q12'?'on':''}" data-a="wkrtab" data-id="q12">12 Tuần${q12UnschedCnt?` (${q12UnschedCnt})`:''}</button>
+    <button type="button" class="${railTab==='tasks'?'on':''}" data-a="wkrtab" data-id="tasks">Chưa xếp${unschedTaskCnt?` (${unschedTaskCnt})`:''}</button>
+   </div>
+   <button type="button" class="wkc-rx" data-a="wkrailtog" aria-label="Đóng bảng chờ xếp">${ic('x')}</button>
+  </div>
+  <p class="wkc-rhint">Kéo vào lịch hoặc chạm việc rồi chọn khung rảnh.</p>
+  <div class="wkc-rscroll">${railBody}</div>
+ </aside>`:'';
  return `<div class="plan-bar wkc-bar">
   <div class="wkc-nav">
    <button type="button" class="lm today" data-a="day" data-id="${td}" ${day===td?'disabled':''}>Hôm nay</button>
    <div class="wkc-arrows"><button type="button" class="nv" data-a="wk" data-id="-7" aria-label="Tuần trước">${ic('chevronLeft')}</button><button type="button" class="nv" data-a="wk" data-id="7" aria-label="Tuần sau">${ic('chevronRight')}</button></div>
    <b class="wkc-ttl">${wkLbl}</b>
+   ${wq?`<button type="button" class="wkc-qtag" data-a="wkgoq12" data-id="${wq.wk}" title="Đang xem Tuần ${wq.wk} của chu kỳ ${esc(wq.cycle.name)}">T${wq.wk}</button>`:''}
   </div>
   <div class="wkc-right">
+   <button type="button" class="lm wkc-tog ${cfg.showFree?'on':''}" data-a="wkfreetog" title="Hiện/ẩn khung giờ rảnh (≥ ${cfg.minFree}p)">${ic('clock')}<span>Khung rảnh</span></button>
+   <button type="button" class="lm wkc-tog ${railOpen?'on':''}" data-a="wkrailtog" title="Hiện/ẩn danh sách việc chờ xếp">${ic('layers')}<span>Chờ xếp</span>${totalUnsched?`<em class="wkc-cnt">${totalUnsched}</em>`:''}</button>
    <button type="button" class="lm qs-add" data-a="qsched" data-id="${day}" title="Thêm lịch trình nhanh">${ic('plus')}<span>Thêm lịch</span></button>
    ${hasAnyBlk?`<button type="button" class="lm wkc-sync" data-a="gday" title="Đồng bộ Google Calendar">${ic('calendar')}<span>Đồng bộ</span></button>`:''}
    <div class="seg"><button type="button" data-a="cmode" data-id="d">Ngày</button><button type="button" data-a="cmode" data-id="w" class="on">Tuần</button></div>
   </div>
  </div>
- ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm vào ô giờ trên lịch tuần</span><button type="button" data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
- <div class="wkc-card">
-  <div class="tl-wrap wkc-scroll">
-   <div class="wkc-sheet">
-    <div class="wkc-top"><div class="wkc-head"><div class="wkc-tz">${tzTxt}</div><div class="wkc-days">${headHtml}</div></div>${allDayHtml}</div>
-    <div class="wkc-body"><div class="wkc-hours">${hoursHtml}</div><div class="wkc-cols">${colsHtml}</div></div>
+ <div class="wkc-cap">
+  <div class="wkc-cap-main">
+   <div class="wkc-cap-bar" title="Cố định ${wkFmtDur(wsum.fixedMin)} · Đã xếp ${wkFmtDur(wsum.plannedMin)} · Đệm khuyến nghị 20% (${wkFmtDur(wsum.bufferMin)})">
+    <span class="seg-fix" style="width:${fixPct.toFixed(1)}%"></span>
+    <span class="seg-plan" style="width:${planPct.toFixed(1)}%"></span>
+    <i class="cap-buf" aria-hidden="true"></i>
+   </div>
+   <div class="wkc-cap-stats">
+    <span><i class="dot fix"></i>Cố định <b>${wkFmtDur(wsum.fixedMin)}</b></span>
+    <span><i class="dot plan"></i>Đã xếp <b>${wkFmtDur(wsum.plannedMin)}</b></span>
+    <span class="cap-free tone-${wsum.tone}">Trống <b>${wkFmtDur(wsum.freeMin)}</b></span>
+    ${hasNeed?`<span class="cap-need tone-${needTone}">Cần ~<b>${wkFmtDur(needMin)}</b>${overload?' · Vượt đệm 20%':''}</span>`:''}
+   </div>
+  </div>
+  <button type="button" class="wkc-hrs-btn" data-a="wkcfg" title="Cấu hình khung giờ sinh hoạt & ngưỡng khung rảnh">${pad(cfg.startHr)}:00–${pad(cfg.endHr)}:00 · ≥${cfg.minFree}p</button>
+ </div>
+ ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm vào khung rảnh hoặc ô giờ trên lịch tuần</span><button type="button" data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
+ <div class="wkc-layout ${railOpen?'rail-open':''}">
+  ${railHtml}
+  <div class="wkc-card">
+   <div class="tl-wrap wkc-scroll">
+    <div class="wkc-sheet">
+     <div class="wkc-top"><div class="wkc-head"><div class="wkc-tz">${tzTxt}</div><div class="wkc-days">${headHtml}</div></div>${allDayHtml}</div>
+     <div class="wkc-body"><div class="wkc-hours">${hoursHtml}</div><div class="wkc-cols">${colsHtml}</div></div>
+    </div>
    </div>
   </div>
  </div>
@@ -571,7 +673,7 @@ function render(skip){
    view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&cmode==='d'&&ptab==='tasks')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
-   (view==='plan'&&(cmode==='w'||ptab==='tl'))?`<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
+   (view==='plan'&&(cmode==='w'||ptab==='tl'))?`${cmode==='w'?`<button type="button" class="mhd-b ${wkCfg().showFree?'on':''}" data-a="wkfreetog" title="Khung rảnh" aria-label="Khung rảnh">${ic('clock')}</button><button type="button" class="mhd-b ${wkRailOpen?'on':''}" data-a="wkrailtog" title="Chờ xếp" aria-label="Việc chờ xếp">${ic('layers')}</button>`:''}<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
   const muted=!!S.cfg?.muted,ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(S.cfg,!!P.run,P.mode||'f'):(!muted&&P.run&&(P.mode||'f')==='f'&&S.cfg?.ambient&&S.cfg.ambient!=='off');
   mh.innerHTML=viewBtns+`<button type="button" id="mhd-snd" class="mhd-b ${muted?'muted':ambOn?'on':''}" data-a="sndpop" title="${muted?'Đang tắt tiếng (bấm để bật)':'Âm thanh & Tiếng nền'}" aria-label="Âm thanh và tiếng nền">${ic(muted?'volumeX':'volume2')}</button>`;
  }

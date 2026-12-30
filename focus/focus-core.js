@@ -112,7 +112,7 @@ const normQ12=q=>{
    sort:isManual?'manual':'auto',
    review:{win:String(c?.review?.win||''),lesson:String(c?.review?.lesson||''),nextFocus:String(c?.review?.nextFocus||'')},
    goals:Array.isArray(c?.goals)?c.goals.map(g=>({id:String(g?.id||uid()),title:String(g?.title||''),target:String(g?.target||''),icon:String(g?.icon||''),c:String(g?.c||'#4466f2'),status:['todo','doing','done','paused'].includes(g?.status)?g.status:'doing',start:/^\d{4}-\d{2}-\d{2}$/.test(g?.start||'')?g.start:'',end:/^\d{4}-\d{2}-\d{2}$/.test(g?.end||'')?g.end:''})):[],
-   actions:Array.isArray(c?.actions)?c.actions.map(a=>({id:String(a?.id||uid()),t:String(a?.t||''),l:a?.l&&a.l!=='inbox'?String(a.l):'inbox',gid:String(a?.gid||''),wk:Math.max(1,Math.min(26,Math.round(+a?.wk||1))),done:!!a?.done,tid:a?.tid?String(a.tid):'',...(isManual&&Number.isFinite(a?.ord)?{ord:a.ord}:{}) })):[]
+   actions:Array.isArray(c?.actions)?c.actions.map(a=>{const est=Math.round(+a?.est||0);return {id:String(a?.id||uid()),t:String(a?.t||''),l:a?.l&&a.l!=='inbox'?String(a.l):'inbox',gid:String(a?.gid||''),wk:Math.max(1,Math.min(26,Math.round(+a?.wk||1))),done:!!a?.done,tid:a?.tid?String(a.tid):'',...(est>0?{est:Math.max(15,Math.min(480,est))}:{}),...(isManual&&Number.isFinite(a?.ord)?{ord:a.ord}:{})}}):[]
   };
  }):[{id:'c1',name:curQ.name,start:curQ.start,end:curQ.end,status:'active',closedAt:'',sort:'auto',review:{win:'',lesson:'',nextFocus:''},goals:[],actions:[]}];
  const cur=cs.some(c=>c.id===raw.cur)?raw.cur:cs[0].id;
@@ -156,7 +156,7 @@ let timerSyncMeta=loadTimerSyncMeta();
 const saveTimerSyncMeta=()=>{safeStorageSet(TIMER_SYNC_KEY,JSON.stringify(timerSyncMeta))};
 let P={mode:'f',run:false,end:0,left:S.cfg.f*60,tot:0,tid:null,taskTitle:'',sid:'',remoteOwner:'',st:0,...JSON.parse(localStorage.getItem(KEY+'-p')||'{}')};P.lng=false;
 const _initV=new URLSearchParams(location.search).get('view');
-let view=['plan','today','quarter','pomo','stats','habit'].includes(_initV)?_initV:(_initV==='matrix'?'today':'plan'),flt='all',tmode=_initV==='matrix'?'matrix':'list',ptab='tl',mquad=0,sel=null,selPane='l',selPos=null,selFocus=false,cm=0,cmode='d',day=dstr(),pick=null,dctx=null;
+let view=['plan','today','quarter','pomo','stats','habit'].includes(_initV)?_initV:(_initV==='matrix'?'today':'plan'),flt='all',tmode=_initV==='matrix'?'matrix':'list',ptab='tl',mquad=0,sel=null,selPane='l',selPos=null,selFocus=false,cm=0,cmode='d',day=dstr(),pick=null,dctx=null,wkRailOpen=null,wkRailTab='';
 let rmT=0;const saveLocalAudioVols=(cfg=S?.cfg)=>{const v={};for(const k of LOCAL_VOL_KEYS){const n=Number(cfg?.[k]);if(Number.isFinite(n))v[k]=Math.max(0,Math.min(100,Math.round(n)))}safeStorageSet(LOCAL_VOL_KEY,JSON.stringify(v));if(S&&typeof S==='object')safeStorageSet(KEY,JSON.stringify(S))};
 const save=q=>{S.upd=Date.now();safeStorageSet(KEY,JSON.stringify(S));markSyncDirty();cloudSave();clearTimeout(rmT);rmT=setTimeout(remind,800);if(!q&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),4000)}};
 const pSave=(opts)=>{const o=typeof opts==='string'?{reason:opts}:(opts||{});safeStorageSet(KEY+'-p',JSON.stringify(P));if(!o.localOnly&&typeof cloudTimerSave==='function')cloudTimerSave(o.reason||'sync',o)};
@@ -376,4 +376,141 @@ function parseQuickTask(raw,opts={}){
  out.t=s.replace(/\s+/g,' ').trim();
  return out;
 }
+
+/* ---------- Tiện ích công suất tuần & tìm khung giờ rảnh (dùng chung cho Lịch Tuần & 12 Tuần) ---------- */
+const wkFmtDur=m=>{const v=Math.max(0,Math.round(+m||0));if(!v)return '0p';if(v<60)return v+'p';const h=Math.floor(v/60),r=v%60;return r?`${h}g${pad(r)}`:`${h}g`};
+function wkCfg(cfg){
+ const c=cfg||(typeof S!=='undefined'&&S?.cfg)||{};
+ const startHr=Math.max(0,Math.min(18,Number.isFinite(+c.wkStartHr)?Math.round(+c.wkStartHr):6));
+ const endRaw=Number.isFinite(+c.wkEndHr)?Math.round(+c.wkEndHr):23;
+ const endHr=Math.max(Math.min(24,startHr+4),Math.min(24,endRaw));
+ const mf=+c.wkFreeMin;
+ const minFree=(mf===30||mf===60||mf===90)?mf:60;
+ const showFree=c.wkShowFree===undefined?true:!!c.wkShowFree;
+ return {startHr,endHr,startMin:startHr*60,endMin:endHr*60,minFree,showFree};
+}
+function wkBounds(ymd){
+ const base=/^\d{4}-\d{2}-\d{2}$/.test(ymd||'')?toD(ymd):toD(dstr());
+ const mon=new Date(base);
+ mon.setDate(base.getDate()-((base.getDay()+6)%7));
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return {d,k:ds(d),i}});
+ return {mon:days[0].k,sun:days[6].k,days};
+}
+function wkMergeIntervals(ivs){
+ const arr=(Array.isArray(ivs)?ivs:[]).filter(x=>x&&x.e>x.s).map(x=>({s:x.s,e:x.e})).sort((a,b)=>a.s-b.s||b.e-a.e);
+ const out=[];
+ for(const iv of arr){
+  if(!out.length||iv.s>out[out.length-1].e)out.push({s:iv.s,e:iv.e});
+  else if(iv.e>out[out.length-1].e)out[out.length-1].e=iv.e;
+ }
+ return out;
+}
+function wkSumIntervals(ivs){return ivs.reduce((a,x)=>a+Math.max(0,x.e-x.s),0)}
+function wkDayStats(dayKey,opts={}){
+ const cfg=opts.cfg||wkCfg();
+ const lo=cfg.startMin,hi=cfg.endMin,availMin=Math.max(0,hi-lo);
+ const blocks=opts.blocks||(typeof S!=='undefined'&&Array.isArray(S?.blocks)?S.blocks:[]);
+ const ext=opts.ext||(typeof EXT!=='undefined'&&Array.isArray(EXT)?EXT:[]);
+ const isAct=opts.isActive||(typeof isActiveBlock==='function'?isActiveBlock:b=>!!b);
+ const clip=(s,e)=>{const cs=Math.max(lo,Math.min(hi,s)),ce=Math.max(lo,Math.min(hi,e));return ce>cs?{s:cs,e:ce}:null};
+ const rawFixed=[],rawPlan=[];
+ for(const x of ext){
+  if(!x||x.ad)continue;
+  const st=new Date(x.s);if(ds(st)!==dayKey)continue;
+  const m=Math.max(0,st.getHours()*60+st.getMinutes()),dur=Math.max(0,Math.round((x.e-x.s)/6e4));
+  const c=clip(m,m+dur);if(c)rawFixed.push(c);
+ }
+ for(const b of blocks){
+  if(!b||b.day!==dayKey||!isAct(b))continue;
+  const c=clip(+b.s||0,(+b.s||0)+Math.max(0,+b.d||0));if(c)rawPlan.push(c);
+ }
+ const fixedIvs=wkMergeIntervals(rawFixed);
+ const plannedIvs=wkMergeIntervals(rawPlan);
+ const busyIvs=wkMergeIntervals([...fixedIvs,...plannedIvs]);
+ const fixedMin=wkSumIntervals(fixedIvs);
+ const plannedMin=wkSumIntervals(plannedIvs);
+ const busyMin=wkSumIntervals(busyIvs);
+ const freeMin=Math.max(0,availMin-busyMin);
+ const loadPct=availMin?Math.min(100,Math.round((busyMin/availMin)*100)):0;
+ const tone=loadPct>80?'high':loadPct>=60?'mid':'low';
+ const freeSlots=[];
+ let cur=lo;
+ for(const iv of busyIvs){
+  if(iv.s-cur>=cfg.minFree)freeSlots.push({s:cur,e:iv.s,d:iv.s-cur});
+  cur=Math.max(cur,iv.e);
+ }
+ if(hi-cur>=cfg.minFree)freeSlots.push({s:cur,e:hi,d:hi-cur});
+ return {day:dayKey,fixedMin,plannedMin,busyMin,availMin,freeMin,loadPct,tone,freeSlots};
+}
+function wkSummary(days,opts={}){
+ const cfg=opts.cfg||wkCfg();
+ const keys=(Array.isArray(days)?days:[]).map(x=>typeof x==='string'?x:x.k);
+ const byDay={},list=[];
+ let fixedMin=0,plannedMin=0,busyMin=0,availMin=0,freeMin=0;
+ for(const k of keys){
+  const st=wkDayStats(k,{...opts,cfg});
+  byDay[k]=st;list.push(st);
+  fixedMin+=st.fixedMin;plannedMin+=st.plannedMin;busyMin+=st.busyMin;availMin+=st.availMin;freeMin+=st.freeMin;
+ }
+ const bufferMin=Math.round(availMin*0.2);
+ const safeFreeMin=Math.max(0,freeMin-bufferMin);
+ const loadPct=availMin?Math.min(100,Math.round((busyMin/availMin)*100)):0;
+ const tone=loadPct>80?'high':loadPct>=60?'mid':'low';
+ return {fixedMin,plannedMin,busyMin,availMin,freeMin,bufferMin,safeFreeMin,loadPct,tone,byDay,list};
+}
+function wkActionEst(a){
+ const raw=+a?.est||0;
+ if(raw>0)return {min:Math.max(15,Math.min(480,Math.round(raw))),isDefault:false};
+ const tk=a?.tid&&typeof task==='function'?task(a.tid):null;
+ const tEst=+tk?.est||0;
+ if(tEst>0)return {min:Math.max(15,Math.min(480,Math.round(tEst))),isDefault:false};
+ return {min:60,isDefault:true};
+}
+function wkActiveBlocksForTask(tid,mon,sun){
+ if(!tid||typeof S==='undefined'||!Array.isArray(S?.blocks))return [];
+ const isAct=typeof isActiveBlock==='function'?isActiveBlock:b=>!!b;
+ return S.blocks.filter(b=>{
+  if(!b||b.tid!==tid||!isAct(b))return false;
+  if(mon&&b.day<mon)return false;
+  if(sun&&b.day>sun)return false;
+  return true;
+ }).sort((a,b)=>a.day.localeCompare(b.day)||a.s-b.s);
+}
+function wkQ12ForRange(mon,sun,opts={}){
+ const q12=opts.q12||(typeof S!=='undefined'?S?.q12:null);
+ const cycles=Array.isArray(q12?.cycles)?q12.cycles:[];
+ if(!cycles.length||!mon||!sun)return null;
+ const cyc=opts.cycle||cycles.find(c=>c.id===q12?.cur)||cycles[0];
+ if(!cyc||!cyc.start)return null;
+ const wStart=ds(q12WeekMonday(cyc.start));
+ const rawEnd=(cyc.end&&/^\d{4}-\d{2}-\d{2}$/.test(cyc.end))?cyc.end:ds((()=>{const d=q12WeekMonday(cyc.start);d.setDate(d.getDate()+90);return d})());
+ const lastMon=ds(q12WeekMonday(rawEnd<wStart?wStart:rawEnd));
+ const spanDays=Math.max(7,Math.round((toD(lastMon)-toD(wStart))/864e5)+7);
+ const wkCount=Math.max(1,Math.min(26,Math.round(spanDays/7)));
+ const targetMon=opts.wk?(()=>{const d=toD(wStart);d.setDate(d.getDate()+(Math.max(1,Math.min(wkCount,+opts.wk))-1)*7);return ds(d)})():mon;
+ const diff=Math.round((toD(targetMon)-toD(wStart))/864e5);
+ if(diff<0||diff>=wkCount*7)return null;
+ const wk=Math.floor(diff/7)+1;
+ const sD=toD(wStart);sD.setDate(sD.getDate()+(wk-1)*7);
+ const eD=new Date(sD);eD.setDate(eD.getDate()+6);
+ const s=ds(sD),e=ds(eD);
+ const actions=(cyc.actions||[]).filter(a=>a.wk===wk);
+ let unschedCount=0,unschedEstMin=0,totalEstMin=0;
+ const enriched=actions.map(a=>{
+  const blks=a.tid?wkActiveBlocksForTask(a.tid,s,e):[];
+  const estInfo=wkActionEst(a);
+  if(!a.done){
+   totalEstMin+=estInfo.min;
+   if(!blks.length){unschedCount++;unschedEstMin+=estInfo.min}
+  }
+  return {a,blks,est:estInfo.min,estIsDefault:estInfo.isDefault};
+ });
+ return {cycle:cyc,wk,wkCount,s,e,items:enriched,unschedCount,unschedEstMin,totalEstMin};
+}
+function wkBlockLabel(b){
+ if(!b||!b.day)return '';
+ const d=toD(b.day);
+ return `${DOW[d.getDay()]} ${tfm(b.s)}`;
+}
+
 

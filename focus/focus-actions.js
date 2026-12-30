@@ -425,6 +425,54 @@ function assignList(tid,lid){const t=task(tid);if(!t)return;
  t.l=lid;syncQ12TaskList(tid,lid);FocusSound?.play?.('uiSchedule');save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
 const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;FocusSound?.play?.('uiSchedule');save();render()};
+function ensureQ12Task(aid,opts={}){
+ if(!aid||!S.q12?.cycles)return null;
+ const cycle=(typeof q12Cur==='function'?q12Cur():S.q12.cycles.find(c=>c.id===S.q12.cur)||S.q12.cycles[0]);
+ const a=cycle?.actions?.find(x=>x.id===aid);
+ if(!a)return null;
+ let t=a.tid?task(a.tid):null;
+ if(t)return t;
+ const g=a.gid?(cycle.goals||[]).find(x=>x.id===a.gid):null;
+ const aLid=listOf(a).id;
+ t={
+  id:uid(),
+  t:a.t,
+  done:!!a.done,
+  l:aLid!=='inbox'?aLid:'inbox',
+  p:2,
+  imp:true,
+  u:false,
+  tags:[],
+  due:opts.due!==undefined?opts.due:'',
+  est:Math.max(0,Math.round(+a.est||0)),
+  note:g?`Mục tiêu quý: ${g.icon?g.icon+' ':''}${g.title} (Tuần ${a.wk})`:`Kế hoạch quý · Tuần ${a.wk}`,
+  q12Aid:a.id
+ };
+ S.tasks.push(t);
+ a.tid=t.id;
+ return t;
+}
+function openWkCfgModal(){
+ const c=wkCfg();
+ const hOpts=(lo,hi)=>Array.from({length:hi-lo+1},(_,i)=>lo+i).map(h=>`<option value="${h}">${pad(h)}:00</option>`).join('');
+ $('#dl').innerHTML=`<form class="fm" id="wkcfg-form">
+  <div class="pmf-h"><span class="pmf-ic">${ic('clock')}</span><h3>Khung giờ Lịch Tuần</h3><button type="button" class="x" data-a="close" aria-label="Đóng">${ic('x')}</button></div>
+  <p class="hint">Hệ thống chỉ tính công suất và gợi ý khung giờ rảnh trong khung giờ sinh hoạt này.</p>
+  <div class="fr">
+   <label>Bắt đầu ngày<select name="wkStartHr">${hOpts(0,18)}</select></label>
+   <label>Kết thúc ngày<select name="wkEndHr">${hOpts(6,24)}</select></label>
+  </div>
+  <div class="qs-dur-f">
+   <span class="qs-lb">Ngưỡng khung rảnh tối thiểu</span>
+   <div class="qs-durs">${[30,60,90].map(v=>`<button type="button" class="qs-dur ${c.minFree===v?'on':''}" data-a="wkfmin" data-id="${v}">${v}p</button>`).join('')}</div>
+   <input type="hidden" name="wkFreeMin" value="${c.minFree}">
+  </div>
+  <div class="fb"><span class="sp"></span><button type="button" data-a="close">Hủy</button><button type="submit" class="pri">Lưu</button></div>
+ </form>`;
+ const fm=$('#wkcfg-form');
+ if(fm){fm.wkStartHr.value=String(c.startHr);fm.wkEndHr.value=String(c.endHr)}
+ $('#dl').showModal();
+}
 function setTaskDue(t,newDue){
  if(!t)return;
  const oldDue=t.due||'';
@@ -539,6 +587,37 @@ qsched:id=>{
  const dKey=/^\d{4}-\d{2}-\d{2}$/.test(id||'')?id:day,now=new Date();
  const s=dKey===dstr()?Math.min(1425,Math.ceil((now.getHours()*60+now.getMinutes())/15)*15):480;
  openQuickSched(dKey,s);
+},
+wkfreetog:()=>{const c=wkCfg();S.cfg.wkShowFree=!c.showFree;save(1);render()},
+wkrailtog:()=>{const cur=wkRailOpen===null?(innerWidth>=1080):!!wkRailOpen;wkRailOpen=!cur;render()},
+wkrtab:id=>{wkRailTab=id==='q12'?'q12':'tasks';render()},
+wkfree:(id,b)=>{
+ const dKey=b?.dataset?.day||day,s=Math.max(0,Math.min(1425,+(b?.dataset?.s||0))),d=Math.max(15,Math.min(480,+(b?.dataset?.d||60)));
+ if(pick){place(pick,s,dKey);return}
+ openQuickSched(dKey,s,Math.min(d,120));
+},
+wkpickq12:id=>{
+ const t=ensureQ12Task(id,{due:''});
+ if(!t)return;
+ pick=pick===t.id?null:t.id;
+ if(pick&&innerWidth<1080)wkRailOpen=false;
+ save();render();
+},
+wkgoq12:id=>{
+ view='quarter';
+ if(typeof Q12ST!=='undefined'){
+  Q12ST.tab='exec';
+  const w=+id||0;
+  if(w>0){Q12ST.wkFilter=w;Q12ST.addWeek=w}
+ }
+ render();
+},
+wkcfg:()=>openWkCfgModal(),
+wkfmin:(id,b)=>{
+ const fm=$('#wkcfg-form');if(!fm)return;
+ const v=([30,60,90].includes(+id)?+id:60);
+ const inp=fm.querySelector('input[name="wkFreeMin"]');if(inp)inp.value=String(v);
+ fm.querySelectorAll('.qs-dur').forEach(x=>x.classList.toggle('on',+x.dataset.id===v));
 },
 qsmode:(id,b)=>{
  const f=$('#qsform');if(!f)return;const m=id==='pick'?'pick':'new';
@@ -713,6 +792,18 @@ qasubmit:()=>qadd($('#q')?.value||''),
 qaac:id=>qaApplyAc(+id)};
 document.addEventListener('click',e=>{if(!e.target?.closest?.('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'));if(e.target?.id==='dl'&&$('#pform')){FocusSound?.stopRingtone?.();e.target.close();return}if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='wkcfg-form'){
+  e.preventDefault();const fd=new FormData(e.target);
+  const sHr=Math.max(0,Math.min(18,Math.round(+fd.get('wkStartHr')||0)));
+  const eHrRaw=Math.max(6,Math.min(24,Math.round(+fd.get('wkEndHr')||23)));
+  if(eHrRaw<sHr+4)return toast('Giờ kết thúc phải sau giờ bắt đầu ít nhất 4 giờ','warn');
+  const mf=+fd.get('wkFreeMin');
+  S.cfg.wkStartHr=sHr;
+  S.cfg.wkEndHr=eHrRaw;
+  S.cfg.wkFreeMin=([30,60,90].includes(mf)?mf:60);
+  $('#dl').close();save(1);render();toast(`Đã lưu khung giờ ${pad(sHr)}:00–${pad(eHrRaw)}:00`,'ok');
+  return;
+ }
  if(e.target.id==='qsform'){
   e.preventDefault();const f=e.target,fd=new FormData(f),mode=String(fd.get('mode')||'new');
   const dKey=/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get('day')||''))?String(fd.get('day')):day;
@@ -980,19 +1071,21 @@ document.addEventListener('focusout',e=>{
  if(typeof _pendingRender!=='undefined'&&_pendingRender){setTimeout(()=>{if(_pendingRender&&typeof activeViewField==='function'&&!activeViewField()){_pendingRender=false;render('bg')}},60)}
 });
 let chT=0;document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();clearTimeout(chT);chT=setTimeout(()=>render(true),260)}});
-let dragTid=null,dragQ12Id=null,dragQ12GoalId=null;
+let dragTid=null,dragQ12Id=null,dragQ12GoalId=null,dragWkQ12Id=null;
 const clearRowDnd=()=>$$('.dnd-before,.dnd-after').forEach(x=>x.classList.remove('dnd-before','dnd-after'));
 const clearAllDnd=()=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));clearRowDnd();tgPreviewClear()};
 document.addEventListener('dragstart',e=>{
  if(e.target.closest('input,textarea,select,.dd-m')){e.preventDefault();return}
+ const wqa=e.target.closest('[data-wkq12drag]');
+ if(wqa){dragWkQ12Id=wqa.dataset.wkq12drag;dragQ12Id=null;dragQ12GoalId=null;dragTid=null;e.dataTransfer.setData('text/plain','wkq12:'+dragWkQ12Id);return}
  const qa=e.target.closest('[data-q12drag]');
- if(qa){dragQ12Id=qa.dataset.q12drag;dragQ12GoalId=null;dragTid=null;e.dataTransfer.setData('text/plain','q12:'+dragQ12Id);return}
+ if(qa){dragQ12Id=qa.dataset.q12drag;dragQ12GoalId=null;dragWkQ12Id=null;dragTid=null;e.dataTransfer.setData('text/plain','q12:'+dragQ12Id);return}
  const qg=e.target.closest('[data-q12gdrag]');
- if(qg){dragQ12GoalId=qg.dataset.q12gdrag;dragQ12Id=null;dragTid=null;e.dataTransfer.setData('text/plain','q12g:'+dragQ12GoalId);return}
+ if(qg){dragQ12GoalId=qg.dataset.q12gdrag;dragQ12Id=null;dragWkQ12Id=null;dragTid=null;e.dataTransfer.setData('text/plain','q12g:'+dragQ12GoalId);return}
  const c=e.target.closest('[data-drag]');
- if(c){dragTid=c.dataset.drag;dragQ12Id=null;dragQ12GoalId=null;e.dataTransfer.setData('text/plain',dragTid)}
+ if(c){dragTid=c.dataset.drag;dragQ12Id=null;dragQ12GoalId=null;dragWkQ12Id=null;e.dataTransfer.setData('text/plain',dragTid)}
 });
-document.addEventListener('dragend',()=>{dragTid=null;dragQ12Id=null;dragQ12GoalId=null;clearAllDnd()});
+document.addEventListener('dragend',()=>{dragTid=null;dragQ12Id=null;dragQ12GoalId=null;dragWkQ12Id=null;clearAllDnd()});
 const DZ='.wk > button[data-a="day"],.wkc-dh,[data-list]';
 document.addEventListener('dragover',e=>{
  if(dragQ12Id){
@@ -1027,7 +1120,7 @@ document.addEventListener('dragover',e=>{
  $$('.quad.over').forEach(x=>{if(x!==q)x.classList.remove('over')});
  $$('.dnd-over').forEach(x=>{if(x!==w)x.classList.remove('dnd-over')});
  if(q)q.classList.add('over');if(w)w.classList.add('dnd-over');
- if(g&&dragTid)tgPreview(g,e.clientY,dragTid);else tgPreviewClear();
+ if(g&&(dragTid||dragWkQ12Id))tgPreview(g,e.clientY,dragTid||null);else tgPreviewClear();
  clearRowDnd();
  if(sameGrp&&!q&&!w&&!g){const rc=rw.getBoundingClientRect(),after=e.clientY>rc.top+rc.height/2;rw.classList.add(after?'dnd-after':'dnd-before')}
 });
@@ -1056,6 +1149,20 @@ document.addEventListener('drop',e=>{
   const rc=gi&&gi.getBoundingClientRect(),after=rc?e.clientY>rc.top+rc.height/2:false;
   clearAllDnd();dragQ12Id=null;dragQ12GoalId=null;dragTid=null;
   if(gi&&gi.dataset.gid!==q12Gid&&typeof q12ReorderGoal==='function'){e.preventDefault();q12ReorderGoal(q12Gid,gi.dataset.gid,after)}
+  return;
+ }
+ const wkQ12Id=dragWkQ12Id||(raw&&raw.startsWith('wkq12:')?raw.slice(6):'');
+ if(wkQ12Id){
+  const g=e.target.closest('.tg'),w=e.target.closest(DZ);
+  clearAllDnd();dragWkQ12Id=null;dragQ12Id=null;dragQ12GoalId=null;dragTid=null;
+  if(g||w){
+   e.preventDefault();
+   const t=ensureQ12Task(wkQ12Id,{due:''});
+   if(!t)return;
+   if(g)place(t.id,minOf(e,g),g.dataset.day);
+   else if(w.dataset.list)assignList(t.id,w.dataset.list);
+   else if(w.dataset.id){setTaskDue(t,w.dataset.id);FocusSound?.play?.('uiSchedule');save();render()}
+  }
   return;
  }
  const rw=e.target.closest('.row[data-drag]'),lst=rw&&rw.closest('.lst[data-grp]'),rc=rw&&rw.getBoundingClientRect(),after=rc?e.clientY>rc.top+rc.height/2:false;

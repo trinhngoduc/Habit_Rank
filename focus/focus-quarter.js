@@ -513,6 +513,15 @@ function q12ActionsPanelHtml(cycle, sm) {
   const linkedTask = a.tid ? task(a.tid) : null;
   const ps = linkedTask && typeof playState === 'function' ? playState(linkedTask.id) : null;
   const mins = a.tid ? spent(a.tid) : 0;
+  const estVal = +a.est || 0;
+  const aRg = activeWk ? q12WeekRange(cycle, activeWk) : q12WeekRange(cycle, a.wk);
+  const schedBlks = a.tid && typeof wkActiveBlocksForTask === 'function' ? wkActiveBlocksForTask(a.tid, aRg.s, aRg.e) : [];
+  const schedBadge = schedBlks.length ? `<button type="button" class="q12-asched" data-a="q12jumpblk" data-id="${schedBlks[0].id}" title="Đã xếp lịch · Chạm để mở trên Lịch Tuần">${ic('calendar')}<span>${wkBlockLabel(schedBlks[0])}${schedBlks.length > 1 ? ` +${schedBlks.length - 1}` : ''}</span></button>` : '';
+  const metaParts = [
+   schedBadge,
+   estVal > 0 ? `<small class="q12-aest">${wkFmtDur(estVal)}</small>` : '',
+   mins > 0 ? `<small class="q12-afoc">${fmt(mins)} đã tập trung</small>` : ''
+  ].filter(Boolean).join('');
   const rowGoalOpts = [
    ['', 'Chưa gắn mục tiêu'],
    ...cycle.goals.map(x => [x.id, goalBadge(x)])
@@ -522,7 +531,7 @@ function q12ActionsPanelHtml(cycle, sm) {
     <button type="button" class="ck p1 ${a.done ? 'dn' : ''}" data-a="q12ack" data-id="${a.id}" aria-label="Hoàn thành"></button>
     <div class="q12-at-wrap">
      <button type="button" class="q12-at" data-a="q12aedit" data-id="${a.id}" title="Chạm để sửa">${chip(al)}${esc(a.t)}</button>
-     ${mins > 0 ? `<small class="q12-afoc">${fmt(mins)} đã tập trung</small>` : ''}
+     ${metaParts ? `<div class="q12-ameta">${metaParts}</div>` : ''}
     </div>
    </div>
    <div class="q12-ac-goal">
@@ -558,6 +567,27 @@ function q12ActionsPanelHtml(cycle, sm) {
   ? `<button type="button" class="lm q12-allwk-b" data-a="q12fw" data-id="0" title="Hiện hành động của tất cả ${wkCount} tuần">${ic('layers')}<span>Xem tất cả</span></button>`
   : (sm.curWk ? `<button type="button" class="lm q12-allwk-b" data-a="q12fw" data-id="${sm.curWk}" title="Chỉ hiện hành động của Tuần ${sm.curWk}">${ic('calendar')}<span>Tuần ${sm.curWk}</span></button>` : '');
 
+ let wkCapHtml = '';
+ let pushWkBtn = '';
+ if (activeWk && typeof wkBounds === 'function' && typeof wkSummary === 'function' && typeof wkQ12ForRange === 'function') {
+  const rg = q12WeekRange(cycle, activeWk);
+  const wqInfo = wkQ12ForRange(rg.s, rg.e, { cycle, wk: activeWk });
+  const wsum = wkSummary(wkBounds(rg.s).days);
+  const need = wqInfo ? wqInfo.unschedEstMin : 0;
+  const over = need > 0 && need > wsum.safeFreeMin;
+  const unCnt = wqInfo ? wqInfo.unschedCount : 0;
+  pushWkBtn = `<button type="button" class="lm q12-pushwk-b" data-a="q12pushwk" data-id="${activeWk}" title="Mở Lịch Tuần ${activeWk} kèm danh sách hành động chờ xếp">${ic('calendarDays')}<span>Lên lịch tuần</span></button>`;
+  if (wqInfo && wqInfo.items.length) {
+   const statusTxt = unCnt === 0
+    ? `Đã xếp đủ trên Lịch Tuần`
+    : (over ? `Vượt đệm 20% (${wkFmtDur(wsum.safeFreeMin)} an toàn)` : `Đủ chỗ (đệm an toàn ${wkFmtDur(wsum.safeFreeMin)})`);
+   wkCapHtml = `<div class="q12-wkcap ${over ? 'is-over' : (unCnt === 0 ? 'is-ok' : '')}">
+    <span class="q12-wkcap-main">${ic('clock')}<span><b>Tuần ${activeWk}</b> (${q12FmtShort(rg.s)}–${q12FmtShort(rg.e)}) · ${unCnt ? `Chưa xếp ${unCnt} việc (~<b>${wkFmtDur(need)}</b>) · ` : ''}Trống <b>${wkFmtDur(wsum.freeMin)}</b></span></span>
+    <span class="q12-wkcap-tag">${statusTxt}</span>
+   </div>`;
+  }
+ }
+
  return `<section class="card q12-actions-panel">
   <div class="q12-sec-h">
    <div class="q12-sec-t">
@@ -566,6 +596,7 @@ function q12ActionsPanelHtml(cycle, sm) {
    </div>
    <div class="q12-act-tools">
     ${isManualSort ? `<button type="button" class="lm q12-reset-sort" data-a="q12asort" title="Sắp xếp lại theo Tuần (cao → thấp) · Mục tiêu · Danh sách">${ic('sort')}<span>Về mặc định</span></button>` : ''}
+    ${pushWkBtn}
     ${wkQuickBtn}
     ${hasAnyFilter ? `<button type="button" class="lm" data-a="q12fclr">${ic('x')}<span>Xóa lọc</span></button>` : ''}
     <div class="seg q12-dseg">
@@ -575,6 +606,7 @@ function q12ActionsPanelHtml(cycle, sm) {
     </div>
    </div>
   </div>
+  ${wkCapHtml}
 
   <div class="q12-fbar">
    ${dd({ key: 'q12fldd', val: Q12ST.listFilter, cls: 'q12-dd-fl', opts: listFilterOpts })}
@@ -1078,6 +1110,9 @@ function q12ActionModal(aid) {
    ${dd({ key: 'q12am_w', val: String(a.wk), opts: wOpts })}
    <input type="hidden" name="wk" value="${a.wk}">
   </label>
+  <label>Thời lượng ước tính (phút, để trống = mặc định 60p)
+   <input type="number" name="est" min="0" max="480" step="15" inputmode="numeric" value="${+a.est > 0 ? +a.est : ''}" placeholder="Vd: 45, 60, 90…">
+  </label>
   <div class="fb">
    <button type="button" class="del" data-a="q12adel" data-id="${a.id}">Xóa</button>
    <span class="sp"></span>
@@ -1353,6 +1388,41 @@ Object.assign(A, {
   a.tid = t.id;
   save(); render();
   toast('Đã đưa vào Việc hôm nay — bấm lại nút phát để tập trung', 'ok');
+ },
+ q12pushwk: id => {
+  const cycle = q12Cur();
+  const sm = q12CycleSummary(cycle);
+  const w = Math.max(1, Math.min(sm.wkCount, +id || q12ActiveWkFilter(sm) || sm.curWk || 1));
+  const rg = q12WeekRange(cycle, w);
+  let linked = 0;
+  cycle.actions.filter(a => a.wk === w && !a.done).forEach(a => {
+   if (!a.tid || !task(a.tid)) {
+    if (typeof ensureQ12Task === 'function') {
+     ensureQ12Task(a.id, { due: '' });
+     linked++;
+    }
+   }
+  });
+  const td = dstr();
+  day = (td >= rg.s && td <= rg.e) ? td : rg.s;
+  view = 'plan';
+  cmode = 'w';
+  wkRailOpen = true;
+  wkRailTab = 'q12';
+  if (typeof _tlS !== 'undefined') _tlS = null;
+  if (linked > 0) save();
+  render();
+  const unCnt = cycle.actions.filter(a => a.wk === w && !a.done).length;
+  toast(unCnt ? `Đã mở Lịch Tuần ${w} · ${unCnt} việc sẵn sàng kéo xếp` : `Đã mở Lịch Tuần ${w}`, 'ok');
+ },
+ q12jumpblk: id => {
+  const b = S.blocks.find(x => x.id === id);
+  if (!b) return;
+  day = b.day;
+  view = 'plan';
+  cmode = 'w';
+  if (typeof _tlS !== 'undefined') _tlS = null;
+  render();
  }
 });
 
@@ -1567,6 +1637,8 @@ document.addEventListener('submit', e => {
   const lid = String(fd.get('l') || '').trim() || 'inbox';
   const nextGid = String(fd.get('gid') || '');
   const nextWk = Math.max(1, Math.min(q12WeekCount(cycle), +fd.get('wk') || a.wk));
+  const rawEst = Math.round(+fd.get('est') || 0);
+  const nextEst = rawEst > 0 ? Math.max(15, Math.min(480, rawEst)) : 0;
   if (listOf(a).id !== lid || (a.gid || '') !== nextGid || a.wk !== nextWk) {
    q12ClearManualOrder(cycle);
   }
@@ -1574,9 +1646,15 @@ document.addEventListener('submit', e => {
   a.l = lid;
   a.gid = nextGid;
   a.wk = nextWk;
+  if (nextEst > 0) a.est = nextEst;
+  else delete a.est;
   if (a.tid) {
    const tk = task(a.tid);
-   if (tk) { tk.t = t; tk.l = lid; }
+   if (tk) {
+    tk.t = t;
+    tk.l = lid;
+    if (nextEst > 0) tk.est = nextEst;
+   }
   }
   $('#dl').close(); save(); render(); toast('Đã cập nhật hành động', 'ok');
  }
