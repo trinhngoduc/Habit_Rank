@@ -262,7 +262,7 @@ weekCal(){
  const headHtml=days.map(({d,k,i})=>{
   const dst=wsum.byDay[k];
   const freeTxt=dst.freeMin<30?'Đầy':`Trống ${wkFmtDur(dst.freeMin)}`;
-  return `<button type="button" class="wkc-dh ${k===td?'td':''} ${k===day?'on':''} tone-${dst.tone}" data-a="day" data-id="${k}" title="${fmtDate(k)} · Đã bận ${wkFmtDur(dst.busyMin)} / ${wkFmtDur(dst.availMin)} · Còn trống ${wkFmtDur(dst.freeMin)}"><span class="wkc-dow">${i===6?'CN':'THỨ '+(i+2)}</span><span class="wkc-num">${d.getDate()}</span><span class="wkc-dload"><i style="width:${dst.loadPct}%"></i></span><span class="wkc-dfree">${freeTxt}</span></button>`;
+  return `<button type="button" class="wkc-dh ${k===td?'td':''} ${k===day?'on':''} tone-${dst.tone}" data-a="day" data-id="${k}"${k===td?' aria-current="date"':''} title="${k===td?'Hôm nay · ':''}${fmtDate(k)} · Đã bận ${wkFmtDur(dst.busyMin)} / ${wkFmtDur(dst.availMin)} · Còn trống ${wkFmtDur(dst.freeMin)}"><span class="wkc-dow">${i===6?'CN':'THỨ '+(i+2)}</span><span class="wkc-num">${d.getDate()}</span><span class="wkc-dload"><i style="width:${dst.loadPct}%"></i></span><span class="wkc-dfree">${freeTxt}</span></button>`;
  }).join('');
  const hoursHtml=[...Array(24)].map((_,i)=>i===0?'':`<span class="wkc-hr" style="top:${i*60}px">${pad(i)}:00</span>`).join('');
  const renderTaskItem=(t,tagTxt,tagCls)=>{
@@ -366,7 +366,7 @@ matrix(){tmode='matrix';return V.today()},
 plan(){return cmode==='w'?V.weekCal():V.planDay()},
 
 planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
- const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${k===td?'td':''}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
+ const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
  const bs=S.blocks.filter(b=>b.day===day&&isActiveBlock(b)).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
