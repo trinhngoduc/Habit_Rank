@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v62"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v63"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3260,3 +3260,107 @@ test('Round-2 deep audit: q12 hasFocusData, overnight extDay clipping, dup clean
   assert.ok(hSync.includes('window.FocusAndroid?.signInWithGoogle'), 'Habit sync must support native Android Google Sign-In bridge');
   assert.ok(hActions.includes('if (!$("addModal").hidden) closeAddModal();') && hActions.includes('if (!$("editModal").hidden)'), 'Habit Escape handler must close Add and Edit modals');
 });
+
+test('Day/Week cluster packing, overnight Week EXT clipping, hover-only resize handles, and scheduled tasks appear in Day task list', () => {
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const dnd = read('focus/focus-dnd.js');
+  const css = read('focus/focus.css');
+
+  // 1. CSS: resize handles hidden by default, revealed on hover/focus/drag, .blk.ext width scoped
+  const rzAfter = css.match(/\.blk \.rz::after\s*\{[^}]+\}/)?.[0] || '';
+  const rztAfter = css.match(/\.blk \.rzt::after\s*\{[^}]+\}/)?.[0] || '';
+  const extRule = css.match(/\.blk\.ext\s*\{[^}]+\}/)?.[0] || '';
+  assert.ok(/opacity:\s*0\b/.test(rzAfter), '.blk .rz::after must be hidden by default');
+  assert.ok(/opacity:\s*0\b/.test(rztAfter), '.blk .rzt::after must be hidden by default');
+  assert.ok(css.includes('.blk:hover .rz::after') && css.includes('.blk.dragging .rzt::after'), 'Resize handles must reveal on hover/focus/drag');
+  assert.ok(!/right:\s*0/.test(extRule) && css.includes('.blk.ext:not([style*="width"]) { left: 0; right: 0; }'), '.blk.ext must not override inline packed left/width');
+
+  // 2. JS: place() assigns due on undated non-repeating tasks, dnd syncs legacy !bt.due
+  assert.ok(actions.includes('if(!t.due&&!t.rep)t.due=dKey;'), 'place() must assign due date when scheduling an undated non-repeating task');
+  assert.ok(dnd.includes('(bt.due===oldDay||!bt.due)'), 'cross-day block drag must sync legacy undated task due date');
+
+  // 3. VM test: V.planDay() cluster-packs non-overlapping blocks at 100%, overlapping pair + EXT side-by-side, and shows scheduled tasks in task list
+  const store = new Map();
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    EXT: [
+      { t: 'Họp trùng', s: new Date('2026-12-31T13:00:00').getTime(), e: new Date('2026-12-31T14:00:00').getTime(), ad: false },
+      { t: 'Ca đêm', s: new Date('2026-12-30T23:00:00').getTime(), e: new Date('2026-12-31T01:30:00').getTime(), ad: false }
+    ],
+    A: {},
+    dstr: () => '2026-12-30',
+    playState: () => ({ on: false, run: false, title: '', label: 'Tập trung' }),
+    pmFull: () => '',
+    pmSoundSummary: () => ({ muted: false, on: false, txt: 'Tắt' }),
+    ptDd: () => '',
+    q12Render: () => '',
+    extDay: () => '',
+    title: () => 'Lịch',
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    save: () => {},
+    isDirty: () => false,
+    FocusSound: { play: () => {} },
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : ['2026-12-30T10:00:00'])); } static now() { return new Date('2026-12-30T10:00:00').getTime(); } },
+    Math, JSON, Set, Map, Array, URLSearchParams, Number, String, Object, RegExp, isFinite, parseFloat, parseInt,
+    P: { tid: null, run: false, mode: 'f', tot: 1500, left: 1500 }
+  };
+  vm.runInNewContext(`
+    ${core}
+    ${views}
+    day = '2026-12-31';
+    S.lists = [{ id: 'inbox', n: 'Hộp thư', c: '#4466f2' }, { id: 'chem', n: 'Hóa', c: '#8b5cf6' }];
+    S.tasks = [
+      { id: 'solo', t: 'Hóa C7 BT', l: 'chem', p: 2, due: '', done: false, est: 60 },
+      { id: 'ov1', t: 'C/C++ A1', l: 'inbox', p: 2, due: '2026-12-31', done: false, est: 30 },
+      { id: 'ov2', t: 'Tiếng Nhật B4', l: 'inbox', p: 2, due: '2026-12-31', done: false, est: 30 },
+      { id: 'extov', t: 'Đọc sách', l: 'inbox', p: 1, due: '2027-01-02', done: false, est: 60 },
+      { id: 'doneLegacy', t: 'Việc cũ đã xong', l: 'inbox', p: 0, due: '', done: true, est: 30 }
+    ];
+    S.blocks = [
+      { id: 'bSolo', tid: 'solo', day: '2026-12-31', s: 495, d: 60 },
+      { id: 'bOv1', tid: 'ov1', day: '2026-12-31', s: 645, d: 30 },
+      { id: 'bOv2', tid: 'ov2', day: '2026-12-31', s: 645, d: 30 },
+      { id: 'bExtOv', tid: 'extov', day: '2026-12-31', s: 780, d: 60 },
+      { id: 'bDone', tid: 'doneLegacy', day: '2026-12-31', s: 900, d: 30 }
+    ];
+    render = () => {};
+    this.__dayHtml = V.planDay();
+    this.__wkHtml = V.weekCal();
+    this.__placed = (() => {
+      const t = { id: 'u1', t: 'Chưa hạn', l: 'inbox', p: 1, due: '', done: false, est: 45 };
+      S.tasks.push(t);
+      const tRep = { id: 'r1', t: 'Lặp', l: 'inbox', p: 1, due: '', rep: 'd', done: false, est: 30 };
+      S.tasks.push(tRep);
+      const placeFn = ${actions.match(/const place=[^\n]+/)?.[0]?.replace(/^const place=/, '')};
+      placeFn('u1', 600, '2027-01-03');
+      placeFn('r1', 660, '2027-01-03');
+      return { uDue: t.due, rDue: tRep.due };
+    })();
+  `, ctx);
+
+  const dayHtml = ctx.__dayHtml;
+  const wkHtml = ctx.__wkHtml;
+  assert.ok(dayHtml.includes('data-id="bSolo" style="--c:') && /data-id="bSolo"[^>]*left:0\.00%;width:100%/.test(dayHtml), 'Non-overlapping block on Day view must take 100% width');
+  assert.ok(/data-id="bOv1"[^>]*left:0\.00%;width:49\.00%/.test(dayHtml) && /data-id="bOv2"[^>]*left:50\.00%;width:49\.00%/.test(dayHtml), 'Overlapping pair on Day view must share width 50/50');
+  assert.ok(/data-id="bExtOv"[^>]*width:49\.00%/.test(dayHtml) && /class="blk ext"[^>]*width:49\.00%/.test(dayHtml), 'Overlapping Google Calendar EXT event must pack side-by-side with Focus block');
+  assert.ok(dayHtml.includes('Hóa C7 BT') && dayHtml.includes('data-grp="plan-todo"') && dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Hóa C7 BT'), 'Legacy undated scheduled task must appear in Day task list');
+  assert.ok(dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Đọc sách'), 'Task scheduled on Day with a different future due date must appear in Day task list');
+  assert.ok(dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Việc cũ đã xong'), 'Completed legacy undated scheduled task must appear in Day done list');
+  assert.ok(wkHtml.includes('Ca đêm') && wkHtml.includes('00:00 – 01:30'), 'Week Calendar must clip overnight EXT events entering target day');
+  assert.equal(ctx.__placed.uDue, '2027-01-03', 'place() must assign target day as due date for undated non-repeating task');
+  assert.equal(ctx.__placed.rDue, '', 'place() must not overwrite empty due date on repeating task');
+});
+

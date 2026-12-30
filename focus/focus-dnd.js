@@ -115,7 +115,7 @@ function dend(cancel){
  }
  if(d.k==='blk'){
   const targetDay=(T.wk&&T.wk.dataset.id)||(T.tg&&T.tg.dataset.day)||'';
-  if(targetDay&&targetDay!==d.b.day){const oldDay=d.b.day,newDay=targetDay;d.b.day=newDay;const bt=task(d.b.tid);if(bt&&!bt.rep&&bt.due===oldDay&&!S.blocks.some(x=>x.id!==d.b.id&&x.tid===bt.id&&x.day===oldDay))bt.due=newDay;ch=true}
+  if(targetDay&&targetDay!==d.b.day){const oldDay=d.b.day,newDay=targetDay;d.b.day=newDay;const bt=task(d.b.tid);if(bt&&!bt.rep&&(bt.due===oldDay||!bt.due)&&!S.blocks.some(x=>x.id!==d.b.id&&x.tid===bt.id&&x.day===oldDay))bt.due=newDay;ch=true}
   if(!T.wk&&d.ns!==d.s0){d.b.s=d.ns;ch=true}
   if(ch)d.b.mu=Date.now();
  }else if(d.k==='top'){

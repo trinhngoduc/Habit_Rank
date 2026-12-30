@@ -425,7 +425,7 @@ function assignList(tid,lid){const t=task(tid);if(!t)return;
  if(listOf(t).id===lid)return toast('Việc đã nằm trong “'+L.n+'”','info');
  t.l=lid;syncQ12TaskList(tid,lid);FocusSound?.play?.('uiSchedule');save();render();toast('Đã chuyển vào “'+L.n+'”','ok')}
 
-const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;FocusSound?.play?.('uiSchedule');save();render()};
+const place=(tid,m,targetDay=day)=>{const t=task(tid);if(!t)return;const dKey=targetDay||day,dur=Math.max(15,t.est||60);if(!t.due&&!t.rep)t.due=dKey;S.blocks.push({id:uid(),tid,day:dKey,s:Math.max(0,Math.min(1440-dur,Math.round(m/15)*15)),d:dur,mu:Date.now()});pick=null;FocusSound?.play?.('uiSchedule');save();render()};
 function ensureQ12Task(aid,opts={}){
  if(!aid||!S.q12?.cycles)return null;
  const cycle=(typeof q12Cur==='function'?q12Cur():S.q12.cycles.find(c=>c.id===S.q12.cur)||S.q12.cycles[0]);

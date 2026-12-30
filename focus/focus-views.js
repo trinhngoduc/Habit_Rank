@@ -139,6 +139,32 @@ function bubble(t,solo){const sb=t.sub||[],sbDone=sb.filter(x=>x.d).length,ps=pl
  <div class="db-f"><div class="db-f-l"><button type="button" class="dg" data-a="rmv" data-id="${t.id}" title="Xóa việc (Delete)">${ic('trash')}<span>Xóa</span></button><button type="button" class="db-icb" data-a="dup" data-id="${t.id}" aria-label="Nhân bản việc" title="Nhân bản (Ctrl+D)">${ic('copy')}</button></div><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.label} (F)">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?bubble(t,true):''};
 const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
+function calExtItems(dKey){
+ const list=typeof EXT!=='undefined'&&Array.isArray(EXT)?EXT:[];
+ if(!list.length)return [];
+ const dayS=new Date(dKey+'T00:00:00').getTime(),dayE=dayS+864e5;
+ return list.filter(x=>x&&!x.ad&&x.e>dayS&&x.s<dayE).map((x,idx)=>{
+  const sMin=Math.max(0,Math.floor((Math.max(x.s,dayS)-dayS)/6e4));
+  const eMin=Math.min(1440,Math.ceil((Math.min(x.e,dayE)-dayS)/6e4));
+  const rawD=Math.max(15,eMin-sMin),m=Math.min(1440-rawD,sMin);
+  return {kind:'ext',id:'ext'+idx,s:m,d:Math.max(rawD,24),rawD,x};
+ });
+}
+function packCalItems(dKey,blocks){
+ const bs=(blocks||[]).map(b=>({kind:'blk',id:b.id,s:b.s,d:Math.max(b.d,24),rawD:b.d,b}));
+ const items=[...bs,...calExtItems(dKey)].sort((a,b)=>a.s-b.s||b.d-a.d),pos=new Map(),clusters=[];
+ let cur=null;
+ items.forEach(it=>{
+  if(!cur||it.s>=cur.end){cur={end:it.s+it.d,its:[it]};clusters.push(cur)}
+  else{cur.its.push(it);cur.end=Math.max(cur.end,it.s+it.d)}
+ });
+ clusters.forEach(cl=>{
+  const lanes=[];
+  cl.its.forEach(it=>{let i=lanes.findIndex(e=>e<=it.s);if(i<0)i=lanes.length;lanes[i]=it.s+it.d;pos.set(it.id,{lane:i,lanes})});
+  cl.its.forEach(it=>{pos.get(it.id).n=lanes.length||1});
+ });
+ return {items,pos};
+}
 
 const ST={rng:'d',off:0,grp:'t',tr:'w',toff:0,cs:'',ce:'',hn:15};
 const V={
@@ -232,19 +258,7 @@ weekCal(){
  }).join('')}</div></div>`:'';
  const colsHtml=days.map(({k})=>{
   const dst=wsum.byDay[k];
-  const bs=S.blocks.filter(b=>b.day===k&&isActiveBlock(b)).map(b=>({kind:'blk',id:b.id,s:b.s,d:Math.max(b.d,24),rawD:b.d,b})),
-   exts=EXT.filter(x=>!x.ad&&ds(new Date(x.s))===k).map((x,idx)=>{const st=new Date(x.s),m=Math.max(0,st.getHours()*60+st.getMinutes()),dur=Math.max(24,Math.round((x.e-x.s)/6e4));return{kind:'ext',id:'ext'+idx,s:m,d:dur,rawD:Math.round((x.e-x.s)/6e4),x}}),
-   items=[...bs,...exts].sort((a,b)=>a.s-b.s||b.d-a.d),pos=new Map();
-  const clusters=[];let cur=null;
-  items.forEach(it=>{
-   if(!cur||it.s>=cur.end){cur={end:it.s+it.d,its:[it]};clusters.push(cur)}
-   else{cur.its.push(it);cur.end=Math.max(cur.end,it.s+it.d)}
-  });
-  clusters.forEach(cl=>{
-   const lanes=[];
-   cl.its.forEach(it=>{let i=lanes.findIndex(e=>e<=it.s);if(i<0)i=lanes.length;lanes[i]=it.s+it.d;pos.set(it.id,{lane:i,lanes})});
-   cl.its.forEach(it=>{pos.get(it.id).n=lanes.length||1});
-  });
+  const {items,pos}=packCalItems(k,S.blocks.filter(b=>b.day===k&&isActiveBlock(b)));
   const offTop=cfg.startMin>0?`<div class="wkc-off top" style="top:0;height:${cfg.startMin}px"></div>`:'';
   const offBot=cfg.endMin<1440?`<div class="wkc-off bot" style="top:${cfg.endMin}px;height:${1440-cfg.endMin}px"></div>`:'';
   const freeHtml=cfg.showFree?dst.freeSlots.map(fv=>`<button type="button" class="wkc-free ${pick?'pick-on':''}" data-a="wkfree" data-day="${k}" data-s="${fv.s}" data-d="${fv.d}" style="top:${fv.s}px;height:${fv.d}px" title="Khung rảnh ${tfm(fv.s)}–${tfm(fv.e)} (${wkFmtDur(fv.d)})${pick?' · Chạm để xếp việc đang chọn':' · Chạm để thêm lịch'}"><span>${fv.d>=60?'Trống '+wkFmtDur(fv.d):wkFmtDur(fv.d)}</span></button>`).join(''):'';
@@ -367,17 +381,19 @@ plan(){return cmode==='w'?V.weekCal():V.planDay()},
 
 planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
  const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
- const bs=S.blocks.filter(b=>b.day===day&&isActiveBlock(b)).sort((a,b)=>a.s-b.s),lanes=[],L=new Map();bs.forEach(b=>{let i=lanes.findIndex(e=>e<=b.s);if(i<0)i=lanes.length;lanes[i]=b.s+b.d;L.set(b.id,i)});const n=lanes.length||1;
+ const bs=S.blocks.filter(b=>b.day===day&&isActiveBlock(b)).sort((a,b)=>a.s-b.s);
+ const dayBlkTids=new Set(bs.map(b=>b.tid));
+ const {items:dayItems,pos:dayPos}=packCalItems(day,bs);
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
- const todo=sortGroup(S.tasks.filter(t=>!t.done&&t.due===day));
- const done=S.tasks.filter(t=>t.done&&t.due===day).sort(cmp2);
+ const overIds=new Set(over.map(t=>t.id));
+ const todo=sortGroup(S.tasks.filter(t=>!t.done&&(t.due===day||(dayBlkTids.has(t.id)&&!overIds.has(t.id)))));
+ const done=S.tasks.filter(t=>t.done&&(t.due===day||(!t.due&&S.blocks.some(b=>b.tid===t.id&&b.day===day)))).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  const fullLbl=d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
  const taskCnt=todo.length+over.length;
  const cfg=wkCfg(),dst=wkDayStats(day,{cfg});
- const dayBlkTids=new Set(bs.map(b=>b.tid));
  const unschedNeed=[...over,...todo].filter(t=>!dayBlkTids.has(t.id)&&(+t.est||0)>0).reduce((s,t)=>s+Math.round(+t.est||0),0);
  const dAvail=Math.max(1,dst.availMin),dFixPct=Math.min(100,dst.fixedMin/dAvail*100),dPlanPct=Math.min(100-dFixPct,dst.plannedMin/dAvail*100);
  const dSafeFree=Math.max(0,dst.freeMin-Math.round(dst.availMin*0.2));
@@ -445,7 +461,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
    ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm giờ bên dưới</span><button data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
    <div class="tl-wrap">
     <div class="tl">${[...Array(24)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i)}:00</span>`).join('')}
-     <div class="tg" data-a="slot">${dOffTop}${dOffBot}${dFreeHtml}${extDay(day)}${bs.map(b=>{const t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${L.get(b.id)*100/n}%;width:${100/n-1}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
+     <div class="tg" data-a="slot">${dOffTop}${dOffBot}${dFreeHtml}${dayItems.map(it=>{const p=dayPos.get(it.id)||{lane:0,n:1},left=(p.lane*100/p.n).toFixed(2),width=p.n===1?'100':(100/p.n-1).toFixed(2);if(it.kind==='ext'){const h=it.d,compact=h<42?' compact':'',end=Math.min(1440,it.s+it.rawD),tm=`${pad(it.s/60|0)}:${pad(it.s%60)}–${pad(end/60|0)}:${pad(end%60)}`;return `<div class="blk ext${compact}" style="top:${it.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${esc(it.x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`}const b=it.b,t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
      ${day===td&&nm>=0&&nm<1440?`<div class="now" style="top:${nm}px"></div>`:''}
     </div>
    </div>
