@@ -564,7 +564,7 @@ addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)
 open:(id,b,e)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selPane===pane){sel=null;selPos=null;selFocus=false;render();return}sel=id;selPane=pane;selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();const pt=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:null);selPos=pt}else{selPos=null}const t=task(id);if(t&&!t.done)pSetTask(id);render()},
 back:()=>{sel=null;selPos=null;selFocus=false;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;selPos=null;selFocus=false;render()},edit:(id,b,e)=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();selPos=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:{x:Math.round(innerWidth/2),y:120})}else{selPos=null}render()},close:()=>{FocusSound?.stopRingtone?.();$('#dl').close()},
 ck:(id,b)=>{const t=task(id);if(!t)return;
- const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else{const dom=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(dom,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
+ const apply=()=>{if(!task(id))return;if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else{const dom=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(dom,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
  if(t.done||!b||b.dataset.busy){FocusSound?.play?.(t.done?'uncheck':'taskCheck');apply();return}
  b.dataset.busy='1';b.classList.add('anim');b.closest('.row,.sk,.dh,.db-h,.mq-row')?.classList.add('completing');burst(b);FocusSound?.play?.('taskCheck');try{navigator.vibrate?.(12)}catch(e){}
  setTimeout(apply,560)},
@@ -812,14 +812,14 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,fd=new FormData(f),mode=String(fd.get('mode')||'new');
   const dKey=/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get('day')||''))?String(fd.get('day')):day;
   const stParts=/^(\d{1,2}):(\d{2})$/.exec(String(fd.get('st')||''));
-  const rawS=stParts?(+stParts[1])*60+(+stParts[2]):480;
+  const rawS=stParts?Math.max(0,Math.min(1439,(+stParts[1])*60+(+stParts[2]))):480;
   const dur=Math.max(15,Math.min(480,Math.round(+fd.get('d')||60)));
   const sVal=Math.max(0,Math.min(1440-dur,rawS));
   let tid='';
   if(mode==='pick'){
    tid=String(fd.get('tid')||'').trim();const t=tid&&task(tid);
    if(!t){FocusSound?.play?.('uiWarn');f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return toast('Chọn một nhiệm vụ để xếp lịch','warn')}
-   if(!t.due)t.due=dKey;
+   if(!t.due&&!t.rep)t.due=dKey;
   }else{
    const title=String(fd.get('t')||'').trim();
    if(!title){FocusSound?.play?.('uiWarn');f.querySelector('input[name="t"]')?.focus();f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),380);return}
@@ -981,6 +981,7 @@ function qadd(v){
  toast('Đã thêm “'+o.t+'”','ok',5500,{actionLabel:'Hoàn tác',onAction:()=>{
   S.tasks=S.tasks.filter(x=>x.id!==o.id);
   if(QA.justAddedId===o.id)QA.justAddedId='';
+  if(typeof P!=='undefined'&&P.tid===o.id&&!P.run){P.tid=null;P.taskTitle='';if(typeof pSave==='function')pSave()}
   save();render();toast('Đã hoàn tác','info',2200);
  }});
 }
@@ -1003,7 +1004,7 @@ document.addEventListener('keydown',e=>{
  const inField=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.target?.isContentEditable;
  const modalOpen=!!($('#dl')?.open||$('#ui')?.open);
  const popOpenNow=typeof POP!=='undefined'&&!!POP;
- const dragNow=typeof D!=='undefined'&&!!D;
+ const dragNow=(typeof D!=='undefined'&&!!D)||(typeof rz!=='undefined'&&!!rz);
  if(e.target.classList?.contains('sk-inp')&&sel){
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(e.ctrlKey||e.metaKey){e.target.blur();closeTaskCard()}else e.target.blur()}
   else if(e.key==='Escape'){const t=task(sel),idx=+e.target.dataset.sk,orig=e.target.dataset.orig||'';e.target.value=orig;e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';if(t&&t.sub&&t.sub[idx]){t.sub[idx].t=orig;save(1)}e.target.blur()}
@@ -1023,7 +1024,7 @@ document.addEventListener('keydown',e=>{
    e.preventDefault();QA.open=false;qaCloseAc();qaSyncUi();e.target.blur();return;
   }
  }
- if(e.key==='Escape'&&e.target.classList?.contains('mq-inp')){e.target.value='';e.target.closest('.mq-add').classList.remove('open');return}
+ if(e.key==='Escape'&&e.target.classList?.contains('mq-inp')){e.target.value='';e.target.closest('.mq-add')?.classList.remove('open');return}
  if(e.key==='Escape'){const openDds=$$('.dd.open');if(openDds.length){e.preventDefault();openDds.forEach(x=>x.classList.remove('open'));return}}
  if(sel&&!modalOpen&&!popOpenNow&&!dragNow){
   const inDbub=!!e.target?.closest?.('.dbub');
@@ -1041,7 +1042,7 @@ document.addEventListener('keydown',e=>{
    if(e.key==='Delete'){e.preventDefault();delTask(sel);return}
   }
  }
- if(!inField&&!modalOpen&&!sel&&(view==='plan'||view==='today')){
+ if(!inField&&!modalOpen&&!sel&&!popOpenNow&&!dragNow&&(view==='plan'||view==='today')){
   const openSlashOrN=(e.key==='n'||e.key==='N'||e.key==='/')&&!e.ctrlKey&&!e.metaKey&&!e.altKey;
   const openCmdK=(e.key==='k'||e.key==='K')&&(e.ctrlKey||e.metaKey)&&!e.altKey;
   if(openSlashOrN||openCmdK){e.preventDefault();qaOpen();return}

@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v67"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v68"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -2912,7 +2912,7 @@ test('left-click detail and right-click context menu merge into one unified anch
   assert.ok(!pickers.includes('cmOpen(r.dataset.id') && !pickers.includes("addEventListener('contextmenu'"));
   assert.ok(actions.includes('dup:id=>{'));
   assert.ok(actions.includes('open:(id,b,e)=>{') && actions.includes('edit:(id,b,e)=>{') && actions.includes('selFocus=true') && actions.includes('selPos=pt') && actions.includes('A.edit(k.tid,b,e)'));
-  assert.ok(actions.includes("classList?.contains('dt')&&inDbub") && actions.includes("e.key==='?'") && actions.includes('Trong thẻ nhiệm vụ') && actions.includes("A.dup(sel)") && actions.includes("A.pri(e.key)") && actions.includes("&&!sel&&(view==='plan'||view==='today')"));
+  assert.ok(actions.includes("classList?.contains('dt')&&inDbub") && actions.includes("e.key==='?'") && actions.includes('Trong thẻ nhiệm vụ') && actions.includes("A.dup(sel)") && actions.includes("A.pri(e.key)") && actions.includes("&&!sel&&!popOpenNow&&!dragNow&&(view==='plan'||view==='today')"));
   assert.ok(css.includes('.dbub.is-ctx') && css.includes('.dbub-backdrop.is-ctx') && css.includes('.db-f button.db-icb') && css.includes('.qa-help-sec'));
 });
 
@@ -3697,3 +3697,35 @@ test('timeline 24h edit jitter fix: in-place patchPlanDom, overflow-anchor, dloo
   assert.equal(dCur.tl.innerHTML, 'new-tl', 'Day timeline inner content must update in place');
   assert.equal(dCur.ls.innerHTML, 'new-tasks', 'Day task list inner content must update in place');
 });
+
+test('round-3 audit fixes: quarter showModal/IME guards, sync/storage defer while dragging, rz/pop shortcut guards, A.ck/qsform/qadd/widget cleanups', () => {
+  const q12 = read('focus/focus-quarter.js');
+  const sync = read('focus/focus-sync.js');
+  const actions = read('focus/focus-actions.js');
+  const flt = read('focus/focus-float.js');
+
+  // 1. All 4 #dl.showModal() calls in focus-quarter.js guard if (!dl.open) (fixes InvalidStateError on "Quý mới" inside cycle settings)
+  assert.equal((q12.match(/\.showModal\(\)/g) || []).length, 4);
+  assert.equal((q12.match(/if\(!dl\.open\)dl\.showModal\(\)/g) || []).length, 4);
+  // 2. Vietnamese IME composition guard on #q12-add-inp Enter keydown
+  assert.match(q12, /e\.key === 'Enter' && !e\.isComposing && e\.target\.id === 'q12-add-inp'/);
+
+  // 3. applyRemote() & applyStorageUpdate() defer while dragging or resizing a block
+  assert.match(sync, /if\(typing\|\|\(typeof isPtrBusy==='function'&&isPtrBusy\(\)\)\)/);
+  assert.match(sync, /function applyStorageUpdate\(raw\)\{\s*if\(typeof isPtrBusy==='function'&&isPtrBusy\(\)\)/s);
+
+  // 4. Keyboard shortcuts respect active rz resize & open popovers
+  assert.match(actions, /const dragNow=\(typeof D!=='undefined'&&!!D\)\|\|\(typeof rz!=='undefined'&&!!rz\)/);
+  assert.match(actions, /if\(!inField&&!modalOpen&&!sel&&!popOpenNow&&!dragNow&&\(view==='plan'\|\|view==='today'\)\)/);
+  assert.match(actions, /e\.target\.closest\('\.mq-add'\)\?\.classList\.remove\('open'\)/);
+
+  // 5. A.ck deleted-task guard, qsform repeating-task due guard + rawS clamp, qadd Undo stale P.tid cleanup
+  assert.match(actions, /const apply=\(\)=>\{if\(!task\(id\)\)return;/);
+  assert.match(actions, /if\(!t\.due&&!t\.rep\)t\.due=dKey;/);
+  assert.match(actions, /Math\.max\(0,Math\.min\(1439,\(\+stParts\[1\]\)\*60\+\(\+stParts\[2\]\)\)\)/);
+  assert.match(actions, /if\(typeof P!=='undefined'&&P\.tid===o\.id&&!P\.run\)\{P\.tid=null;P\.taskTitle='';/);
+
+  // 6. Desktop widget switchTask updates/clears P.taskTitle cleanly
+  assert.match(flt, /const tNext=tid\?task\(tid\):null;\s*P\.tid=tid;\s*P\.taskTitle=tNext\?lbl\(tNext\):'';/s);
+});
+

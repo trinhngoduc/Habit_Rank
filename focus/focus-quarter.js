@@ -937,7 +937,7 @@ async function q12GoalModal(gid) {
    <button type="submit" class="pri">${g ? 'Lưu' : 'Tạo mục tiêu'}</button>
   </div>
  </form>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
  $('#q12-gform input[name="title"]')?.focus();
 }
 
@@ -1002,7 +1002,7 @@ function q12CycleModal(isNew = false) {
    <button type="submit" class="pri">${isNew ? 'Tạo quý' : 'Lưu'}</button>
   </div>
  </form>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
 }
 
 function q12NextCycleSuggestion(cycle) {
@@ -1051,7 +1051,7 @@ function q12ReviewModal(cid, closeMode) {
    <button type="submit" class="pri">${closeMode && cycle.status !== 'archived' ? 'Lưu tổng kết & Kết thúc' : 'Lưu tổng kết'}</button>
   </div>
  </form>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
  $('#q12-rform textarea[name="win"]')?.focus();
 }
 
@@ -1122,7 +1122,7 @@ function q12ActionModal(aid) {
    <button type="submit" class="pri">Lưu</button>
   </div>
  </form>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
  $('#q12-aform input[name="t"]')?.focus();
 }
 
@@ -1512,7 +1512,7 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('keydown', e => {
- if (e.key === 'Enter' && e.target.id === 'q12-add-inp') {
+ if (e.key === 'Enter' && !e.isComposing && e.target.id === 'q12-add-inp') {
   e.preventDefault();
   q12AddActionFromBar();
  }

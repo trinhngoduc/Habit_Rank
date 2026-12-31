@@ -131,7 +131,9 @@ function handleWidgetCommand(cmd){
    if(P.mode==='b')pSkip();
    else{if(P.run)pPause();pStop()}
   }
+  const tNext=tid?task(tid):null;
   P.tid=tid;
+  P.taskTitle=tNext?lbl(tNext):'';
   if(P.mode==='b'){P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot}
   pSave();renderPomo();desktopSync(true);
  }

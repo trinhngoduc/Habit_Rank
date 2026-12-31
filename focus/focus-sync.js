@@ -966,12 +966,17 @@ function listen(){
 function unlisten(){listenSeq++;if(unsub){unsub();unsub=null}unlistenTimer()}
 function applyRemote(d,remoteRev=syncMeta.rev){
  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog');
- if(typing){clearTimeout(rtT);rtT=setTimeout(()=>applyRemote(d,remoteRev),1500);return}
+ if(typing||(typeof isPtrBusy==='function'&&isPtrBusy())){clearTimeout(rtT);rtT=setTimeout(()=>applyRemote(d,remoteRev),1500);return}
  if(syncMeta.dirty&&hasFocusData(S)){void resolveFocusConflict(d,remoteRev);return}
  applyRemoteData(d,remoteRev);
 }
+let _stT=0;
+function applyStorageUpdate(raw){
+ if(typeof isPtrBusy==='function'&&isPtrBusy()){clearTimeout(_stT);_stT=setTimeout(()=>applyStorageUpdate(raw),1200);return}
+ try{const d=norm(JSON.parse(raw));if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(d.cfg);syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}
+}
 addEventListener('storage',e=>{
- if(e.key===KEY&&e.newValue){try{const d=norm(JSON.parse(e.newValue));if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(d.cfg);syncMeta=loadSyncMeta();if(d.upd>S.upd){S=d;render('bg');remind()}}catch(_){}}
+ if(e.key===KEY&&e.newValue){applyStorageUpdate(e.newValue)}
  if(typeof LOCAL_VOL_KEY!=='undefined'&&e.key===LOCAL_VOL_KEY&&e.newValue){try{if(typeof applyLocalAudioVols==='function')applyLocalAudioVols(S.cfg);if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.()}catch(_){}}
  if(e.key===KEY+'-p'&&e.newValue&&typeof P!=='undefined'){
   try{
