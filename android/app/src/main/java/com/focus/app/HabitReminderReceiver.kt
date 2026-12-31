@@ -18,6 +18,12 @@ class HabitReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != ACTION_HABIT_REMINDER) return
+        val targetTs = intent.getLongExtra(EXTRA_TARGET_TS, 0L)
+        if (targetTs > 0L) {
+            val nowMs = System.currentTimeMillis()
+            if (nowMs < targetTs - 15_000L) return
+            if (nowMs > targetTs + 6L * 3600_000L) return
+        }
         val tag = intent.getStringExtra(EXTRA_TAG).orEmpty().ifEmpty { "habit-reminder" }
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifEmpty { "Focus · Nhắc thói quen" }
         val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
@@ -31,6 +37,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE = "habit_title"
         const val EXTRA_BODY = "habit_body"
         const val EXTRA_URGENT = "habit_urgent"
+        const val EXTRA_TARGET_TS = "habit_target_ts"
 
         private const val CHANNEL_ID = "habit_streak_reminders"
         private const val PREFS_NAME = "focus_prefs"
@@ -58,7 +65,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
         }
 
         private fun reqCodeForTag(tag: String): Int {
-            return BASE_REQ + (abs(tag.hashCode()) % 40000)
+            return BASE_REQ + ((tag.hashCode() and 0x7fffffff) % 40000)
         }
 
         private fun buildPendingIntent(
@@ -67,7 +74,8 @@ class HabitReminderReceiver : BroadcastReceiver() {
             tag: String,
             title: String,
             body: String,
-            urgent: Boolean
+            urgent: Boolean,
+            targetTs: Long
         ): PendingIntent {
             val intent = Intent(context, HabitReminderReceiver::class.java).apply {
                 action = ACTION_HABIT_REMINDER
@@ -75,6 +83,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_BODY, body)
                 putExtra(EXTRA_URGENT, urgent)
+                putExtra(EXTRA_TARGET_TS, targetTs)
             }
             return PendingIntent.getBroadcast(
                 context,
@@ -132,7 +141,7 @@ class HabitReminderReceiver : BroadcastReceiver() {
                 val body = item.optString("body", "")
                 val urgent = item.optBoolean("urgent", false)
                 val reqCode = reqCodeForTag(tag)
-                val pi = buildPendingIntent(context, reqCode, tag, title, body, urgent)
+                val pi = buildPendingIntent(context, reqCode, tag, title, body, urgent, ts)
                 newCodes.add(reqCode.toString())
                 if (canExact) {
                     try {

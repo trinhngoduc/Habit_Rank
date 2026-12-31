@@ -33,20 +33,27 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
-    private var lastLeftSec: Int = 25 * 60
-    private var lastTotalSec: Int = 25 * 60
-    private var lastRunning: Boolean = false
-    private var lastBreak: Boolean = false
-    private var lastDirty: Boolean = false
-    private var lastTaskTitle: String = ""
-    private var liveAlertsEnabled: Boolean = true
-    private var liveAlertShowSec: Boolean = true
+    private val timerStateLock = Any()
+    private val bridgeGen = AtomicLong(0L)
+    @Volatile private var lastLeftSec: Int = 25 * 60
+    @Volatile private var lastTotalSec: Int = 25 * 60
+    @Volatile private var lastRunning: Boolean = false
+    @Volatile private var lastBreak: Boolean = false
+    @Volatile private var lastDirty: Boolean = false
+    @Volatile private var lastTaskTitle: String = ""
+    @Volatile private var lastAlertToken: Long = 0L
+    @Volatile private var lastEndElapsedMs: Long = 0L
+    @Volatile private var liveAlertsEnabled: Boolean = true
+    @Volatile private var liveAlertShowSec: Boolean = true
+    @Volatile private var pageLoaded: Boolean = false
+    @Volatile private var pendingCommand: String? = null
     private var askedNotifForLive: Boolean = false
     private var pendingAuthNonce: String? = null
 
@@ -167,6 +174,18 @@ class MainActivity : AppCompatActivity() {
         applySystemBarAppearance()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (pageLoaded) {
+            webView.post {
+                webView.evaluateJavascript(
+                    "window.__focusAndroidResumed && window.__focusAndroidResumed();",
+                    null
+                )
+            }
+        }
+    }
+
     override fun onDestroy() {
         try {
             unregisterReceiver(timerCommandReceiver)
@@ -226,12 +245,15 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                pageLoaded = false
                 injectBridgeShim()
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                pageLoaded = true
                 injectBridgeShim()
+                flushPendingCommand()
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -314,6 +336,18 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript(shim, null)
     }
 
+    private fun flushPendingCommand() {
+        val cmd = pendingCommand ?: return
+        pendingCommand = null
+        val quoted = JSONObject.quote(cmd)
+        webView.postDelayed({
+            webView.evaluateJavascript(
+                "window.__focusAndroidCommand && window.__focusAndroidCommand($quoted);",
+                null
+            )
+        }, 120L)
+    }
+
     private fun handleIncomingIntent(intent: Intent?) {
         val data = intent?.data
         if (data != null && data.scheme == "focusapp") {
@@ -322,6 +356,10 @@ class MainActivity : AppCompatActivity() {
         }
         val cmd = intent?.getStringExtra(EXTRA_COMMAND)
         if (cmd == "openPomo" || cmd == "openHabit") {
+            if (!pageLoaded) {
+                pendingCommand = cmd
+                return
+            }
             val quoted = JSONObject.quote(cmd)
             webView.post {
                 webView.evaluateJavascript(
@@ -368,33 +406,64 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncLiveTimerService() {
-        val shouldShow = liveAlertsEnabled && (lastRunning || (lastDirty && lastLeftSec > 0))
+        val left: Int
+        val total: Int
+        val running: Boolean
+        val isBreak: Boolean
+        val dirty: Boolean
+        val title: String
+        val liveOn: Boolean
+        val showSec: Boolean
+        val token: Long
+        val endElapsed: Long
+        synchronized(timerStateLock) {
+            left = lastLeftSec
+            total = max(lastTotalSec, left)
+            running = lastRunning
+            isBreak = lastBreak
+            dirty = lastDirty
+            title = lastTaskTitle
+            liveOn = liveAlertsEnabled
+            showSec = liveAlertShowSec
+            token = lastAlertToken
+            endElapsed = lastEndElapsedMs
+        }
+        val shouldShow = liveOn && (running || (dirty && left > 0))
         if (shouldShow) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED
-                if (!granted && lastRunning && !askedNotifForLive) {
+                if (!granted && running && !askedNotifForLive) {
                     askedNotifForLive = true
                     notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
             val intent = Intent(this, LiveTimerService::class.java).apply {
                 action = LiveTimerService.ACTION_START_OR_UPDATE
-                putExtra(LiveTimerService.EXTRA_LEFT_SEC, lastLeftSec)
-                putExtra(LiveTimerService.EXTRA_TOTAL_SEC, max(lastTotalSec, lastLeftSec))
-                putExtra(LiveTimerService.EXTRA_RUNNING, lastRunning)
-                putExtra(LiveTimerService.EXTRA_BREAK, lastBreak)
-                putExtra(LiveTimerService.EXTRA_SHOW_SECONDS, liveAlertShowSec)
-                putExtra(LiveTimerService.EXTRA_TASK_TITLE, lastTaskTitle)
+                putExtra(LiveTimerService.EXTRA_LEFT_SEC, left)
+                putExtra(LiveTimerService.EXTRA_TOTAL_SEC, total)
+                putExtra(LiveTimerService.EXTRA_RUNNING, running)
+                putExtra(LiveTimerService.EXTRA_BREAK, isBreak)
+                putExtra(LiveTimerService.EXTRA_SHOW_SECONDS, showSec)
+                putExtra(LiveTimerService.EXTRA_TASK_TITLE, title)
+                putExtra(LiveTimerService.EXTRA_ALERT_TOKEN, token)
+                putExtra(LiveTimerService.EXTRA_END_ELAPSED_MS, endElapsed)
             }
-            ContextCompat.startForegroundService(this, intent)
+            try {
+                ContextCompat.startForegroundService(this, intent)
+            } catch (_: Exception) {
+                // Ignore ForegroundServiceStartNotAllowedException when updated from background; AlarmManager still handles end alert
+            }
         } else if (LiveTimerService.isActive) {
             val intent = Intent(this, LiveTimerService::class.java).apply {
                 action = LiveTimerService.ACTION_STOP
             }
-            startService(intent)
+            try {
+                startService(intent)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -453,7 +522,9 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun updateTimer(leftSec: Int, running: Boolean, isBreak: Boolean) {
-            updateLiveTimer(leftSec, max(lastTotalSec, leftSec), running, isBreak, running, lastTaskTitle, liveAlertsEnabled)
+            val safeLeft = leftSec.coerceAtLeast(0)
+            val fallbackTotal = if (!running && safeLeft > 0) safeLeft else max(lastTotalSec, safeLeft)
+            updateLiveTimer(safeLeft, fallbackTotal, running, isBreak, running, lastTaskTitle, liveAlertsEnabled)
         }
 
         @JavascriptInterface
@@ -465,7 +536,9 @@ class MainActivity : AppCompatActivity() {
             taskTitle: String,
             liveEnabled: Boolean
         ) {
-            updateLiveTimer(leftSec, max(lastTotalSec, leftSec), running, isBreak, dirty, taskTitle, liveEnabled)
+            val safeLeft = leftSec.coerceAtLeast(0)
+            val fallbackTotal = if (!running && !dirty && safeLeft > 0) safeLeft else max(lastTotalSec, safeLeft)
+            updateLiveTimer(safeLeft, fallbackTotal, running, isBreak, dirty, taskTitle, liveEnabled)
         }
 
         @JavascriptInterface
@@ -478,26 +551,46 @@ class MainActivity : AppCompatActivity() {
             taskTitle: String,
             liveEnabled: Boolean
         ) {
-            lastLeftSec = leftSec.coerceAtLeast(0)
-            lastTotalSec = if (totalSec > 0) max(totalSec, lastLeftSec) else max(1, lastLeftSec)
-            lastRunning = running
-            lastBreak = isBreak
-            lastDirty = dirty
-            lastTaskTitle = taskTitle.trim().take(120)
-            if (liveAlertsEnabled != liveEnabled) {
-                liveAlertsEnabled = liveEnabled
-                getSharedPreferences("focus_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("live_alerts_enabled", liveEnabled)
-                    .apply()
-            }
-            if (lastRunning && lastLeftSec > 0) {
-                TimerAlertReceiver.cancelAlertNotification(this@MainActivity)
-                TimerAlertReceiver.schedule(this@MainActivity, lastLeftSec, lastBreak)
-            } else {
-                TimerAlertReceiver.cancel(this@MainActivity)
-            }
+            val gen = bridgeGen.incrementAndGet()
+            val safeLeft = leftSec.coerceAtLeast(0)
+            val safeTotal = if (totalSec > 0) max(totalSec, safeLeft) else max(1, safeLeft)
+            val safeTitle = taskTitle.trim().take(120)
             runOnUiThread {
+                if (gen < bridgeGen.get()) return@runOnUiThread
+                val liveChanged: Boolean
+                synchronized(timerStateLock) {
+                    lastLeftSec = safeLeft
+                    lastTotalSec = safeTotal
+                    lastRunning = running
+                    lastBreak = isBreak
+                    lastDirty = dirty
+                    lastTaskTitle = safeTitle
+                    liveChanged = liveAlertsEnabled != liveEnabled
+                    if (liveChanged) {
+                        liveAlertsEnabled = liveEnabled
+                    }
+                }
+                if (liveChanged) {
+                    getSharedPreferences("focus_prefs", MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("live_alerts_enabled", liveEnabled)
+                        .apply()
+                }
+                if (running && safeLeft > 0) {
+                    // Preserve freshly posted focus/break completion alerts during auto-transition
+                    TimerAlertReceiver.cancelAlertNotification(this@MainActivity, onlyIfOlderThanMs = 5000L)
+                    val sched = TimerAlertReceiver.schedule(this@MainActivity, safeLeft, isBreak)
+                    synchronized(timerStateLock) {
+                        lastAlertToken = sched.token
+                        lastEndElapsedMs = sched.endElapsedMs
+                    }
+                } else {
+                    TimerAlertReceiver.cancel(this@MainActivity)
+                    synchronized(timerStateLock) {
+                        lastAlertToken = 0L
+                        lastEndElapsedMs = 0L
+                    }
+                }
                 syncLiveTimerService()
             }
         }

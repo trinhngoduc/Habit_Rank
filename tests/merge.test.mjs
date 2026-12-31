@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v68"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v69"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3728,4 +3728,135 @@ test('round-3 audit fixes: quarter showModal/IME guards, sync/storage defer whil
   // 6. Desktop widget switchTask updates/clears P.taskTitle cleanly
   assert.match(flt, /const tNext=tid\?task\(tid\):null;\s*P\.tid=tid;\s*P\.taskTitle=tNext\?lbl\(tNext\):'';/s);
 });
+
+test('mobile & Android timer/notification hardening: token-validated alarms, no zombie service, ceiling left(), clock-skew guard, and anti-thrash IPC', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const receiverKt = read('android/app/src/main/java/com/focus/app/TimerAlertReceiver.kt');
+  const liveKt = read('android/app/src/main/java/com/focus/app/LiveTimerService.kt');
+  const mainKt = read('android/app/src/main/java/com/focus/app/MainActivity.kt');
+  const habitKt = read('android/app/src/main/java/com/focus/app/HabitReminderReceiver.kt');
+  const pomoJs = read('focus/focus-pomodoro.js');
+  const coreJs = read('focus/focus-core.js');
+  const floatJs = read('focus/focus-float.js');
+  const syncJs = read('focus/focus-sync.js');
+
+  // 1. AndroidManifest declares SCHEDULE_EXACT_ALARM for accurate timer wakeups on Android 12+
+  assert.ok(manifest.includes('android.permission.SCHEDULE_EXACT_ALARM'));
+
+  // 2. TimerAlertReceiver validates active flag, generation token, and remaining time before firing + consumes atomically
+  assert.ok(receiverKt.includes('EXTRA_TOKEN') && receiverKt.includes('PREF_ALERT_ACTIVE') && receiverKt.includes('PREF_ALERT_END_ELAPSED'));
+  assert.ok(receiverKt.includes('EARLY_TOLERANCE_MS') && receiverKt.includes('RESCHEDULE_THRESHOLD_MS'));
+  assert.ok(receiverKt.includes('showAlertFromService') && receiverKt.includes('checkRemainingSecForToken'));
+  assert.ok(receiverKt.includes('onlyIfOlderThanMs'));
+  assert.ok(receiverKt.includes('intent?.action != ACTION_TIMER_ALERT'));
+
+  // 3. LiveTimerService returns START_NOT_STICKY, guards null restart intent, anchors to authoritative endElapsedMs with ceiling math, and checks token before alerting
+  assert.ok(liveKt.includes('if (intent == null)') && liveKt.includes('return START_NOT_STICKY'));
+  assert.equal(liveKt.includes('return START_STICKY'), false, 'LiveTimerService must not zombie-restart as 25:00');
+  assert.ok(liveKt.includes('EXTRA_ALERT_TOKEN') && liveKt.includes('EXTRA_END_ELAPSED_MS'));
+  assert.ok(liveKt.includes('TimerAlertReceiver.showAlertFromService'));
+  assert.ok(liveKt.includes('((remMs + 999L) / 1000L)'));
+
+  // 4. MainActivity serializes bridge updates, preserves fresh end alerts on auto-break, guards startForegroundService, and flushes cold-launch commands + onResume
+  assert.ok(mainKt.includes('bridgeGen') && mainKt.includes('timerStateLock'));
+  assert.ok(mainKt.includes('onlyIfOlderThanMs = 5000L'));
+  assert.ok(mainKt.includes('override fun onResume()') && mainKt.includes('__focusAndroidResumed'));
+  assert.ok(mainKt.includes('pendingCommand') && mainKt.includes('flushPendingCommand()'));
+  assert.ok(mainKt.includes('catch (_: Exception)') && mainKt.includes('startForegroundService(this, intent)'));
+
+  // 5. HabitReminderReceiver avoids Int.MIN_VALUE abs overflow and guards premature / >6h stale deliveries
+  assert.ok(habitKt.includes('and 0x7fffffff') && habitKt.includes('EXTRA_TARGET_TS'));
+  assert.ok(habitKt.includes('nowMs < targetTs - 15_000L') && habitKt.includes('nowMs > targetTs + 6L * 3600_000L'));
+
+  // 6. focus-core.js & focus-pomodoro.js sanitize P and use ceiling seconds so running timer never hits 0 early
+  assert.ok(coreJs.includes('Number.isFinite(rawLeft)') && coreJs.includes('const run=!!r.run&&end>0'));
+  assert.ok(pomoJs.includes('Math.ceil(rem/1000)') && pomoJs.includes('_pomoHealthOk'));
+
+  // Simulate left() ceiling behavior at 400ms remaining (must still be 1s, not 0s)
+  let fakeNow = 1_000_000;
+  const leftFnSrc = pomoJs.match(/const left=[\s\S]*?;\n/)[0];
+  const simCtx = vm.createContext({
+    Date: { now: () => fakeNow },
+    P: { run: true, end: 1_000_400, left: 25, mode: 'f' },
+    Math,
+    Number
+  });
+  vm.runInContext(`${leftFnSrc}this.left = left;`, simCtx);
+  assert.equal(simCtx.left(), 1, '400ms remaining must report 1s instead of firing pEnd early at 0s');
+  fakeNow = 1_000_000;
+  simCtx.P.end = 1_290_000;
+  assert.equal(simCtx.left(), 290, 'Exact 290_000ms remaining must report 290s');
+  fakeNow = 1_290_000;
+  assert.equal(simCtx.left(), 0, '0ms remaining must report 0s');
+
+  // 7. focus-sync.js rejects stale doneSid when phone clock is behind server (>90s negative skew) or timestamp missing
+  const syncFnSrc = syncJs.slice(syncJs.indexOf('function computeSyncedTimerState('), syncJs.indexOf('function applyRemoteTimer('));
+  const syncCtx = vm.createContext({ Math, Number, String, Infinity });
+  vm.runInContext(`${syncFnSrc}this.computeSyncedTimerState = computeSyncedTimerState;`, syncCtx);
+  const oldDone = {
+    mode: 'b', run: false, left: 300, tot: 300, remMs: 300_000,
+    updatedAtMs: 1_750_500_000, sentAt: 1_750_500_000,
+    doneSid: 'old-session-1', doneMode: 'f', seq: 10, writer: 'pc-1'
+  };
+  const behindPhone = syncCtx.computeSyncedTimerState({}, { seq: 1, lastDoneSid: '' }, oldDone, 1_750_000_000, 'phone-1');
+  assert.equal(behindPhone.notifyEndMode, '', 'Phone clock >90s behind sender/server must NOT trigger fake belated end alert');
+  const missingTs = syncCtx.computeSyncedTimerState({}, { seq: 1, lastDoneSid: '' }, { ...oldDone, updatedAtMs: 0, sentAt: 0 }, 1_750_000_000, 'phone-1');
+  assert.equal(missingTs.notifyEndMode, '', 'Missing remote timestamp must NOT trigger fake end alert');
+  assert.ok(syncJs.includes('if(res.overdueMs<=90000&&res.expiredSid'));
+
+  // 8. focus-float.js skips redundant androidSync(true) IPC calls when nothing changed and ignores running=true left=0
+  const calls = [];
+  const secCalls = [];
+  let curLeft = 600;
+  let curRun = true;
+  const fltCtx = vm.createContext({
+    Date: { now: () => 2_000_000 },
+    Math, Number, String, JSON,
+    setTimeout: () => 0,
+    navigator: { serviceWorker: null },
+    document: { hidden: false, querySelector: () => null },
+    window: {
+      innerWidth: 390,
+      addEventListener: () => {},
+      matchMedia: () => ({ matches: true }),
+      FocusAndroid: {
+        isAndroid: true,
+        setLiveAlertShowSeconds: v => secCalls.push(v),
+        updateLiveTimer: (...args) => calls.push(args)
+      }
+    },
+    A: {},
+    S: { cfg: { liveAlert: true, liveAlertSec: true } },
+    P: { mode: 'f', run: true, tot: 600, tid: null, taskTitle: '' },
+    left: () => curLeft,
+    pTotal: () => 600,
+    isDirty: () => true,
+    task: () => null,
+    lbl: t => t?.t || '',
+    pc: k => fltCtx.S.cfg[k],
+    toast: () => {},
+    render: () => {},
+    renderPomo: () => {},
+    pEnd: () => {},
+    lock: () => {},
+    tickPomo: () => {},
+    pPause: () => {},
+    pStart: () => {},
+    pSkip: () => {}
+  });
+  vm.runInContext(`${floatJs}\n;this.__out = { pipRender, androidSync };`, fltCtx);
+  fltCtx.__out.pipRender();
+  assert.equal(calls.length, 1);
+  assert.equal(secCalls.length, 1);
+  // Repeated renderPomo() with unchanged state must NOT thrash AlarmManager/LiveTimerService IPC
+  fltCtx.__out.pipRender();
+  fltCtx.__out.pipRender();
+  assert.equal(calls.length, 1, 'Repeated pipRender() with unchanged state must skip redundant updateLiveTimer IPC');
+  assert.equal(secCalls.length, 1, 'Repeated pipRender() must skip redundant setLiveAlertShowSeconds IPC');
+  // Sending running=true with left=0 before pEnd() must be skipped
+  curLeft = 0;
+  fltCtx.__out.androidSync(true);
+  assert.equal(calls.length, 1, 'androidSync must not push running=true with left=0 right before pEnd');
+});
+
 

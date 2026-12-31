@@ -24,12 +24,12 @@ const bshort=()=>{const p=getPresets().find(x=>x.f===S.cfg.f);return Math.max(1,
 const isLong=()=>false,brk=()=>bshort();
 const pBaseTotal=()=>(P.mode==='f'?S.cfg.f:brk())*60;
 const pTotal=()=>(P.tot>0?P.tot:pBaseTotal());
-const left=()=>P.run?Math.max(0,Math.round((P.end-Date.now())/1000)):P.left;
+const left=()=>{if(!P.run)return Math.max(0,Number.isFinite(Number(P.left))?Math.round(Number(P.left)):0);if(!Number.isFinite(Number(P.end))||P.end<=0)return 0;const rem=P.end-Date.now();return rem<=0?0:Math.ceil(rem/1000)};
 const isDirty=()=>P.run||left()<pTotal()||!!P.st;
 let wl=null,_deferLogT=0,_deferLogSid='';
 const cancelDeferredFocusLog=()=>{if(_deferLogT){clearTimeout(_deferLogT);_deferLogT=0}_deferLogSid=''};
 const lock=()=>{try{navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}},unlock=()=>{try{wl?.release();wl=null}catch(e){}};
-function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat();else if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
+function pStart(opts={}){pendClose();const wasRun=P.run;if(!P.run){if(!P.tot||P.tot<=0)P.tot=pBaseTotal();if(!Number.isFinite(Number(P.left))||P.left<=0){P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid=''}lastT=-1;P.end=Date.now()+P.left*1000;P.run=true;P.st=P.st||Date.now();if(!P.sid)P.sid=uid()+'-'+Date.now().toString(36);const tCur=task(P.tid);P.taskTitle=tCur?lbl(tCur):(P.taskTitle||'');if(!opts?.keepOwner)P.remoteOwner='';lock();try{FocusSound?.unlock?.()}catch(e){}}pSave(opts?.syncExtra||{reason:'start'});renderPomo();pSched();if(!wasRun){if(!opts?.quiet)FocusSound?.play?.('pomoStart');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat();else if(window.FocusDesktop?.isDesktop&&pc('afloat')&&typeof pipOpen==='function')pipOpen()}}
 function pPause(){const wasRun=P.run;P.left=left();P.run=false;P.remoteOwner='';unlock();pUnsched();pSave('pause');renderPomo();if(wasRun){FocusSound?.play?.('pomoPause');FocusSound?.syncAmbient?.()}}
 /* Quy tắc ghi nhận: phiên ngắn hơn "minrec" phút bị bỏ; phiên chạy trọn thời gian (force) luôn được ghi */
 function logS(m,force,sid='',ov=null){if(m<1)return false;const mr=pc('minrec');
@@ -354,6 +354,7 @@ function tickPomo(force=false){pipTick();const l=left(),T=pTotal(),sig=`${l}|${T
  const fillPct=((1-ratio)*100).toFixed(1)+'%';
  $$('.pm-mini-fill').forEach(x=>{if(x.style.width!==fillPct)x.style.width=fillPct});
  const ttl=P.run?`${s} · Focus`:'Focus';if(document.title!==ttl)document.title=ttl}
-setInterval(()=>{if(P.run){const l=left();if(l<=0)pEnd();else{tickPomo();if(l!==lastT&&tickOn()){lastT=l;tick()}}}},500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.run){if(left()<=0)pEnd();else{lock();tickPomo(true)}}});
+const _pomoHealthOk=()=>{if(!P.run)return false;if(!Number.isFinite(Number(P.end))||P.end<=0){P.run=false;P.end=0;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';pSave({localOnly:true});renderPomo();return false}return true};
+setInterval(()=>{if(_pomoHealthOk()){const l=left();if(l<=0)pEnd();else{tickPomo();if(l!==lastT&&tickOn()){lastT=l;tick()}}}},500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_pomoHealthOk()){if(left()<=0)pEnd();else{lock();tickPomo(true)}}});
 {const _unlock=()=>{try{if(typeof FocusSound!=='undefined'&&!FocusSound.getConfig().muted)FocusSound.unlock?.()}catch(_){}};document.addEventListener('pointerdown',_unlock,{passive:true});document.addEventListener('keydown',_unlock,{passive:true})}

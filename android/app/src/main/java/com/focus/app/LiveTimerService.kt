@@ -29,7 +29,9 @@ class LiveTimerService : Service() {
     private var baseLeftSec: Int = 25 * 60
     private var totalSec: Int = 25 * 60
     private var anchorElapsedMs: Long = 0L
+    private var anchorEndElapsedMs: Long = 0L
     private var anchorWallEndMs: Long = 0L
+    private var alertToken: Long = 0L
     private var isRunning: Boolean = false
     private var isBreakMode: Boolean = false
     private var showSeconds: Boolean = true
@@ -69,9 +71,25 @@ class LiveTimerService : Service() {
             if (!isRunning) return
             val curLeft = computeLeftSec()
             if (curLeft <= 0) {
+                // Verify with authoritative TimerAlertReceiver state before firing to avoid premature or duplicate alerts
+                val authRem = if (alertToken > 0L) {
+                    TimerAlertReceiver.checkRemainingSecForToken(this@LiveTimerService, alertToken)
+                } else {
+                    0
+                }
+                if (authRem > 1) {
+                    anchorElapsedMs = SystemClock.elapsedRealtime()
+                    anchorEndElapsedMs = anchorElapsedMs + authRem * 1000L
+                    anchorWallEndMs = System.currentTimeMillis() + authRem * 1000L
+                    baseLeftSec = authRem
+                    handler.postDelayed(this, computeNextTickDelayMs())
+                    return
+                }
                 isRunning = false
                 baseLeftSec = 0
-                TimerAlertReceiver.showAlert(this@LiveTimerService, isBreakMode)
+                if (alertToken > 0L) {
+                    TimerAlertReceiver.showAlertFromService(this@LiveTimerService, isBreakMode, alertToken)
+                }
                 stopSelfClean()
                 return
             }
@@ -93,27 +111,36 @@ class LiveTimerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        // Prevent zombie 25:00 notifications when Android attempts to restart a killed service with null intent
+        if (intent == null) {
+            if (!isForegroundStarted || !isRunning || !TimerAlertReceiver.isAlertActive(this)) {
+                stopSelfClean()
+            }
+            return START_NOT_STICKY
+        }
+
+        when (intent.action) {
             ACTION_STOP -> {
                 stopSelfClean()
                 return START_NOT_STICKY
             }
             ACTION_CMD_TOGGLE -> {
                 sendTimerCommand("togglePomo")
-                return START_STICKY
+                return START_NOT_STICKY
             }
             ACTION_CMD_SKIP -> {
                 sendTimerCommand("skipBreak")
-                return START_STICKY
+                return START_NOT_STICKY
             }
         }
 
         var significantTimeJump = false
-        if (intent != null && intent.hasExtra(EXTRA_LEFT_SEC)) {
+        if (intent.hasExtra(EXTRA_LEFT_SEC)) {
             val prevCurLeft = computeLeftSec()
             val prevRunning = isRunning
             val prevBreak = isBreakMode
             val prevTotal = totalSec
+            val prevToken = alertToken
 
             val incomingLeft = intent.getIntExtra(EXTRA_LEFT_SEC, baseLeftSec).coerceAtLeast(0)
             val incomingTotal = intent.getIntExtra(EXTRA_TOTAL_SEC, 0)
@@ -126,13 +153,17 @@ class LiveTimerService : Service() {
             val incomingBreak = intent.getBooleanExtra(EXTRA_BREAK, isBreakMode)
             val incomingShowSec = intent.getBooleanExtra(EXTRA_SHOW_SECONDS, showSeconds)
             val incomingTitle = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty().trim()
+            val incomingToken = intent.getLongExtra(EXTRA_ALERT_TOKEN, if (incomingRunning) prevToken else 0L)
+            val incomingEndElapsed = intent.getLongExtra(EXTRA_END_ELAPSED_MS, 0L)
 
             significantTimeJump = isForegroundStarted && abs(prevCurLeft - incomingLeft) > 2
+            val tokenChanged = incomingRunning && incomingToken > 0L && incomingToken != prevToken
             val shouldReanchor = !isForegroundStarted ||
                 prevRunning != incomingRunning ||
                 prevBreak != incomingBreak ||
                 prevTotal != resolvedTotal ||
                 significantTimeJump ||
+                tokenChanged ||
                 anchorWallEndMs <= 0L
 
             totalSec = resolvedTotal
@@ -140,13 +171,25 @@ class LiveTimerService : Service() {
             isBreakMode = incomingBreak
             showSeconds = incomingShowSec
             taskTitle = incomingTitle
+            alertToken = if (incomingRunning) incomingToken else 0L
 
             if (shouldReanchor) {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
                 baseLeftSec = incomingLeft
-                anchorElapsedMs = SystemClock.elapsedRealtime()
-                anchorWallEndMs = System.currentTimeMillis() + incomingLeft * 1000L
+                anchorElapsedMs = nowElapsed
+                if (incomingRunning && incomingEndElapsed > nowElapsed) {
+                    anchorEndElapsedMs = incomingEndElapsed
+                    anchorWallEndMs = nowWall + (incomingEndElapsed - nowElapsed)
+                } else if (incomingRunning) {
+                    anchorEndElapsedMs = nowElapsed + incomingLeft * 1000L
+                    anchorWallEndMs = nowWall + incomingLeft * 1000L
+                } else {
+                    anchorEndElapsedMs = 0L
+                    anchorWallEndMs = 0L
+                }
             }
-        } else if (intent != null && intent.hasExtra(EXTRA_SHOW_SECONDS)) {
+        } else if (intent.hasExtra(EXTRA_SHOW_SECONDS)) {
             showSeconds = intent.getBooleanExtra(EXTRA_SHOW_SECONDS, showSeconds)
         }
 
@@ -188,7 +231,7 @@ class LiveTimerService : Service() {
         }
 
         isActive = true
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -204,6 +247,8 @@ class LiveTimerService : Service() {
         handler.removeCallbacks(tickRunnable)
         isForegroundStarted = false
         isActive = false
+        alertToken = 0L
+        anchorEndElapsedMs = 0L
         lastNotifiedPillText = ""
         lastNotifiedTotalSec = -1
         anchorWallEndMs = 0L
@@ -237,11 +282,21 @@ class LiveTimerService : Service() {
 
     private fun computeLeftSec(): Int {
         if (!isRunning) return baseLeftSec
+        if (anchorEndElapsedMs > 0L) {
+            val remMs = anchorEndElapsedMs - SystemClock.elapsedRealtime()
+            return if (remMs <= 0L) 0 else ((remMs + 999L) / 1000L).toInt()
+        }
         val elapsedSec = ((SystemClock.elapsedRealtime() - anchorElapsedMs) / 1000L).toInt()
         return max(0, baseLeftSec - max(0, elapsedSec))
     }
 
     private fun computeNextTickDelayMs(): Long {
+        if (anchorEndElapsedMs > 0L) {
+            val remMs = anchorEndElapsedMs - SystemClock.elapsedRealtime()
+            if (remMs <= 0L) return 80L
+            val mod = remMs % 1000L
+            return (if (mod == 0L) 1000L else mod).coerceIn(80L, 1000L)
+        }
         val elapsedMs = max(0L, SystemClock.elapsedRealtime() - anchorElapsedMs)
         return (1000L - (elapsedMs % 1000L)).coerceIn(80L, 1000L)
     }
@@ -491,6 +546,8 @@ class LiveTimerService : Service() {
         const val EXTRA_BREAK = "is_break"
         const val EXTRA_SHOW_SECONDS = "show_seconds"
         const val EXTRA_TASK_TITLE = "task_title"
+        const val EXTRA_ALERT_TOKEN = "alert_token"
+        const val EXTRA_END_ELAPSED_MS = "end_elapsed_ms"
 
         private const val CHANNEL_ID = "focus_live_alerts"
         private const val NOTIF_ID = 2050

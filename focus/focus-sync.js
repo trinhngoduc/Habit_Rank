@@ -237,8 +237,8 @@ function computeSyncedTimerState(localP,localMeta,remote,nowMs,writerId){
  const doneSid=String(remote.doneSid||'');
  const doneMode=(remote.doneMode==='f'||remote.doneMode==='b')?remote.doneMode:'';
  const refTimeMs=srvMs>0?srvMs:sentMs;
- const ageMs=refTimeMs>0?Math.max(0,nowMs-refTimeMs):0;
- const notifyEndMode=(doneSid&&doneMode&&doneSid!==localMeta?.lastDoneSid&&ageMs<=90000)?doneMode:'';
+ const skewAbsMs=refTimeMs>0?Math.abs(nowMs-refTimeMs):Infinity;
+ const notifyEndMode=(doneSid&&doneMode&&doneSid!==localMeta?.lastDoneSid&&skewAbsMs<=90000)?doneMode:'';
  const tid=remote.tid?String(remote.tid):null;
  const taskTitle=String(remote.taskTitle||'');
  const sid=String(remote.sid||'');
@@ -303,7 +303,7 @@ function applyRemoteTimer(rd,opts={}){
  if(res.markDoneSid)timerSyncMeta.lastDoneSid=res.markDoneSid;
  saveTimerSyncMeta();
  if(res.action==='expiredRemote'){
-  if(res.overdueMs<=180000&&res.expiredSid&&res.expiredSid!==timerSyncMeta.lastDoneSid&&typeof pEnd==='function'){
+  if(res.overdueMs<=90000&&res.expiredSid&&res.expiredSid!==timerSyncMeta.lastDoneSid&&typeof pEnd==='function'){
    Object.assign(P,res.nextP);
    pEnd(true,{fromRemoteExpired:true,overdueMs:res.overdueMs});
    return true;
@@ -982,7 +982,13 @@ addEventListener('storage',e=>{
   try{
    const np=JSON.parse(e.newValue);
    if(np&&typeof np==='object'){
-    Object.assign(P,np,{lng:false});
+    const mode=np.mode==='b'?'b':'f';
+    const tot=Number.isFinite(Number(np.tot))&&Number(np.tot)>0?Math.min(10800,Math.round(Number(np.tot))):P.tot;
+    const rawL=Number(np.left);
+    const lft=Number.isFinite(rawL)&&rawL>=0?Math.min(10800,Math.round(rawL)):P.left;
+    const end=Number.isFinite(Number(np.end))&&Number(np.end)>0?Math.round(Number(np.end)):0;
+    const run=!!np.run&&end>0;
+    Object.assign(P,{mode,run,end:run?end:0,left:lft,tot,tid:np.tid?String(np.tid):null,taskTitle:typeof np.taskTitle==='string'?np.taskTitle:'',sid:typeof np.sid==='string'?np.sid:'',remoteOwner:typeof np.remoteOwner==='string'?np.remoteOwner:'',st:Number.isFinite(Number(np.st))&&Number(np.st)>0?Math.round(Number(np.st)):0,lng:false});
     if(typeof renderPomo==='function')renderPomo();
     if(typeof FocusSound!=='undefined')FocusSound?.syncAmbient?.();
    }

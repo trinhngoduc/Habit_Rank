@@ -76,6 +76,7 @@ let _lastAndroidRun=null,_lastAndroidBrk=null,_lastAndroidLeft=null,_lastAndroid
 function androidSync(force=false){
  if(!isAndroid())return;
  const lft=left(),tot=typeof pTotal==='function'?Math.max(lft,Number(pTotal())||0):lft,run=!!P.run,brk=P.mode==='b',now=Date.now();
+ if(run&&lft<=0)return;
  const dirty=typeof isDirty==='function'?!!isDirty():run;
  const curT=typeof task==='function'?task(P.tid):null;
  const title=curT?(typeof lbl==='function'?lbl(curT):curT.t):(P.taskTitle||'');
@@ -86,10 +87,10 @@ function androidSync(force=false){
  let drifted=false;
  if(run&&_lastAndroidLeft!==null){
   const est=Math.max(0,_lastAndroidLeft-Math.floor((now-_lastAndroidSyncMs)/1000));
-  if(Math.abs(est-lft)>=2||(now-_lastAndroidSyncMs)>=30000)drifted=true;
+  if(Math.abs(est-lft)>=2||(now-_lastAndroidSyncMs)>=45000)drifted=true;
  }
- if(!force&&!stateChanged&&!pausedChanged&&!drifted&&_lastAndroidLeft!==null)return;
- if(liveSec!==_lastAndroidLiveSec||force)window.FocusAndroid.setLiveAlertShowSeconds?.(liveSec);
+ if(_lastAndroidLeft!==null&&!stateChanged&&!pausedChanged&&!drifted)return;
+ if(liveSec!==_lastAndroidLiveSec||_lastAndroidLiveSec===null)window.FocusAndroid.setLiveAlertShowSeconds?.(liveSec);
  _lastAndroidRun=run;_lastAndroidBrk=brk;_lastAndroidLeft=lft;_lastAndroidTotal=tot;_lastAndroidSyncMs=now;_lastAndroidDirty=dirty;_lastAndroidTitle=title;_lastAndroidLive=liveOn;_lastAndroidLiveSec=liveSec;
  _lastAndroidSig=`${lft}|${tot}|${run?1:0}|${brk?1:0}`;
  if(typeof window.FocusAndroid.updateLiveTimer==='function'){
@@ -148,6 +149,10 @@ if(isAndroid()){
   else if(cmd==='openHabit'&&typeof A?.go==='function')A.go('habit');
   else if(cmd==='togglePomo'){if(P.run)pPause();else pStart()}
   else if(cmd==='skipBreak'&&P.mode==='b')pSkip();
+ };
+ window.__focusAndroidResumed=()=>{
+  if(P.run){if(left()<=0)pEnd();else{if(typeof lock==='function')lock();if(typeof tickPomo==='function')tickPomo(true);androidSync(false)}}
+  else androidSync(false);
  };
  setTimeout(()=>androidSync(true),0);
 }
