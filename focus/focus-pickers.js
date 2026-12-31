@@ -17,7 +17,7 @@ document.addEventListener('scroll',e=>{if(POP&&!(e.target.nodeType===1&&POP.el.c
 function dpOpen(anchor,o){if(Date.now()-popBlock<250)return;
  const now=new Date(),v=o.value&&/^\d{4}-\d{2}-\d{2}$/.test(o.value)?o.value:'';let vy=v?+v.slice(0,4):now.getFullYear(),vm=v?+v.slice(5,7)-1:now.getMonth();
  const body=()=>{const first=new Date(vy,vm,1),lead=(first.getDay()+6)%7,td=dstr();
-  const cells=[...Array(42)].map((_,i)=>{const d=new Date(vy,vm,1-lead+i),k=ds(d),has=S.tasks.some(t=>t.due===k&&!t.done);
+  const cells=[...Array(42)].map((_,i)=>{const d=new Date(vy,vm,1-lead+i),k=ds(d),has=S.tasks.some(t=>t.due===k&&!t.done)||(typeof isActiveBlock==='function'&&S.blocks.some(b=>b.day===k&&isActiveBlock(b)));
    return `<button type="button" class="dp-d ${d.getMonth()!==vm?'out':''} ${k===td?'td':''} ${k===v?'on':''} ${has?'has':''}" data-v="${k}">${d.getDate()}</button>`}).join('');
   return `<div class="dp-q">${quickDates().map(q=>`<button type="button" data-v="${q.k}">${ic(q.i)}<b>${q.n}</b><small>${q.w}</small></button>`).join('')}</div>
   <div class="dp-h"><button type="button" data-n="-1" aria-label="Tháng trước">${ic('chevronLeft')}</button><b>Tháng ${vm+1}, ${vy}</b><button type="button" data-n="1" aria-label="Tháng sau">${ic('chevronRight')}</button></div>

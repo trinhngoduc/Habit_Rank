@@ -362,7 +362,9 @@ function parseQuickTask(raw,opts={}){
  }
 
  // 5b. Thời lượng ước lượng (~45p, 45p, 90ph, 60 phút, 30min, 1.5h, 1h30p, ~1g30, 2 tiếng, 1 giờ 30) — chạy trước bước Giờ để không nhầm ~1g30 / 1h30p
- stripMatch(/(^|\s)(~)?(\d{1,2}(?:[.,]\d{1,2})?)\s*(tiếng|tieng|giờ|gio|hrs?|h|g)\s*(\d{1,2})?\s*(phút|phut|ph|mins?|p)?(?=\s|$)/gi,(m,a,tilde,hStr,hUnit,mStr,mUnit)=>{
+ stripMatch(/(^|\s)(~)?(\d{1,2}(?:[.,]\d{1,2})?)\s*(tiếng|tieng|giờ|gio|hrs?|h|g)\s*(\d{1,2})?\s*(phút|phut|ph|mins?|p)?(?=\s|$)/gi,(m,a,tilde,hStr,hUnit,mStr,mUnit,off,full)=>{
+  const before=(typeof full==='string'?full.slice(0,off):'')+(a||'');
+  if(/(?:^|\s)(?:lúc|luc|@)\s*$/i.test(before))return false;
   const hu=foldVi(hUnit);
   const explicitUnit=hu==='tieng'||hu==='gio'||hu==='hr'||hu==='hrs';
   const hasDec=/[.,]/.test(hStr);
@@ -441,11 +443,14 @@ function wkDayStats(dayKey,opts={}){
  const isAct=opts.isActive||(typeof isActiveBlock==='function'?isActiveBlock:b=>!!b);
  const clip=(s,e)=>{const cs=Math.max(lo,Math.min(hi,s)),ce=Math.max(lo,Math.min(hi,e));return ce>cs?{s:cs,e:ce}:null};
  const rawFixed=[],rawPlan=[];
+ const dayS=toD(dayKey).getTime(),dayE=dayS+864e5;
  for(const x of ext){
   if(!x||x.ad)continue;
-  const st=new Date(x.s);if(ds(st)!==dayKey)continue;
-  const m=Math.max(0,st.getHours()*60+st.getMinutes()),dur=Math.max(0,Math.round((x.e-x.s)/6e4));
-  const c=clip(m,m+dur);if(c)rawFixed.push(c);
+  const endMs=x.e>x.s?x.e:x.s;
+  if(endMs<=dayS||x.s>=dayE)continue;
+  const sm=Math.max(0,Math.floor((Math.max(x.s,dayS)-dayS)/6e4));
+  const em=Math.min(1440,Math.ceil((Math.min(endMs,dayE)-dayS)/6e4));
+  const c=clip(sm,em);if(c)rawFixed.push(c);
  }
  for(const b of blocks){
   if(!b||b.day!==dayKey||!isAct(b))continue;

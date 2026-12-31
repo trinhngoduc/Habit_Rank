@@ -57,6 +57,7 @@ async function pPickPreset(f,b){
   return true;
  }
  if(isDirty()&&!await uiConfirm('Đổi khung giờ?','Đồng hồ đang chạy dở sẽ được đặt lại theo khung giờ mới.','Đổi'))return false;
+ cancelDeferredFocusLog();FocusSound?.stopRingtone?.(true);
  P.run=false;unlock();pUnsched();P.mode='f';P.lng=false;S.cfg.f=f;S.cfg.b=b;P.tot=f*60;P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';
  save(1);pSave('preset');renderPomo();FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true});return true;
 }
@@ -101,7 +102,7 @@ async function pStopAsk(opts={}){
  if(r?.__x){pReset();toast('Đã bỏ phiên, không lưu','info')}
  else if(r){ok?pStop():pReset()}
  else if(was)pStart()}
-function pStop(){const curSid=P.sid||'';cancelDeferredFocusLog();if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60),curSid);P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('stop');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true})}
+function pStop(){const curSid=P.sid||'';cancelDeferredFocusLog();if(P.mode==='f')logEarly(Math.round((pTotal()-left())/60),curSid);P.run=false;P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';unlock();pUnsched();pSave('stop');renderPomo();FocusSound?.stopRingtone?.(true);FocusSound?.play?.('pomoReset');FocusSound?.syncAmbient?.();if(typeof syncAutoFloat==='function')syncAutoFloat({stopped:true});if(view==='stats'||view==='today'||view==='plan')render()}
 function pEnd(auto=true,opts={}){const wasF=P.mode==='f',curSid=P.sid||'';
  const durMin=Math.max(1,Math.round(pTotal()/60)),earlyMin=Math.round((pTotal()-left())/60);
  const logTid=P.tid,tObj=task(logTid),logNm=tObj?tObj.t:(P.taskTitle||''),logTs=P.st||(Date.now()-durMin*6e4);
@@ -142,6 +143,43 @@ const ptDd=(cls,up)=>dd({key:'ptask',val:P.tid||'',cls,up,dis:P.run,ph:P.taskTit
 /* Chọn việc cho đồng hồ: gọi khi bấm vào một nhiệm vụ. Đang chạy thì giữ nguyên việc hiện tại để không ghi nhầm phiên. */
 function pSetTask(id){if(P.tid===id)return true;if(isDirty())return false;
  P.tid=id;const tObj=task(id);P.taskTitle=tObj?lbl(tObj):'';P.tot=pBaseTotal();P.left=P.tot;P.st=0;P.sid='';P.remoteOwner='';pSave('task');return true}
+/* Đổi việc từ dropdown / chọn nhanh Pomodoro: hỗ trợ cả khi đang tạm dừng giữa chừng thay vì im lặng bỏ qua */
+async function pSwitchTask(id){
+ const nextId=id||null;
+ if((P.tid||null)===nextId){renderPomo();return true}
+ if(!isDirty()){pSetTask(nextId);renderPomo();if(typeof render==='function')render();return true}
+ if(P.run){toast('Hãy tạm dừng đồng hồ trước khi đổi nhiệm vụ','info',2800);return false}
+ const nextT=nextId?task(nextId):null,curT=task(P.tid);
+ const curNm=curT?curT.t:(P.taskTitle||'Chưa gắn việc');
+ const nextNm=nextT?nextT.t:'Không gắn việc';
+ const applyReassign=()=>{
+  P.tid=nextId;P.taskTitle=nextT?lbl(nextT):'';pSave('task');renderPomo();
+  if(typeof render==='function')render();
+  toast(nextT?`Đã chuyển phiên sang “${nextT.t}”`:'Đã bỏ gắn việc cho phiên hiện tại','ok',2600);
+ };
+ if(P.mode==='b'){applyReassign();return true}
+ const m=Math.round((pTotal()-left())/60),mr=pc('minrec'),canSave=m>=1&&m>=mr&&pc('recp');
+ if(canSave){
+  const r=await uiDialog({icon:'help',title:'Đổi việc tập trung?',msg:`Đang tạm dừng phiên “${curNm}” (${m} phút). Bạn muốn lưu phiên cũ rồi bắt đầu lại với “${nextNm}”, hay chuyển thẳng thời gian đang chạy sang “${nextNm}”?`,ok:'Lưu & đổi việc',extra:'Gắn sang việc mới',cancel:'Giữ nguyên'});
+  if(!r)return false;
+  if(r.__x){applyReassign();return true}
+  pStop();
+  P.tid=nextId;P.taskTitle=nextT?lbl(nextT):'';pSave('task');renderPomo();
+  if(typeof render==='function')render();
+  toast(nextT?`Đã lưu phiên cũ & chọn “${nextT.t}”`:'Đã lưu phiên cũ','ok',2600);
+  return true;
+ }
+ const r=await uiDialog({icon:'help',title:'Đổi việc tập trung?',msg:`Đang tạm dừng phiên “${curNm}”. Bạn muốn gắn tiếp thời gian còn lại sang “${nextNm}”, hay đặt lại đồng hồ?`,ok:'Gắn sang việc mới',extra:'Đặt lại & đổi',cancel:'Giữ nguyên'});
+ if(!r)return false;
+ if(r.__x){
+  pReset();
+  P.tid=nextId;P.taskTitle=nextT?lbl(nextT):'';pSave('task');renderPomo();
+  if(typeof render==='function')render();
+  return true;
+ }
+ applyReassign();
+ return true;
+}
 
 const DIAL_TICKS=(()=>{let s='<g class="dial-ticks" aria-hidden="true">';for(let i=0;i<60;i++){const maj=i%5===0,a=i*Math.PI/30,r1=maj?44.5:46.4,r2=48.5;s+=`<line class="${maj?'maj':'min'}" x1="${(60+r1*Math.cos(a)).toFixed(2)}" y1="${(60+r1*Math.sin(a)).toFixed(2)}" x2="${(60+r2*Math.cos(a)).toFixed(2)}" y2="${(60+r2*Math.sin(a)).toFixed(2)}"/>`}return s+'</g>'})();
 function pTodaySummary(){

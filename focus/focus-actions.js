@@ -2,7 +2,7 @@
 /* focus-actions.js — Hộp thoại khối giờ, tùy chỉnh đồng hồ, mọi hành động bấm/nhập/kéo thả.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
- $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
+ $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${fmtDate(b.day)} · ${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
  <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
  <div class="fa"><button data-a="bp">${ic('play')}<span>Tập trung</span></button><button data-a="bedit">${ic('edit')}<span>Sửa việc</span></button></div>
  <div class="fa"><button data-a="gp">${ic('calendar')}<span>Đồng bộ Google Calendar</span></button></div>
@@ -531,7 +531,7 @@ afloatmode:(id,b)=>{if(id!=='both'&&id!=='focus'&&id!=='break')return;S.cfg.aflo
 androidlivecfg:()=>{window.FocusAndroid?.openLiveAlertsSettings?.()},
 pnotif:()=>{if(!window.FocusAndroid?.isAndroid)return;if(window.FocusAndroid.hasNotificationPermission?.()){renderPomo();toast('Thông báo trên app đã được bật','ok');return}window.FocusAndroid.requestNotificationPermission?.();toast('Hãy bấm “Cho phép” trên hộp thoại quyền thông báo của điện thoại.','info',5000)},
 pskip:()=>pSkip(),
-resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
+resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day)||S.blocks.some(b=>b.tid===t.id&&b.day===day&&isActiveBlock(b)))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
  if(!hadAny){render();return toast('Danh sách đã theo thứ tự Cao → Thấp','info')}
  list.forEach(t=>{delete t.ord});save();render();toast('Đã sắp xếp lại theo mức ưu tiên Cao → Thấp','ok')},
@@ -540,7 +540,7 @@ ddt:(id,b)=>{const d=b.closest('.dd'),o=d.classList.contains('open');$$('.dd.ope
 ddo:(id,b)=>{const d=b.closest('.dd'),k=d.dataset.dd;d.classList.remove('open');
  const syncBtnMeta=(btn,opt)=>{if(!btn)return;btn.querySelector('.dd-meta')?.remove();const m=opt?.querySelector('.dd-meta');if(m)btn.insertBefore(m.cloneNode(true),btn.querySelector('.ic')||null)};
  if(k&&k.startsWith('q12')&&typeof q12OnDropdown==='function'&&q12OnDropdown(k,id,d,b))return;
- if(k==='ptask'){if(pSetTask(id||null))renderPomo();return}
+ if(k==='ptask'){if(typeof pSwitchTask==='function')pSwitchTask(id||null);else if(pSetTask(id||null))renderPomo();return}
  if(k==='logtask'){const f=$('#logform');if(!f)return;const inp=f.querySelector('input[name="tid"]'),nw=f.querySelector('.log-n-wrap'),btn=d.querySelector('.dd-b'),lb=b.querySelector('span')?.innerHTML||'Không gắn việc / Nhập tên riêng';
   if(inp)inp.value=id||'';if(nw)nw.hidden=!!id;btn.classList.toggle('empty',!id);const sp=btn.querySelector('span');if(sp)sp.innerHTML=lb;syncBtnMeta(btn,id?b:null);
   d.querySelectorAll('.dd-o').forEach(o=>{const on=o.dataset.id===String(id);o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on))});return}
@@ -564,11 +564,11 @@ addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)
 open:(id,b,e)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selPane===pane){sel=null;selPos=null;selFocus=false;render();return}sel=id;selPane=pane;selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();const pt=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:null);selPos=pt}else{selPos=null}const t=task(id);if(t&&!t.done)pSetTask(id);render()},
 back:()=>{sel=null;selPos=null;selFocus=false;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;selPos=null;selFocus=false;render()},edit:(id,b,e)=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();selPos=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:{x:Math.round(innerWidth/2),y:120})}else{selPos=null}render()},close:()=>{FocusSound?.stopRingtone?.();$('#dl').close()},
 ck:(id,b)=>{const t=task(id);if(!t)return;
- const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
+ const apply=()=>{if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else{const dom=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(dom,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
  if(t.done||!b||b.dataset.busy){FocusSound?.play?.(t.done?'uncheck':'taskCheck');apply();return}
  b.dataset.busy='1';b.classList.add('anim');b.closest('.row,.sk,.dh,.db-h,.mq-row')?.classList.add('completing');burst(b);FocusSound?.play?.('taskCheck');try{navigator.vibrate?.(12)}catch(e){}
  setTimeout(apply,560)},
-pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>{const t=task(sel),x=t&&t.sub&&t.sub[+id];if(!x)return;x.d=!x.d;FocusSound?.play?.(x.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},sd:id=>{task(sel).sub.splice(+id,1);FocusSound?.play?.('uiDelete');save();render()},
+pri:id=>{const t=task(sel);if(!t)return;applyPri(t,+id);save();render()},sk:id=>{const t=task(sel),x=t&&t.sub&&t.sub[+id];if(!x)return;x.d=!x.d;FocusSound?.play?.(x.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},sd:id=>{const t=task(sel);if(!t||!Array.isArray(t.sub))return;t.sub.splice(+id,1);FocusSound?.play?.('uiDelete');save();render()},
 rmv:()=>delTask(sel),
 cday:id=>{day=id;render()},cmn:id=>{if(+id)cm+= +id;else{cm=0;day=dstr()}render()},cmode:id=>{cmode=id==='w'||id==='m'?'w':'d';if(typeof _tlS!=='undefined')_tlS=null;render()},
 play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)return;
@@ -578,7 +578,7 @@ play:async id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(!t||t.done)r
  else if(dirty){if(!await uiConfirm('Chuyển sang việc này?','Phiên của việc khác đang dở sẽ được dừng (ghi nhận theo quy tắc) rồi chuyển sang việc này.','Chuyển'))return;if(P.run)pPause();pStop()}
  P.tid=id;if(P.mode==='b'){P.mode='f';P.lng=false;P.tot=pBaseTotal();P.left=P.tot}
  pStart();render()},
-sched:id=>{$('#dl').open&&$('#dl').close();pick=id;view='plan';cmode='d';ptab='tl';sel=null;selPos=null;render()},pick:id=>{pick=pick===id?null:id;render()},
+sched:id=>{$('#dl').open&&$('#dl').close();const t=task(id);if(t?.due&&t.due>=dstr())day=t.due;pick=id;view='plan';cmode='d';ptab='tl';sel=null;selPos=null;render()},pick:id=>{pick=pick===id?null:id;render()},
 day:id=>{day=id;render()},wk:id=>{const d=toD(day);d.setDate(d.getDate()+ +id);day=ds(d);render()},
 slot:(id,b,e)=>{
  const dKey=b?.dataset?.day||id||day,m=minOf(e,b);
@@ -641,12 +641,12 @@ qsdur:(id,b)=>{
  const di=f.querySelector('input[name="d"]');if(di)di.value=String(d);
  qsSyncRange(f);
 },blk:id=>openBlock(id),
-bm:(id,b)=>{const k=S.blocks.find(x=>x.id===dctx.id);if(!k)return;k.d=Math.max(15,Math.min(1440-k.s,k.d+ +b.dataset.v));k.mu=Date.now();save();openBlock(k.id);render()},
-bdel:()=>{FocusSound?.play?.('uiDelete');gDel(S.blocks.find(b=>b.id===dctx.id));S.blocks=S.blocks.filter(b=>b.id!==dctx.id);save();$('#dl').close();render()},
-bp:()=>{const k=S.blocks.find(x=>x.id===dctx.id);A.play(k.tid)},bedit:(id,b,e)=>{const k=S.blocks.find(x=>x.id===dctx.id);A.edit(k.tid,b,e)},
+bm:(id,b)=>{if(!dctx)return;const k=S.blocks.find(x=>x.id===dctx.id);if(!k)return;k.d=Math.max(15,Math.min(1440-k.s,k.d+ +b.dataset.v));k.mu=Date.now();save();openBlock(k.id);render()},
+bdel:()=>{if(!dctx)return;const bid=dctx.id;FocusSound?.play?.('uiDelete');gDel(S.blocks.find(b=>b.id===bid));S.blocks=S.blocks.filter(b=>b.id!==bid);dctx=null;save();$('#dl').close();render()},
+bp:()=>{if(!dctx)return;const k=S.blocks.find(x=>x.id===dctx.id);if(!k)return;A.play(k.tid)},bedit:(id,b,e)=>{if(!dctx)return;const k=S.blocks.find(x=>x.id===dctx.id);if(!k)return;A.edit(k.tid,b,e)},
 pp:()=>P.run?pPause():pStart(),pstop:()=>pStopAsk(),pmx:()=>$('#pomo').classList.remove('open'),pmo:()=>$('#pomo').classList.add('open'),pmtap:()=>{if(innerWidth<900)A.go('pomo');else A.pmo()},
 padj:id=>pAdj(+id),
-pmpick:id=>{if(!id)return;if(pSetTask(id))renderPomo()},
+pmpick:id=>{if(!id)return;if(typeof pSwitchTask==='function')pSwitchTask(id);else if(pSetTask(id))renderPomo()},
 pmsub:id=>{const t=task(P.tid),idx=+id,sub=t?.sub?.[idx];if(!sub)return;sub.d=!sub.d;FocusSound?.play?.(sub.d?'subtaskCheck':'uncheck');sortSubtasks(t);save();render()},
 pcustom:()=>openPomoCustom(),
 pmode:async id=>{
@@ -776,7 +776,7 @@ qahelp:(_id,b)=>{
   ['t2–t7 · cn · 25/12','Thứ hoặc ngày cụ thể'],
   ['ko hạn','Không đặt hạn ngày'],
   ['9h30 · 14:30 · @19h','Đặt giờ nhắc cụ thể'],
-  ['30p · 1h30 · 45m','Ước lượng thời lượng việc'],
+  ['30p · 1h30p · 45m','Ước lượng thời lượng việc'],
   ['~d · ~w · ~m','Lặp ngày · tuần · tháng'],
   ['Enter','Thêm & tiếp tục gõ việc mới']
  ];
@@ -1053,7 +1053,7 @@ document.addEventListener('keydown',e=>{
  else if(e.target.id==='pm-sa'){const t=task(P.tid);if(!t)return;e.target.value='';(t.sub=t.sub||[]).push({t:v,d:false});FocusSound?.play?.('uiAdd');sortSubtasks(t);save();render();$('#pm-sa')?.focus()}
  else if(e.target.classList.contains('mq-inp')){const q=+e.target.dataset.q,lid=view==='today'&&flt.startsWith('l:')?flt.slice(2):'inbox',o=applyQuad({id:uid(),t:v,done:false,l:lid,p:0,tags:[],due:(q===1||q===3)?dstr():'',est:0},q);e.target.value='';S.tasks.push(o);FocusSound?.play?.('uiAdd');save();render();const w=$(`.mq-add[data-qa="${q}"]`);if(w){w.classList.add('open');w.querySelector('input')?.focus()}}
 });
-const setF=(t,f,el)=>{const v=el.value;if(f==='l')t.l=v||'inbox';else if(f==='due')setTaskDue(t,v);else t[f]=v};
+const setF=(t,f,el)=>{const v=el.value;if(f==='l'){const lid=v||'inbox';t.l=lid;if(typeof syncQ12TaskList==='function')syncQ12TaskList(t.id,lid)}else if(f==='due')setTaskDue(t,v);else t[f]=v};
 document.addEventListener('input',e=>{
  if(e.target.classList.contains('sk-inp')&&sel){
   e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';
@@ -1074,7 +1074,7 @@ document.addEventListener('focusout',e=>{
  }
  if(typeof _pendingRender!=='undefined'&&_pendingRender){setTimeout(()=>{if(_pendingRender&&typeof activeViewField==='function'&&!activeViewField()){_pendingRender=false;render('bg')}},60)}
 });
-let chT=0;document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){setF(task(sel),f,e.target);save();clearTimeout(chT);chT=setTimeout(()=>render(true),260)}});
+let chT=0;document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){const t=task(sel);if(!t)return;setF(t,f,e.target);save();clearTimeout(chT);chT=setTimeout(()=>render(true),260)}});
 let dragTid=null,dragQ12Id=null,dragQ12GoalId=null,dragWkQ12Id=null;
 const clearRowDnd=()=>$$('.dnd-before,.dnd-after').forEach(x=>x.classList.remove('dnd-before','dnd-after'));
 const clearAllDnd=()=>{$$('.quad.over').forEach(x=>x.classList.remove('over'));$$('.dnd-over').forEach(x=>x.classList.remove('dnd-over'));clearRowDnd();tgPreviewClear()};

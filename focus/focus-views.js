@@ -227,8 +227,10 @@ weekCal(){
  const unschedPool=S.tasks.filter(t=>!t.done&&!weekBlkTids.has(t.id)&&!q12Tids.has(t.id));
  const overdueTasks=sortGroup(unschedPool.filter(t=>t.due&&t.due<td));
  const dueWeekTasks=sortGroup(unschedPool.filter(t=>t.due&&t.due>=mon&&t.due<=sun&&t.due>=td));
- const undatedTasks=sortGroup(unschedPool.filter(t=>!t.due)).slice(0,24);
- const unschedTaskCnt=overdueTasks.length+dueWeekTasks.length+undatedTasks.length;
+ const undatedAll=sortGroup(unschedPool.filter(t=>!t.due));
+ const undatedTotal=undatedAll.length;
+ const undatedTasks=undatedAll.slice(0,24);
+ const unschedTaskCnt=overdueTasks.length+dueWeekTasks.length+undatedTotal;
  const q12UnschedCnt=wq?wq.unschedCount:0;
  const totalUnsched=unschedTaskCnt+q12UnschedCnt;
  const railOpen=wkRailOpen===null?(innerWidth>=1080):!!wkRailOpen;
@@ -245,7 +247,8 @@ weekCal(){
  const allDayCols=days.map(({k})=>{
   const bt=new Set(S.blocks.filter(b=>b.day===k&&isActiveBlock(b)).map(b=>b.tid));
   const untimed=sortGroup(S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)));
-  const extAd=EXT.filter(x=>x.ad&&ds(new Date(x.s))===k);
+  const dayS=toD(k).getTime(),dayE=dayS+864e5;
+  const extAd=EXT.filter(x=>x&&x.ad&&(x.e>x.s?(x.e>dayS&&x.s<dayE):ds(new Date(x.s))===k));
   return {k,untimed,extAd};
  });
  const showAllDay=allDayCols.some(c=>c.untimed.length||c.extAd.length);
@@ -316,7 +319,7 @@ weekCal(){
   }else{
    railBody=`${overdueTasks.length?`<div class="wkc-rgrp late"><span>Quá hạn</span><em>${overdueTasks.length}</em></div><div class="wkc-rlist">${overdueTasks.map(t=>renderTaskItem(t,dueTxt(t.due),'late')).join('')}</div>`:''}
     ${dueWeekTasks.length?`<div class="wkc-rgrp"><span>Hạn tuần này</span><em>${dueWeekTasks.length}</em></div><div class="wkc-rlist">${dueWeekTasks.map(t=>renderTaskItem(t,t.due===td?'Hôm nay':DOW[toD(t.due).getDay()],'')).join('')}</div>`:''}
-    ${undatedTasks.length?`<div class="wkc-rgrp"><span>Chưa đặt ngày</span><em>${undatedTasks.length}</em></div><div class="wkc-rlist">${undatedTasks.map(t=>renderTaskItem(t,'','')).join('')}</div>`:''}`;
+    ${undatedTasks.length?`<div class="wkc-rgrp"><span>Chưa đặt ngày</span><em>${undatedTotal}</em></div><div class="wkc-rlist">${undatedTasks.map(t=>renderTaskItem(t,'','')).join('')}${undatedTotal>undatedTasks.length?`<div class="wkc-rhint" style="padding:6px 10px 2px">+${undatedTotal-undatedTasks.length} việc nữa ở Nhiệm vụ</div>`:''}</div>`:''}`;
   }
  }
  const railHtml=railOpen?`<div class="wkc-rail-bg" data-a="wkrailtog"></div><aside class="wkc-rail" aria-label="Việc chờ xếp lịch tuần">
@@ -414,7 +417,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  </div>
  <div class="plan-mtabs" role="tablist">
   <button type="button" role="tab" aria-selected="${ptab==='tl'}" class="${ptab==='tl'?'on':''}" data-a="plsub" data-id="tl">Lịch trình</button>
-  <button type="button" role="tab" aria-selected="${ptab==='tasks'}" class="${ptab==='tasks'?'on':''}" data-a="plsub" data-id="tasks">Việc hôm nay${taskCnt?` (${taskCnt})`:''}</button>
+  <button type="button" role="tab" aria-selected="${ptab==='tasks'}" class="${ptab==='tasks'?'on':''}" data-a="plsub" data-id="tasks">Việc ${day===td?'hôm nay':dayLbl}${taskCnt?` (${taskCnt})`:''}</button>
  </div>
  <div class="plan-split">
   <section class="plan-left ${ptab==='tasks'?'m-on':''}">
@@ -760,10 +763,12 @@ function render(skip){
      const d0=toD(day),mon=new Date(d0);mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
      const sun=new Date(mon);sun.setDate(mon.getDate()+6);const k0=ds(mon),k1=ds(sun);
      S.blocks.forEach(b=>{if(b.day>=k0&&b.day<=k1&&isActiveBlock(b)&&b.s<minS)minS=b.s});
-     EXT.forEach(x=>{if(!x.ad){const st=new Date(x.s),k=ds(st);if(k>=k0&&k<=k1){const mm=st.getHours()*60+st.getMinutes();if(mm<minS)minS=mm}}});
+     for(let i=0;i<7;i++){const dd=new Date(mon);dd.setDate(mon.getDate()+i);const dS=dd.getTime(),dE=dS+864e5;
+      EXT.forEach(x=>{if(!x||x.ad)return;const em=x.e>x.s?x.e:x.s;if(em<=dS||x.s>=dE)return;const mm=Math.max(0,Math.floor((Math.max(x.s,dS)-dS)/6e4));if(mm<minS)minS=mm})}
     }else{
      S.blocks.forEach(b=>{if(b.day===day&&isActiveBlock(b)&&b.s<minS)minS=b.s});
-     EXT.forEach(x=>{if(!x.ad){const st=new Date(x.s);if(ds(st)===day){const mm=st.getHours()*60+st.getMinutes();if(mm<minS)minS=mm}}});
+     const dS=toD(day).getTime(),dE=dS+864e5;
+     EXT.forEach(x=>{if(!x||x.ad)return;const em=x.e>x.s?x.e:x.s;if(em<=dS||x.s>=dE)return;const mm=Math.max(0,Math.floor((Math.max(x.s,dS)-dS)/6e4));if(mm<minS)minS=mm});
     }
    }
    const wakeStart=typeof wkCfg==='function'?wkCfg().startMin:360;

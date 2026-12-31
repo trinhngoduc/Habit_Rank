@@ -139,7 +139,7 @@ document.addEventListener('pointerdown',e=>{
  const bl=e.target.closest('.blk:not(.ext)');
  if(bl){dinit(e,'blk',bl.dataset.id,bl);return}
  const tg=e.target.closest('.tg');
- if(tg&&!(typeof pick!=='undefined'&&pick)&&!e.target.closest('.blk,.wkc-free')){dinit(e,'create',tg.dataset.day||day,tg);return}
+ if(tg&&!(typeof pick!=='undefined'&&pick)&&!e.target.closest('.blk')&&!(e.pointerType==='touch'&&e.target.closest('.wkc-free'))){dinit(e,'create',tg.dataset.day||day,tg);return}
  if(e.pointerType==='touch'){
   const wqa=e.target.closest('.wkc-item[data-wkq12drag]');if(wqa){dinit(e,'wkq12',wqa.dataset.wkq12drag,wqa);return}
   const wi=e.target.closest('.wkc-item[data-drag]');if(wi){dinit(e,'task',wi.dataset.drag,wi);return}

@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v63"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v64"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3249,7 +3249,7 @@ test('Round-2 deep audit: q12 hasFocusData, overnight extDay clipping, dup clean
   assert.ok(actions.includes('delete n.q12Aid;delete n.doneAt;delete n.ord;'), 'A.dup must strip q12Aid/doneAt/ord');
   assert.ok(actions.includes('Math.min(1440-k.s,k.d+ +b.dataset.v)'), 'A.bm must clamp block resize to midnight');
   assert.ok(actions.includes('function tgPreview(tg,clientY,tid,q12Act)') && dnd.includes('tgPreview(T.tg,D.y,D.k===\'task\'?D.id:(q12a?.tid||null),q12a)'), 'tgPreview must receive wkq12 action metadata for drag preview');
-  assert.ok(actions.includes("['30p · 1h30 · 45m','Ước lượng thời lượng việc']"), 'Shortcut help must document quick-add duration syntax');
+  assert.ok(actions.includes("['30p · 1h30p · 45m','Ước lượng thời lượng việc']"), 'Shortcut help must document quick-add duration syntax');
   assert.ok(pomo.includes("view==='stats'||view==='today'||view==='plan'"), 'pEnd must re-render plan view as well as stats/today');
   assert.ok(pomo.includes('cancelDeferredFocusLog();FocusSound?.stopRingtone?.(true);'), 'pSetMin must cancel deferred log and ringtone');
   assert.ok(sound.includes('setTimeout(cleanup, fadeMs)'), 'stopRingtone must defer node stop/disconnect until fade-out finishes');
@@ -3363,4 +3363,120 @@ test('Day/Week cluster packing, overnight Week EXT clipping, hover-only resize h
   assert.equal(ctx.__placed.uDue, '2027-01-03', 'place() must assign target day as due date for undated non-repeating task');
   assert.equal(ctx.__placed.rDue, '', 'place() must not overwrite empty due date on repeating task');
 });
+
+test('deep audit fixes: overnight wkDayStats, multi-day all-day EXT, quick-add lúc+duration, paused Pomodoro task switching, monthly repeat clamp, and null guards', async () => {
+  const vm = await import('node:vm');
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const pomo = read('focus/focus-pomodoro.js');
+  const dnd = read('focus/focus-dnd.js');
+  const pickers = read('focus/focus-pickers.js');
+
+  // Quick-add & wkDayStats in isolated VM
+  const helpersSrc = core.slice(core.indexOf('const foldVi='));
+  const pad = n => String(n).padStart(2, '0');
+  const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const toD = s => new Date(`${s}T00:00:00`);
+  const dstr = () => '2026-12-30';
+  const api = new Function('pad', 'ds', 'toD', 'dstr', `${helpersSrc}\nreturn { parseQuickTask, wkDayStats };`)(pad, ds, toD, dstr);
+
+  // 1. "Chạy bộ lúc 6h 30 phút" must parse time 06:00 and duration 30p (NOT 390p!)
+  const q1 = api.parseQuickTask('Chạy bộ lúc 6h 30 phút', { lists: [], today: '2026-12-30' });
+  assert.equal(q1.tm, '06:00');
+  assert.equal(q1.est, 30);
+  assert.equal(q1.t, 'Chạy bộ');
+
+  // 2. Overnight EXT event (23:00 Dec 30 → 08:00 Dec 31) must block 06:00–08:00 in wkDayStats on Dec 31
+  const sOv = new Date('2026-12-30T23:00:00').getTime();
+  const eOv = new Date('2026-12-31T08:00:00').getTime();
+  const st31 = api.wkDayStats('2026-12-31', {
+    cfg: { startHr: 6, endHr: 23, startMin: 360, endMin: 1380, minFree: 60, showFree: true },
+    blocks: [],
+    ext: [{ s: sOv, e: eOv, ad: false, t: 'Ca đêm' }],
+    isActive: () => true
+  });
+  assert.equal(st31.fixedMin, 120);
+  assert.equal(st31.freeSlots[0]?.s, 480);
+
+  // 3. Paused Pomodoro pSwitchTask switches task properly (reassign & save-and-switch)
+  const noop = () => {};
+  const dlgCalls = [];
+  let savedCount = 0, renderedCount = 0, uiChoice = {};
+  const sandbox = {
+    console, Date, Math, JSON, Object, Array, Set, Map, RegExp, Number, String, Boolean, Promise, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: noop, uid: (() => { let n = 0; return () => 'id' + (++n); })(),
+    S: {
+      cfg: { f: 45, b: 10, minrec: 5, recp: true },
+      tasks: [
+        { id: 't1', t: 'Mua quần áo', l: 'inbox', p: 0, due: '2026-12-30', done: false },
+        { id: 't2', t: 'Đề thi giữa kỳ', l: 'inbox', p: 3, due: '', done: false }
+      ],
+      blocks: [],
+      log: []
+    },
+    P: { tid: 't1', taskTitle: 'Mua quần áo', mode: 'f', run: false, tot: 2700, left: 2594, st: Date.now() - 106000, sid: 's1', remoteOwner: '' },
+    view: 'today',
+    uiDialog: async opts => { dlgCalls.push(opts); return uiChoice; },
+    uiConfirm: async () => true,
+    toast: noop,
+    pSave: () => { savedCount++; },
+    pUnsched: noop,
+    pSched: noop,
+    renderPomo: () => {},
+    render: () => { renderedCount++; },
+    task: id => sandbox.S.tasks.find(x => x.id === id) || null,
+    lbl: t => t.t,
+    save: () => { savedCount++; },
+    FocusSound: { stopRingtone: noop, play: noop, syncAmbient: noop, AMBIENTS: [], AMBIENTS_BREAK: [], PACKS: [], RINGTONES: [] },
+    $: () => null,
+    $$: () => [],
+    esc: s => String(s ?? ''),
+    navigator: {},
+    document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], body: { classList: { toggle: noop, add: noop, remove: noop } }, title: '' },
+    window: {}
+  };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(pomo, ctx, { filename: 'focus/focus-pomodoro.js' });
+  sandbox.renderPomo = () => {};
+
+  // Under minrec (106s elapsed, 43:14 left): ok = reassign immediately to t2
+  uiChoice = true;
+  const switched = await sandbox.pSwitchTask('t2');
+  assert.equal(switched, true);
+  assert.equal(sandbox.P.tid, 't2');
+  assert.equal(sandbox.P.taskTitle, 'Đề thi giữa kỳ');
+  assert.equal(sandbox.P.left, 2594, 'Reassign keeps remaining paused time');
+  assert.ok(dlgCalls.length === 1 && renderedCount >= 1);
+
+  // Over minrec (10m elapsed): ok = save old session & switch to t1
+  sandbox.P.left = 2100;
+  sandbox.P.st = Date.now() - 600000;
+  sandbox.P.sid = 's2';
+  uiChoice = true;
+  const switched2 = await sandbox.pSwitchTask('t1');
+  assert.equal(switched2, true);
+  assert.equal(sandbox.P.tid, 't1');
+  assert.equal(sandbox.S.log.length, 1, 'Save & switch must log the 10-minute session for t2');
+  assert.equal(sandbox.S.log[0].tid, 't2');
+  assert.equal(sandbox.P.left, 2700, 'Save & switch must reset timer for new task');
+
+  // 4. Static invariants for remaining fixes
+  assert.ok(views.includes('x.e>x.s?(x.e>dayS&&x.s<dayE):ds(new Date(x.s))===k'), 'Week all-day EXT must span multiple days');
+  assert.ok(views.includes("Việc ${day===td?'hôm nay':dayLbl}"), 'Day mobile tab must reflect selected day');
+  assert.ok(views.includes('undatedTotal>undatedTasks.length'), 'Week rail must show note when undated tasks exceed 24');
+  assert.ok(actions.includes('Math.min(dom,new Date(d.getFullYear(),d.getMonth()+1,0).getDate())'), 'Monthly repeat must clamp Jan 31 to end of month');
+  assert.ok(actions.includes('syncQ12TaskList(t.id,lid)'), 'setF list change must sync linked 12-Week action');
+  assert.ok(actions.includes('${fmtDate(b.day)} · '), 'openBlock must display block date');
+  assert.ok(actions.includes("if(k==='ptask'){if(typeof pSwitchTask==='function')pSwitchTask(id||null)"), 'Dropdown ptask must delegate to pSwitchTask');
+  assert.ok(actions.includes("if(k==='ptask')") && actions.includes("pmpick:id=>{if(!id)return;if(typeof pSwitchTask==='function')pSwitchTask(id)"), 'pmpick must delegate to pSwitchTask');
+  assert.ok(actions.includes('const t=task(sel);if(!t||!Array.isArray(t.sub))return;'), 'A.sd must guard missing task/sub');
+  assert.ok(actions.includes('if(!dctx)return;const bid=dctx.id;'), 'A.bdel must guard and clear dctx');
+  assert.ok(actions.includes("S.blocks.some(b=>b.tid===t.id&&b.day===day&&isActiveBlock(b))"), 'A.resort must include active block tasks on Day view');
+  assert.ok(actions.includes("const t=task(id);if(t?.due&&t.due>=dstr())day=t.due;"), 'A.sched must jump to task due date if today or future');
+  assert.ok(actions.includes('if(f&&sel){const t=task(sel);if(!t)return;setF(t,f,e.target)'), 'change listener must guard missing task');
+  assert.ok(pomo.includes("if(view==='stats'||view==='today'||view==='plan')render()}"), 'pStop must re-render stats/today/plan');
+  assert.ok(dnd.includes("!(e.pointerType==='touch'&&e.target.closest('.wkc-free'))"), 'Desktop drag-to-create must work inside free slots');
+  assert.ok(pickers.includes("S.blocks.some(b=>b.day===k&&isActiveBlock(b))"), 'dpOpen must show dots for days with active blocks');
+});
+
 
