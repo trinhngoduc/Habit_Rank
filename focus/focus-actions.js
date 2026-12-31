@@ -6,7 +6,7 @@ function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!
  <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
  <div class="fa"><button data-a="bp">${ic('play')}<span>Tập trung</span></button><button data-a="bedit">${ic('edit')}<span>Sửa việc</span></button></div>
  <div class="fa"><button data-a="gp">${ic('calendar')}<span>Đồng bộ Google Calendar</span></button></div>
- <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;$('#dl').showModal()}
+ <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;const dl=$('#dl');if(!dl.open)dl.showModal()}
 
 const swH=(k,t,d)=>`<button type="button" class="sw ${pc(k)?'on':''}" role="switch" aria-checked="${!!pc(k)}" data-a="tog" data-id="${k}"><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span><i></i></button>`;
 function syncSoundButtons(){
@@ -234,7 +234,7 @@ function openPomoCustom(tab){if(tab)pmTab=tab;const f=P.mode==='f',val=f?S.cfg.f
   </div>
  </div>
  </form>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
  if(T==='t'){const i=$('#pform input[name="m"]');if(i)i.focus()}
 }
 function applyPomoTimeFields(opts={}){
@@ -350,7 +350,7 @@ function openLogEdit(id){
  </form>`;
  const dm=$('#logform .dd-m');
  if(dm)dm.innerHTML=(needSearch?`<div class="dd-srch">${ic('search')}<input type="search" id="log-dd-q" autocomplete="off" placeholder="Tìm nhiệm vụ…"></div>`:'')+`<div class="dd-list">${logDdMenuHtml(curTid,'',false)}</div>`;
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
 }
 let lastQsDur=60;
 function qsTaskMenuHtml(curTid,q=''){
@@ -400,7 +400,7 @@ function openQuickSched(dKey,startMin,customDur){
  if(dm)dm.innerHTML=(todo.length>5?`<div class="dd-srch">${ic('search')}<input type="search" id="qs-dd-q" autocomplete="off" placeholder="Tìm nhiệm vụ…"></div>`:'')+`<div class="dd-list">${qsTaskMenuHtml('','')}</div>`;
  const dl=$('#dl');
  if(dl&&!dl.dataset.qsBound){dl.dataset.qsBound='1';dl.addEventListener('close',()=>$$('.blk.dnd-create').forEach(x=>x.remove()))}
- dl.showModal();
+ if(!dl.open)dl.showModal();
  $('#qsform input[name="t"]')?.focus();
 }
 
@@ -472,7 +472,7 @@ function openWkCfgModal(){
  </form>`;
  const fm=$('#wkcfg-form');
  if(fm){fm.wkStartHr.value=String(c.startHr);fm.wkEndHr.value=String(c.endHr)}
- $('#dl').showModal();
+ const dl=$('#dl');if(!dl.open)dl.showModal();
 }
 function setTaskDue(t,newDue){
  if(!t)return;

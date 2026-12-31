@@ -2,11 +2,35 @@
 /* focus-calendar.js — Kéo đổi độ dài khối, nhắc giờ, đồng bộ Google Calendar 2 chiều.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 let rz=null;
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d,nd:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
-document.addEventListener('pointermove',e=>{if(!rz)return;rz.nd=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));const h=Math.max(rz.nd,24);rz.bl.style.height=h+'px';rz.bl.classList.toggle('compact',h<42);if(rz.bl.classList.contains('wk-blk'))rz.bl.classList.toggle('tall',h>=90);const sm=rz.bl.querySelector('small');if(sm){const sep=rz.bl.classList.contains('wk-blk')?' – ':'–';sm.textContent=tfm(rz.b.s)+sep+tfm(Math.min(1440,rz.b.s+rz.nd))}});
-const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(typeof dsup!=='undefined')dsup=Date.now();if(cancel){render(true);return}const nd=cur.nd??cur.d;if(nd!==cur.d){cur.b.d=nd;cur.b.mu=Date.now();save();render()}else render(true)};
-document.addEventListener('pointerup',()=>rzEnd(false));
-document.addEventListener('pointercancel',()=>rzEnd(true));
+const rzUpd=()=>{
+ if(!rz)return;
+ const dy=(rz.cy-rz.y)+((rz.wrap?rz.wrap.scrollTop:0)-rz.sc0);
+ rz.nd=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round(dy/15)*15));
+ const h=Math.max(rz.nd,24);
+ rz.bl.style.height=h+'px';
+ rz.bl.classList.toggle('compact',h<42);
+ if(rz.bl.classList.contains('wk-blk'))rz.bl.classList.toggle('tall',h>=90);
+ const sm=rz.bl.querySelector('small');
+ if(sm){const sep=rz.bl.classList.contains('wk-blk')?' – ':'–';sm.textContent=tfm(rz.b.s)+sep+tfm(Math.min(1440,rz.b.s+rz.nd))}
+};
+const rzLoop=()=>{
+ if(!rz)return;
+ if(rz.wrap){
+  const r=rz.wrap.getBoundingClientRect(),z=44;
+  const topOff=rz.wrap.querySelector('.wkc-top')?.offsetHeight||0;
+  let v=0;
+  if(rz.cy<r.top+topOff+z&&rz.cy>r.top-80)v=-Math.ceil((r.top+topOff+z-rz.cy)/4);
+  else if(rz.cy>r.bottom-z&&rz.cy<r.bottom+80)v=Math.ceil((rz.cy-(r.bottom-z))/4);
+  if(v){const prev=rz.wrap.scrollTop;rz.wrap.scrollTop=prev+v;if(rz.wrap.scrollTop!==prev)rzUpd()}
+ }
+ if(typeof requestAnimationFrame==='function')rz.raf=requestAnimationFrame(rzLoop);
+};
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||(e.pointerType==='mouse'&&e.button!==0))return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;const wrap=bl.closest?.('.tl-wrap')||null;rz={b,bl,wrap,pid:e.pointerId,y:e.clientY,cy:e.clientY,sc0:wrap?wrap.scrollTop:0,d:b.d,nd:b.d,raf:0};bl.classList.add('dragging');document.body?.classList?.add('dnd-create');h.setPointerCapture?.(e.pointerId);e.preventDefault();rzLoop()});
+document.addEventListener('pointermove',e=>{if(!rz||(e.pointerId!==undefined&&rz.pid!==undefined&&e.pointerId!==rz.pid))return;rz.cy=e.clientY;rzUpd()});
+const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(cur.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(cur.raf);cur.bl?.classList?.remove('dragging');document.body?.classList?.remove('dnd-create');if(typeof dsup!=='undefined')dsup=Date.now();if(cancel){render(true);return}const nd=cur.nd??cur.d;if(nd!==cur.d){cur.b.d=nd;cur.b.mu=Date.now();save();render()}else render(true)};
+document.addEventListener('pointerup',e=>{if(rz&&(e.pointerId===undefined||rz.pid===undefined||e.pointerId===rz.pid))rzEnd(false)});
+document.addEventListener('pointercancel',e=>{if(rz&&(e.pointerId===undefined||rz.pid===undefined||e.pointerId===rz.pid))rzEnd(true)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rz)rzEnd(true)});
 
 let tms=[];
 const TRIG=()=>false;

@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v66"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v67"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3551,5 +3551,149 @@ test('Calendar sync does not jitter or overwrite active block drags/resizes', as
   assert.equal(fetchCalled, false, 'Quiet gSync must defer while user is dragging a block');
 });
 
+test('timeline 24h edit jitter fix: in-place patchPlanDom, overflow-anchor, dloop/rz scroll guards, and open dialog showModal guards', async () => {
+  const vm = await import('node:vm');
+  const views = read('focus/focus-views.js');
+  const cal = read('focus/focus-calendar.js');
+  const dnd = read('focus/focus-dnd.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
 
+  // 1. CSS invariants: overflow-anchor: none, midnight padding, dragging resize handle visibility
+  assert.match(css, /\.wkc-card \.wkc-scroll\s*\{[^}]*overflow-anchor:\s*none/s);
+  assert.match(css, /\.tl-wrap\s*\{[^}]*overflow-anchor:\s*none/s);
+  assert.match(css, /\.wkc-cols\s*\{[^}]*overflow-anchor:\s*none/s);
+  assert.match(css, /\.tl\s*\{[^}]*overflow-anchor:\s*none/s);
+  assert.match(css, /\.wkc-sheet\s*\{[^}]*padding-bottom:\s*16px/s);
+  assert.match(css, /\.wkc-col \.wk-blk\.dragging \.rz::after/);
+  assert.match(css, /\.blk\.dragging\s*\{[^}]*transition:\s*none/s);
 
+  // 2. dnd dloop() guards clamped scrollTop (no 60fps thrashing at 24:00), accounts for sticky .wkc-top, uses dnd-create for top handle
+  assert.match(dnd, /topOff=D\.wrap\.querySelector\('\.wkc-top'\)\?\.offsetHeight\|\|0/);
+  assert.match(dnd, /const prev=D\.wrap\.scrollTop;D\.wrap\.scrollTop=prev\+v;if\(D\.wrap\.scrollTop!==prev\)dupd\(\)/);
+  assert.match(dnd, /D\.k==='create'\|\|D\.k==='top'\?'dnd-create':'dnd'/);
+
+  // 3. rz resize handle tracks pointerId, scroll delta sc0, dragging/dnd-create classes, Escape cancel, and clamped rzLoop
+  assert.match(cal, /sc0:wrap\?wrap\.scrollTop:0/);
+  assert.match(cal, /bl\.classList\.add\('dragging'\)/);
+  assert.match(cal, /document\.body\?\.classList\?\.add\('dnd-create'\)/);
+  assert.match(cal, /e\.key==='Escape'&&rz/);
+  assert.match(cal, /if\(rz\.wrap\.scrollTop!==prev\)rzUpd\(\)/);
+
+  // 4. All #dl modal openers guard if (!dl.open) before showModal() so A.bm +/-15m never throws InvalidStateError
+  assert.equal((actions.match(/\.showModal\(\)/g) || []).length, 5);
+  assert.equal((actions.match(/if\(!dl\.open\)dl\.showModal\(\)/g) || []).length, 5);
+
+  // 5. Simulate patchPlanDom in VM: exact .wkc-scroll & .tl-wrap elements and scrollTop/scrollLeft survive unchanged
+  const mkNode = (cls = '', innerHTML = '') => {
+    const kids = [];
+    const n = {
+      className: cls,
+      innerHTML,
+      scrollTop: 0,
+      scrollLeft: 0,
+      offsetHeight: 84,
+      children: kids,
+      classList: {
+        contains: c => String(n.className).split(/\s+/).includes(c)
+      },
+      _map: new Map(),
+      querySelector(sel) { return n._map.get(sel) || null; },
+      querySelectorAll() { return []; },
+      insertBefore(el) { kids.push(el); return el; },
+      appendChild(el) { kids.push(el); return el; },
+      remove() {}
+    };
+    return n;
+  };
+  const makeWeekTree = (colsHtml, adHtml = null) => {
+    const root = mkNode('v');
+    const bar = mkNode('plan-bar wkc-bar', 'bar');
+    const cap = mkNode('wkc-cap', 'cap');
+    const lay = mkNode('wkc-layout rail-open');
+    const card = mkNode('wkc-card');
+    const tw = mkNode('tl-wrap wkc-scroll');
+    const top = mkNode('wkc-top');
+    const head = mkNode('wkc-head', 'head');
+    const cols = mkNode('wkc-cols', colsHtml);
+    root._map.set('.tl-wrap', tw);
+    root._map.set('.plan-bar.wkc-bar', bar);
+    root._map.set('.wkc-cap', cap);
+    root._map.set('.wkc-layout', lay);
+    root._map.set('.wkc-top', top);
+    root._map.set('.wkc-head', head);
+    root._map.set('.wkc-cols', cols);
+    lay._map.set('.wkc-card', card);
+    tw._map.set('.wkc-top', top);
+    top._map.set('.wkc-head', head);
+    if (adHtml !== null) {
+      const ad = mkNode('wkc-allday', adHtml);
+      top._map.set('.wkc-allday', ad);
+      root._map.set('.wkc-allday', ad);
+    }
+    tw._map.set('.wkc-cols', cols);
+    return { root, tw, cols, top, head };
+  };
+  const makeDayTree = (tlHtml, lsHtml = 'tasks') => {
+    const root = mkNode('v');
+    const bar = mkNode('plan-bar', 'bar');
+    const tabs = mkNode('plan-mtabs', 'tabs');
+    const left = mkNode('plan-left m-on');
+    const lh = mkNode('plan-lh', 'lh');
+    const ls = mkNode('plan-left-scroll', lsHtml);
+    const right = mkNode('plan-right m-on');
+    const rh = mkNode('plan-rh', 'rh');
+    const cap = mkNode('wkc-cap day-cap', 'cap');
+    const tw = mkNode('tl-wrap');
+    const tl = mkNode('tl', tlHtml);
+    root._map.set('.tl-wrap', tw);
+    root._map.set('.plan-bar', bar);
+    root._map.set('.plan-mtabs', tabs);
+    root._map.set('.plan-left', left);
+    root._map.set('.plan-right', right);
+    root._map.set('.plan-rh', rh);
+    root._map.set('.wkc-cap.day-cap', cap);
+    root._map.set('.tl', tl);
+    left._map.set('.plan-lh', lh);
+    left._map.set('.plan-left-scroll', ls);
+    right._map.set('.plan-rh', rh);
+    right._map.set('.wkc-cap.day-cap', cap);
+    tw._map.set('.tl', tl);
+    return { root, tw, tl, ls };
+  };
+  const cur = makeWeekTree('old-cols', null);
+  cur.tw.scrollTop = 980;
+  cur.tw.scrollLeft = 120;
+  const nxt = makeWeekTree('new-cols', 'all-day');
+  let nextTplRoot = nxt.root;
+  const patchFnSrc = views.slice(views.indexOf('function patchPlanDom('), views.indexOf('\nfunction render('));
+  const ctx = vm.createContext({
+    document: {
+      activeElement: null,
+      createElement: () => ({ content: nextTplRoot, innerHTML: '' })
+    },
+    Array
+  });
+  vm.runInContext(patchFnSrc, ctx);
+  const ok = ctx.patchPlanDom(cur.root, '<div>week</div>', true);
+  assert.equal(ok, true, 'Week plan patchPlanDom must succeed when structure matches');
+  assert.equal(cur.root.querySelector('.tl-wrap'), cur.tw, 'Exact same .wkc-scroll DOM element must stay mounted');
+  assert.equal(cur.tw.scrollTop, 980, 'Week .wkc-scroll scrollTop must never be reset to 0');
+  assert.equal(cur.tw.scrollLeft, 120, 'Week .wkc-scroll scrollLeft must stay intact');
+  assert.equal(cur.cols.innerHTML, 'new-cols', 'Week grid columns must update in place');
+  const mismatch = ctx.patchPlanDom(cur.root, '<div>day</div>', false);
+  assert.equal(mismatch, false, 'Mode switch Week->Day must return false so render() remounts cleanly');
+
+  const dCur = makeDayTree('old-tl', 'old-tasks');
+  dCur.tw.scrollTop = 1040;
+  dCur.ls.scrollTop = 180;
+  const dNxt = makeDayTree('new-tl', 'new-tasks');
+  nextTplRoot = dNxt.root;
+  const okDay = ctx.patchPlanDom(dCur.root, '<div>day</div>', false);
+  assert.equal(okDay, true, 'Day plan patchPlanDom must succeed when structure matches');
+  assert.equal(dCur.root.querySelector('.tl-wrap'), dCur.tw, 'Exact same Day .tl-wrap element must stay mounted');
+  assert.equal(dCur.tw.scrollTop, 1040, 'Day .tl-wrap scrollTop must never be reset to 0');
+  assert.equal(dCur.ls.scrollTop, 180, 'Day .plan-left-scroll scrollTop must stay intact');
+  assert.equal(dCur.tl.innerHTML, 'new-tl', 'Day timeline inner content must update in place');
+  assert.equal(dCur.ls.innerHTML, 'new-tasks', 'Day task list inner content must update in place');
+});

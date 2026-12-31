@@ -13,7 +13,7 @@ const hm=m=>pad(m/60|0)+':'+pad(m%60);
 
 function dinit(e,k,id,el){
  if(k==='create')$$('.blk.dnd-create').forEach(x=>x.remove());
- D={k,id,el,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pid:e.pointerId,touch:e.pointerType==='touch',on:false,wrap:$('.tl-wrap'),lst:k==='task'?el.closest('.lst[data-grp]'):null,ins:null,pv:null};
+ D={k,id,el,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pid:e.pointerId,touch:e.pointerType==='touch',on:false,wrap:el.closest?.('.tl-wrap')||$('.tl-wrap'),lst:k==='task'?el.closest('.lst[data-grp]'):null,ins:null,pv:null};
  D.sc0=D.wrap?D.wrap.scrollTop:0;
  if(k==='blk'||k==='top'){const b=S.blocks.find(x=>x.id===id);if(!b){D=null;return}D.b=b;D.s0=b.s;D.d0=b.d;D.ns=b.s;D.nd=b.d}
  else if(k==='create'){const r=el.getBoundingClientRect();D.s0=Math.max(0,Math.min(1425,dsn(e.clientY-r.top)));D.ns=D.s0;D.nd=15}
@@ -21,7 +21,7 @@ function dinit(e,k,id,el){
  if(D.touch)D.tm=setTimeout(()=>{if(D&&!D.on)dbegin()},DHOLD);
 }
 function dbegin(){
- D.on=true;document.body.classList.add(D.k==='create'?'dnd-create':'dnd');if(D.k!=='create')D.el.classList.add('dragging');
+ D.on=true;document.body.classList.add(D.k==='create'||D.k==='top'?'dnd-create':'dnd');if(D.k!=='create')D.el.classList.add('dragging');
  try{navigator.vibrate?.(12)}catch(e){}
  if(D.k==='task'){const t=task(D.id),g=document.createElement('div');g.className='dnd-ghost';g.textContent=t?t.t:'';document.body.appendChild(g);D.ghost=g}
  else if(D.k==='wkq12'&&typeof q12Cur==='function'){const a=q12Cur().actions.find(x=>x.id===D.id),g=document.createElement('div');g.className='dnd-ghost';g.textContent=a?a.t:'';document.body.appendChild(g);D.ghost=g}
@@ -84,8 +84,8 @@ function dupd(){
 /* Tự cuộn lịch khi kéo sát mép trên/dưới */
 function dloop(){
  if(!D||!D.on)return;
- if(D.wrap){const r=D.wrap.getBoundingClientRect(),z=44;let v=0;if(D.y<r.top+z&&D.y>r.top-80)v=-Math.ceil((r.top+z-D.y)/4);else if(D.y>r.bottom-z&&D.y<r.bottom+80)v=Math.ceil((D.y-(r.bottom-z))/4);
-  if(v){D.wrap.scrollTop+=v;dupd()}}
+ if(D.wrap){const r=D.wrap.getBoundingClientRect(),z=44,topOff=D.wrap.querySelector('.wkc-top')?.offsetHeight||0;let v=0;if(D.y<r.top+topOff+z&&D.y>r.top-80)v=-Math.ceil((r.top+topOff+z-D.y)/4);else if(D.y>r.bottom-z&&D.y<r.bottom+80)v=Math.ceil((D.y-(r.bottom-z))/4);
+  if(v){const prev=D.wrap.scrollTop;D.wrap.scrollTop=prev+v;if(D.wrap.scrollTop!==prev)dupd()}}
  requestAnimationFrame(dloop);
 }
 function dabort(){if(!D)return;clearTimeout(D.tm);D=null;if(typeof flushPendingRender==='function')flushPendingRender()}

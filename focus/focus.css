@@ -1185,6 +1185,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   min-height: 0;
   width: 100%;
   overflow: auto;
+  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
   overscroll-behavior: contain;
@@ -1194,6 +1195,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   display: flex;
   flex-direction: column;
   min-width: 100%;
+  padding-bottom: 16px;
 }
 .wkc-top {
   position: sticky;
@@ -1383,6 +1385,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   height: 1440px;
+  overflow-anchor: none;
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 60px);
 }
 .wkc-cols > .wkc-col {
@@ -1451,7 +1454,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 }
 .wkc-col .wk-blk.ext { --c: var(--q4); opacity: .82; pointer-events: none; }
 .wkc-col .wk-blk .rz::after, .wkc-col .wk-blk .rzt::after { opacity: 0; transition: opacity .15s ease; }
-.wkc-col .wk-blk:hover .rz::after, .wkc-col .wk-blk:hover .rzt::after { opacity: .8; }
+.wkc-col .wk-blk:hover .rz::after, .wkc-col .wk-blk:hover .rzt::after, .wkc-col .wk-blk:focus-visible .rz::after, .wkc-col .wk-blk:focus-visible .rzt::after, .wkc-col .wk-blk.dragging .rz::after, .wkc-col .wk-blk.dragging .rzt::after { opacity: .8; }
 
 .wkc-now {
   position: absolute;
@@ -2201,6 +2204,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   min-height: 0;
   max-height: 60dvh;
   overflow-y: auto;
+  overflow-anchor: none;
   scroll-padding-top: 24px;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
@@ -2208,7 +2212,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   padding-right: 4px;
 }
 
-.tl { position: relative; width: 100%; height: 1440px; margin-top: 8px; }
+.tl { position: relative; width: 100%; height: 1440px; margin: 8px 0 16px; overflow-anchor: none; }
 .tl .hl {
   position: absolute;
   left: 0;
@@ -3299,7 +3303,7 @@ dialog::backdrop { background: rgba(9, 13, 24, .48); backdrop-filter: blur(8px);
 
 /* ===== Kéo thả ===== */
 .blk { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
-.blk.dragging { cursor: grabbing; z-index: 8; box-shadow: var(--sh-lg); filter: none; }
+.blk.dragging { cursor: grabbing; z-index: 8; box-shadow: var(--sh-lg); filter: none; transition: none; will-change: top, height; }
 .blk .rzt { position: absolute; left: 50%; top: 0; width: min(44px, 56%); height: 10px; transform: translateX(-50%); cursor: ns-resize; touch-action: none; z-index: 2; }
 .blk .rzt::after { content: ""; position: absolute; left: 50%; top: 2px; width: 24px; height: 3px; transform: translateX(-50%); border-radius: 99px; background: var(--c); opacity: 0; transition: opacity .15s ease, transform .15s ease; }
 .blk:hover .rz::after, .blk:hover .rzt::after, .blk:focus-visible .rz::after, .blk:focus-visible .rzt::after, .blk.dragging .rz::after, .blk.dragging .rzt::after { opacity: .75; }
