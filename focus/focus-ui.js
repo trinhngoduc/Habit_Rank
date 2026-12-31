@@ -20,7 +20,7 @@ function uiDialog(o){return new Promise(res=>{
    <div class="ui-h"><span class="ui-ic ${o.kind||''}">${ic(o.icon||'info')}</span><div class="ui-ht"><h3>${esc(o.title||'')}</h3>${o.msg?`<p>${esc(o.msg).replace(/\n/g,'<br>')}</p>`:''}</div></div>
    ${hasFields?`<div class="ui-fields">${o.fields.map(uiField).join('')}</div>`:''}
   </div>
-  <div class="ui-b ${btnCnt===1?'is-1':btnCnt===2&&!hasExtra?'is-2':hasExtra?'is-x':''}">${hasExtra?`<button type="button" class="ui-x" data-ui="x">${esc(o.extra)}</button>`:''}${hasCancel?`<button type="button" class="ui-c" data-ui="c">${esc(o.cancel||'Hủy')}</button>`:''}<button type="submit" class="pri ${o.kind==='dg'?'dg':''}">${esc(o.ok||'OK')}</button></div></form>`;
+  <div class="ui-b ${btnCnt===1?'is-1':btnCnt===2&&!hasExtra?'is-2':isConfirm&&btnCnt===3?'is-stack':hasExtra?'is-x':''}">${hasExtra?`<button type="button" class="ui-x${o.extraKind==='dg'?' dg':''}" data-ui="x">${esc(o.extra)}</button>`:''}${hasCancel?`<button type="button" class="ui-c" data-ui="c">${esc(o.cancel||'Hủy')}</button>`:''}<button type="submit" class="pri ${o.kind==='dg'?'dg':''}">${esc(o.ok||'OK')}</button></div></form>`;
  const f=d.querySelector('form'),fin=v=>{if(uiRes!==res)return;uiRes=null;if(d.open)d.close();res(v)};
  f.onsubmit=e=>{e.preventDefault();const out={};new FormData(f).forEach((v,k)=>out[k]=String(v));
   const bad=(o.fields||[]).find(x=>x.req&&!(out[x.name]||'').trim());

@@ -98,7 +98,7 @@ async function pStopAsk(opts={}){
  const was=P.run;if(was)pPause();
  const m=Math.round((pTotal()-left())/60),mr=pc('minrec'),ok=m>=1&&m>=mr&&pc('recp'),pre=opts.prefix||'';
  const why=pre+(m<1?'Chưa đủ 1 phút nên sẽ không được lưu.':m<mr?'Mới được '+m+' phút (tối thiểu '+mr+' phút) nên sẽ không được lưu.':!pc('recp')?'Cài đặt hiện tắt lưu phiên dừng sớm.':'Đã tập trung '+m+' phút.')+(pre?' Bạn có muốn dừng phiên luôn không?':'');
- const r=await uiDialog({icon:ok?'help':'alert',kind:ok?'':'dg',title:opts.title||(ok?'Kết thúc phiên?':'Dừng phiên?'),msg:why,ok:ok?'Lưu phiên':'Dừng & bỏ',cancel:'Tiếp tục',extra:ok?'Không lưu':''});
+ const r=await uiDialog({icon:ok?'help':'alert',kind:ok?'':'dg',title:opts.title||(ok?'Kết thúc phiên?':'Dừng phiên?'),msg:why,ok:ok?'Lưu phiên':'Dừng & bỏ',cancel:'Tiếp tục',extra:ok?'Không lưu':'',extraKind:'dg'});
  if(r?.__x){pReset();toast('Đã bỏ phiên, không lưu','info')}
  else if(r){ok?pStop():pReset()}
  else if(was)pStart()}
@@ -169,7 +169,7 @@ async function pSwitchTask(id){
   toast(nextT?`Đã lưu phiên cũ & chọn “${nextT.t}”`:'Đã lưu phiên cũ','ok',2600);
   return true;
  }
- const r=await uiDialog({icon:'help',title:'Đổi việc tập trung?',msg:`Đang tạm dừng phiên “${curNm}”. Bạn muốn gắn tiếp thời gian còn lại sang “${nextNm}”, hay đặt lại đồng hồ?`,ok:'Gắn sang việc mới',extra:'Đặt lại & đổi',cancel:'Giữ nguyên'});
+ const r=await uiDialog({icon:'help',title:'Đổi việc tập trung?',msg:`Đang tạm dừng phiên “${curNm}”. Bạn muốn gắn tiếp thời gian còn lại sang “${nextNm}”, hay đặt lại đồng hồ?`,ok:'Gắn sang việc mới',extra:'Đặt lại & đổi',extraKind:'dg',cancel:'Giữ nguyên'});
  if(!r)return false;
  if(r.__x){
   pReset();

@@ -406,7 +406,7 @@ function openQuickSched(dKey,startMin,customDur){
 
 async function listEditor(id){const l=id&&visibleLists().find(x=>x.id===id),used=visibleLists().map(x=>x.c),col=l?l.c:(LCOL.find(c=>!used.includes(c))||LCOL[visibleLists().length%LCOL.length]);
  const r=await uiDialog({icon:'tag',title:l?'Sửa danh sách':'Danh sách mới',msg:l?'':'Đặt tên và chọn màu. Kéo việc vào danh sách ở thanh bên, tên nhóm sẽ tự hiện trước tên việc.',
-  fields:[{name:'n',label:'Tên danh sách',value:l?l.n:'',ph:'Vd: Toán, Anh, Dự án…',req:true,max:30},{name:'c',type:'swatch',label:'Màu',value:col}],ok:l?'Lưu':'Tạo',extra:l?'Xóa danh sách':''});
+  fields:[{name:'n',label:'Tên danh sách',value:l?l.n:'',ph:'Vd: Toán, Anh, Dự án…',req:true,max:30},{name:'c',type:'swatch',label:'Màu',value:col}],ok:l?'Lưu':'Tạo',extra:l?'Xóa danh sách':'',extraKind:'dg'});
  if(!r)return;
  if(r.__x){const n=S.tasks.filter(t=>t.l===l.id).length;
   if(!await uiConfirm('Xóa danh sách “'+l.n+'”?',n?n+' việc trong danh sách vẫn giữ lại ở Nhiệm vụ (không gắn danh sách).':'Danh sách đang trống.','Xóa','dg'))return;

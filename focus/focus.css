@@ -3369,8 +3369,8 @@ dialog.ui {
   background: color-mix(in srgb, var(--elev) 96%, transparent);
   box-shadow: 0 24px 64px rgba(10, 15, 35, .24), 0 6px 18px rgba(10, 15, 35, .08);
 }
-dialog.ui.is-confirm { width: min(92vw, 356px); }
-dialog.ui.is-confirm:has(.ui-b.is-x) { width: min(94vw, 404px); }
+dialog.ui.is-confirm { width: min(92vw, 360px); }
+dialog.ui.is-confirm:has(.ui-b.is-x), dialog.ui.is-confirm:has(.ui-b.is-stack) { width: min(92vw, 376px); }
 .ui-f { display: grid; gap: 0; padding: 0; }
 .ui-body { display: grid; gap: 14px; padding: 22px 22px 18px; }
 dialog.ui.is-confirm .ui-body { padding: 26px 24px 20px; }
@@ -3419,6 +3419,11 @@ dialog.ui.is-confirm .ui-h p { max-width: 32ch; margin: 0 auto; }
 }
 .ui-b.is-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ui-b.is-1 { display: grid; grid-template-columns: 1fr; }
+.ui-b.is-stack { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.ui-b.is-stack .pri { order: 1; }
+.ui-b.is-stack .ui-x { order: 2; }
+.ui-b.is-stack .ui-c { order: 3; background: transparent; border-color: transparent; box-shadow: none; color: var(--mut); }
+.ui-b.is-stack .ui-c:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: transparent; color: var(--ink); }
 .ui-b.is-x { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 .ui-b.is-x .ui-x { margin-right: auto; }
 .ui-b button {
@@ -3450,11 +3455,19 @@ dialog.ui.is-confirm .ui-h p { max-width: 32ch; margin: 0 auto; }
 }
 .ui-b .pri.dg:hover { filter: brightness(1.05); box-shadow: 0 6px 16px rgba(225, 29, 72, .3); }
 .ui-b .ui-x {
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.ui-b .ui-x:hover { background: var(--bg); border-color: color-mix(in srgb, var(--ink) 20%, var(--line-2)); }
+.ui-b .ui-x.dg {
   color: #e11d48;
   border: 1px solid color-mix(in srgb, #f43f5e 30%, transparent);
   background: color-mix(in srgb, #f43f5e 7%, var(--card));
+  box-shadow: none;
 }
-.ui-b .ui-x:hover { background: color-mix(in srgb, #f43f5e 14%, var(--card)); border-color: color-mix(in srgb, #f43f5e 45%, transparent); }
+.ui-b .ui-x.dg:hover { background: color-mix(in srgb, #f43f5e 14%, var(--card)); border-color: color-mix(in srgb, #f43f5e 45%, transparent); }
 .ui-f.shake { animation: uishake .36s ease; }
 @keyframes uishake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
