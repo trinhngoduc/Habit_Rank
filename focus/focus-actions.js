@@ -1072,7 +1072,7 @@ document.addEventListener('focusout',e=>{
    save();render(true);return;
   }
  }
- if(typeof _pendingRender!=='undefined'&&_pendingRender){setTimeout(()=>{if(_pendingRender&&typeof activeViewField==='function'&&!activeViewField()){_pendingRender=false;render('bg')}},60)}
+ if(typeof _pendingRender!=='undefined'&&_pendingRender){setTimeout(()=>{if(typeof flushPendingRender==='function')flushPendingRender();else if(_pendingRender&&typeof activeViewField==='function'&&!activeViewField()){_pendingRender=false;render('bg')}},60)}
 });
 let chT=0;document.addEventListener('change',e=>{const f=e.target.dataset.f;if(f&&sel){const t=task(sel);if(!t)return;setF(t,f,e.target);save();clearTimeout(chT);chT=setTimeout(()=>render(true),260)}});
 let dragTid=null,dragQ12Id=null,dragQ12GoalId=null,dragWkQ12Id=null;

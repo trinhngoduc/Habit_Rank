@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v64"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v65"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3478,5 +3478,78 @@ test('deep audit fixes: overnight wkDayStats, multi-day all-day EXT, quick-add l
   assert.ok(dnd.includes("!(e.pointerType==='touch'&&e.target.closest('.wkc-free'))"), 'Desktop drag-to-create must work inside free slots');
   assert.ok(pickers.includes("S.blocks.some(b=>b.day===k&&isActiveBlock(b))"), 'dpOpen must show dots for days with active blocks');
 });
+
+test('Calendar sync does not jitter or overwrite active block drags/resizes', async () => {
+  const vm = await import('node:vm');
+  const cal = read('focus/focus-calendar.js');
+  const views = read('focus/focus-views.js');
+  const dnd = read('focus/focus-dnd.js');
+
+  assert.ok(views.includes('const isPtrBusy=') && views.includes("if(skip==='bg'&&(ae||isPtrBusy()))"), 'render(bg) must defer while dragging or resizing');
+  assert.ok(dnd.includes('flushPendingRender()'), 'dnd abort/non-activating end must flush deferred background render');
+  assert.ok(cal.includes('rz.nd=Math.max(15,') && !cal.includes('rz.b.d=Math.max(15,'), 'Resize must stage duration in rz.nd and commit only on pointerup');
+
+  // Simulate gSync upload with unchanged EXT and a concurrent edit while put() is in flight
+  const noop = () => {};
+  let bgRenders = 0, saved = 0, putResolve = null;
+  const blk = { id: 'b1', tid: 't1', day: '2026-12-31', s: 930, d: 45, mu: 1000, gu: 0, ev: '' };
+  const extEv = { id: 'evExt', t: 'Ngủ Trưa', s: new Date('2026-12-31T11:45:00').getTime(), e: new Date('2026-12-31T12:15:00').getTime(), ad: false, u: 10 };
+  const sandbox = {
+    console, Date, Math, JSON, Object, Array, Set, Map, RegExp, Number, String, Boolean, Promise, setTimeout: () => 1, clearTimeout: noop,
+    S: { gs: 'https://example.com/exec', gk: 'k', tasks: [{ id: 't1', t: 'Hóa C5', l: 'inbox', p: 2, done: false }], blocks: [blk], dead: [] },
+    D: null, rz: null, gT: 0,
+    ds: d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    pad: n => String(n).padStart(2, '0'),
+    lbl: t => t.t,
+    priOf: t => t.p || 0,
+    task: id => sandbox.S.tasks.find(x => x.id === id) || null,
+    save: () => { saved++; },
+    render: mode => { if (mode === 'bg') bgRenders++; },
+    toast: noop, uiDialog: async () => true, ic: () => '', esc: s => String(s),
+    $: () => null, A: { gset: noop },
+    document: { addEventListener: noop },
+    window: {},
+    fetch: async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      if (body.op === 'list') return { json: async () => ({ ev: blk.ev ? [extEv, { id: blk.ev, t: 'Hóa C5', s: new Date('2026-12-31T16:00:00').getTime(), e: new Date('2026-12-31T16:45:00').getTime(), ad: false, u: blk.gu || 500 }] : [extEv] }) };
+      if (body.op === 'put') return new Promise(res => { putResolve = () => res({ json: async () => ({ r: [{ b: 'b1', id: 'ev1', u: 500 }] }) }); });
+      return { json: async () => ({}) };
+    }
+  };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(cal, ctx, { filename: 'focus/focus-calendar.js' });
+
+  // 1. Metadata-only upload (when lastExtSig already matches) must NOT call render('bg')
+  const firstSync = sandbox.gSync(true);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  // Concurrent user edit while put() is in flight!
+  blk.s = 960;
+  blk.mu = 2000;
+  putResolve();
+  await firstSync;
+  assert.equal(blk.ev, 'ev1', 'Uploaded event ID must still be linked');
+  assert.equal(blk.mu, 2000, 'Concurrent local edit mu must NOT be clobbered by stale put response');
+  assert.equal(blk.s, 960, 'Concurrent local start time must stay intact');
+  assert.ok(saved >= 1, 'Metadata update must still persist');
+  assert.equal(bgRenders, 1, 'Initial EXT load triggers one bg render');
+
+  // 2. Subsequent upload with identical EXT (only metadata mu->0) must trigger ZERO bg renders
+  const secondSync = sandbox.gSync(true);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  putResolve();
+  await secondSync;
+  assert.equal(blk.mu, 0, 'Unchanged edit snapshot should clear mu cleanly');
+  assert.equal(bgRenders, 1, 'Metadata-only sync must NOT force a jittery bg render');
+
+  // 3. Quiet gSync while dragging must defer without calling fetch
+  sandbox.D = { b: blk, on: true };
+  let fetchCalled = false;
+  sandbox.fetch = async () => { fetchCalled = true; return { json: async () => ({ ev: [] }) }; };
+  await sandbox.gSync(true);
+  assert.equal(fetchCalled, false, 'Quiet gSync must defer while user is dragging a block');
+});
+
 
 

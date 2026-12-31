@@ -698,9 +698,11 @@ function renderDetail(){render()}
 
 let _tlS=null,_fb=0,_pendingRender=false;
 const activeViewField=()=>{const a=document.activeElement;return a&&($('#v')?.contains(a)||$('#pomo')?.contains(a))&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('dialog')?a:null};
+const isPtrBusy=()=>!!((typeof D!=='undefined'&&D)||(typeof rz!=='undefined'&&rz));
+const flushPendingRender=()=>{if(_pendingRender&&!activeViewField()&&!isPtrBusy()){_pendingRender=false;render('bg')}};
 function render(skip){
  const ae=activeViewField();
- if(skip==='bg'&&ae){_pendingRender=true;return}
+ if(skip==='bg'&&(ae||isPtrBusy())){_pendingRender=true;return}
  _pendingRender=false;
  let fk='',fVal='',ss=0,se=0;
  if(ae){

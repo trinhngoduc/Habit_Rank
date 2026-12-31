@@ -2,9 +2,9 @@
 /* focus-calendar.js — Kéo đổi độ dài khối, nhắc giờ, đồng bộ Google Calendar 2 chiều.
    Các file focus-*.js dùng chung biến toàn cục: giữ nguyên thứ tự nạp trong focus.html. */
 let rz=null;
-document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
-document.addEventListener('pointermove',e=>{if(!rz)return;rz.b.d=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));const h=Math.max(rz.b.d,24);rz.bl.style.height=h+'px';rz.bl.classList.toggle('compact',h<42);if(rz.bl.classList.contains('wk-blk'))rz.bl.classList.toggle('tall',h>=90);const sm=rz.bl.querySelector('small');if(sm){const sep=rz.bl.classList.contains('wk-blk')?' – ':'–';sm.textContent=tfm(rz.b.s)+sep+tfm(Math.min(1440,rz.b.s+rz.b.d))}});
-const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(typeof dsup!=='undefined')dsup=Date.now();if(cancel){cur.b.d=cur.d;render(true);return}if(cur.b.d!==cur.d){cur.b.mu=Date.now();save();render()}else render(true)};
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;const h=e.target.closest('.rz');if(!h)return;const bl=h.closest('.blk'),b=S.blocks.find(x=>x.id===bl.dataset.id);if(!b)return;rz={b,bl,y:e.clientY,d:b.d,nd:b.d};h.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointermove',e=>{if(!rz)return;rz.nd=Math.max(15,Math.min(1440-rz.b.s,rz.d+Math.round((e.clientY-rz.y)/15)*15));const h=Math.max(rz.nd,24);rz.bl.style.height=h+'px';rz.bl.classList.toggle('compact',h<42);if(rz.bl.classList.contains('wk-blk'))rz.bl.classList.toggle('tall',h>=90);const sm=rz.bl.querySelector('small');if(sm){const sep=rz.bl.classList.contains('wk-blk')?' – ':'–';sm.textContent=tfm(rz.b.s)+sep+tfm(Math.min(1440,rz.b.s+rz.nd))}});
+const rzEnd=cancel=>{if(!rz)return;const cur=rz;rz=null;if(typeof dsup!=='undefined')dsup=Date.now();if(cancel){render(true);return}const nd=cur.nd??cur.d;if(nd!==cur.d){cur.b.d=nd;cur.b.mu=Date.now();save();render()}else render(true)};
 document.addEventListener('pointerup',()=>rzEnd(false));
 document.addEventListener('pointercancel',()=>rzEnd(true));
 
@@ -73,16 +73,32 @@ function extDay(d){
   return `<div class="blk ext${compact}" style="top:${m}px;height:${h}px"><span class="blk-bt">${esc(x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`;
  }).join('');
 }
-async function gSync(quiet){if(!S.gs)return quiet?0:A.gset();if(gBusy)return;gBusy=true;gcb('…');
- try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let ch=0;
-  if((S.dead||[]).length){await gpost('del',{ids:S.dead});S.dead=[];ch++}
-  S.blocks=S.blocks.filter(b=>{if(!b.ev)return true;const x=by.get(b.ev),t0=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;
-   if(!x){if(b.gu&&t0>=from&&t0<=to){ch++;return false}return true}
-   if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s);b.day=ds(t);b.s=t.getHours()*60+t.getMinutes();b.d=Math.max(15,Math.round((x.e-x.s)/6e4));b.gu=x.u;ch++}return true});
-  const up=S.blocks.filter(b=>!b.ev||b.mu>(b.gu||0)||b.gc!==gcol(b)||b.gt!==gtitle(b)).map(b=>{const t=task(b.tid),st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;return {b:b.id,id:b.ev||'',t:gtitle(b),s:st,e:st+b.d*6e4,c:gcol(b)}});
-  if(up.length){const {r}=await gpost('put',{items:up});r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b);if(b){b.ev=x.id;b.gu=x.u;b.mu=0;b.gc=gcol(b);b.gt=gtitle(b);ch++}})}
-  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));const nextExtSig=JSON.stringify(EXT);if(ch)save(1);
-  const n=new Date();gcb(pad(n.getHours())+':'+pad(n.getMinutes()));if(ch||nextExtSig!==lastExtSig){lastExtSig=nextExtSig;render('bg')}}
+async function gSync(quiet){if(!S.gs)return quiet?0:A.gset();if(gBusy)return;
+ if(quiet&&((typeof D!=='undefined'&&D)||(typeof rz!=='undefined'&&rz))){clearTimeout(gT);gT=setTimeout(()=>gSync(true),2000);return}
+ gBusy=true;gcb('…');
+ try{const now=Date.now(),from=now-30*864e5,to=now+90*864e5,{ev}=await gpost('list',{from,to}),by=new Map(ev.map(x=>[x.id,x]));let visCh=0,metaCh=0,reSync=false;
+  if((S.dead||[]).length){const deadSent=S.dead.slice();await gpost('del',{ids:deadSent});const sentSet=new Set(deadSent);S.dead=(S.dead||[]).filter(id=>!sentSet.has(id));metaCh++}
+  const activeBlk=b=>(typeof D!=='undefined'&&D?.b===b)||(typeof rz!=='undefined'&&rz?.b===b);
+  S.blocks=S.blocks.filter(b=>{if(!b.ev)return true;if(activeBlk(b))return true;const x=by.get(b.ev),t0=new Date(b.day+'T00:00:00').getTime()+b.s*6e4;
+   if(!x){if(b.gu&&t0>=from&&t0<=to){visCh++;return false}return true}
+   if(x.u>(b.gu||0)&&!(b.mu>(b.gu||0))){const t=new Date(x.s),nd=ds(t),ns=t.getHours()*60+t.getMinutes(),nDur=Math.max(15,Math.round((x.e-x.s)/6e4));if(nd!==b.day||ns!==b.s||nDur!==b.d)visCh++;b.day=nd;b.s=ns;b.d=nDur;b.gu=x.u;metaCh++}return true});
+  const snaps=[];
+  const up=S.blocks.filter(b=>!activeBlk(b)&&(!b.ev||b.mu>(b.gu||0)||b.gc!==gcol(b)||b.gt!==gtitle(b))).map(b=>{
+   const st=new Date(b.day+'T00:00:00').getTime()+b.s*6e4,gc=gcol(b),gt=gtitle(b);
+   snaps.push({id:b.id,mu:b.mu||0,day:b.day,s:b.s,d:b.d,gc,gt});
+   return {b:b.id,id:b.ev||'',t:gt,s:st,e:st+b.d*6e4,c:gc};
+  });
+  if(up.length){const {r}=await gpost('put',{items:up});const snapBy=new Map(snaps.map(s=>[s.id,s]));
+   r.forEach(x=>{const b=S.blocks.find(k=>k.id===x.b),sn=snapBy.get(x.b);if(!b||!sn)return;
+    b.ev=x.id;b.gu=x.u;metaCh++;
+    const unchanged=(b.mu||0)===sn.mu&&b.day===sn.day&&b.s===sn.s&&b.d===sn.d&&gcol(b)===sn.gc&&gtitle(b)===sn.gt;
+    if(unchanged){b.mu=0;b.gc=sn.gc;b.gt=sn.gt}else reSync=true;
+   })}
+  EXT=ev.filter(x=>!S.blocks.some(b=>b.ev===x.id));
+  const nextExtSig=JSON.stringify(EXT.map(x=>[x.id,x.s,x.e,x.ad?1:0,x.t]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]||String(a[0]).localeCompare(String(b[0]))));
+  if(visCh||metaCh)save(1);
+  if(reSync&&S.gs){clearTimeout(gT);gT=setTimeout(()=>gSync(true),2500)}
+  const n=new Date();gcb(pad(n.getHours())+':'+pad(n.getMinutes()));if(visCh||nextExtSig!==lastExtSig){lastExtSig=nextExtSig;render('bg')}}
  catch(e){gcb('Lỗi');
   if(quiet)toast('Google Calendar: '+e.message,'err',5200);
   else uiDialog({icon:'alert',kind:'dg',title:'Không đồng bộ được Google Calendar',msg:e.message+'\n\nKiểm tra lại: đường dẫn Web app (kết thúc /exec), mật khẩu (KEY), và đã Deploy với “Who has access: Anyone”.',cancel:false,ok:'Đã hiểu',extra:'Mở cài đặt'}).then(r=>{if(r&&r.__x)A.gset()})}

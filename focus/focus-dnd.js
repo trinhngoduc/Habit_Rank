@@ -88,9 +88,9 @@ function dloop(){
   if(v){D.wrap.scrollTop+=v;dupd()}}
  requestAnimationFrame(dloop);
 }
-function dabort(){if(!D)return;clearTimeout(D.tm);D=null}
+function dabort(){if(!D)return;clearTimeout(D.tm);D=null;if(typeof flushPendingRender==='function')flushPendingRender()}
 function dend(cancel){
- const d=D;if(!d)return;clearTimeout(d.tm);D=null;if(!d.on)return;
+ const d=D;if(!d)return;clearTimeout(d.tm);D=null;if(!d.on){if(typeof flushPendingRender==='function')flushPendingRender();return}
  document.body.classList.remove('dnd','dnd-create');d.el.classList.remove('dragging');d.el.style.opacity='';d.ghost?.remove();tgPreviewClear();dclr();dsup=Date.now();
  if(cancel){d.pv?.remove();render(true);return}
  if(d.k==='create'){openQuickSched(d.id,d.ns,d.nd);return}
