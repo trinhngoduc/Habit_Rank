@@ -139,7 +139,7 @@ function bubble(t,solo){const sb=t.sub||[],sbDone=sb.filter(x=>x.d).length,ps=pl
  <div class="db-f"><div class="db-f-l"><button type="button" class="dg" data-a="rmv" data-id="${t.id}" title="Xóa việc (Delete)">${ic('trash')}<span>Xóa</span></button><button type="button" class="db-icb" data-a="dup" data-id="${t.id}" aria-label="Nhân bản việc" title="Nhân bản (Ctrl+D)">${ic('copy')}</button></div><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.label} (F)">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?bubble(t,true):''};
 const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
-const isVisibleBlock=b=>{const t=task(b.tid);if(!t)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
+const isVisibleBlock=b=>!!task(b.tid);
 const doneSecOpen={plan:true,today:true,wkc:true};
 function calExtItems(dKey){
  const list=typeof EXT!=='undefined'&&Array.isArray(EXT)?EXT:[];

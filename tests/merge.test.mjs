@@ -241,7 +241,7 @@ test('Quarter weeks stay strict Monday-Sunday with zero overlaps/gaps and preser
   assert.deepEqual({ ...q12WeekRange(q4, 14) }, { s: '2026-12-28', e: '2027-01-03' });
 });
 
-test('isActiveBlock hides stale past blocks and setTaskDue moves or cleans blocks on due change', () => {
+test('isActiveBlock hides stale past blocks and setTaskDue keeps existing blocks on their original day', () => {
   const views = read('focus/focus-views.js');
   const actions = read('focus/focus-actions.js');
   const activeBlockLine = views.match(/const isActiveBlock=[^\n]+/)[0];
@@ -287,18 +287,17 @@ test('isActiveBlock hides stale past blocks and setTaskDue moves or cleans block
   // Recurring task past block before current due remains inactive
   assert.equal(isActiveBlock(blocks[4]), false);
 
-  // Moving overdueTask from 2026-12-05 to 2026-12-07 moves its block to 2026-12-07
+  // Moving overdueTask from 2026-12-05 to 2026-12-07 updates due ONLY and leaves its 2026-12-05 block intact
   setTaskDue(tasks[2], '2026-12-07');
   assert.equal(tasks[2].due, '2026-12-07');
-  assert.equal(blocks[2].day, '2026-12-07');
+  assert.equal(blocks[2].day, '2026-12-05');
 
-  // Clearing due date on a task with a block on its old due date removes that block cleanly
-  tasks[1].blocksCheck = true;
+  // Clearing due date leaves existing blocks untouched and does not delete Google Calendar events
   ctx.S.blocks.push({ id: 'b7', tid: 'movedTask', day: '2026-12-07', s: 900, d: 60, ev: 'ev7' });
   setTaskDue(tasks[1], '');
   assert.equal(tasks[1].due, '');
-  assert.equal(ctx.S.blocks.some(b => b.id === 'b7'), false);
-  assert.deepEqual(deletedEvs, ['ev7']);
+  assert.equal(ctx.S.blocks.some(b => b.id === 'b7'), true);
+  assert.deepEqual(deletedEvs, []);
 });
 
 test('Habit view containers expand beyond 100dvh without clipping background', () => {
@@ -1925,7 +1924,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v70"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v71"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3899,12 +3898,12 @@ test('Completed task blocks stay visible on Day/Week calendars and done lists de
 
   // Reminders/incomplete logic still treat done blocks as inactive
   assert.equal(isActiveBlock(bDoneToday), false);
-  // Visible helper keeps done blocks visible while still filtering deleted/stale/pre-due recurring
+  // Visible helper keeps done, moved-past, and pre-due recurring blocks visible while filtering deleted tasks
   assert.equal(isVisibleBlock(bDoneToday), true);
   assert.equal(isVisibleBlock(bDonePastDue), true);
   assert.equal(isVisibleBlock(bDeleted), false);
-  assert.equal(isVisibleBlock(bStalePast), false);
-  assert.equal(isVisibleBlock(bPreDueRep), false);
+  assert.equal(isVisibleBlock(bStalePast), true);
+  assert.equal(isVisibleBlock(bPreDueRep), true);
 
   // Full render check for V.planDay(), V.weekCal(), and V.today()
   const noop = () => {};

@@ -476,19 +476,7 @@ function openWkCfgModal(){
 }
 function setTaskDue(t,newDue){
  if(!t)return;
- const oldDue=t.due||'';
- newDue=newDue||'';
- t.due=newDue;
- if(oldDue&&oldDue!==newDue){
-  const moved=[],rm=[];
-  S.blocks.forEach(b=>{
-   if(b.tid!==t.id||b.day!==oldDue)return;
-   if(newDue&&!S.blocks.some(x=>x.tid===t.id&&x.day===newDue&&x.s===b.s))moved.push(b);
-   else rm.push(b);
-  });
-  moved.forEach(b=>{b.day=newDue;b.mu=Date.now()});
-  if(rm.length){rm.forEach(gDel);const rmSet=new Set(rm);S.blocks=S.blocks.filter(b=>!rmSet.has(b))}
- }
+ t.due=newDue||'';
 }
 function tgPreview(tg,clientY,tid,q12Act){
  if(!tg){tgPreviewClear();return}
