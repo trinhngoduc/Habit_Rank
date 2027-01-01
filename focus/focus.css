@@ -56,7 +56,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-tap-highlight-color: transparent; }
 html.apk { --sab: 0px; }
-html.apk { --sab: 0px; }
 
 body {
   margin: 0;
@@ -365,7 +364,7 @@ main {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   min-width: 20px;
   height: 18px;
-  padding: 0 6px;
+  padding: 1px 6px 0;
   border-radius: 99px;
   display: inline-flex;
   align-items: center;
@@ -1262,7 +1261,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .wkc-num {
   width: 34px;
   height: 34px;
-  padding: 0;
+  padding: 1px 0 0;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -1523,7 +1522,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
-  padding: 0 5px;
+  padding: 1px 5px 0;
   border-radius: 999px;
   background: var(--pri);
   color: #fff;
@@ -2023,10 +2022,11 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   border: 1px solid var(--line);
 }
 .wk > button:not(.nv) {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 3px;
   align-content: center;
   justify-items: center;
   text-align: center;
@@ -2034,14 +2034,14 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   font-size: 10px;
   font-weight: 600;
   line-height: 1.1;
-  padding: 4px 2px;
+  padding: 7px 2px 10px;
   border-radius: 9px;
 }
 .wk > button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .wk .n {
   width: 24px;
   height: 24px;
-  padding: 0;
+  padding: 1px 0 0;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -2093,13 +2093,18 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   }
 }
 .wk .dot {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 4px;
   height: 4px;
-  margin-top: 1px;
+  margin-top: 0;
   border-radius: 50%;
   background: var(--pri);
   display: block;
 }
+.wk > button.td .dot { bottom: 4px; }
 .wk > button.on:not(.td) .dot {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }
@@ -2182,7 +2187,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   text-align: center;
   color: var(--pri);
   background: var(--hl);
-  padding: 0 6px;
+  padding: 1px 6px 0;
   border-radius: 99px;
 }
 .plan-cnts {
@@ -2368,7 +2373,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   justify-content: center;
   width: 14px;
   height: 14px;
-  padding: 0;
+  padding: 1px 0 0;
   border-radius: 50%;
   background: color-mix(in srgb, var(--ok) 18%, transparent);
   color: var(--ok);
@@ -2376,9 +2381,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   font-weight: 800;
   line-height: 1;
   margin-right: 5px;
-  vertical-align: middle;
-  position: relative;
-  top: -1px;
+  vertical-align: -2px;
   text-decoration: none;
   flex: none;
 }
@@ -2463,7 +2466,7 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .mq-num {
   width: 22px;
   height: 22px;
-  padding: 0;
+  padding: 1px 0 0;
   border-radius: 50%;
   background: var(--c);
   color: #fff;
@@ -3678,7 +3681,7 @@ dialog.ui.is-confirm .ui-h p { max-width: 32ch; margin: 0 auto; }
 }
 
 /* ===== Danh sách có màu: tên nhóm trước tên việc ===== */
-.lt { display: inline-block; vertical-align: middle; position: relative; top: -1px; max-width: 96px; margin-right: 7px; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--lc); background: color-mix(in srgb, var(--lc) 14%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt { display: inline-block; vertical-align: -4px; max-width: 96px; margin-right: 7px; padding: 2px 8px 1px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.35; color: var(--lc); background: color-mix(in srgb, var(--lc) 14%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blk .bl { color: var(--lc); font-weight: 800; margin-right: 2px; }
 .blk .bl::after { content: ": "; }
 .sb-hint { margin: 0 10px 6px; font-size: 11.5px; line-height: 1.4; color: var(--mut); }
@@ -3730,7 +3733,7 @@ dialog.ui.is-confirm .ui-h p { max-width: 32ch; margin: 0 auto; }
 .dp-h .ic { width: 16px; height: 16px; }
 .dp-w, .dp-g { display: grid; grid-template-columns: repeat(7, 1fr); }
 .dp-w span { text-align: center; font-size: 10.5px; font-weight: 700; color: var(--mut); padding-bottom: 2px; }
-.dp-d { position: relative; display: inline-flex; align-items: center; justify-content: center; justify-self: center; align-self: center; width: 34px; height: 34px; margin: 1px; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dp-d { position: relative; display: inline-flex; align-items: center; justify-content: center; justify-self: center; align-self: center; width: 34px; height: 34px; margin: 1px; padding: 1px 0 0; border-radius: 50%; font-size: 13px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
 .dp-d:hover { background: var(--hl); }
 .dp-d.out { color: var(--mut); opacity: .55; }
 .dp-d.td { color: var(--pri); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--pri); }
@@ -5379,7 +5382,7 @@ dialog:has(#pform) { width: min(94vw, 520px); padding: 0; overflow: visible; bor
   .wk-wrap .seg { height: 32px; }
   .wk-wrap .seg button { padding: 0 11px; font-size: 12px; }
   .wk { padding: 4px; border-radius: 12px; }
-  .wk > button:not(.nv) { padding: 4px 1px; }
+  .wk > button:not(.nv) { padding: 5px 1px 10px; }
   .wk .nv { width: 24px; height: 26px; }
 
   .plan-mtabs {
