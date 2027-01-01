@@ -212,7 +212,7 @@ const shiftYmd=(ymd,n)=>{const d=toD(ymd);d.setDate(d.getDate()+n);return ds(d)}
 const taskDayInfo=(t,blocks=(typeof S!=='undefined'&&S?S.blocks:null),today=dstr())=>{
  const td=/^\d{4}-\d{2}-\d{2}$/.test(today||'')?today:dstr();
  const due=/^\d{4}-\d{2}-\d{2}$/.test(t?.due||'')?t.due:'';
- const blks=Array.isArray(blocks)?blocks.filter(b=>b&&b.tid===t?.id&&/^\d{4}-\d{2}-\d{2}$/.test(b.day||'')&&!(t?.rep&&due&&b.day<due)&&!(b.day<td&&due!==b.day)).map(b=>b.day).sort():[];
+ const blks=Array.isArray(blocks)?blocks.filter(b=>b&&b.tid===t?.id&&/^\d{4}-\d{2}-\d{2}$/.test(b.day||'')&&!(b.arch&&due!==b.day)&&!(t?.rep&&due&&b.day<due)&&!(b.day<td&&due!==b.day)).map(b=>b.day).sort():[];
  let eff=due;
  if(blks.includes(td))eff=td;
  else if(!eff&&blks.length)eff=blks.find(d=>d>=td)||blks[blks.length-1];

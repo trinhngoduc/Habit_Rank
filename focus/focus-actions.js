@@ -4,7 +4,7 @@
 function openBlock(id){const b=S.blocks.find(x=>x.id===id),t=b&&task(b.tid);if(!b)return;dctx={type:'blk',id};
  $('#dl').innerHTML=`<div class="fm"><h3>${esc(t?t.t:'(đã xóa)')}</h3><p class="hint">${fmtDate(b.day)} · ${pad(b.s/60|0)}:${pad(b.s%60)} – ${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)} (${b.d} phút)</p>
  <div class="fa"><button data-a="bm" data-v="-15">−15 phút</button><button data-a="bm" data-v="15">+15 phút</button></div>
- <div class="fa"><button data-a="bp">${ic('play')}<span>Tập trung</span></button><button data-a="bedit">${ic('edit')}<span>Sửa việc</span></button></div>
+ <div class="fa">${t&&!t.done?`<button data-a="bp">${ic('play')}<span>Tập trung</span></button>`:''}${t?`<button data-a="bedit">${ic('edit')}<span>Sửa việc</span></button>`:''}</div>
  <div class="fa"><button data-a="gp">${ic('calendar')}<span>Đồng bộ Google Calendar</span></button></div>
  <div class="fb"><button class="del" data-a="bdel">Xóa khối</button><span class="sp"></span><button data-a="close">Đóng</button></div></div>`;const dl=$('#dl');if(!dl.open)dl.showModal()}
 
@@ -476,7 +476,12 @@ function openWkCfgModal(){
 }
 function setTaskDue(t,newDue){
  if(!t)return;
- t.due=newDue||'';
+ const oldDue=t.due||'',next=newDue||'';
+ t.due=next;
+ if(typeof S!=='undefined'&&Array.isArray(S?.blocks)){
+  if(oldDue&&oldDue!==next)S.blocks.forEach(b=>{if(b&&b.tid===t.id&&b.day===oldDue)b.arch=1});
+  if(next)S.blocks.forEach(b=>{if(b&&b.tid===t.id&&b.day===next&&b.arch)delete b.arch});
+ }
 }
 function tgPreview(tg,clientY,tid,q12Act){
  if(!tg){tgPreviewClear();return}
@@ -550,7 +555,7 @@ menu:()=>{$('#sb').classList.toggle('open');$('#scrim').classList.toggle('on')},
 madd:id=>{const w=$(`.mq-add[data-qa="${id}"]`);if(!w)return;w.classList.toggle('open');if(w.classList.contains('open'))w.querySelector('input').focus()},
 addl:()=>listEditor(),ledit:id=>listEditor(id),lmore:()=>listEditor(flt.slice(2)),
 open:(id,b,e)=>{const pane=b&&b.closest('.nv-right,.mx')?'m':'l';if(sel===id&&selPane===pane){sel=null;selPos=null;selFocus=false;render();return}sel=id;selPane=pane;selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();const pt=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:null);selPos=pt}else{selPos=null}const t=task(id);if(t&&!t.done)pSetTask(id);render()},
-back:()=>{sel=null;selPos=null;selFocus=false;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;selPos=null;selFocus=false;render()},edit:(id,b,e)=>{$('#dl').open&&$('#dl').close();sel=id;selPane='l';selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();selPos=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:{x:Math.round(innerWidth/2),y:120})}else{selPos=null}render()},close:()=>{FocusSound?.stopRingtone?.();$('#dl').close()},
+back:()=>{sel=null;selPos=null;selFocus=false;render()},dbback:()=>{if(typeof popClosedAt!=='undefined'&&Date.now()-popClosedAt<240)return;sel=null;selPos=null;selFocus=false;render()},edit:(id,b,e)=>{if(!task(id))return;$('#dl').open&&$('#dl').close();if(view==='plan'&&cmode==='d'&&innerWidth<900)ptab='tasks';sel=id;selPane='l';selFocus=true;if(innerWidth>=900){const r=b?.getBoundingClientRect?.();selPos=e&&Number.isFinite(e.clientX)&&(e.clientX||e.clientY)?{x:e.clientX,y:e.clientY}:(r?{x:r.left+Math.min(48,r.width*.25),y:r.bottom}:{x:Math.round(innerWidth/2),y:120})}else{selPos=null}render()},close:()=>{FocusSound?.stopRingtone?.();$('#dl').close()},
 ck:(id,b)=>{const t=task(id);if(!t)return;
  const apply=()=>{if(!task(id))return;if(!t.done&&t.rep&&t.due){const d=toD(t.due);if(t.rep==='d')d.setDate(d.getDate()+1);else if(t.rep==='w')d.setDate(d.getDate()+7);else{const dom=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(dom,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}t.due=ds(d);(t.sub||[]).forEach(x=>x.d=false);toast('Đã xong · lặp lại, hạn tiếp theo: '+dueTxt(t.due),'ok')}else{t.done=!t.done;if(t.done)t.doneAt=Date.now();else delete t.doneAt;if(S.q12?.cycles)S.q12.cycles.forEach(c=>c.actions?.forEach(a=>{if(a.tid===t.id)a.done=t.done}))}save();render()};
  if(t.done||!b||b.dataset.busy){FocusSound?.play?.(t.done?'uncheck':'taskCheck');apply();return}

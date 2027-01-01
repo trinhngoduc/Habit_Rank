@@ -813,7 +813,7 @@ test('Focus Firestore sharding splits large multi-year history safely with incre
     upd: 1700000000000
   };
 
-  const part = api.partitionFocusState(bigState, 2026);
+  const part = api.partitionFocusState(bigState, new Date().getFullYear());
   const shardEntries = Object.entries(part.shards);
   assert.ok(shardEntries.length >= 6, 'Large multi-year dataset must split into multiple bounded shards');
   assert.ok(JSON.stringify(part.core).length < 50000, 'Core document stays compact even with thousands of historical items');
@@ -1924,7 +1924,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v77"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v78"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3962,3 +3962,147 @@ test('Completed task blocks stay visible on Day/Week calendars and done lists de
   // Tasks view expands Đã hoàn thành by default
   assert.ok(renderCtx.__todayHtml.includes('<details class="done-wrap" data-done-sec="today" open>'), 'Tasks view Đã hoàn thành list must be expanded by default');
 });
+
+test('Deep web audit: moved-task leftover block archiving, reminders, dots, Week rail, taskDayInfo, openBlock, mobile edit, and Today CSS hierarchy', () => {
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const dnd = read('focus/focus-dnd.js');
+  const cal = read('focus/focus-calendar.js');
+  const css = read('focus/focus.css');
+
+  const store = new Map();
+  const td = '2027-01-01';
+  const tmr = '2027-01-02';
+  const FixedDate = class extends Date {
+    constructor(...a) { super(...(a.length ? a : ['2027-01-01T08:00:00'])); }
+    static now() { return new Date('2027-01-01T08:00:00').getTime(); }
+  };
+  const ctx = {
+    location: { search: '' },
+    innerWidth: 1280,
+    innerHeight: 800,
+    document: { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    EXT: [],
+    A: {},
+    dstr: () => td,
+    playState: () => ({ on: false, run: false, title: '', label: 'Tập trung' }),
+    pmFull: () => '',
+    pmSoundSummary: () => ({ muted: false, on: false, txt: 'Tắt' }),
+    ptDd: () => '',
+    q12Render: () => '',
+    extDay: () => '',
+    title: () => 'Lịch',
+    render: () => {},
+    toast: () => {},
+    cloudSave: () => {},
+    remind: () => {},
+    gSync: () => {},
+    save: () => {},
+    isDirty: () => false,
+    FocusSound: { play: () => {} },
+    window: {},
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    Date: FixedDate,
+    Math, JSON, Set, Map, Array, URLSearchParams, Number, String, Object, RegExp, isFinite, parseFloat, parseInt,
+    P: { tid: null, run: false, mode: 'f', tot: 1500, left: 1500 }
+  };
+
+  const setTaskDueFn = actions.match(/function setTaskDue\(t,newDue\)\{[\s\S]*?\n\}/)[0];
+  const openBlockFn = actions.match(/function openBlock\(id\)\{[\s\S]*?\n\}/)?.[0] || actions.match(/function openBlock\(id\)\{[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\}/)[0];
+  const remFn = cal.match(/function focusBlockReminderPlan\(\)\{[\s\S]*?\n\}/)[0];
+
+  vm.runInNewContext(`
+    ${core}
+    ${views}
+    ${setTaskDueFn}
+    ${remFn}
+    day = '${td}';
+    S.cfg.rm = true;
+    S.lists = [{ id: 'inbox', n: 'Hộp thư', c: '#4466f2' }, { id: 'chem', n: 'Hóa', c: '#8b5cf6' }];
+    S.tasks = [
+      { id: 'tMove', t: 'Hóa C6 BT', l: 'chem', p: 2, due: '${td}', done: false, est: 60 },
+      { id: 'tDone', t: 'Việc xong', l: 'inbox', p: 1, due: '${td}', done: true, est: 30 }
+    ];
+    S.blocks = [
+      { id: 'bMove', tid: 'tMove', day: '${td}', s: 600, d: 60 },
+      { id: 'bDone', tid: 'tDone', day: '${td}', s: 720, d: 30 },
+      { id: 'bGhost', tid: 'deletedId', day: '${td}', s: 780, d: 30 }
+    ];
+
+    // Before moving: active, triggers reminder, shows in Today list, taskDayInfo = Hôm nay
+    this.__beforeAct = isActiveBlock(S.blocks[0]);
+    this.__beforeRem = focusBlockReminderPlan().length;
+    this.__beforeInfo = taskDayInfo(S.tasks[0]).text;
+
+    // Move task from Today to Tomorrow
+    setTaskDue(S.tasks[0], '${tmr}');
+    this.__afterArch = S.blocks[0].arch;
+    this.__afterAct = isActiveBlock(S.blocks[0]);
+    this.__afterVis = isVisibleBlock(S.blocks[0]);
+    this.__afterRem = focusBlockReminderPlan().length;
+    this.__afterInfo = taskDayInfo(S.tasks[0]).text;
+
+    // Render Day Today, Day Tomorrow, Week Calendar
+    wkRailOpen = true; wkRailTab = 'tasks';
+    this.__todayHtml = V.planDay();
+    this.__wkHtml = V.weekCal();
+    day = '${tmr}';
+    this.__tmrHtml = V.planDay();
+
+    // Move task back to Today -> block reactivates cleanly
+    setTaskDue(S.tasks[0], '${td}');
+    this.__backArch = S.blocks[0].arch;
+    this.__backAct = isActiveBlock(S.blocks[0]);
+  `, ctx);
+
+  // Before moving
+  assert.equal(ctx.__beforeAct, true);
+  assert.equal(ctx.__beforeRem, 1);
+  assert.equal(ctx.__beforeInfo, 'Hôm nay');
+
+  // After moving to Tomorrow
+  assert.equal(ctx.__afterArch, 1, 'setTaskDue must archive leftover block on old due day');
+  assert.equal(ctx.__afterAct, false, 'Archived leftover block must be inactive');
+  assert.equal(ctx.__afterVis, true, 'Archived leftover block must remain visible on timeline');
+  assert.equal(ctx.__afterRem, 0, 'Leftover moved block must NOT fire reminders on old day');
+  assert.equal(ctx.__afterInfo, 'Ngày mai', 'taskDayInfo must report Ngày mai, not Hôm nay');
+
+  // Today view: task gone from plan-left, block kept on plan-right, NO blue dot on T6 Today strip button
+  const tdLeft = ctx.__todayHtml.slice(ctx.__todayHtml.indexOf('plan-left'), ctx.__todayHtml.indexOf('plan-right'));
+  const tdRight = ctx.__todayHtml.slice(ctx.__todayHtml.indexOf('plan-right'));
+  assert.ok(!tdLeft.includes('Hóa C6 BT'), 'Moved task must leave Today task list');
+  assert.ok(tdRight.includes('data-id="bMove"'), 'Moved task old block must stay visible on Today timeline');
+  assert.ok(/data-id="2027-01-01"[^>]*>[\s\S]*?<i class="dot off"><\/i><\/button>/.test(ctx.__todayHtml), 'Today week-strip button must NOT show a dot when all tasks moved out');
+
+  // Tomorrow view: task appears in plan-left
+  const tmrLeft = ctx.__tmrHtml.slice(ctx.__tmrHtml.indexOf('plan-left'), ctx.__tmrHtml.indexOf('plan-right'));
+  assert.ok(tmrLeft.includes('Hóa C6 BT'), 'Moved task must appear in Tomorrow task list');
+
+  // Week Calendar rail: moved task appears in Chưa xếp (dueWeekTasks) since its Tomorrow date has no active block
+  const wkRail = ctx.__wkHtml.slice(ctx.__wkHtml.indexOf('class="wkc-rail"'), ctx.__wkHtml.indexOf('class="wkc-card"'));
+  assert.ok(wkRail.includes('Hóa C6 BT'), 'Moved task must appear in Week rail Chưa xếp for its new day');
+
+  // Moving back to Today clears arch flag and reactivates block
+  assert.equal(ctx.__backArch, undefined);
+  assert.equal(ctx.__backAct, true);
+
+  // Dragging a block onto another day clears b.arch
+  assert.ok(dnd.includes('delete d.b.arch;'), 'Dragging a block to a new day must clear b.arch');
+
+  // openBlock guards deleted/done tasks, A.edit reveals tasks tab on mobile Day timeline
+  assert.ok(openBlockFn.includes('${t&&!t.done?`') && openBlockFn.includes('${t?`'), 'openBlock must hide play for done/deleted tasks and edit for deleted tasks');
+  assert.ok(actions.includes("if(!task(id))return;$('#dl').open&&$('#dl').close();if(view==='plan'&&cmode==='d'&&innerWidth<900)ptab='tasks';"), 'A.edit must guard missing task and switch ptab to tasks on mobile');
+
+  // Today unselected CSS must not blast full blue background or bottom bar
+  const wkTdRule = css.match(/\.wk > button\.td\s*\{[^}]+\}/)?.[0] || '';
+  const wkcTdRule = css.match(/\.wkc-dh\.td\s*\{[^}]+\}/)?.[0] || '';
+  assert.ok(!/background:/.test(wkTdRule) && !/box-shadow:/.test(wkTdRule), 'Unselected Today button in week strip must stay transparent without bottom stripe');
+  assert.ok(!wkcTdRule, 'Unselected Today header in Week Calendar must not have a background wash or bottom stripe');
+  assert.ok(css.includes('.wk .dot {\n  position: absolute;') && css.includes('padding: 1px 0 0;'), 'Circular badge centering and absolute week-strip dot must remain intact');
+});
+
