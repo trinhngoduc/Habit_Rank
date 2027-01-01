@@ -1897,8 +1897,10 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
 .wkc-it-tag.late { color: var(--q1); background: color-mix(in srgb, var(--q1) 12%, transparent); }
 .wkc-it-tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .wkc-rdone { margin-top: 4px; }
-.wkc-rdone summary { list-style: none; }
+.wkc-rdone summary { list-style: none; cursor: pointer; }
 .wkc-rdone summary::-webkit-details-marker { display: none; }
+.wkc-rdone > summary > span::before { content: "▸ "; display: inline-block; margin-right: 3px; }
+.wkc-rdone[open] > summary > span::before { content: "▾ "; }
 .wkc-rfoot { margin-top: auto; padding-top: 8px; }
 .wkc-rfoot .lm { width: 100%; justify-content: center; margin-bottom: 0; }
 .wkc-rempty {
@@ -2310,6 +2312,41 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   background: var(--c);
   opacity: 0;
   transition: opacity .15s ease, transform .15s ease;
+}
+.blk.is-done, .wkc-col .wk-blk.is-done {
+  opacity: .72;
+  background: color-mix(in srgb, var(--c, var(--pri)) 8%, var(--card));
+  border: 1px dashed color-mix(in srgb, var(--c, var(--pri)) 36%, transparent);
+  border-left: 3.5px solid color-mix(in srgb, var(--ok) 68%, var(--mut));
+  box-shadow: none;
+}
+.blk.is-done:hover, .wkc-col .wk-blk.is-done:hover { opacity: .9; }
+.blk.is-done .blk-bt, .wkc-col .wk-blk.is-done .wk-bt {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--ink-2) 65%, transparent);
+}
+.blk.is-done small, .wkc-col .wk-blk.is-done small {
+  color: var(--mut);
+  opacity: .9;
+}
+.blk-ck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  margin-right: 4px;
+  vertical-align: 1px;
+  text-decoration: none;
+  flex: none;
 }
 .blk.ext {
   --c: var(--q4);

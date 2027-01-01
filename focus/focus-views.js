@@ -139,6 +139,8 @@ function bubble(t,solo){const sb=t.sub||[],sbDone=sb.filter(x=>x.d).length,ps=pl
  <div class="db-f"><div class="db-f-l"><button type="button" class="dg" data-a="rmv" data-id="${t.id}" title="Xóa việc (Delete)">${ic('trash')}<span>Xóa</span></button><button type="button" class="db-icb" data-a="dup" data-id="${t.id}" aria-label="Nhân bản việc" title="Nhân bản (Ctrl+D)">${ic('copy')}</button></div><span class="sp"></span><button type="button" data-a="sched" data-id="${t.id}">${ic('clock')}<span>Xếp giờ</span></button><button type="button" class="bplay ${ps.on?'on':''}" data-a="play" data-id="${t.id}" title="${ps.label} (F)">${ic(ps.run?'pause':'play')}<span>${ps.label}</span></button></div></div>`}
 const soloB=ids=>{const t=sel&&task(sel);return t&&!ids.has(sel)?bubble(t,true):''};
 const isActiveBlock=b=>{const t=task(b.tid);if(!t||t.done)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
+const isVisibleBlock=b=>{const t=task(b.tid);if(!t)return false;if(t.rep&&t.due&&b.day<t.due)return false;if(b.day<dstr()&&t.due!==b.day)return false;return true};
+const doneSecOpen={plan:true,today:true,wkc:true};
 function calExtItems(dKey){
  const list=typeof EXT!=='undefined'&&Array.isArray(EXT)?EXT:[];
  if(!list.length)return [];
@@ -181,7 +183,7 @@ today(){const td=dstr(),allActive=S.tasks.filter(t=>!t.done).sort(cmp);
  const qphTxt=qph('Thêm việc'+(cl?' vào “'+cl.n+'”':'')+'… (vd: #Hóa mai 19h !3)');
  const g={};l.forEach(t=>{const k=!t.due?'Chưa lên lịch':t.due<td?'Quá hạn':dueTxt(t.due);(g[k]=g[k]||[]).push(t)});
  const listHtml=Object.entries(g).map(([k,a])=>{const sa=sortGroup(a),cls=k==='Quá hạn'?'late':k==='Hôm nay'?'today':'';return `<div class="grp ${cls}"><span>${k}</span><em class="grp-cnt">${sa.length}</em></div><div class="lst" data-grp="${esc(k)}">${sa.map(t=>row(t,false,hideL,'l')).join('')}</div>`}).join('')||`<div class="nv-empty"><p>${cl?`Chưa có việc nào trong “${esc(cl.n)}”.`:'Chưa có nhiệm vụ nào.'}</p><small>Nhập tên việc ở ô phía trên rồi nhấn Enter để thêm nhanh.</small></div>`;
- const doneHtml=dn.length?`<details class="done-wrap" ${dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp"><span>Đã hoàn thành</span><em class="grp-cnt">${dn.length}</em></summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
+ const doneHtml=dn.length?`<details class="done-wrap" data-done-sec="today" ${doneSecOpen.today!==false||dn.some(t=>t.id===sel&&selPane==='l')?'open':''}><summary class="grp"><span>Đã hoàn thành</span><em class="grp-cnt">${dn.length}</em></summary><div class="lst">${dn.map(t=>row(t,false,hideL,'l')).join('')}</div></details>`:'';
  const mc={1:'--m1',2:'--m2',3:'--m3',4:'--m4'};
  const mxHtml=`<div class="mx">${[1,2,3,4].map(q=>{const ql=allActive.filter(t=>quad(t)===q);
   const items=ql.map(t=>{const L=listOf(t),late=t.due&&t.due<td,on=sel===t.id&&selPane==='m';
@@ -220,7 +222,7 @@ weekCal(){
  const pt=pick&&task(pick);
  const wkBlkCol=t=>(t&&listOf(t).id!=='inbox')?listOf(t).c:(t&&priOf(t)?pcolVar(t):'var(--pri)');
  const cfg=wkCfg();
- const wsum=wkSummary(days,{cfg});
+ const wsum=wkSummary(days,{cfg,isActive:isVisibleBlock});
  const wq=wkQ12ForRange(mon,sun);
  const q12Tids=new Set((wq?.items||[]).map(x=>x.a.tid).filter(Boolean));
  const weekBlkTids=new Set(S.blocks.filter(b=>b.day>=mon&&b.day<=sun&&isActiveBlock(b)).map(b=>b.tid));
@@ -243,7 +245,7 @@ weekCal(){
  const needTone=overload?'high':warnNeed?'mid':'ok';
  const fixPct=wsum.availMin?Math.min(100,wsum.fixedMin/wsum.availMin*100):0;
  const planPct=wsum.availMin?Math.min(100-fixPct,wsum.plannedMin/wsum.availMin*100):0;
- const hasAnyBlk=days.some(({k})=>S.blocks.some(b=>b.day===k&&isActiveBlock(b)));
+ const hasAnyBlk=days.some(({k})=>S.blocks.some(b=>b.day===k&&isVisibleBlock(b)));
  const allDayCols=days.map(({k})=>{
   const bt=new Set(S.blocks.filter(b=>b.day===k&&isActiveBlock(b)).map(b=>b.tid));
   const untimed=sortGroup(S.tasks.filter(t=>t.due===k&&!t.done&&!bt.has(t.id)));
@@ -261,7 +263,7 @@ weekCal(){
  }).join('')}</div></div>`:'';
  const colsHtml=days.map(({k})=>{
   const dst=wsum.byDay[k];
-  const {items,pos}=packCalItems(k,S.blocks.filter(b=>b.day===k&&isActiveBlock(b)));
+  const {items,pos}=packCalItems(k,S.blocks.filter(b=>b.day===k&&isVisibleBlock(b)));
   const offTop=cfg.startMin>0?`<div class="wkc-off top" style="top:0;height:${cfg.startMin}px"></div>`:'';
   const offBot=cfg.endMin<1440?`<div class="wkc-off bot" style="top:${cfg.endMin}px;height:${1440-cfg.endMin}px"></div>`:'';
   const freeHtml=cfg.showFree?dst.freeSlots.map(fv=>`<button type="button" class="wkc-free ${pick?'pick-on':''}" data-a="wkfree" data-day="${k}" data-s="${fv.s}" data-d="${fv.d}" style="top:${fv.s}px;height:${fv.d}px" title="Khung rảnh ${tfm(fv.s)}–${tfm(fv.e)} (${wkFmtDur(fv.d)})${pick?' · Chạm để xếp việc đang chọn':' · Chạm để thêm lịch'}"><span>${fv.d>=60?'Trống '+wkFmtDur(fv.d):wkFmtDur(fv.d)}</span></button>`).join(''):'';
@@ -271,8 +273,8 @@ weekCal(){
     const tm=tfm(it.s)+' – '+tfm(Math.min(1440,it.s+it.rawD));
     return `<div class="blk wk-blk ext${compact}" style="top:${it.s}px;height:${it.d}px;left:${left}%;width:${width}%" title="${esc(it.x.t+' ('+tm+')')}"><span class="wk-bt">${esc(it.x.t)}</span><small>${tm}</small></div>`;
    }
-   const b=it.b,t=task(b.tid),col=wkBlkCol(t),Linfo=t?listOf(t):NO_LIST,tm=tfm(b.s)+' – '+tfm(Math.min(1440,b.s+b.d));
-   return `<button type="button" class="blk wk-blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${col};top:${b.s}px;height:${it.d}px;left:${left}%;width:${width}%"><span class="wk-bt">${t&&Linfo.id!=='inbox'?`<span class="bl" style="--lc:${Linfo.c}">${esc(Linfo.n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`;
+   const b=it.b,t=task(b.tid),col=wkBlkCol(t),Linfo=t?listOf(t):NO_LIST,tm=tfm(b.s)+' – '+tfm(Math.min(1440,b.s+b.d)),isDone=!!t?.done;
+   return `<button type="button" class="blk wk-blk${compact}${isDone?' is-done':''}" data-a="blk" data-id="${b.id}" style="--c:${col};top:${b.s}px;height:${it.d}px;left:${left}%;width:${width}%"><span class="wk-bt">${isDone?'<span class="blk-ck" aria-hidden="true">✓</span>':''}${t&&Linfo.id!=='inbox'?`<span class="bl" style="--lc:${Linfo.c}">${esc(Linfo.n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`;
   }).join('');
   return `<div class="tg wkc-col ${k===td?'td':''} ${k===day?'on':''}" data-day="${k}" data-a="slot" data-id="${k}">${offTop}${offBot}${freeHtml}${evHtml}${k===td&&nm>=0&&nm<1440?`<div class="wkc-now" style="top:${nm}px"></div>`:''}</div>`;
  }).join('');
@@ -310,7 +312,7 @@ weekCal(){
    railBody=`<div class="wkc-qhead"><div><b>Tuần ${wq.wk}</b><span>${wq.s.slice(8)}/${wq.s.slice(5,7)}–${wq.e.slice(8)}/${wq.e.slice(5,7)}</span></div><span class="wkc-qcap ${capDiff>0?'high':'ok'}">${wq.unschedCount?`Cần ~${wkFmtDur(wq.unschedEstMin)}`:'Đã xếp hết'}</span></div>
     ${todoUnsch.length?`<div class="wkc-rgrp"><span>Chưa xếp lịch</span><em>${todoUnsch.length}</em></div><div class="wkc-rlist">${todoUnsch.map(q12Row).join('')}</div>`:(!todoSched.length&&!doneItems.length?`<div class="wkc-rempty"><p>Chưa có hành động nào trong Tuần ${wq.wk}.</p><button type="button" class="lm" data-a="wkgoq12" data-id="${wq.wk}">${ic('plus')}<span>Thêm ở 12 Tuần</span></button></div>`:'')}
     ${todoSched.length?`<div class="wkc-rgrp"><span>Đã lên lịch</span><em>${todoSched.length}</em></div><div class="wkc-rlist">${todoSched.map(q12Row).join('')}</div>`:''}
-    ${doneItems.length?`<details class="wkc-rdone"><summary class="wkc-rgrp"><span>Đã xong</span><em>${doneItems.length}</em></summary><div class="wkc-rlist">${doneItems.map(x=>`<div class="wkc-item is-done"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${esc(x.a.t)}</span></span></div>`).join('')}</div></details>`:''}
+    ${doneItems.length?`<details class="wkc-rdone" data-done-sec="wkc" ${doneSecOpen.wkc!==false?'open':''}><summary class="wkc-rgrp"><span>Đã xong</span><em>${doneItems.length}</em></summary><div class="wkc-rlist">${doneItems.map(x=>`<div class="wkc-item is-done"><span class="wkc-idot"></span><span class="wkc-it-main"><span class="wkc-it-t">${esc(x.a.t)}</span></span></div>`).join('')}</div></details>`:''}
     <div class="wkc-rfoot"><button type="button" class="lm" data-a="wkgoq12" data-id="${wq.wk}">${ic('target')}<span>Mở Tuần ${wq.wk} (12 Tuần)</span></button></div>`;
   }
  }else{
@@ -383,20 +385,20 @@ matrix(){tmode='matrix';return V.today()},
 plan(){return cmode==='w'?V.weekCal():V.planDay()},
 
 planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
- const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
- const bs=S.blocks.filter(b=>b.day===day&&isActiveBlock(b)).sort((a,b)=>a.s-b.s);
- const dayBlkTids=new Set(bs.map(b=>b.tid));
+ const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isVisibleBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
+ const bs=S.blocks.filter(b=>b.day===day&&isVisibleBlock(b)).sort((a,b)=>a.s-b.s);
+ const dayBlkTids=new Set(bs.filter(b=>isActiveBlock(b)).map(b=>b.tid));
  const {items:dayItems,pos:dayPos}=packCalItems(day,bs);
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
  const overIds=new Set(over.map(t=>t.id));
  const todo=sortGroup(S.tasks.filter(t=>!t.done&&(t.due===day||(dayBlkTids.has(t.id)&&!overIds.has(t.id)))));
- const done=S.tasks.filter(t=>t.done&&(t.due===day||(!t.due&&S.blocks.some(b=>b.tid===t.id&&b.day===day)))).sort(cmp2);
+ const done=S.tasks.filter(t=>t.done&&(t.due===day||bs.some(b=>b.tid===t.id))).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
  const fullLbl=d0.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
  const taskCnt=todo.length+over.length;
- const cfg=wkCfg(),dst=wkDayStats(day,{cfg});
+ const cfg=wkCfg(),dst=wkDayStats(day,{cfg,isActive:isVisibleBlock});
  const unschedNeed=[...over,...todo].filter(t=>!dayBlkTids.has(t.id)&&(+t.est||0)>0).reduce((s,t)=>s+Math.round(+t.est||0),0);
  const dAvail=Math.max(1,dst.availMin),dFixPct=Math.min(100,dst.fixedMin/dAvail*100),dPlanPct=Math.min(100-dFixPct,dst.plannedMin/dAvail*100);
  const dSafeFree=Math.max(0,dst.freeMin-Math.round(dst.availMin*0.2));
@@ -433,7 +435,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
      ${(over.length||todo.length)?`<div class="grp ${day===td?'today':''}"><span>${day===td?'Hôm nay':dayLbl}</span><em class="grp-cnt">${todo.length}</em></div>`:''}
      <div class="lst" data-grp="plan-todo">${todo.map(t=>row(t,true)).join('')||`<p class="hint">Chưa có nhiệm vụ nào cho ${day===td?'hôm nay':'ngày này'}.</p>`}</div>
     </section>
-    ${done.length?`<details class="done-wrap" ${done.some(t=>t.id===sel)?'open':''}><summary class="grp"><span>Đã xong</span><em class="grp-cnt">${done.length}</em></summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
+    ${done.length?`<details class="done-wrap" data-done-sec="plan" ${doneSecOpen.plan!==false||done.some(t=>t.id===sel)?'open':''}><summary class="grp"><span>Đã xong</span><em class="grp-cnt">${done.length}</em></summary><div class="lst">${done.map(t=>row(t,true)).join('')}</div></details>`:''}
    </div>
   </section>
   <section class="plan-right ${ptab==='tl'?'m-on':''}">
@@ -464,7 +466,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
    ${pt?`<div class="pick-bar"><span>Đang xếp: <b>${esc(pt.t)}</b> — chạm giờ bên dưới</span><button data-a="pick" data-id="${pt.id}" aria-label="Hủy">${ic('x')}</button></div>`:''}
    <div class="tl-wrap">
     <div class="tl">${[...Array(24)].map((_,i)=>`<span class="hl" style="top:${i*60}px">${pad(i)}:00</span>`).join('')}
-     <div class="tg" data-a="slot">${dOffTop}${dOffBot}${dFreeHtml}${dayItems.map(it=>{const p=dayPos.get(it.id)||{lane:0,n:1},left=(p.lane*100/p.n).toFixed(2),width=p.n===1?'100':(100/p.n-1).toFixed(2);if(it.kind==='ext'){const h=it.d,compact=h<42?' compact':'',end=Math.min(1440,it.s+it.rawD),tm=`${pad(it.s/60|0)}:${pad(it.s%60)}–${pad(end/60|0)}:${pad(end%60)}`;return `<div class="blk ext${compact}" style="top:${it.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${esc(it.x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`}const b=it.b,t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`;return `<button class="blk${compact}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
+     <div class="tg" data-a="slot">${dOffTop}${dOffBot}${dFreeHtml}${dayItems.map(it=>{const p=dayPos.get(it.id)||{lane:0,n:1},left=(p.lane*100/p.n).toFixed(2),width=p.n===1?'100':(100/p.n-1).toFixed(2);if(it.kind==='ext'){const h=it.d,compact=h<42?' compact':'',end=Math.min(1440,it.s+it.rawD),tm=`${pad(it.s/60|0)}:${pad(it.s%60)}–${pad(end/60|0)}:${pad(end%60)}`;return `<div class="blk ext${compact}" style="top:${it.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${esc(it.x.t)}</span><small>${compact?`${tm} · Google`:`Google Calendar · ${tm}`}</small></div>`}const b=it.b,t=task(b.tid),h=Math.max(b.d,24),compact=h<42?' compact':h>=90?' tall':'',tm=`${pad(b.s/60|0)}:${pad(b.s%60)}–${pad((b.s+b.d)/60|0)}:${pad((b.s+b.d)%60)}`,isDone=!!t?.done;return `<button class="blk${compact}${isDone?' is-done':''}" data-a="blk" data-id="${b.id}" style="--c:${pcolVar(t)};top:${b.s}px;height:${h}px;left:${left}%;width:${width}%"><span class="blk-bt">${isDone?'<span class="blk-ck" aria-hidden="true">✓</span>':''}${t&&listOf(t).id!=='inbox'?`<span class="bl" style="--lc:${listOf(t).c}">${esc(listOf(t).n)}</span>`:''}${esc(t?t.t:'(đã xóa)')}</span><small>${tm}</small><span class="rzt"></span><span class="rz"></span></button>`}).join('')}</div>
      ${day===td&&nm>=0&&nm<1440?`<div class="now" style="top:${nm}px"></div>`:''}
     </div>
    </div>
@@ -813,7 +815,7 @@ function render(skip){
    view==='quarter'?`<button type="button" class="mhd-b" data-a="q12cycedit" title="Cài đặt chu kỳ" aria-label="Cài đặt chu kỳ">${ic('calendarDays')}</button><button type="button" class="mhd-b" data-a="q12gadd" title="Mục tiêu mới" aria-label="Mục tiêu mới">${ic('plus')}</button>`:
    (view==='today'&&tmode!=='matrix')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`+(flt.startsWith('l:')?`<button type="button" class="mhd-b" data-a="lmore" aria-label="Sửa danh sách">${ic('edit')}</button>`:''):
    (view==='plan'&&cmode==='d'&&ptab==='tasks')?`<button type="button" class="mhd-b" data-a="resort" title="Sắp xếp lại Cao → Thấp" aria-label="Sắp xếp lại">${ic('sort')}</button>`:
-   (view==='plan'&&(cmode==='w'||ptab==='tl'))?`${cmode==='w'?`<button type="button" class="mhd-b ${wkCfg().showFree?'on':''}" data-a="wkfreetog" title="Khung rảnh" aria-label="Khung rảnh">${ic('clock')}</button><button type="button" class="mhd-b ${wkRailOpen?'on':''}" data-a="wkrailtog" title="Chờ xếp" aria-label="Việc chờ xếp">${ic('layers')}</button>`:''}<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isActiveBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
+   (view==='plan'&&(cmode==='w'||ptab==='tl'))?`${cmode==='w'?`<button type="button" class="mhd-b ${wkCfg().showFree?'on':''}" data-a="wkfreetog" title="Khung rảnh" aria-label="Khung rảnh">${ic('clock')}</button><button type="button" class="mhd-b ${wkRailOpen?'on':''}" data-a="wkrailtog" title="Chờ xếp" aria-label="Việc chờ xếp">${ic('layers')}</button>`:''}<button type="button" class="mhd-b" data-a="qsched" data-id="${day}" title="Thêm lịch trình" aria-label="Thêm lịch trình">${ic('plus')}</button>`+(S.blocks.some(b=>(cmode==='w'||b.day===day)&&isVisibleBlock(b))?`<button type="button" class="mhd-b" data-a="gday" aria-label="Đồng bộ Google Calendar">${ic('calendar')}</button>`:''):'';
   const muted=!!S.cfg?.muted,ambOn=typeof FocusSound!=='undefined'&&typeof FocusSound.shouldAmbientPlay==='function'?FocusSound.shouldAmbientPlay(S.cfg,!!P.run,P.mode||'f'):(!muted&&P.run&&(P.mode||'f')==='f'&&S.cfg?.ambient&&S.cfg.ambient!=='off');
   mh.innerHTML=viewBtns+`<button type="button" id="mhd-snd" class="mhd-b ${muted?'muted':ambOn?'on':''}" data-a="sndpop" title="${muted?'Đang tắt tiếng (bấm để bật)':'Âm thanh & Tiếng nền'}" aria-label="Âm thanh và tiếng nền">${ic(muted?'volumeX':'volume2')}</button>`;
  }
@@ -846,11 +848,11 @@ function render(skip){
     if(cmode==='w'){
      const d0=toD(day),mon=new Date(d0);mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
      const sun=new Date(mon);sun.setDate(mon.getDate()+6);const k0=ds(mon),k1=ds(sun);
-     S.blocks.forEach(b=>{if(b.day>=k0&&b.day<=k1&&isActiveBlock(b)&&b.s<minS)minS=b.s});
+     S.blocks.forEach(b=>{if(b.day>=k0&&b.day<=k1&&isVisibleBlock(b)&&b.s<minS)minS=b.s});
      for(let i=0;i<7;i++){const dd=new Date(mon);dd.setDate(mon.getDate()+i);const dS=dd.getTime(),dE=dS+864e5;
       EXT.forEach(x=>{if(!x||x.ad)return;const em=x.e>x.s?x.e:x.s;if(em<=dS||x.s>=dE)return;const mm=Math.max(0,Math.floor((Math.max(x.s,dS)-dS)/6e4));if(mm<minS)minS=mm})}
     }else{
-     S.blocks.forEach(b=>{if(b.day===day&&isActiveBlock(b)&&b.s<minS)minS=b.s});
+     S.blocks.forEach(b=>{if(b.day===day&&isVisibleBlock(b)&&b.s<minS)minS=b.s});
      const dS=toD(day).getTime(),dE=dS+864e5;
      EXT.forEach(x=>{if(!x||x.ad)return;const em=x.e>x.s?x.e:x.s;if(em<=dS||x.s>=dE)return;const mm=Math.max(0,Math.floor((Math.max(x.s,dS)-dS)/6e4));if(mm<minS)minS=mm});
     }

@@ -1925,7 +1925,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v69"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v70"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3859,4 +3859,105 @@ test('mobile & Android timer/notification hardening: token-validated alarms, no 
   assert.equal(calls.length, 1, 'androidSync must not push running=true with left=0 right before pEnd');
 });
 
+test('Completed task blocks stay visible on Day/Week calendars and done lists default to open', async () => {
+  const vm = await import('node:vm');
+  const core = read('focus/focus-core.js');
+  const views = read('focus/focus-views.js');
+  const actions = read('focus/focus-actions.js');
+  const css = read('focus/focus.css');
 
+  const activeLine = views.match(/const isActiveBlock=[^\n]+/)[0];
+  const visibleLine = views.match(/const isVisibleBlock=[^\n]+/)[0];
+  assert.ok(visibleLine, 'isVisibleBlock helper must exist in focus-views.js');
+  assert.ok(views.includes('wkSummary(days,{cfg,isActive:isVisibleBlock})'), 'weekCal must pass isVisibleBlock to wkSummary');
+  assert.ok(views.includes('wkDayStats(day,{cfg,isActive:isVisibleBlock})'), 'planDay must pass isVisibleBlock to wkDayStats');
+  assert.ok(views.includes('const doneSecOpen={plan:true,today:true,wkc:true};'), 'doneSecOpen must default all completed lists to open');
+  assert.ok(actions.includes("details[data-done-sec]>summary"), 'focus-actions.js must persist manual toggle of completed sections');
+  assert.ok(css.includes('.blk.is-done') && css.includes('.wk-blk.is-done') && css.includes('.blk-ck'), 'focus.css must style completed calendar blocks');
+
+  const td = '2026-12-31';
+  const yest = '2026-12-30';
+  const tasks = [
+    { id: 'tDone', t: 'C7: BT', done: true, l: 'l1', p: 2, due: td, est: 60 },
+    { id: 'tDoneMoved', t: 'Moved Done', done: true, l: 'l1', p: 1, due: td, est: 30 },
+    { id: 'tRepDone', t: 'Daily Done', done: false, rep: 'd', l: 'l1', p: 1, due: td },
+    { id: 'tOtherDue', t: 'Other Due Done', done: true, l: 'l1', p: 1, due: yest, est: 45 },
+    { id: 'tTodo', t: 'Active Task', done: false, l: 'l1', p: 2, due: td, est: 30 }
+  ];
+  const ctx = vm.createContext({
+    dstr: () => td,
+    task: id => tasks.find(x => x.id === id) || null
+  });
+  vm.runInContext(`${activeLine}\n${visibleLine}\nthis.__out={isActiveBlock,isVisibleBlock};`, ctx);
+  const { isActiveBlock, isVisibleBlock } = ctx.__out;
+
+  const bDoneToday = { id: 'b1', tid: 'tDone', day: td, s: 495, d: 60 };
+  const bDeleted = { id: 'b2', tid: 'missing', day: td, s: 600, d: 30 };
+  const bStalePast = { id: 'b3', tid: 'tDoneMoved', day: yest, s: 600, d: 30 };
+  const bPreDueRep = { id: 'b4', tid: 'tRepDone', day: yest, s: 600, d: 30 };
+  const bDonePastDue = { id: 'b5', tid: 'tOtherDue', day: td, s: 720, d: 45 };
+
+  // Reminders/incomplete logic still treat done blocks as inactive
+  assert.equal(isActiveBlock(bDoneToday), false);
+  // Visible helper keeps done blocks visible while still filtering deleted/stale/pre-due recurring
+  assert.equal(isVisibleBlock(bDoneToday), true);
+  assert.equal(isVisibleBlock(bDonePastDue), true);
+  assert.equal(isVisibleBlock(bDeleted), false);
+  assert.equal(isVisibleBlock(bStalePast), false);
+  assert.equal(isVisibleBlock(bPreDueRep), false);
+
+  // Full render check for V.planDay(), V.weekCal(), and V.today()
+  const noop = () => {};
+  const lsMap = new Map();
+  const renderCtx = vm.createContext({
+    console, Date, Math, JSON, Object, Array, Set, Map, RegExp, Number, String, Boolean, URLSearchParams,
+    innerWidth: 1280,
+    location: { search: '', href: 'http://localhost/' },
+    localStorage: { getItem: k => lsMap.get(k) ?? null, setItem: (k, v) => lsMap.set(k, String(v)), removeItem: k => lsMap.delete(k) },
+    document: { body: { classList: { toggle: noop, contains: () => false } }, documentElement: { dataset: {} }, querySelector: () => null, querySelectorAll: () => [], addEventListener: noop },
+    window: { addEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }) },
+    navigator: {},
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    EXT: [], D: null, rz: null,
+    ic: () => '', renderNav: noop, renderPomo: noop, title: () => '',
+    toast: noop, syncSoundButtons: noop,
+    playState: () => ({ on: false, run: false, label: 'Tập trung' }),
+    FocusSound: { shouldAmbientPlay: () => false },
+    A: {}
+  });
+  vm.runInContext(`${core}\n${views}\n;
+    const _td=dstr(), _yest=dstr(-1);
+    day=_td; flt='all'; tmode='list'; cmode='d'; sel=null; selPane='l';
+    S.lists=[{id:'inbox',n:'Hộp thư',c:'#4466f2'},{id:'l1',n:'Hóa',c:'#7c3aed'}];
+    S.tasks=[
+      {id:'tDone',t:'C7: BT',done:true,l:'l1',p:2,due:_td,est:60},
+      {id:'tOtherDue',t:'Bài cũ đã xong',done:true,l:'l1',p:1,due:_yest,est:45},
+      {id:'tTodo',t:'C8: LT',done:false,l:'l1',p:2,due:_td,est:30}
+    ];
+    S.blocks=[
+      {id:'b1',tid:'tDone',day:_td,s:495,d:60},
+      {id:'b2',tid:'tOtherDue',day:_td,s:720,d:45}
+    ];
+    S.q12={cur:'c1',cycles:[{id:'c1',name:'Chu kỳ 1',start:_td,goals:[{id:'g1',title:'G1',c:'#4466f2'}],actions:[{id:'a1',t:'Hoàn thành đề',gid:'g1',wk:1,done:true,est:30}]}]};
+    wkRailOpen=true; wkRailTab='q12';
+    this.__dayHtml=V.planDay();
+    this.__wkHtml=V.weekCal();
+    this.__todayHtml=V.today();
+  `, renderCtx);
+
+  // Day view shows completed blocks with is-done + check badge and default-open Đã xong list including cross-day block task
+  assert.ok(renderCtx.__dayHtml.includes('class="blk is-done" data-a="blk" data-id="b1"'), 'Day view must keep completed task block visible with is-done class');
+  assert.ok(renderCtx.__dayHtml.includes('class="blk is-done" data-a="blk" data-id="b2"'), 'Day view must keep cross-day completed block visible');
+  assert.ok(renderCtx.__dayHtml.includes('class="blk-ck"'), 'Completed blocks must show checkmark badge');
+  assert.ok(renderCtx.__dayHtml.includes('<details class="done-wrap" data-done-sec="plan" open>'), 'Day view Đã xong list must be expanded by default');
+  assert.ok(renderCtx.__dayHtml.includes('Bài cũ đã xong'), 'Day view Đã xong list must include completed task scheduled on this day');
+  // Completed block must be counted in occupied time so free-slot box does NOT overlap 08:15–09:15 (495..555)
+  assert.ok(!renderCtx.__dayHtml.includes('data-s="495"'), 'Free slot must not overlap completed block');
+
+  // Week view keeps completed block visible with is-done and expands rail Đã xong by default
+  assert.ok(renderCtx.__wkHtml.includes('class="blk wk-blk is-done" data-a="blk" data-id="b1"'), 'Week view must keep completed task block visible with is-done class');
+  assert.ok(renderCtx.__wkHtml.includes('<details class="wkc-rdone" data-done-sec="wkc" open>'), 'Week rail Đã xong list must be expanded by default');
+
+  // Tasks view expands Đã hoàn thành by default
+  assert.ok(renderCtx.__todayHtml.includes('<details class="done-wrap" data-done-sec="today" open>'), 'Tasks view Đã hoàn thành list must be expanded by default');
+});

@@ -794,7 +794,7 @@ qahelp:(_id,b)=>{
 },
 qasubmit:()=>qadd($('#q')?.value||''),
 qaac:id=>qaApplyAc(+id)};
-document.addEventListener('click',e=>{if(!e.target?.closest?.('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'));if(e.target?.id==='dl'&&$('#pform')){FocusSound?.stopRingtone?.();e.target.close();return}if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
+document.addEventListener('click',e=>{const dsum=e.target?.closest?.('details[data-done-sec]>summary');if(dsum&&typeof doneSecOpen!=='undefined'){const det=dsum.parentElement,sec=det?.dataset?.doneSec;if(sec)setTimeout(()=>{doneSecOpen[sec]=!!det.open},0)}if(!e.target?.closest?.('.dd'))$$('.dd.open').forEach(x=>x.classList.remove('open'));if(e.target?.id==='dl'&&$('#pform')){FocusSound?.stopRingtone?.();e.target.close();return}if(e.target.closest('.rz,.rzt'))return;const b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='BUTTON'&&b.type!=='button'&&b.closest('form')&&b.classList.contains('pri'))return;A[b.dataset.a]?.(b.dataset.id,b,e)});
 document.addEventListener('submit',async e=>{
  if(e.target.id==='wkcfg-form'){
   e.preventDefault();const fd=new FormData(e.target);
