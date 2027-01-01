@@ -519,7 +519,7 @@ afloatmode:(id,b)=>{if(id!=='both'&&id!=='focus'&&id!=='break')return;S.cfg.aflo
 androidlivecfg:()=>{window.FocusAndroid?.openLiveAlertsSettings?.()},
 pnotif:()=>{if(!window.FocusAndroid?.isAndroid)return;if(window.FocusAndroid.hasNotificationPermission?.()){renderPomo();toast('Thông báo trên app đã được bật','ok');return}window.FocusAndroid.requestNotificationPermission?.();toast('Hãy bấm “Cho phép” trên hộp thoại quyền thông báo của điện thoại.','info',5000)},
 pskip:()=>pSkip(),
-resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day)||S.blocks.some(b=>b.tid===t.id&&b.day===day&&isActiveBlock(b)))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
+resort:()=>{const scoped=view==='today'?S.tasks.filter(pass):view==='plan'?(cmode==='d'?S.tasks.filter(t=>!t.done&&(t.due===day||(day===dstr()&&t.due&&t.due<day)||(!t.due&&S.blocks.some(b=>b.tid===t.id&&b.day===day&&isActiveBlock(b))))):S.tasks.filter(t=>!t.done&&t.due===day)):S.tasks;
  const hadScoped=scoped.some(t=>Number.isFinite(t.ord)),list=hadScoped?scoped:S.tasks,hadAny=list.some(t=>Number.isFinite(t.ord));
  if(!hadAny){render();return toast('Danh sách đã theo thứ tự Cao → Thấp','info')}
  list.forEach(t=>{delete t.ord});save();render();toast('Đã sắp xếp lại theo mức ưu tiên Cao → Thấp','ok')},

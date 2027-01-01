@@ -1274,19 +1274,20 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   color: var(--ink);
   transition: background .15s ease, color .15s ease;
 }
-.wkc-dh.td {
-  background: color-mix(in srgb, var(--pri) 6.5%, transparent);
-  box-shadow: inset 0 -2px 0 var(--pri);
-}
-.wkc-dh.td .wkc-dow { color: var(--pri); font-weight: 800; }
+.wkc-dh.td .wkc-dow { color: var(--pri); font-weight: 700; }
 .wkc-dh.td .wkc-num {
+  color: var(--pri);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pri) 55%, transparent);
+}
+.wkc-dh.td.on {
+  background: color-mix(in srgb, var(--pri) 9%, transparent);
+}
+.wkc-dh.td.on .wkc-dow { font-weight: 800; }
+.wkc-dh.td.on .wkc-num {
   background: var(--pri);
   color: #fff;
-  font-weight: 700;
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--pri) 58%, transparent);
-}
-.wkc-dh.td.on .wkc-num {
-  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--pri), 0 4px 10px -2px color-mix(in srgb, var(--pri) 50%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--pri) 48%, transparent);
 }
 .wkc-dh.on:not(.td) {
   background: color-mix(in srgb, var(--ink) 4.5%, transparent);
@@ -2054,27 +2055,27 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   text-align: center;
 }
 .wk > button.td {
-  background: color-mix(in srgb, var(--pri) 8.5%, transparent);
+  color: var(--pri);
+  font-weight: 600;
+}
+.wk > button.td:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.wk > button.td .n {
   color: var(--pri);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pri) 75%, transparent);
-}
-.wk > button.td:hover { background: color-mix(in srgb, var(--pri) 12%, transparent); }
-.wk > button.td .n {
-  background: var(--pri);
-  color: #fff;
-  font-weight: 700;
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--pri) 58%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pri) 55%, transparent);
 }
 .wk > button.td.on {
-  background: color-mix(in srgb, var(--pri) 13%, transparent);
-  box-shadow: inset 0 -2px 0 var(--pri);
+  background: color-mix(in srgb, var(--pri) 10%, transparent);
+  font-weight: 700;
 }
+.wk > button.td.on:hover { background: color-mix(in srgb, var(--pri) 13%, transparent); }
 .wk > button.td.on .n {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--pri), 0 4px 10px -2px color-mix(in srgb, var(--pri) 48%, transparent);
+  background: var(--pri);
+  color: #fff;
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--pri) 45%, transparent);
 }
 .wk > button.on:not(.td) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
   font-weight: 700;
 }
@@ -2082,13 +2083,13 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   background: var(--ink);
   color: var(--card);
   font-weight: 700;
-  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--ink) 40%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--ink) 38%, transparent);
 }
 @media (min-width: 680px) {
   .wk > button.td > span:first-child { white-space: nowrap; }
   .wk > button.td > span:first-child::after {
     content: ' · Hôm nay';
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0;
   }
 }
@@ -2104,7 +2105,6 @@ a.si.hl:hover { border-color: var(--pri); color: var(--pri); }
   background: var(--pri);
   display: block;
 }
-.wk > button.td .dot { bottom: 4px; }
 .wk > button.on:not(.td) .dot {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }

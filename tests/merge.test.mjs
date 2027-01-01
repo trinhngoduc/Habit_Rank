@@ -1924,7 +1924,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v75"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v77"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3356,7 +3356,8 @@ test('Day/Week cluster packing, overnight Week EXT clipping, hover-only resize h
   assert.ok(/data-id="bOv1"[^>]*left:0\.00%;width:49\.00%/.test(dayHtml) && /data-id="bOv2"[^>]*left:50\.00%;width:49\.00%/.test(dayHtml), 'Overlapping pair on Day view must share width 50/50');
   assert.ok(/data-id="bExtOv"[^>]*width:49\.00%/.test(dayHtml) && /class="blk ext"[^>]*width:49\.00%/.test(dayHtml), 'Overlapping Google Calendar EXT event must pack side-by-side with Focus block');
   assert.ok(dayHtml.includes('Hóa C7 BT') && dayHtml.includes('data-grp="plan-todo"') && dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Hóa C7 BT'), 'Legacy undated scheduled task must appear in Day task list');
-  assert.ok(dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Đọc sách'), 'Task scheduled on Day with a different future due date must appear in Day task list');
+  assert.ok(!dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Đọc sách'), 'Task whose due date moved to another day must NOT stay stuck in the old Day task list');
+  assert.ok(dayHtml.slice(dayHtml.indexOf('plan-right')).includes('Đọc sách'), 'Task whose due date moved to another day must still show its schedule block on the old Day timeline');
   assert.ok(dayHtml.slice(dayHtml.indexOf('plan-left'), dayHtml.indexOf('plan-right')).includes('Việc cũ đã xong'), 'Completed legacy undated scheduled task must appear in Day done list');
   assert.ok(wkHtml.includes('Ca đêm') && wkHtml.includes('00:00 – 01:30'), 'Week Calendar must clip overnight EXT events entering target day');
   assert.equal(ctx.__placed.uDue, '2027-01-03', 'place() must assign target day as due date for undated non-repeating task');

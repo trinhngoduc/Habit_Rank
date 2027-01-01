@@ -392,7 +392,7 @@ planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-
  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
  const over=day===td?sortGroup(S.tasks.filter(t=>!t.done&&t.due&&t.due<td)):[];
  const overIds=new Set(over.map(t=>t.id));
- const todo=sortGroup(S.tasks.filter(t=>!t.done&&(t.due===day||(dayBlkTids.has(t.id)&&!overIds.has(t.id)))));
+ const todo=sortGroup(S.tasks.filter(t=>!t.done&&(t.due===day||(!t.due&&dayBlkTids.has(t.id)))));
  const done=S.tasks.filter(t=>t.done&&(t.due===day||bs.some(b=>b.tid===t.id))).sort(cmp2);
  const pt=pick&&task(pick);
  const dayLbl=d0.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric'});
