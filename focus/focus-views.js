@@ -385,7 +385,7 @@ matrix(){tmode='matrix';return V.today()},
 plan(){return cmode==='w'?V.weekCal():V.planDay()},
 
 planDay(){const d0=toD(day),mon=new Date(d0),td=dstr();mon.setDate(d0.getDate()-((d0.getDay()+6)%7));
- const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isVisibleBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
+ const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=ds(d);const isTd=k===td;const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));return `<button data-a="day" data-id="${k}" class="${k===day?'on':''} ${isTd?'td':''}"${isTd?' aria-current="date"':''} title="${isTd?'Hôm nay · ':''}${fmtDate(k)}"><span>${i<6?'T'+(i+2):'CN'}</span><span class="n">${d.getDate()}</span>${has?'<i class="dot"></i>':'<i class="dot off"></i>'}</button>`}).join('');
  const bs=S.blocks.filter(b=>b.day===day&&isVisibleBlock(b)).sort((a,b)=>a.s-b.s);
  const dayBlkTids=new Set(bs.filter(b=>isActiveBlock(b)).map(b=>b.tid));
  const {items:dayItems,pos:dayPos}=packCalItems(day,bs);

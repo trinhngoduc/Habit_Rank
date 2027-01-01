@@ -1924,7 +1924,7 @@ test('Cross-device Pomodoro timer sync handles clock skew, seq transactions, bre
   const fsw = read('focus/focus-sw.js');
   const actions = read('focus/focus-actions.js');
   const css = read('focus/focus.css');
-  assert.ok(sw.includes('"atomic-focus-v71"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
+  assert.ok(sw.includes('"atomic-focus-v72"') && sw.includes('"focus/focus-sound.js"') && !sw.includes('focus-yt.js') && sw.includes('"focus/audio/amb-rain.mp3"') && sw.includes('"focus/audio/amb-pink.mp3"') && sw.includes('"focus/audio/amb-gamma.mp3"'));
   assert.ok(fsw.includes("'focus-v96'") && fsw.includes("'focus-sound.js'") && !fsw.includes('focus-yt.js') && fsw.includes("'audio/amb-rain.mp3'") && fsw.includes("'audio/amb-pink.mp3'") && fsw.includes("'audio/amb-gamma.mp3'"));
   assert.ok(css.includes('--sab: env(safe-area-inset-bottom, 0px)') && css.includes('html.apk { --sab: 0px; }') && css.includes('body.vh .hb-root { padding-top: 0; padding-bottom: 0; }'));
   assert.ok(sync.includes('if(isTimerSyncEnabled()){listenTimer();void pullTimer()}') && actions.includes("if(typeof listenTimer==='function')listenTimer()"));
@@ -3870,6 +3870,7 @@ test('Completed task blocks stay visible on Day/Week calendars and done lists de
   assert.ok(visibleLine, 'isVisibleBlock helper must exist in focus-views.js');
   assert.ok(views.includes('wkSummary(days,{cfg,isActive:isVisibleBlock})'), 'weekCal must pass isVisibleBlock to wkSummary');
   assert.ok(views.includes('wkDayStats(day,{cfg,isActive:isVisibleBlock})'), 'planDay must pass isVisibleBlock to wkDayStats');
+  assert.ok(views.includes('const has=S.tasks.some(t=>t.due===k&&!t.done)||S.blocks.some(b=>b.day===k&&isActiveBlock(b));'), 'Week-strip dot must only appear for days with incomplete tasks or active blocks');
   assert.ok(views.includes('const doneSecOpen={plan:true,today:true,wkc:true};'), 'doneSecOpen must default all completed lists to open');
   assert.ok(actions.includes("details[data-done-sec]>summary"), 'focus-actions.js must persist manual toggle of completed sections');
   assert.ok(css.includes('.blk.is-done') && css.includes('.wk-blk.is-done') && css.includes('.blk-ck'), 'focus.css must style completed calendar blocks');
